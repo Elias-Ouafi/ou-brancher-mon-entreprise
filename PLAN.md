@@ -71,6 +71,29 @@ Rien à coder maintenant. Dans l'ordre :
 Hors de l'application, à dessein : `europe`, `refresh` (un seul writer DuckDB), `tempo`, `ecowatt`,
 `report` (comptes RTE), `demo`.
 
+### Évolutions possibles
+
+Pistes sans échéance, à ne retenir que si la source existe en open data officiel (règle « Nouvelle
+source » : skill `nouvelle-source`). Aucune n'est commencée.
+
+| Piste | Ce qu'elle apporterait | Condition |
+|---|---|---|
+| Montée en charge | Champ « puissance par année » (`--montee`) : le gestionnaire juge le calendrier de puissance, pas seulement le pic ; domaine de tension et TURPE calculés par palier | Aucune donnée à chercher ; reste à décider si le verdict suit le pic ou le palier final |
+| Tension de la file d'attente | Indicateur par zone : puissance demandée et réservée face à la capacité | Chercher une publication de RTE ou de la CRE par zone ; sans maille locale, rester au niveau national dans « Pourquoi » |
+| Capacité d'accueil par poste | Remplacerait la zone prioritaire RTE, seul indice local aujourd'hui | S3REnR et cartes de capacité : vérifier qu'ils couvrent le soutirage et non la seule injection ; voir étape 19 |
+| Coût de raccordement et quote-part | Chiffrer le raccordement, aujourd'hui limité à l'acheminement | Barèmes publiés par gestionnaire (Enedis, RTE) ; le coût réel reste celui de l'étude |
+| Délai observé par zone | Remplacerait la fourchette de 2 à 7 ans du seed `seuils_raccordement` | Séries publiées de délais réels ; sinon garder la fourchette et sa limite |
+| Intensité carbone horaire du continent | Courbe horaire comme pour les îles | éCO2mix (RTE, officiel) ; ajouterait une source à la demande ou un bronze, jamais un fournisseur privé |
+| Règle « premier arrivé, premier servi » | Elle change l'ordre de traitement des demandes, pas le classement des sites : l'outil ne classe pas | Suivre la réforme ; en reporter le texte dans `seuils_raccordement` et la limite du critère Raccordement |
+| Simulation de réseau (PowSyBl) | Impact d'un nouveau site sur le réseau | Exige un modèle de réseau que l'open data ne publie pas ; à n'envisager que sur données synthétiques, en démonstration |
+| Plan de renforcement RTE | Signaler les zones qui se débloquent | Seulement si le plan est publié par poste ou par zone |
+
+**Chiffres à vérifier à la source avant tout affichage** : file d'attente de 28,6 GW demandés et
+18 GW réservés, et seuil de 63 kV entre transport et distribution (tirés de transcriptions
+vidéo, non sourcés). Le README donne déjà « plus de 200 projets, près de 33 GW » avec sa source RTE ;
+les deux séries ne se mélangent pas sans date ni périmètre. Le seed `seuils_raccordement` retient 20 et
+40 MW, indicatifs : la tension réelle dépend du poste source, pas de la seule puissance.
+
 **Limites gardées**, faute de source : composante d'injection du TURPE et alimentation de secours ;
 tarif d'accise des secteurs exposés à la concurrence internationale ; échangeur autoroutier et
 profil poids lourd ; structure des toitures et surface des parkings ; niveau de nappe face à un étiage.
@@ -103,6 +126,11 @@ profil poids lourd ; structure des toitures et surface des parkings ; niveau de 
 - Corse et outre-mer : gestionnaire insulaire à toute puissance ; seuils de 20 et 40 MW dits indicatifs.
 - UE-27 : moyennes nationales seulement ; hors UE refusé.
 
+**Message sur le raccordement** (à tenir dans toute sortie)
+- Le raccordement est un droit, sans priorité : le délai dépend de la file d'attente et de la saturation du poste, donc d'un calcul local que seule l'étude du gestionnaire fait.
+- La montée en charge se déclare au gestionnaire ; l'outil raisonne sur la puissance finale saisie.
+- Réseau maillé : une zone prioritaire ou un poste voisin ne vaut pas capacité à l'adresse.
+
 **Carte, application et PDF**
 - Carte : page HTML autonome, three.js embarqué, grille hexagonale maison, fausses couleurs réservées à « Raccorder ».
 - Charte unique dans `reporting/charte.py` ; ni Marianne ni identité de l'État.
@@ -127,4 +155,6 @@ profil poids lourd ; structure des toitures et surface des parkings ; niveau de 
 | Zonage sismique wpd | Producteur non officiel |
 | Ports fluviaux parmi les pôles de fret | Pas de maille port dans les données |
 | Spark pour silver et gold | dbt-duckdb suffit à ce volume |
+| Carbone d'electricitymaps | Fournisseur privé, licence non ouverte ; ADEME et Ember suffisent |
+| Grid2Op, agents d'IA sur le réseau | Hors persona et sans données de réseau ouvertes |
 | Exécution planifiée, Airflow, hébergement | Hors périmètre |
