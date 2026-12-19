@@ -36,6 +36,17 @@ ici ? » en cinq critères :
 **Ce que l'outil ne dit pas**, faute de source publique : la capacité réellement disponible au poste
 (seule l'étude d'Enedis ou de RTE fait foi), le droit effectif à un tarif d'accise réduit, le loyer des locaux.
 
+## Bonnes pratiques de raccordement
+
+- Le raccordement est de droit, mais sans priorité : le délai dépend de la file d'attente et de la
+  saturation locale du poste. Demander tôt, avec une puissance honnête.
+- Saisir la puissance finale et, au gestionnaire, la montée en charge (puissance par année) : il
+  juge le calendrier, pas seulement le pic. Au-delà d'environ 40 MW, viser RTE ; vers 10 MW, plutôt
+  la distribution (Enedis) ; ces seuils sont indicatifs.
+- Le réseau est maillé : la capacité se juge par poste. L'outil situe le projet, l'étude d'Enedis ou
+  de RTE tranche.
+- Comparer plusieurs adresses avant de déposer une demande (`compare`), sans y chercher un classement.
+
 ![L'application en trois temps : accueil, verdict sur la carte, comparaison de deux adresses](docs/exemples/application.png)
 
 ## Démarrer
