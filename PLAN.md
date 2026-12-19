@@ -39,7 +39,7 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 | Application | Fenêtre d'accueil, une ou deux adresses, courbe de charge, rapport PDF, Markdown ou JSON | `reporting/app.py` |
 | PDF et charte | PDF court (3 pages) et visuel ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau | `ingestion/demo.py` |
-| Qualité | 946 tests sans réseau, sept parcours Chromium, couverture 94,7 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 762 tests sans réseau, couverture 94,3 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ### À surveiller
 
