@@ -168,9 +168,8 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (946 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
-figées, sept parcours de l'application dans Chromium via `pytest-playwright`, couverture plancher de
-92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
+`ruff`, puis `pytest` (762 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et
 `pytest` sous Ubuntu et Windows.
