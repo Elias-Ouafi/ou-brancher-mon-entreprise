@@ -104,6 +104,18 @@ class Settings(BaseSettings):
     # Lien permanent data.gouv.fr : il suit la dernière version publiée de Cartofriches
     friches_url: str = "https://www.data.gouv.fr/fr/datasets/r/74feb3ed-5f9f-4ef8-8fab-b0128d569a99"
 
+    # Base nationale des points de recharge (transport.data.gouv.fr, Licence Ouverte 2.0)
+    bornes_url: str = "https://transport.data.gouv.fr/resources/84013/download"
+    # Trafic moyen journalier du réseau routier national (ministère, Licence Ouverte)
+    trafic_concede_url: str = (
+        "https://static.data.gouv.fr/resources/trafic-moyen-journalier-annuel-sur-le-reseau-"
+        "routier-national/20250818-100154/tmja-rrnc-2024.csv"
+    )
+    trafic_national_url: str = (
+        "https://static.data.gouv.fr/resources/trafic-moyen-journalier-annuel-sur-le-reseau-"
+        "routier-national/20211222-165040/tmja-2019.csv"
+    )
+
     # Fiche du jeu, pas une ressource : l'archive change de nom à chaque publication mensuelle
     reseaux_chaleur_jeu_url: str = (
         "https://www.data.gouv.fr/api/1/datasets/64f05d3568e4d575eb454ffe/"

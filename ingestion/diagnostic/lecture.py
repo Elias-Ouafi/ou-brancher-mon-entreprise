@@ -34,9 +34,11 @@ from ingestion.diagnostic.modeles import (
     PlanPrevention,
     PrixEntreprise,
     PrixLocaux,
+    Recharge,
     ReseauChaleur,
     Seuil,
     SiteCleEnMain,
+    Trafic,
     ZoneRepartition,
     ZoneRte,
     code_departement,
@@ -44,6 +46,7 @@ from ingestion.diagnostic.modeles import (
 from ingestion.diagnostic.requetes import (
     ACCISE_REDUITS_SQL,
     ACCISE_SQL,
+    BORNES_SQL,
     CARBONE_HORAIRE_SQL,
     CARBONE_SQL,
     CONTINUITE_SQL,
@@ -61,20 +64,40 @@ from ingestion.diagnostic.requetes import (
     PRIX_DEFAUT_SQL,
     PRIX_SQL,
     PROFIL_CHARGE_SQL,
+    RAYON_TRAFIC_KM,
     RECRUTEMENTS_SQL,
     RESEAUX_CHALEUR_SQL,
     SEUIL_SQL,
     SEUILS_HAUTS_SQL,
     SITE_SQL,
+    TRAFIC_SQL,
     ZONES_SQL,
     ZRE_SQL,
 )
+from ingestion.ecretage import ecreter_courbe
 from ingestion.extract_sismique import contient
 from ingestion.geocode import Territoire, adresse_normalisee, code_commune_parent
 from ingestion.main_oeuvre import (
     Recrutements,
 )
 from ingestion.turpe import Acheminement, lire_acheminement, lire_souscription
+from ingestion.zones_activite import _distance_segment, _plan
+
+
+def _trafic_proche(
+    connection: duckdb.DuckDBPyConnection, *, latitude: float, longitude: float
+) -> Trafic | None:
+    position = {"latitude": latitude, "longitude": longitude}
+    proche = None
+    for route, annee, vehicules, poids_lourds, lat_d, lon_d, lat_f, lon_f in connection.execute(
+        TRAFIC_SQL, position
+    ).fetchall():
+        distance = _distance_segment(
+            _plan(lon_d, lat_d, longitude, latitude), _plan(lon_f, lat_f, longitude, latitude)
+        )
+        if distance <= RAYON_TRAFIC_KM and (proche is None or distance < proche.distance_km):
+            proche = Trafic(route, annee, vehicules, poids_lourds, distance)
+    return proche
 
 
 def lire_diagnostic(
@@ -275,6 +298,15 @@ def lire_diagnostic(
                     "est_zni": bool(ligne and ligne["est_zni"]),
                 },
             ).fetchall()
+            position = {"latitude": territoire.latitude, "longitude": territoire.longitude}
+            recharge = (
+                Recharge(*connection.execute(BORNES_SQL, position).fetchone())
+                if "bornes_recharge" in chargements
+                else None
+            )
+            trafic = (
+                _trafic_proche(connection, **position) if "trafic_routier" in chargements else None
+            )
             friches_proches = (
                 [
                     Friche(*ligne)
@@ -347,11 +379,14 @@ def lire_diagnostic(
         montee=paliers,
         franchissements=franchissements,
         souscription=souscription,
+        ecretage=[] if courbe is None else ecreter_courbe(courbe),
         continuite=None if continuite is None else Continuite(**continuite),
         prix_locaux=None if prix_locaux is None else PrixLocaux(**prix_locaux),
         surface_m2=surface_m2,
         activite=activite,
         poles_proches=poles_proches,
+        recharge=recharge,
+        trafic=trafic,
         nb_friches=None if friches_proches is None else len(friches_proches),
         friches=(friches_proches or [])[:NB_FRICHES_AFFICHEES],
         reseaux_chaleur=reseaux_chaleur,

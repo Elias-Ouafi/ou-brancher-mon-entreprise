@@ -12,6 +12,16 @@ models:
         data_tests: [unique, not_null]
       - name: surface_m2
         data_tests: [not_null]
+  - name: bornes_recharge
+    description: Emplacements de recharge du dernier chargement de la base IRVE.
+    columns:
+      - name: site_id
+        data_tests: [unique, not_null]
+  - name: trafic_routier
+    description: Sections du réseau routier national et leur trafic journalier moyen.
+    columns:
+      - name: troncon_id
+        data_tests: [unique, not_null]
   - name: reseaux_chaleur
     description: Points des réseaux de chaleur du dernier chargement France Chaleur Urbaine.
     data_tests:

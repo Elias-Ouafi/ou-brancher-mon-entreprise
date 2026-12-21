@@ -13,6 +13,7 @@ from ingestion.config import Settings, get_settings
 from ingestion.datasets import NATIONAL_CONS_DEF, NATIONAL_TR, TERRITORIAL_SPECS
 from ingestion.extract_geo import run_geo_ingestion
 from ingestion.pipeline import (
+    run_bornes_ingestion,
     run_consolidation,
     run_continuite_ingestion,
     run_edf_sei_ingestion,
@@ -28,6 +29,7 @@ from ingestion.pipeline import (
     run_production_ingestion,
     run_profils_charge_ingestion,
     run_reseaux_chaleur_ingestion,
+    run_trafic_ingestion,
     run_zonage_sismique_ingestion,
     run_zones_repartition_ingestion,
 )
@@ -113,6 +115,8 @@ def run_refresh(
         ("fret", lambda: run_fret_ingestion(settings=settings, run_id=run_id)),
         ("locaux", lambda: run_locaux_ingestion(settings=settings, run_id=run_id)),
         ("friches", lambda: run_friches_ingestion(settings=settings, run_id=run_id)),
+        ("bornes-recharge", lambda: run_bornes_ingestion(settings=settings, run_id=run_id)),
+        ("trafic-routier", lambda: run_trafic_ingestion(settings=settings, run_id=run_id)),
         (
             "reseaux-chaleur",
             lambda: run_reseaux_chaleur_ingestion(settings=settings, run_id=run_id),

@@ -27,6 +27,8 @@ SOURCES_CHARGEES: dict[str, str] = {
     "ventes_locaux": "ventes de locaux DVF",
     "friches": "friches Cartofriches",
     "reseaux_chaleur": "réseaux de chaleur",
+    "bornes_recharge": "bornes de recharge",
+    "trafic_routier": "trafic routier",
     "zones_repartition_eaux": "zones de répartition des eaux",
     "diplomes_commune": "diplômes Insee",
     "recrutements_bmo": "recrutements BMO",

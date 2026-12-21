@@ -239,6 +239,20 @@ sources:
             data_tests: [unique, not_null]
           - name: latitude
             data_tests: [not_null]
+      - name: bornes_recharge
+        description: >
+          Points de recharge ouverts au public (base nationale IRVE, transport.data.gouv.fr),
+          une ligne par emplacement.
+        columns:
+          - name: site_id
+            data_tests: [unique, not_null]
+      - name: trafic_routier
+        description: >
+          Trafic moyen journalier annuel des sections du réseau routier national : autoroutes
+          concédées (dernier millésime) et reste du réseau (dernier millésime complet).
+        columns:
+          - name: troncon_id
+            data_tests: [unique, not_null]
       - name: reseaux_chaleur
         description: >
           Réseaux de chaleur recensés par France Chaleur Urbaine (Licence Ouverte 2.0), un point

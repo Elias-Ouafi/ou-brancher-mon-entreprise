@@ -313,6 +313,7 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
   <label class="large">Valeur ajoutée (€)<input id="va_eur" inputmode="decimal" placeholder="électro-intensité, accise réduite"></label>
   <label class="large">Courbe de charge Enedis (CSV, facultatif)<input type="file" id="courbe" accept=".csv,text/csv"></label>
   <p class="large" id="courbeGardee" hidden></p>
+  <label class="large">Solaire envisagé (kWc, avec la courbe)<input id="solaire_kwc" inputmode="decimal" placeholder="1 000"></label>
   <label class="case large"><input type="checkbox" id="complet">Diagnostic complet : interroge aussi Géorisques, VigiEau, PVGIS et la desserte (20 s environ par adresse, réseau requis)</label>
   <p class="large">Laissez vide ce que vous ne connaissez pas : l'outil dit « non disponible » plutôt que de deviner. Sans puissance, il ne peut pas dire qui raccorde. Le chiffre d'affaires et la valeur ajoutée demandent la consommation ou la courbe.</p>
   </div></details>
@@ -1086,7 +1087,7 @@ const memoire = {
   // Une courbe trop lourde pour le stockage est oubliée au rechargement, pas le reste du projet
   ecrire(v) { for (const w of [v, { ...v, projet: { ...v.projet, courbe_nom: "", courbe_csv: "" } }]) try { sessionStorage.setItem("brancher", JSON.stringify(w)); return; } catch { /* stockage refusé : rien à garder */ } } };
 let courbe = null, exports = null;
-const CHAMPS = ["puissance_mw", "montee", "conso_mwh", "activite", "surface_m2", "ca_eur", "va_eur"];
+const CHAMPS = ["puissance_mw", "montee", "conso_mwh", "activite", "surface_m2", "ca_eur", "va_eur", "solaire_kwc"];
 const $ = id => document.getElementById(id);
 const etatEl = $("etat"), accueilEl = $("accueil"), dossierEl = $("dossier");
 const SOLEIL_SVG = '<svg class="soleil" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="#D9971E"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3M4.8 4.8l2.1 2.1M17.1 17.1l2.1 2.1M4.8 19.2l2.1-2.1M17.1 6.9l2.1-2.1" stroke="#D9971E" stroke-width="1.8" stroke-linecap="round"/></svg>';

@@ -11,9 +11,11 @@ import duckdb
 
 from ingestion.acces_routier import AccesRoutierError, lire_acces
 from ingestion.config import Settings, get_settings
+from ingestion.courbe import Courbe
 from ingestion.diagnostic.modeles import Diagnostic
 from ingestion.diagnostic.requetes import DIPLOMES_SQL
 from ingestion.eau import EauError, lire_situation_eau
+from ingestion.ecretage import avec_solaire, lire_production_pvgis
 from ingestion.extract_sismique import contient
 from ingestion.georisques import (
     GeorisquesError,
@@ -249,3 +251,25 @@ def completer_en_ligne(diagnostic: Diagnostic, *, settings: Settings | None = No
     ):
         diagnostic = completer(diagnostic, settings=settings)
     return diagnostic
+
+
+# Demandé par `--solaire-kwc` : la production se déduit heure par heure de la courbe de charge
+def completer_solaire_courbe(
+    diagnostic: Diagnostic,
+    courbe: Courbe,
+    puissance_kwc: float,
+    *,
+    settings: Settings | None = None,
+) -> Diagnostic:
+    t = diagnostic.territoire
+    try:
+        production = lire_production_pvgis(
+            latitude=t.latitude,
+            longitude=t.longitude,
+            puissance_kwc=puissance_kwc,
+            settings=settings,
+        )
+    except SolaireError as error:
+        logger.warning("solaire sur la courbe non evalue : %s", error)
+        return replace(diagnostic, solaire_courbe_erreur=str(error))
+    return replace(diagnostic, solaire_courbe=avec_solaire(courbe, production, puissance_kwc))

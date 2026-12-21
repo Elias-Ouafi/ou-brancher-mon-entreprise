@@ -4,6 +4,7 @@ Données chargées le 01/07/2026.
 
 Prix moyen : non publié par Eurostat pour 70 000 MWh/an
 Acheminement : environ 1 370 000 € HTVA par an, soit 19,6 €/MWh, déjà compris dans le prix moyen (TURPE 7 HTA, longue utilisation, la moins chère ici ; 12 000 kVA souscrits, puissance constante)
+Raccordement flexible : Enedis doit proposer une offre de raccordement alternative à modulation de puissance à tout utilisateur HTA qui la demande, au plus tard le 1er août 2027 (CRE, délibération 2025-78) ; chez une entreprise locale de distribution, à lui demander. En échange, le soutirage peut être limité selon des conditions écrites au contrat : le délai gagné et les limitations ne sont connus qu'à l'étude.
 Électricité décarbonée : oui (France continentale), 51,9 gCO₂e/kWh en cycle de vie, sous le seuil de 100 gCO₂e/kWh
 Activité : data center, profil de charge : puissance constante, faute de courbe publiée. Régime d'accise : centres de stockage de données (E16, CIBS L312-64 et L312-70) : tarif réduit sur la fraction au-delà de 1 GWh par an, sous huit conditions cumulatives attestées au fournisseur, dont l'électro-sensibilité (2,25 % de la valeur ajoutée : voir --va), la valorisation de la chaleur fatale et la limitation de l'eau de refroidissement.
 Locaux d'activité : 3 250 €/m² à la vente à Lyon (médiane de 6 ventes, quartiles 2 625 à 3 875 ; dernière vente en 07/2025 ; DVF)

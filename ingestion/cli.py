@@ -18,6 +18,7 @@ from ingestion.diagnostic import (
     DonneesAbsentesError,
     avec_risques_locaux,
     completer_en_ligne,
+    completer_solaire_courbe,
     essentiel_en_dict,
     formater_diagnostic,
     formater_essentiel,
@@ -52,7 +53,7 @@ logger = logging.getLogger("ingestion")
 
 # Commandes qui répondent à une question : seule la réponse s'affiche, sans journal technique
 QUESTIONS = frozenset(
-    {"app", "essentiel", "diagnose", "compare", "carte", "demo", "europe", "geocode"}
+    {"app", "essentiel", "diagnose", "compare", "sites", "carte", "demo", "europe", "geocode"}
 )
 
 COMMANDE_REFRESH = "python -m ingestion.cli refresh --months 180"
@@ -160,6 +161,14 @@ def _add_projet_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_solaire_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--solaire-kwc",
+        type=_positif("solaire", "kWc"),
+        help="avec --courbe : puissance solaire envisagée, déduite de la courbe (réseau requis)",
+    )
+
+
 def _add_carte_option(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--sans-carte",
@@ -173,7 +182,8 @@ def _lire_courbe(chemin: str | None) -> Courbe | None:
 
 
 def _diagnostiquer(adresse: str, args: argparse.Namespace, settings: Settings) -> Diagnostic:
-    return lire_diagnostic(
+    courbe = _lire_courbe(args.courbe)
+    diagnostic = lire_diagnostic(
         geocode(adresse, settings=settings),
         puissance_mw=args.puissance,
         conso_mwh=args.conso,
@@ -181,10 +191,13 @@ def _diagnostiquer(adresse: str, args: argparse.Namespace, settings: Settings) -
         va_eur=args.va,
         surface_m2=args.surface,
         activite=args.activite,
-        courbe=_lire_courbe(args.courbe),
+        courbe=courbe,
         montee=args.montee,
         settings=settings,
     )
+    if args.solaire_kwc is None:
+        return diagnostic
+    return completer_solaire_courbe(diagnostic, courbe, args.solaire_kwc, settings=settings)
 
 
 def _echec(error: Exception) -> int:
@@ -309,6 +322,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     essentiel.add_argument("--adresse", required=True, help="adresse, entre guillemets")
     _add_projet_options(essentiel)
+    _add_solaire_option(essentiel)
     essentiel.add_argument(
         "--format", choices=["texte", "json"], default="texte", help="texte ou json"
     )
@@ -319,6 +333,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     diagnose.add_argument("--adresse", required=True, help="adresse à diagnostiquer")
     _add_projet_options(diagnose)
+    _add_solaire_option(diagnose)
     diagnose.add_argument(
         "--format",
         choices=["texte", "md", "pdf", "json"],
@@ -348,6 +363,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="adresse à comparer (répéter l'option : 2 à 6 adresses)",
     )
     _add_projet_options(compare)
+    _add_solaire_option(compare)
     compare.add_argument(
         "--format",
         choices=["texte", "md", "csv", "json"],
@@ -361,6 +377,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="ne consulte ni Géorisques, ni VigiEau",
     )
     _add_carte_option(compare)
+
+    sites = subparsers.add_parser(
+        "sites", help="friches et sites clés en main d'un département compatibles avec le projet"
+    )
+    sites.add_argument("--departement", required=True, help="code du département (ex. 59, 2A)")
+    sites.add_argument(
+        "--surface",
+        type=_positif("surface", "m²"),
+        help="surface minimale en m² (défaut : 1 ha)",
+    )
+    sites.add_argument(
+        "--puissance", type=_parse_puissance, help="puissance du projet en MW : qui raccorde"
+    )
+    sites.add_argument("--format", choices=["texte", "csv", "json"], default="texte")
+    sites.add_argument("--output", help="fichier de sortie (défaut : sortie standard)")
 
     carte = subparsers.add_parser(
         "carte", help="carte 3D par système électrique : raccorder et territoire"
@@ -455,6 +486,8 @@ def main(argv: list[str] | None = None) -> int:
                 f"--{option} demande --conso ou --courbe : le calcul part de la consommation"
                 " annuelle"
             )
+    if getattr(args, "solaire_kwc", None) is not None and not args.courbe:
+        parser.error("--solaire-kwc demande --courbe : la production se compare heure par heure")
     puissance, conso = getattr(args, "puissance", None), getattr(args, "conso", None)
     if montee := getattr(args, "montee", None):
         if puissance is not None:
@@ -619,6 +652,35 @@ def main(argv: list[str] | None = None) -> int:
                 print(sortie)
             if not args.sans_carte:
                 _placer_sur_carte(diagnostics, settings)
+        case "sites":
+            from ingestion import sites
+
+            try:
+                recherche = sites.chercher_sites(
+                    settings.duckdb_path,
+                    args.departement,
+                    surface_m2=args.surface,
+                    puissance_mw=args.puissance,
+                )
+            except DiagnosticIndisponibleError as error:
+                return _echec(error)
+            except ValueError as error:
+                logger.error("%s", error)
+                return 1
+            rendus = {
+                "texte": sites.formater_sites,
+                "csv": sites.sites_en_csv,
+                "json": sites.sites_en_json,
+            }
+            sortie = rendus[args.format](recherche)
+            if args.output:
+                chemin = Path(args.output)
+                chemin.parent.mkdir(parents=True, exist_ok=True)
+                encodage = "utf-8-sig" if args.format == "csv" else "utf-8"
+                chemin.write_text(sortie, encoding=encodage)
+                _signaler(f"Sites : {chemin}")
+            else:
+                print(sortie)
         case "carte":
             import webbrowser
 

@@ -31,7 +31,11 @@ ici ? » en cinq critères :
 | Facture | Prix moyen par tranche de consommation, part acheminement (TURPE 7), accise réduite possible |
 | Foncier | Friches, zones d'activité, sites clés en main, prix des locaux, desserte |
 
-`diagnose` ajoute l'eau, le solaire, la main-d'œuvre et une vue aérienne datée du site.
+`sites` fait la recherche inverse : les friches et sites clés en main d'un département compatibles
+avec le projet, sans classement ni preuve de capacité électrique.
+
+`diagnose` ajoute l'eau, le solaire, la main-d'œuvre, les bornes de recharge et le trafic autour du
+site, et une vue aérienne datée.
 
 **Ce que l'outil ne dit pas**, faute de source publique : la capacité réellement disponible au poste
 (seule l'étude d'Enedis ou de RTE fait foi), le droit effectif à un tarif d'accise réduit, le loyer des locaux.
@@ -101,6 +105,7 @@ Toutes s'écrivent `.\.venv\Scripts\python.exe -m ingestion.cli <commande>` ; `-
 | `essentiel` | Réponse courte : prix, carbone, locaux d'activité, verdict |
 | `diagnose` | Diagnostic complet en PDF, Markdown ou JSON |
 | `compare` | 2 à 6 adresses côte à côte, sans classement (texte, Markdown, CSV, JSON) |
+| `sites` | `--departement 59 [--surface m²] [--puissance MW]` : friches et sites clés en main (texte, CSV, JSON) |
 | `app` | Application locale dans le navigateur |
 | `carte` | Carte 3D autonome (`data/reports/carte.html`) |
 | `demo` | `essentiel` et la carte sur une base synthétique |
@@ -113,7 +118,9 @@ Options de projet communes à `essentiel`, `diagnose` et `compare` : `--puissanc
 `--activite data-center|irve|industrie|logistique`, `--surface` (m²), `--ca` et `--va`
 (€, pour la part de la facture et l'accise réduite), `--courbe` (export CSV de la courbe de charge
 Enedis, [exemple](docs/exemples/courbe_industrie_septembre.csv) ; avec un an de mesures en HTA ou
-HTB, l'outil donne la puissance à souscrire par classe temporelle et l'économie attendue).
+HTB, l'outil donne la puissance à souscrire par classe temporelle et l'économie attendue ; il chiffre
+aussi la batterie nécessaire pour réduire la pointe, sans les pertes), `--solaire-kwc` (avec
+`--courbe` : la production PVGIS de 2023 déduite heure par heure ; réseau requis).
 
 Les identifiants RTE (`tempo`, `ecowatt` seulement) se mettent dans `identifiants.local.txt`
 (modèle : `identifiants.exemple.txt`), ignoré par git.
@@ -170,7 +177,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (784 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (805 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et
@@ -188,6 +195,8 @@ Toutes les sources sont officielles et en licence ouverte : [ODRÉ](https://odre
 [IGN](https://geoservices.ign.fr) (BD TOPO, BD ORTHO, altimétrie),
 [VigiEau](https://vigieau.gouv.fr), [Sandre](https://www.sandre.eaufrance.fr),
 [PVGIS](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis_en),
+[transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/base-nationale-des-points-de-recharge-pour-vehicules-electriques-en-france-irve) (bornes de recharge),
+[trafic du réseau routier national](https://www.data.gouv.fr/datasets/trafic-moyen-journalier-annuel-sur-le-reseau-routier-national),
 [SDES](https://www.data.gouv.fr/datasets/maritime-transport-de-marchandises),
 [DGAC](https://www.data.gouv.fr/datasets/64808a5811da153f1439914c),
 [SNCF Réseau](https://www.data.gouv.fr/datasets/chantiers-de-transport-combines),

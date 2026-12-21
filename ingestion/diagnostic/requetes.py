@@ -336,6 +336,27 @@ order by distance_km
 """
 
 
+# Bornes existantes autour du site et section de route nationale la plus proche
+RAYON_BORNES_KM = 10
+RAYON_TRAFIC_KM = 20
+BORNES_SQL = f"""
+select count(*), coalesce(sum(nb_pdc), 0), coalesce(sum(nb_pdc_rapides), 0),
+    coalesce(sum(puissance_kw), 0) / 1000
+from gold.fct_bornes_recharge
+where abs(latitude - $latitude) < {RAYON_BORNES_KM} / 111.0
+  and abs(longitude - $longitude) < {RAYON_BORNES_KM} / (111.0 * cos(radians($latitude)))
+  and {_DISTANCE_KM_SQL} <= {RAYON_BORNES_KM}
+"""
+TRAFIC_SQL = f"""
+select route, annee, vehicules_par_jour, part_poids_lourds_pct,
+    latitude_debut, longitude_debut, latitude_fin, longitude_fin
+from gold.fct_trafic_routier
+where abs(latitude_debut - $latitude) < 2 * {RAYON_TRAFIC_KM} / 111.0
+  and abs(longitude_debut - $longitude)
+      < 2 * {RAYON_TRAFIC_KM} / (111.0 * cos(radians($latitude)))
+"""
+
+
 # Réseaux de chaleur à moins de 10 km : distance au point le plus proche de chaque tracé
 RAYON_RESEAUX_CHALEUR_KM = 10
 NB_RESEAUX_CHALEUR_AFFICHES = 3
