@@ -22,7 +22,7 @@ from ingestion.diagnostic.formats import (
     nombre_fr,
     pourcentage,
 )
-from ingestion.diagnostic.lecture import incoherence_projet, lire_diagnostic
+from ingestion.diagnostic.lecture import incoherence_projet, lire_diagnostic, lire_montee
 from ingestion.diagnostic.lignes_facture import calendrier_zone, ligne_accise, ligne_activite
 from ingestion.diagnostic.lignes_site import (
     LIBELLES_ACCES,
@@ -109,6 +109,7 @@ __all__ = [
     "lignes_obligations_solaires",
     "lire_chargements",
     "lire_diagnostic",
+    "lire_montee",
     "liste_plans",
     "liste_risques",
     "nombre_court",

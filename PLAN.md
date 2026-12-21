@@ -28,6 +28,8 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 |---|---|---|
 | Réponses | `essentiel` (1,5 s), `diagnose`, `compare` (2 à 6 adresses, sans classement), verdict en cinq critères ; adresse ambiguë ou approximative refusée | `ingestion/diagnostic/`, `ingestion/geocode.py`, `ingestion/comparaison.py` |
 | Prix et facture | Tranches Eurostat, scénarios à 3 ans ; TURPE 7 HTA-BT et HTB 1 à 3 selon domaine, puissance et courbe de charge ; accise normale et réduite selon l'activité ; parts du CA et de la valeur ajoutée | `fct_prix_entreprise_tranche`, `ingestion/turpe.py`, seeds `turpe_*`, `accise_electricite` |
+| Montée en charge et seuils | `--montee` : gestionnaire, domaine de tension et acheminement par année ; de 1 MW à plus, le projet de part et d'autre de 20 et 40 MW (`diagnose`) | `ingestion/diagnostic/lecture.py`, `lignes_facture.py` |
+| Puissance à souscrire | Avec un an de `--courbe` en HTA ou HTB 1 : puissance par classe temporelle, dépassements et économie | `ingestion/turpe.py` |
 | Carbone | Facteur ADEME par système électrique ; profil horaire des îles (EDF SEI) | `fct_carbone_territoire`, `fct_carbone_horaire_zni` |
 | Raccordement | Gestionnaire et domaine de tension selon la puissance, zones RTE, qualité de fourniture du département, pièces du dossier RTE | seeds `seuils_raccordement`, `gestionnaires_zni`, `fct_continuite_departement` |
 | Risques | GASPAR, plans de prévention, zonage sismique (WFS), voisinage Géorisques (argiles, cavités, Seveso, ICPE, sols pollués) | `fct_risques_commune`, `ingestion/georisques.py` |
@@ -39,7 +41,7 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 | Application | Fenêtre d'accueil, une ou deux adresses, courbe de charge, rapport PDF, Markdown ou JSON | `reporting/app.py` |
 | PDF et charte | PDF court (3 pages) et visuel ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau | `ingestion/demo.py` |
-| Qualité | 762 tests sans réseau, couverture 94,3 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 784 tests sans réseau, couverture 94,4 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ### À surveiller
 
@@ -53,18 +55,6 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 - **Rendu 3D** : vérifié à la main (skill `essai-carte`), pas par les tests.
 
 ## Prochaines étapes
-
-### À coder
-
-Dans l'ordre, sans attendre de nouveau jeu de données :
-
-1. **Montée en charge** (`--montee`, puissance par année) : le gestionnaire juge le calendrier, pas
-   seulement le pic ; domaine de tension et TURPE calculés par palier. À décider : le verdict suit le
-   pic ou le palier final.
-2. **Effet des seuils** : montrer ce qui change de part et d'autre de 20 et 40 MW (gestionnaire,
-   domaine de tension, acheminement), seuils dits indicatifs.
-3. **Puissance à souscrire** : avec `--courbe`, une puissance par classe temporelle au lieu de la
-   seule pointe, et l'économie de TURPE. Exige le barème des dépassements (CRE, TURPE 7).
 
 ### Échéances
 
@@ -136,6 +126,9 @@ profil poids lourd ; structure des toitures et surface des parkings ; niveau de 
 - Risques « à vérifier » seulement sous un plan de prévention approuvé ou prescrit ; sinon « pour information ».
 - Prix : tranches Eurostat historiques, pas de prix horaire ; l'acheminement est une part déjà comprise dans le prix moyen.
 - Courbe de charge : lue à la demande, jamais stockée ; coût HP/HC seulement jusqu'à 36 kW.
+- Montée en charge : remplace `--puissance` ; consommation de chaque palier à facteur de charge constant.
+- Puissance à souscrire : un an de courbe au moins, au pas d'une heure au plus ; dépassements HTA et HTB à
+  0,04·b·√ΣΔP² par mois et par classe (CRE, délibérations 2025-39 et 2025-40).
 - TURPE HTB dès 40 MW, HTB 1 par défaut, calendrier propre (délibération CRE 2025-77).
 - Accise : tarif normal au seed daté (26,35 €/MWh depuis le 1er août 2026) ; tarif réduit sous conditions que l'outil dit sans les vérifier.
 - Prix des locaux : ventes DVF seulement, aucun loyer (aucune source ouverte).
@@ -144,7 +137,7 @@ profil poids lourd ; structure des toitures et surface des parkings ; niveau de 
 
 **Message sur le raccordement** (à tenir dans toute sortie)
 - Le raccordement est un droit, sans priorité : le délai dépend de la file d'attente et de la saturation du poste, donc d'un calcul local que seule l'étude du gestionnaire fait.
-- La montée en charge se déclare au gestionnaire ; l'outil raisonne sur la puissance finale saisie.
+- La montée en charge se déclare au gestionnaire ; le verdict suit son pic, que le réseau doit tenir.
 - Réseau maillé : une zone prioritaire ou un poste voisin ne vaut pas capacité à l'adresse.
 
 **Carte, application et PDF**

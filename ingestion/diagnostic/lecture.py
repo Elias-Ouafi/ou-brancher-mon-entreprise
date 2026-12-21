@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +28,9 @@ from ingestion.diagnostic.modeles import (
     DonneesAbsentesError,
     EntreprisesAdresse,
     EntreprisesCommune,
+    Franchissement,
     Friche,
+    Palier,
     PlanPrevention,
     PrixEntreprise,
     PrixLocaux,
@@ -61,6 +64,7 @@ from ingestion.diagnostic.requetes import (
     RECRUTEMENTS_SQL,
     RESEAUX_CHALEUR_SQL,
     SEUIL_SQL,
+    SEUILS_HAUTS_SQL,
     SITE_SQL,
     ZONES_SQL,
     ZRE_SQL,
@@ -70,7 +74,7 @@ from ingestion.geocode import Territoire, adresse_normalisee, code_commune_paren
 from ingestion.main_oeuvre import (
     Recrutements,
 )
-from ingestion.turpe import lire_acheminement
+from ingestion.turpe import Acheminement, lire_acheminement, lire_souscription
 
 
 def lire_diagnostic(
@@ -83,6 +87,7 @@ def lire_diagnostic(
     surface_m2: float | None = None,
     activite: str | None = None,
     courbe: Courbe | None = None,
+    montee: list[tuple[int, float]] | None = None,
     settings: Settings | None = None,
     database: Path | None = None,
 ) -> Diagnostic:
@@ -90,7 +95,11 @@ def lire_diagnostic(
     # La courbe réelle donne la consommation et la pointe quand elles ne sont pas déclarées
     if courbe is not None:
         conso_mwh = round(courbe.conso_annuelle_mwh, 1) if conso_mwh is None else conso_mwh
-        puissance_mw = courbe.puissance_max_kw / 1000 if puissance_mw is None else puissance_mw
+        if puissance_mw is None and not montee:
+            puissance_mw = courbe.puissance_max_kw / 1000
+    # Le réseau doit tenir le pic : c'est lui que juge le verdict
+    if montee:
+        puissance_mw = max(p for _, p in montee)
     if not Path(path).exists():
         raise DonneesAbsentesError(f"warehouse introuvable : {path}")
 
@@ -115,17 +124,57 @@ def lire_diagnostic(
                 if profil_charge
                 else None
             )
-            acheminement = (
-                lire_acheminement(
+
+            def acheminer(palier: Seuil, conso: float | None) -> Acheminement | None:
+                if palier.domaine_turpe not in DOMAINES_TURPE or not conso:
+                    return None
+                return lire_acheminement(
                     connection,
-                    seuil.domaine_turpe,
-                    puissance_kva=seuil.puissance_mw * 1000,
-                    conso_mwh=conso_mwh,
+                    palier.domaine_turpe,
+                    puissance_kva=palier.puissance_mw * 1000,
+                    conso_mwh=conso,
                     points=None if courbe is None else courbe.points,
                     journee_type=journee_type,
                     code_region=territoire.code_insee_region,
                 )
-                if seuil is not None and seuil.domaine_turpe in DOMAINES_TURPE and conso_mwh
+
+            # À facteur de charge constant : la consommation suit la puissance du palier
+            def conso_a(mw: float) -> float | None:
+                return conso_mwh * mw / puissance_mw if conso_mwh and puissance_mw else None
+
+            acheminement = None if seuil is None else acheminer(seuil, conso_mwh)
+            paliers = []
+            for annee, mw in montee or []:
+                palier = _seuil(connection, mw, departement)
+                if palier is not None:
+                    paliers.append(
+                        Palier(annee, palier, conso_a(mw), acheminer(palier, conso_a(mw)))
+                    )
+            franchissements = []
+            if seuil is not None and seuil.puissance_mw >= PUISSANCE_PROJET_MIN_MW:
+                for (mw,) in connection.execute(SEUILS_HAUTS_SQL).fetchall():
+                    avant = _seuil(connection, mw - 0.001, departement)
+                    apres = _seuil(connection, mw, departement)
+                    if avant is None or apres is None:
+                        continue
+                    avant = replace(avant, puissance_mw=mw)
+                    franchissements.append(
+                        Franchissement(
+                            avant,
+                            apres,
+                            acheminer(avant, conso_a(mw)),
+                            acheminer(apres, conso_a(mw)),
+                        )
+                    )
+            souscription = (
+                lire_souscription(
+                    connection,
+                    seuil.domaine_turpe,
+                    courbe,
+                    conso_mwh=conso_mwh,
+                    code_region=territoire.code_insee_region,
+                )
+                if seuil is not None and courbe is not None and conso_mwh
                 else None
             )
             prix = (
@@ -295,6 +344,9 @@ def lire_diagnostic(
         if entreprises_adresse is None
         else EntreprisesAdresse(**entreprises_adresse),
         acheminement=acheminement,
+        montee=paliers,
+        franchissements=franchissements,
+        souscription=souscription,
         continuite=None if continuite is None else Continuite(**continuite),
         prix_locaux=None if prix_locaux is None else PrixLocaux(**prix_locaux),
         surface_m2=surface_m2,
@@ -350,6 +402,28 @@ def _prix(connection: duckdb.DuckDBPyConnection, conso_mwh: float) -> PrixEntrep
 def _prix_defaut(connection: duckdb.DuckDBPyConnection) -> PrixEntreprise | None:
     ligne = _une_ligne(connection, PRIX_DEFAUT_SQL, {"code": TRANCHE_DEFAUT})
     return None if ligne is None else PrixEntreprise(conso_mwh=None, **ligne)
+
+
+# En dessous, les seuils de 20 et 40 MW ne concernent pas le projet
+PUISSANCE_PROJET_MIN_MW = 1
+
+
+# « 2027:5,2028:12 » : puissance en MW atteinte chaque année
+def lire_montee(texte: str) -> list[tuple[int, float]]:
+    paliers = []
+    for morceau in texte.replace(" ", "").split(";" if ";" in texte else ","):
+        try:
+            annee, mw = morceau.split(":")
+            paliers.append((int(annee), float(mw.replace(",", "."))))
+        except ValueError:
+            raise ValueError(
+                f"montée en charge illisible : {morceau!r} (ex. 2027:5,2028:12 ; décimales avec"
+                " un point, ou paliers séparés par « ; »)"
+            ) from None
+    annees = [annee for annee, _ in paliers]
+    if annees != sorted(set(annees)) or any(mw <= 0 for _, mw in paliers):
+        raise ValueError("montée en charge : années croissantes et puissances positives attendues")
+    return paliers
 
 
 # 8 784 heures dans une année bissextile : au-delà, la puissance ne permet pas la consommation

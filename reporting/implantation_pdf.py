@@ -230,6 +230,8 @@ def _projet(d: Diagnostic) -> str:
         morceaux.append(
             f"{_nombre(d.seuil.puissance_mw, 0 if d.seuil.puissance_mw >= 1 else 3)} MW"
         )
+    if d.montee:
+        morceaux.append(f"montée de {d.montee[0].annee} à {d.montee[-1].annee}")
     if d.conso_mwh is not None:
         morceaux.append(f"{_nombre(d.conso_mwh)} MWh par an")
     return "Projet : " + (" · ".join(morceaux) or "non précisé (puissance et consommation)")

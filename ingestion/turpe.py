@@ -5,9 +5,12 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache, partial
+from math import ceil, sqrt
 from zoneinfo import ZoneInfo
 
 import duckdb
+
+from ingestion.courbe import Courbe
 
 PARIS_TZ = ZoneInfo("Europe/Paris")
 # Ordre des classes : la première porte la puissance souscrite de référence (b₁)
@@ -25,6 +28,13 @@ PROFIL_PLAT = "plat"
 PROFIL_COURBE = "courbe"
 # Journée type mesurée par Enedis pour l'activité demandée (`--activite`)
 PROFIL_ACTIVITE = "activite"
+# Dépassements HTA et HTB : 0,04 . b . √Σ(ΔP²) par mois et par classe, ΔP par pas de 10 minutes
+# (CRE, délibérations 2025-39 § 5.2.1.4.4 et 2025-40 § 5.2.1.5). La BT suit une autre règle
+COEFFICIENT_DEPASSEMENT = 0.04
+DOMAINES_PAR_CLASSE = ("hta", "htb1")
+# Une année entière : sinon des classes (pointe, saison haute) ne sont pas observées
+JOURS_MINIMUM = 364
+PAS_MAXIMUM_MINUTES = 60
 
 _SOUTIRAGE_SQL = """
 select date_debut, utilisation, classe, b_eur_kva_an, c_eur_mwh
@@ -205,4 +215,129 @@ def lire_acheminement(
         total_eur=total,
         prix_eur_mwh=total / conso_mwh,
         profil=profil,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Souscription:
+    utilisation: str
+    # kW souscrits par classe temporelle, croissants de la pointe aux creuses d'été
+    puissances_kw: dict[str, int]
+    puissance_eur: float
+    depassements_eur: float
+    total_eur: float
+    # La même courbe avec une seule puissance, sa pointe : sans aucun dépassement
+    puissance_unique_kw: int
+    total_unique_eur: float
+
+    @property
+    def economie_eur(self) -> float:
+        return self.total_unique_eur - self.total_eur
+
+
+# Plus petit entier de [0, haut] qui minimise une fonction convexe
+def _argmin(cout: Callable[[int], float], haut: int) -> int:
+    bas = 0
+    while bas < haut:
+        milieu = (bas + haut) // 2
+        if cout(milieu + 1) < cout(milieu):
+            bas = milieu + 1
+        else:
+            haut = milieu
+    return bas
+
+
+# Coût convexe et propre à chaque classe, sous la contrainte Pᵢ₊₁ ≥ Pᵢ : des classes voisines
+# qui la violeraient partagent la même puissance
+def _puissances(couts: list[Callable[[int], float]], haut: int) -> list[int]:
+    blocs: list[tuple[list[Callable[[int], float]], int]] = []
+    for cout in couts:
+        membres = [cout]
+        optimum = _argmin(cout, haut)
+        while blocs and blocs[-1][1] > optimum:
+            membres = blocs.pop()[0] + membres
+            optimum = _argmin(lambda p, m=membres: sum(c(p) for c in m), haut)
+        blocs.append((membres, optimum))
+    return [optimum for membres, optimum in blocs for _ in membres]
+
+
+def lire_souscription(
+    connection: duckdb.DuckDBPyConnection,
+    domaine_turpe: str,
+    courbe: Courbe,
+    *,
+    conso_mwh: float,
+    code_region: str | None = None,
+) -> Souscription | None:
+    if (
+        domaine_turpe not in DOMAINES_PAR_CLASSE
+        or courbe.nb_jours < JOURS_MINIMUM
+        or courbe.pas_minutes > PAS_MAXIMUM_MINUTES
+    ):
+        return None
+    lignes = connection.execute(_SOUTIRAGE_SQL, {"domaine": domaine_turpe}).fetchall()
+    fixes = connection.execute(_FIXES_SQL, {"domaine": domaine_turpe}).fetchone()
+    if not lignes or fixes is None:
+        return None
+    classer = (
+        partial(classe_temporelle_htb, code_region=code_region)
+        if domaine_turpe.startswith("htb")
+        else classe_temporelle
+    )
+    grilles: dict[str, dict[str, tuple[float, float]]] = defaultdict(dict)
+    for _, utilisation, classe, b, c in lignes:
+        grilles[utilisation][classe] = (b, c)
+
+    # kW mesurés, par classe puis par mois : les dépassements se facturent mois par mois
+    mesures: dict[str, dict[tuple[int, int], list[float]]] = defaultdict(lambda: defaultdict(list))
+    for instant, kwh in courbe.points:
+        local = instant.astimezone(PARIS_TZ)
+        mesures[classer(local)][local.year, local.month].append(kwh * 60 / courbe.pas_minutes)
+    parts = parts_energie(courbe.points, classer)
+    pointe = ceil(courbe.puissance_max_kw)
+    # Une mesure plus longue que 10 minutes est supposée constante sur ses pas de 10 minutes
+    pas_de_10 = courbe.pas_minutes / 10
+    par_an = 365 / courbe.nb_jours
+
+    def depassements(classe: str, b: float, puissance: int) -> float:
+        total = sum(
+            sqrt(pas_de_10 * sum((kw - puissance) ** 2 for kw in mois if kw > puissance))
+            for mois in mesures[classe].values()
+        )
+        return COEFFICIENT_DEPASSEMENT * b * total * par_an
+
+    versions = []
+    for utilisation, coefficients in grilles.items():
+        classes = [c for c in CLASSES if c in coefficients]
+        b = [coefficients[c][0] for c in classes]
+        # b₁P₁ + Σ bᵢ(Pᵢ - Pᵢ₋₁) se réécrit Σ (bᵢ - bᵢ₊₁) Pᵢ
+        marges = [bi - suivant for bi, suivant in zip(b, [*b[1:], 0.0], strict=True)]
+        couts = [
+            lambda p, classe=classe, bi=bi, marge=marge: marge * p + depassements(classe, bi, p)
+            for classe, bi, marge in zip(classes, b, marges, strict=True)
+        ]
+        puissances = _puissances(couts, pointe)
+        puissance = sum(m * p for m, p in zip(marges, puissances, strict=True))
+        penalites = sum(
+            depassements(c, bi, p) for c, bi, p in zip(classes, b, puissances, strict=True)
+        )
+        unique, energie = _cout(coefficients, pointe, conso_mwh, parts)
+        versions.append(
+            (
+                (fixes[0] + puissance + penalites + energie, utilisation),
+                (puissance, penalites, dict(zip(classes, puissances, strict=True))),
+                fixes[0] + unique + energie,
+            )
+        )
+    (total, utilisation), (puissance, penalites, puissances_kw), _ = min(
+        versions, key=lambda v: v[0]
+    )
+    return Souscription(
+        utilisation=utilisation,
+        puissances_kw=puissances_kw,
+        puissance_eur=puissance,
+        depassements_eur=penalites,
+        total_eur=total,
+        puissance_unique_kw=pointe,
+        total_unique_eur=min(v[2] for v in versions),
     )

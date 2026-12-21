@@ -22,7 +22,7 @@ from ingestion.solaire import (
     Batiment,
     Productible,
 )
-from ingestion.turpe import Acheminement
+from ingestion.turpe import Acheminement, Souscription
 from ingestion.zones_activite import ZoneActivite
 
 PROFIL_DEFAUT = "bureau_36kva"
@@ -103,6 +103,24 @@ class Seuil:
     # Grille TURPE du domaine : `bt_inf36`, `bt_sup36`, `hta` ou `htb1`
     domaine_turpe: str
     est_zni: bool = False
+
+
+# Une année de la montée en charge (`--montee`)
+@dataclass(frozen=True, slots=True)
+class Palier:
+    annee: int
+    seuil: Seuil
+    conso_mwh: float | None
+    acheminement: Acheminement | None
+
+
+# Le même projet de part et d'autre d'un seuil de `seuils_raccordement`
+@dataclass(frozen=True, slots=True)
+class Franchissement:
+    avant: Seuil
+    apres: Seuil
+    acheminement_avant: Acheminement | None
+    acheminement_apres: Acheminement | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -442,6 +460,10 @@ class Diagnostic:
     prix_locaux: PrixLocaux | None = None
     surface_m2: float | None = None
     activite: str | None = None
+    montee: list[Palier] = field(default_factory=list)
+    franchissements: list[Franchissement] = field(default_factory=list)
+    # Puissance à souscrire par classe temporelle, avec une année de courbe en HTA ou HTB
+    souscription: Souscription | None = None
     eau: SituationEau | None = None
     eau_erreur: str | None = None
     voisinage: Voisinage | None = None

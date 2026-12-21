@@ -40,8 +40,8 @@ ici ? » en cinq critères :
 
 - Le raccordement est de droit, mais sans priorité : le délai dépend de la file d'attente et de la
   saturation locale du poste. Demander tôt, avec une puissance honnête.
-- Saisir la puissance finale et, au gestionnaire, la montée en charge (puissance par année) : il
-  juge le calendrier, pas seulement le pic. Au-delà d'environ 40 MW, viser RTE ; vers 10 MW, plutôt
+- Déclarer au gestionnaire la montée en charge, puissance par année (`--montee`) : il juge le
+  calendrier, pas seulement le pic. Au-delà d'environ 40 MW, viser RTE ; vers 10 MW, plutôt
   la distribution (Enedis) ; ces seuils sont indicatifs.
 - Le réseau est maillé : la capacité se juge par poste. L'outil situe le projet, l'étude d'Enedis ou
   de RTE tranche.
@@ -109,9 +109,11 @@ Toutes s'écrivent `.\.venv\Scripts\python.exe -m ingestion.cli <commande>` ; `-
 | `tempo`, `ecowatt`, `report` | Rapport mensuel carbone et créneaux Tempo (comptes RTE requis) |
 
 Options de projet communes à `essentiel`, `diagnose` et `compare` : `--puissance` (MW), `--conso`
-(MWh par an), `--activite data-center|irve|industrie|logistique`, `--surface` (m²), `--ca` et `--va`
+(MWh par an), `--montee 2027:5,2028:12` (MW par année, à la place de `--puissance`),
+`--activite data-center|irve|industrie|logistique`, `--surface` (m²), `--ca` et `--va`
 (€, pour la part de la facture et l'accise réduite), `--courbe` (export CSV de la courbe de charge
-Enedis, [exemple](docs/exemples/courbe_industrie_septembre.csv)).
+Enedis, [exemple](docs/exemples/courbe_industrie_septembre.csv) ; avec un an de mesures en HTA ou
+HTB, l'outil donne la puissance à souscrire par classe temporelle et l'économie attendue).
 
 Les identifiants RTE (`tempo`, `ecowatt` seulement) se mettent dans `identifiants.local.txt`
 (modèle : `identifiants.exemple.txt`), ignoré par git.
@@ -168,7 +170,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (762 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (784 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

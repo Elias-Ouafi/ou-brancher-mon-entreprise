@@ -306,6 +306,7 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
   <div class="projet">
   <label>Puissance (MW)<input id="puissance_mw" inputmode="decimal" placeholder="12"></label>
   <label>Consommation (MWh/an)<input id="conso_mwh" inputmode="decimal" placeholder="70 000"></label>
+  <label class="large">Montée en charge (année:MW, à la place de la puissance)<input id="montee" placeholder="2027:5,2028:12"></label>
   <label class="large">Activité<select id="activite"><option value="">Non précisée</option><option value="data-center">Data center</option><option value="irve">Bornes de recharge</option><option value="industrie">Industrie</option><option value="logistique">Logistique</option></select></label>
   <label>Surface (m²)<input id="surface_m2" inputmode="decimal" placeholder="coût d'achat"></label>
   <label>Chiffre d'affaires (€)<input id="ca_eur" inputmode="decimal"></label>
@@ -1085,7 +1086,7 @@ const memoire = {
   // Une courbe trop lourde pour le stockage est oubliée au rechargement, pas le reste du projet
   ecrire(v) { for (const w of [v, { ...v, projet: { ...v.projet, courbe_nom: "", courbe_csv: "" } }]) try { sessionStorage.setItem("brancher", JSON.stringify(w)); return; } catch { /* stockage refusé : rien à garder */ } } };
 let courbe = null, exports = null;
-const CHAMPS = ["puissance_mw", "conso_mwh", "activite", "surface_m2", "ca_eur", "va_eur"];
+const CHAMPS = ["puissance_mw", "montee", "conso_mwh", "activite", "surface_m2", "ca_eur", "va_eur"];
 const $ = id => document.getElementById(id);
 const etatEl = $("etat"), accueilEl = $("accueil"), dossierEl = $("dossier");
 const SOLEIL_SVG = '<svg class="soleil" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="#D9971E"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3M4.8 4.8l2.1 2.1M17.1 17.1l2.1 2.1M4.8 19.2l2.1-2.1M17.1 6.9l2.1-2.1" stroke="#D9971E" stroke-width="1.8" stroke-linecap="round"/></svg>';
