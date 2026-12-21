@@ -54,7 +54,19 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 
 ## Prochaines étapes
 
-Rien à coder maintenant. Dans l'ordre :
+### À coder
+
+Dans l'ordre, sans attendre de nouveau jeu de données :
+
+1. **Montée en charge** (`--montee`, puissance par année) : le gestionnaire juge le calendrier, pas
+   seulement le pic ; domaine de tension et TURPE calculés par palier. À décider : le verdict suit le
+   pic ou le palier final.
+2. **Effet des seuils** : montrer ce qui change de part et d'autre de 20 et 40 MW (gestionnaire,
+   domaine de tension, acheminement), seuils dits indicatifs.
+3. **Puissance à souscrire** : avec `--courbe`, une puissance par classe temporelle au lieu de la
+   seule pointe, et l'économie de TURPE. Exige le barème des dépassements (CRE, TURPE 7).
+
+### Échéances
 
 1. **1er janvier 2027, étape 19** : capacité d'accueil en soutirage de RTE (délibération CRE
    2026-173), à intégrer dès publication ; la capacité d'Enedis en HTA reste réservée à son portail.
@@ -74,11 +86,15 @@ Hors de l'application, à dessein : `europe`, `refresh` (un seul writer DuckDB),
 ### Évolutions possibles
 
 Pistes sans échéance, à ne retenir que si la source existe en open data officiel (règle « Nouvelle
-source » : skill `nouvelle-source`). Aucune n'est commencée.
+source » : skill `nouvelle-source`). Aucune n'est commencée ; les quatre premières passent avant
+les autres.
 
 | Piste | Ce qu'elle apporterait | Condition |
 |---|---|---|
-| Montée en charge | Champ « puissance par année » (`--montee`) : le gestionnaire juge le calendrier de puissance, pas seulement le pic ; domaine de tension et TURPE calculés par palier | Aucune donnée à chercher ; reste à décider si le verdict suit le pic ou le palier final |
+| Demande de recharge (IRVE) | Bornes existantes et trafic routier autour du site | Vérifier sur data.gouv.fr les jeux officiels, leur licence et leur couverture |
+| Raccordement flexible | Raccordement plus tôt contre un effacement | Vérifier ce que publient la CRE et les gestionnaires, et à quelles conditions |
+| Solaire et stockage | Réduire la puissance demandée en écrêtant la pointe de la courbe de charge | PVGIS est déjà lu ; hypothèses de stockage à sourcer |
+| Recherche inversée | Lister les friches et sites clés en main compatibles avec le projet, sans classement | Données déjà chargées ; dire ce que « compatible » ne prouve pas (capacité au poste) |
 | Tension de la file d'attente | Indicateur par zone : puissance demandée et réservée face à la capacité | Chercher une publication de RTE ou de la CRE par zone ; sans maille locale, rester au niveau national dans « Pourquoi » |
 | Capacité d'accueil par poste | Remplacerait la zone prioritaire RTE, seul indice local aujourd'hui | S3REnR et cartes de capacité : vérifier qu'ils couvrent le soutirage et non la seule injection ; voir étape 19 |
 | Coût de raccordement et quote-part | Chiffrer le raccordement, aujourd'hui limité à l'acheminement | Barèmes publiés par gestionnaire (Enedis, RTE) ; le coût réel reste celui de l'étude |
