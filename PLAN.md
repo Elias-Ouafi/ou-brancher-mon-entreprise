@@ -62,9 +62,12 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 
 ### Échéances
 
-1. **1er janvier 2027, étape 19** : capacité d'accueil en soutirage de RTE (délibération CRE
-   2026-173), à intégrer dès publication ; la capacité d'Enedis en HTA reste réservée à son portail.
-2. **1er janvier et 1er février 2027** : tarifs d'accise de la loi de finances 2027, à ajouter au seed `accise_electricite`.
+1. **1er janvier 2027, étape 19** : refonte de Caparéseau attendue de RTE (délibération CRE
+   2026-173) ; vérifier si elle couvre le soutirage, sinon la limite `capacite_raccordement` reste.
+   La cartographie détaillée des capacités en soutirage est à l'étude chez RTE, sans date : à
+   intégrer dès publication. La capacité d'Enedis en HTA reste réservée à son portail.
+2. **1er février 2027** : tarif normal d'accise (20,04 €/MWh, hors majoration ZNI) et majoration
+   fixée par arrêté, à confirmer sur Légifrance puis à ajouter au seed `accise_electricite`.
 3. **1er août 2027** : nouvelle grille TURPE 7, à reporter dans les seeds `turpe_*` (les sorties le signalent).
 4. **Avril et octobre** : actualisation de DVF, puis `refresh`.
 5. **Chaque printemps** : nouveaux millésimes Diplômes-Formation (Insee) et BMO (France Travail) dans `ingestion/config.py`.
