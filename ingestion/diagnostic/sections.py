@@ -27,6 +27,9 @@ from ingestion.diagnostic.lignes_facture import (
     ligne_entreprises_adresse,
     ligne_entreprises_commune,
     ligne_locaux,
+    ligne_souscription,
+    lignes_franchissements,
+    lignes_montee,
     part_ca,
     part_va,
     pieces_dossier_rte,
@@ -189,8 +192,15 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
             )
         elif d.seuil.domaine_turpe in DOMAINES_TURPE:
             texte(s, "Acheminement : préciser --conso (MWh par an) pour le chiffrer.")
+        if (souscription := ligne_souscription(d)) is not None:
+            texte(s, f"Puissance à souscrire : {souscription}")
+            limite(s, "puissance_souscrite")
         if d.seuil.domaine_turpe != "bt_inf36":
             limite(s, "acheminement_turpe")
+        for ligne in lignes_montee(d):
+            texte(s, f"Montée en charge : {ligne}")
+        for ligne in lignes_franchissements(d):
+            texte(s, ligne)
     else:
         texte(s, "Préciser --puissance (en MW) pour connaître le domaine de tension.")
     if (c := d.continuite) is not None:

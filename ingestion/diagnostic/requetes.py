@@ -37,6 +37,14 @@ where $puissance >= seuil.puissance_min_mw
   and (seuil.puissance_max_mw is null or $puissance < seuil.puissance_max_mw)
 """
 
+# Seuils qui changent le gestionnaire ou le domaine d'un projet de forte puissance
+SEUILS_HAUTS_SQL = """
+select puissance_min_mw
+from gold.seuils_raccordement
+where puissance_min_mw >= 1
+order by puissance_min_mw
+"""
+
 # Journée type de consommation : l'acheminement (TURPE) dépend des heures de pointe et creuses
 PROFIL_CHARGE_SQL = """
 select type_jour, heure_debut, puissance_kw

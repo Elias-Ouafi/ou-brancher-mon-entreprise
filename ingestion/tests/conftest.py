@@ -3,12 +3,15 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Iterator
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from ingestion.config import Settings
+from ingestion.courbe import Courbe
+from ingestion.turpe import PARIS_TZ
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -81,3 +84,14 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
     monkeypatch.setattr(socket.socket, "connect", _blocked)
     yield
+
+
+# Un an au pas d'une heure : `hiver` kW de novembre à mars, `ete` kW le reste de l'année
+def courbe_annuelle(hiver: float, ete: float, jours: int = 365) -> Courbe:
+    depart = datetime(2025, 1, 1, tzinfo=PARIS_TZ)
+    points = []
+    for heure in range(jours * 24):
+        instant = depart + timedelta(hours=heure)
+        kw = hiver if instant.month in {11, 12, 1, 2, 3} else ete
+        points.append((instant, kw))
+    return Courbe(pas_minutes=60, points=tuple(points))

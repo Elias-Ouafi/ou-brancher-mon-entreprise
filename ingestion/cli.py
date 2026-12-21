@@ -23,6 +23,7 @@ from ingestion.diagnostic import (
     formater_essentiel,
     incoherence_projet,
     lire_diagnostic,
+    lire_montee,
 )
 from ingestion.extract_odre import ExtractionWindow
 from ingestion.extract_rte import DayRange, RteCredentialsMissingError
@@ -114,9 +115,21 @@ _parse_conso = _positif("consommation", "MWh/an")
 _parse_euros = _positif("montant", "€")
 
 
+def _parse_montee(value: str) -> list[tuple[int, float]]:
+    try:
+        return lire_montee(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
+
+
 def _add_projet_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--puissance", type=_parse_puissance, help="puissance du projet en MW : qui raccorde"
+    )
+    parser.add_argument(
+        "--montee",
+        type=_parse_montee,
+        help="montée en charge, MW par année (ex. 2027:5,2028:12) : remplace --puissance",
     )
     parser.add_argument(
         "--conso",
@@ -169,6 +182,7 @@ def _diagnostiquer(adresse: str, args: argparse.Namespace, settings: Settings) -
         surface_m2=args.surface,
         activite=args.activite,
         courbe=_lire_courbe(args.courbe),
+        montee=args.montee,
         settings=settings,
     )
 
@@ -442,6 +456,10 @@ def main(argv: list[str] | None = None) -> int:
                 " annuelle"
             )
     puissance, conso = getattr(args, "puissance", None), getattr(args, "conso", None)
+    if montee := getattr(args, "montee", None):
+        if puissance is not None:
+            parser.error("--montee remplace --puissance : n'en donner qu'un")
+        puissance = max(mw for _, mw in montee)
     if message := incoherence_projet(puissance, conso):
         parser.error(message)
     # Sortie redirigée sous Windows : cp1252 ne connaît ni « → » ni « ≤ ». « replace » : sous

@@ -15,6 +15,8 @@ from ingestion.diagnostic.lignes_facture import (
     ligne_courbe,
     ligne_entreprises_adresse,
     ligne_locaux,
+    ligne_souscription,
+    lignes_montee,
     part_ca,
     part_va,
     prix_court,
@@ -54,6 +56,10 @@ def essentiel(diagnostic: Diagnostic) -> Section:
     section.elements.append(("texte", f"Prix moyen : {prix_court(d)}"))
     if d.acheminement is not None:
         section.elements.append(("texte", f"Acheminement : {ligne_acheminement(d.acheminement)}"))
+    if (souscription := ligne_souscription(d)) is not None:
+        section.elements.append(("texte", f"Puissance à souscrire : {souscription}"))
+    for ligne in lignes_montee(d):
+        section.elements.append(("texte", f"Montée en charge : {ligne}"))
     if d.carbone is None:
         carbone = "non disponible (lancer dbt build)"
     else:
@@ -128,6 +134,11 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
             "source": "Eurostat nrg_pc_205",
         },
         "acheminement": None if d.acheminement is None else asdict(d.acheminement),
+        "montee": [asdict(p) for p in d.montee],
+        "franchissements": [asdict(f) for f in d.franchissements],
+        "souscription": None
+        if (s := d.souscription) is None
+        else {**asdict(s), "economie_eur": s.economie_eur},
         "part_chiffre_affaires": None
         if d.part_chiffre_affaires is None
         else asdict(d.part_chiffre_affaires),

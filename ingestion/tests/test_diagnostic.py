@@ -32,7 +32,7 @@ from ingestion.georisques import Voisinage, lire_rapport
 from ingestion.image_site import ImageSite
 from ingestion.main_oeuvre import MainOeuvre
 from ingestion.solaire import Productible
-from ingestion.tests.conftest import FIXTURES_DIR
+from ingestion.tests.conftest import FIXTURES_DIR, courbe_annuelle
 from ingestion.tests.medallion import ANNEE_REFERENCE, DBT_BIN
 
 pytestmark = pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé (uv sync --group dbt)")
@@ -377,6 +377,7 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
             territoire("69123"),
             puissance_mw=50,
             conso_mwh=350,
+            courbe=courbe_annuelle(12000, 12000),
             ca_eur=5_000_000,
             va_eur=1_000_000,
             activite="industrie",
@@ -396,7 +397,7 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
     limites = [
         limite for (limite,) in _rows(warehouse, "SELECT limite FROM gold.limites_methodologiques")
     ]
-    assert len(limites) == 34
+    assert len(limites) == 35
     for limite in limites:
         assert limite in texte
 

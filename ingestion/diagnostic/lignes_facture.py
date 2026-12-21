@@ -24,9 +24,15 @@ from ingestion.diagnostic.modeles import (
     PartChiffreAffaires,
     PartValeurAjoutee,
     PrixLocaux,
+    Seuil,
     ZoneRte,
 )
-from ingestion.turpe import PROFIL_ACTIVITE, PROFIL_COURBE, Acheminement
+from ingestion.turpe import (
+    DOMAINES_PAR_CLASSE,
+    PROFIL_ACTIVITE,
+    PROFIL_COURBE,
+    Acheminement,
+)
 
 _GRANDS_SECTEURS = {
     "INDUSTRIE": "industrie",
@@ -105,6 +111,73 @@ def ligne_acheminement(a: Acheminement) -> str:
             " seeds turpe_soutirage et turpe_gestion_comptage"
         )
     return phrase
+
+
+def _palier(seuil: Seuil, a: Acheminement | None) -> str:
+    phrase = f"{seuil.domaine_tension}, {seuil.gestionnaire}"
+    if a is not None:
+        phrase += f", acheminement {euros_arrondis(a.total_eur)} par an"
+    return phrase
+
+
+def lignes_montee(d: Diagnostic) -> list[str]:
+    if not d.montee:
+        return []
+    lignes = [
+        f"{p.annee} : {nombre_court(p.seuil.puissance_mw)} MW → {_palier(p.seuil, p.acheminement)}"
+        for p in d.montee
+    ]
+    note = (
+        "Le gestionnaire juge ce calendrier, et non le seul pic : le déclarer avec la demande. Le"
+        " raccordement se dimensionne en général sur la puissance finale : un palier sous un seuil"
+        " ne garantit ni ce gestionnaire ni ce tarif les premières années."
+    )
+    if any(p.acheminement for p in d.montee):
+        note += " Acheminement à facteur de charge constant (consommation suivant la puissance)."
+    return [*lignes, note]
+
+
+def lignes_franchissements(d: Diagnostic) -> list[str]:
+    lignes = []
+    for f in d.franchissements:
+        mw = nombre_court(f.apres.puissance_mw)
+        lignes.append(
+            f"Seuil indicatif de {mw} MW — en dessous : {_palier(f.avant, f.acheminement_avant)} ;"
+            f" à partir de {mw} MW : {_palier(f.apres, f.acheminement_apres)}"
+        )
+    if lignes and any(f.acheminement_apres for f in d.franchissements):
+        lignes.append(
+            "Acheminement calculé à la puissance du seuil, au même facteur de charge que le projet."
+        )
+    return lignes
+
+
+_CLASSES_LIBELLES = {
+    "pointe": "pointe",
+    "hph": "pleines d'hiver",
+    "hch": "creuses d'hiver",
+    "hpb": "pleines d'été",
+    "hcb": "creuses d'été",
+}
+
+
+def ligne_souscription(d: Diagnostic) -> str | None:
+    if d.courbe is None or d.seuil is None or d.seuil.domaine_turpe not in DOMAINES_PAR_CLASSE:
+        return None
+    if (s := d.souscription) is None:
+        return (
+            "non disponible : il faut au moins un an de courbe de charge, au pas d'une heure ou"
+            " moins"
+        )
+    puissances = ", ".join(
+        f"{_CLASSES_LIBELLES[c]} {nombre_fr(kw)} kW" for c, kw in s.puissances_kw.items()
+    )
+    return (
+        f"{puissances} ({s.utilisation} utilisation) : {euros_arrondis(s.total_eur)} HTVA par an"
+        f" d'acheminement, dont {euros_arrondis(s.depassements_eur)} de dépassements, soit"
+        f" {euros_arrondis(s.economie_eur)} de moins qu'avec {nombre_fr(s.puissance_unique_kw)} kW"
+        " partout. Calculé sur la courbe passée : un profil qui change déplace l'optimum"
+    )
 
 
 def ligne_activite(code: str, *, courbe_fournie: bool = False) -> str:

@@ -22,6 +22,7 @@ from ingestion.diagnostic import (
     formater_essentiel,
     incoherence_projet,
     lire_diagnostic,
+    lire_montee,
 )
 from ingestion.geocode import AdresseAmbigueError, AdresseIntrouvableError, GeocodingError, geocode
 from reporting import carte
@@ -51,6 +52,7 @@ class ProjetInvalideError(ValueError):
 class Projet:
     adresse: str
     puissance_mw: float | None = None
+    montee: list[tuple[int, float]] | None = None
     conso_mwh: float | None = None
     activite: str | None = None
     surface_m2: float | None = None
@@ -87,8 +89,14 @@ def lire_projet(corps: dict[str, Any]) -> Projet:
         courbe = lire_courbe(str(csv).encode("utf-8")) if csv else None
     except ValueError as error:
         raise ProjetInvalideError(f"courbe de charge illisible : {error}") from None
+    try:
+        texte = str(corps.get("montee") or "").strip()
+        montee = lire_montee(texte) if texte else None
+    except ValueError as error:
+        raise ProjetInvalideError(str(error)) from None
     projet = Projet(
         adresse=adresse,
+        montee=montee,
         puissance_mw=_nombre(corps, "puissance_mw", "puissance"),
         conso_mwh=_nombre(corps, "conso_mwh", "consommation"),
         activite=activite,
@@ -105,7 +113,10 @@ def lire_projet(corps: dict[str, Any]) -> Projet:
             "chiffre d'affaires et valeur ajoutée demandent la consommation annuelle"
             " ou la courbe de charge"
         )
-    if message := incoherence_projet(projet.puissance_mw, projet.conso_mwh):
+    if montee and projet.puissance_mw is not None:
+        raise ProjetInvalideError("la montée en charge remplace la puissance : n'en donner qu'une")
+    pic = max(mw for _, mw in montee) if montee else projet.puissance_mw
+    if message := incoherence_projet(pic, projet.conso_mwh):
         raise ProjetInvalideError(message)
     return projet
 
@@ -137,6 +148,9 @@ def commande(projet: Projet, format: str, autres: list[str] | None = None) -> st
         if valeur is not None:
             texte = f"{valeur:g}" if isinstance(valeur, float) else valeur
             morceaux.append(f"{option} {texte}")
+    if projet.montee:
+        paliers = ",".join(f"{annee}:{mw:g}" for annee, mw in projet.montee)
+        morceaux.append(f"--montee {paliers}")
     if projet.courbe_nom:
         morceaux.append(f'--courbe "{projet.courbe_nom}"')
     if not projet.complet:
@@ -155,6 +169,7 @@ def diagnostiquer(projet: Projet, settings: Settings) -> Diagnostic:
         surface_m2=projet.surface_m2,
         activite=projet.activite,
         courbe=projet.courbe,
+        montee=projet.montee,
         settings=settings,
     )
     if projet.complet:

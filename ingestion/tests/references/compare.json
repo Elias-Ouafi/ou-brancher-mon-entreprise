@@ -299,6 +299,7 @@
         "plans_prevention": "Un plan approuvé ou prescrit couvre une partie de la commune, pas forcément l'adresse : seul son zonage, consultable en mairie ou sur georisques.gouv.fr, dit si la parcelle est constructible et sous quelles conditions. Un plan prescrit n'a pas encore de règlement opposable, sauf application anticipée.",
         "entreprises_enedis": "Ne compte que les entreprises raccordées au réseau Enedis : les sites raccordés à RTE (voir la pression industrielle) et aux entreprises locales de distribution (Strasbourg, Grenoble, Metz…) n'y figurent pas, ni la Corse et l'outre-mer. Adresses fournies par Enedis à titre indicatif : une adresse libellée autrement que dans la BAN n'est pas retrouvée, et l'absence de consommation à l'adresse ne prouve pas qu'elle n'est pas raccordée. Une consommation à l'adresse montre un raccordement existant, pas la puissance disponible.",
         "zonage_sismique": "Zone réglementaire de la commune (de 1, très faible, à 5, forte), pas une étude de l'aléa au droit de la parcelle. Elle fixe les règles parasismiques des bâtiments neufs (arrêté du 22 octobre 2010, Eurocode 8) : en zone 2, pour les bâtiments de catégorie III et IV (plus de 300 personnes, équipements stratégiques) ; dès la zone 3, aussi pour la catégorie II (dont les bâtiments industriels recevant au plus 300 personnes). Les installations classées et les équipements à risque spécial relèvent de règles propres. Le zonage suit les communes de 2010 : dans une commune nouvelle, seule la position de l'adresse dit quelle zone s'applique.",
+        "puissance_souscrite": "Optimum calculé sur la courbe passée, HTA et HTB 1 seulement, avec un an de mesures au moins. Une mesure de 30 ou 60 minutes est supposée constante sur ses pas de 10 minutes : les pointes brèves, donc les dépassements, sont sous-estimées. Plages horaires supposées (fixées localement), sans pointe mobile ni plafonnement. Comparé à une seule puissance égale à la pointe de la courbe.",
         "acheminement_turpe": "Même grille dans toute la France (péréquation, Corse et outre-mer compris) : seul le domaine de tension et la puissance souscrite la font varier. Calcul indicatif : une seule puissance souscrite pour toutes les classes temporelles (1 kVA assimilé à 1 kW), heures creuses supposées de 22 h à 6 h et pointe de 9 h à 11 h et de 18 h à 20 h (fixées localement en réalité), jours fériés comptés comme ouvrés, énergie répartie sur les heures de l'année faute de courbe de charge ; version tarifaire retenue au moindre coût, sans la pointe mobile. Ne comptent ni les dépassements de puissance souscrite, ni l'énergie réactive, ni le raccordement lui-même (devis du gestionnaire). Au-delà de 40 MW, grille HTB 1 de RTE (la tension réelle, HTB 1, 2 ou 3, est fixée par RTE ; HTB 2 coûte moins en puissance souscrite), sur le calendrier HTB de la délibération n° 2025-77 : week-ends et jours fériés légaux entièrement creux ; jusqu'au 31 décembre 2026, heures creuses de 23 h à 7 h ; dès le 1er janvier 2027, de 22 h à 6 h en saison haute et de 2 h à 6 h puis de 12 h à 16 h en saison basse, sauf en Nouvelle-Aquitaine et en Occitanie (de 2 h à 4 h et de 10 h à 16 h, puis de 10 h à 18 h ; pointe de 7 h à 9 h et de 18 h à 20 h). Plages lues pour HTB 1 ; la journée type d'une activité reste celle d'un jour ouvré les jours fériés. Gestion et comptage du contrat d'accès au réseau, compteur détenu par RTE. Ne comptent ni la composante d'injection-soutirage (option réservée au stockage), ni les alimentations de secours (réservation de 3,78 €/kW/an en HTB 1 selon la délibération n° 2026-104, plus la partie dédiée, propre au site) ou complémentaires, ni les dépassements ponctuels.",
         "continuite_alimentation": "Part des clients HTA et BT d'Enedis dont les coupures ont dépassé dans l'année 6 coupures longues (plus de 3 minutes), 35 coupures brèves ou 13 heures cumulées. C'est une moyenne départementale, pas la qualité au poste ou à la ligne qui desservira le site ; elle varie nettement entre zones urbaines et rurales d'un même département. Une année isolée au-dessus de 3 % suit souvent une tempête ; la moyenne sur cinq ans dit mieux la fiabilité structurelle. Ni la Corse, ni l'outre-mer, ni les territoires des entreprises locales de distribution ne sont couverts.",
         "prix_locaux": "Prix de vente au m² des locaux industriels, commerciaux ou assimilés : DVF ne distingue pas les bureaux des commerces et entrepôts, et ne contient ni loyers ni locaux loués. Médiane des ventes d'un seul local, sans logement ni autre disposition dans l'acte, entre 15 et 5 000 m² et de 100 à 15 000 €/m² ; la valeur foncière comprend le terrain. Les ventes les plus récentes manquent de quelques mois de publication. Alsace, Moselle et Mayotte ne sont pas publiées. Ordre de grandeur pour comparer des villes, pas l'estimation d'un local précis.",
@@ -416,6 +417,98 @@
       },
       "surface_m2": null,
       "activite": "data-center",
+      "montee": [],
+      "franchissements": [
+        {
+          "avant": {
+            "puissance_mw": 20.0,
+            "domaine_tension": "HTA",
+            "gestionnaire": "Enedis (ou ELD)",
+            "commentaire": "Raccordement en moyenne tension (20 kV), souvent sur un départ dédié au-delà de quelques MW",
+            "domaine_turpe": "hta",
+            "est_zni": false
+          },
+          "apres": {
+            "puissance_mw": 20.0,
+            "domaine_tension": "HTA – zone grise",
+            "gestionnaire": "Enedis ou RTE",
+            "commentaire": "Encore du ressort d'Enedis en HTA, mais un raccordement HTB par RTE est probable si le poste source local est saturé",
+            "domaine_turpe": "hta",
+            "est_zni": false
+          },
+          "acheminement_avant": {
+            "domaine_turpe": "hta",
+            "utilisation": "longue",
+            "date_debut": "2026-08-01",
+            "puissance_kva": 20000.0,
+            "conso_mwh": 116666.6667,
+            "gestion_comptage_eur": 832.93,
+            "puissance_eur": 728000.0,
+            "energie_eur": 1554035.959,
+            "total_eur": 2282868.889,
+            "prix_eur_mwh": 19.56744762,
+            "profil": "plat"
+          },
+          "acheminement_apres": {
+            "domaine_turpe": "hta",
+            "utilisation": "longue",
+            "date_debut": "2026-08-01",
+            "puissance_kva": 20000.0,
+            "conso_mwh": 116666.6667,
+            "gestion_comptage_eur": 832.93,
+            "puissance_eur": 728000.0,
+            "energie_eur": 1554035.959,
+            "total_eur": 2282868.889,
+            "prix_eur_mwh": 19.56744762,
+            "profil": "plat"
+          }
+        },
+        {
+          "avant": {
+            "puissance_mw": 40.0,
+            "domaine_tension": "HTA – zone grise",
+            "gestionnaire": "Enedis ou RTE",
+            "commentaire": "Encore du ressort d'Enedis en HTA, mais un raccordement HTB par RTE est probable si le poste source local est saturé",
+            "domaine_turpe": "hta",
+            "est_zni": false
+          },
+          "apres": {
+            "puissance_mw": 40.0,
+            "domaine_tension": "HTB",
+            "gestionnaire": "RTE",
+            "commentaire": "Raccordement au réseau public de transport (63 kV et plus) : délais annoncés de 2 à 7 ans",
+            "domaine_turpe": "htb1",
+            "est_zni": false
+          },
+          "acheminement_avant": {
+            "domaine_turpe": "hta",
+            "utilisation": "longue",
+            "date_debut": "2026-08-01",
+            "puissance_kva": 40000.0,
+            "conso_mwh": 233333.3333,
+            "gestion_comptage_eur": 832.93,
+            "puissance_eur": 1456000.0,
+            "energie_eur": 3108071.918,
+            "total_eur": 4564904.848,
+            "prix_eur_mwh": 19.56387792,
+            "profil": "plat"
+          },
+          "acheminement_apres": {
+            "domaine_turpe": "htb1",
+            "utilisation": "longue",
+            "date_debut": "2026-08-01",
+            "puissance_kva": 40000.0,
+            "conso_mwh": 233333.3333,
+            "gestion_comptage_eur": 15857.88,
+            "puissance_eur": 1723200.0,
+            "energie_eur": 1430911.339,
+            "total_eur": 3169969.219,
+            "prix_eur_mwh": 13.58558237,
+            "profil": "plat"
+          }
+        }
+      ],
+      "souscription": null,
       "eau": null,
       "eau_erreur": null,
       "voisinage": null,
@@ -769,6 +862,7 @@
         "plans_prevention": "Un plan approuvé ou prescrit couvre une partie de la commune, pas forcément l'adresse : seul son zonage, consultable en mairie ou sur georisques.gouv.fr, dit si la parcelle est constructible et sous quelles conditions. Un plan prescrit n'a pas encore de règlement opposable, sauf application anticipée.",
         "entreprises_enedis": "Ne compte que les entreprises raccordées au réseau Enedis : les sites raccordés à RTE (voir la pression industrielle) et aux entreprises locales de distribution (Strasbourg, Grenoble, Metz…) n'y figurent pas, ni la Corse et l'outre-mer. Adresses fournies par Enedis à titre indicatif : une adresse libellée autrement que dans la BAN n'est pas retrouvée, et l'absence de consommation à l'adresse ne prouve pas qu'elle n'est pas raccordée. Une consommation à l'adresse montre un raccordement existant, pas la puissance disponible.",
         "zonage_sismique": "Zone réglementaire de la commune (de 1, très faible, à 5, forte), pas une étude de l'aléa au droit de la parcelle. Elle fixe les règles parasismiques des bâtiments neufs (arrêté du 22 octobre 2010, Eurocode 8) : en zone 2, pour les bâtiments de catégorie III et IV (plus de 300 personnes, équipements stratégiques) ; dès la zone 3, aussi pour la catégorie II (dont les bâtiments industriels recevant au plus 300 personnes). Les installations classées et les équipements à risque spécial relèvent de règles propres. Le zonage suit les communes de 2010 : dans une commune nouvelle, seule la position de l'adresse dit quelle zone s'applique.",
+        "puissance_souscrite": "Optimum calculé sur la courbe passée, HTA et HTB 1 seulement, avec un an de mesures au moins. Une mesure de 30 ou 60 minutes est supposée constante sur ses pas de 10 minutes : les pointes brèves, donc les dépassements, sont sous-estimées. Plages horaires supposées (fixées localement), sans pointe mobile ni plafonnement. Comparé à une seule puissance égale à la pointe de la courbe.",
         "acheminement_turpe": "Même grille dans toute la France (péréquation, Corse et outre-mer compris) : seul le domaine de tension et la puissance souscrite la font varier. Calcul indicatif : une seule puissance souscrite pour toutes les classes temporelles (1 kVA assimilé à 1 kW), heures creuses supposées de 22 h à 6 h et pointe de 9 h à 11 h et de 18 h à 20 h (fixées localement en réalité), jours fériés comptés comme ouvrés, énergie répartie sur les heures de l'année faute de courbe de charge ; version tarifaire retenue au moindre coût, sans la pointe mobile. Ne comptent ni les dépassements de puissance souscrite, ni l'énergie réactive, ni le raccordement lui-même (devis du gestionnaire). Au-delà de 40 MW, grille HTB 1 de RTE (la tension réelle, HTB 1, 2 ou 3, est fixée par RTE ; HTB 2 coûte moins en puissance souscrite), sur le calendrier HTB de la délibération n° 2025-77 : week-ends et jours fériés légaux entièrement creux ; jusqu'au 31 décembre 2026, heures creuses de 23 h à 7 h ; dès le 1er janvier 2027, de 22 h à 6 h en saison haute et de 2 h à 6 h puis de 12 h à 16 h en saison basse, sauf en Nouvelle-Aquitaine et en Occitanie (de 2 h à 4 h et de 10 h à 16 h, puis de 10 h à 18 h ; pointe de 7 h à 9 h et de 18 h à 20 h). Plages lues pour HTB 1 ; la journée type d'une activité reste celle d'un jour ouvré les jours fériés. Gestion et comptage du contrat d'accès au réseau, compteur détenu par RTE. Ne comptent ni la composante d'injection-soutirage (option réservée au stockage), ni les alimentations de secours (réservation de 3,78 €/kW/an en HTB 1 selon la délibération n° 2026-104, plus la partie dédiée, propre au site) ou complémentaires, ni les dépassements ponctuels.",
         "continuite_alimentation": "Part des clients HTA et BT d'Enedis dont les coupures ont dépassé dans l'année 6 coupures longues (plus de 3 minutes), 35 coupures brèves ou 13 heures cumulées. C'est une moyenne départementale, pas la qualité au poste ou à la ligne qui desservira le site ; elle varie nettement entre zones urbaines et rurales d'un même département. Une année isolée au-dessus de 3 % suit souvent une tempête ; la moyenne sur cinq ans dit mieux la fiabilité structurelle. Ni la Corse, ni l'outre-mer, ni les territoires des entreprises locales de distribution ne sont couverts.",
         "prix_locaux": "Prix de vente au m² des locaux industriels, commerciaux ou assimilés : DVF ne distingue pas les bureaux des commerces et entrepôts, et ne contient ni loyers ni locaux loués. Médiane des ventes d'un seul local, sans logement ni autre disposition dans l'acte, entre 15 et 5 000 m² et de 100 à 15 000 €/m² ; la valeur foncière comprend le terrain. Les ventes les plus récentes manquent de quelques mois de publication. Alsace, Moselle et Mayotte ne sont pas publiées. Ordre de grandeur pour comparer des villes, pas l'estimation d'un local précis.",
@@ -852,6 +946,98 @@
       "prix_locaux": null,
       "surface_m2": null,
       "activite": "data-center",
+      "montee": [],
+      "franchissements": [
+        {
+          "avant": {
+            "puissance_mw": 20.0,
+            "domaine_tension": "HTA",
+            "gestionnaire": "EDF SEI",
+            "commentaire": "Réseau insulaire géré par EDF SEI, sans RTE : domaine de tension, capacité et délai fixés par son étude",
+            "domaine_turpe": "hta",
+            "est_zni": true
+          },
+          "apres": {
+            "puissance_mw": 20.0,
+            "domaine_tension": "HTA – zone grise",
+            "gestionnaire": "EDF SEI",
+            "commentaire": "Réseau insulaire géré par EDF SEI, sans RTE : domaine de tension, capacité et délai fixés par son étude",
+            "domaine_turpe": "hta",
+            "est_zni": true
+          },
+          "acheminement_avant": {
+            "domaine_turpe": "hta",
+            "utilisation": "longue",
+            "date_debut": "2026-08-01",
+            "puissance_kva": 20000.0,
+            "conso_mwh": 116666.6667,
+            "gestion_comptage_eur": 832.93,
+            "puissance_eur": 728000.0,
+            "energie_eur": 1554035.959,
+            "total_eur": 2282868.889,
+            "prix_eur_mwh": 19.56744762,
+            "profil": "plat"
+          },
+          "acheminement_apres": {
+            "domaine_turpe": "hta",
+            "utilisation": "longue",
+            "date_debut": "2026-08-01",
+            "puissance_kva": 20000.0,
+            "conso_mwh": 116666.6667,
+            "gestion_comptage_eur": 832.93,
+            "puissance_eur": 728000.0,
+            "energie_eur": 1554035.959,
+            "total_eur": 2282868.889,
+            "prix_eur_mwh": 19.56744762,
+            "profil": "plat"
+          }
+        },
+        {
+          "avant": {
+            "puissance_mw": 40.0,
+            "domaine_tension": "HTA – zone grise",
+            "gestionnaire": "EDF SEI",
+            "commentaire": "Réseau insulaire géré par EDF SEI, sans RTE : domaine de tension, capacité et délai fixés par son étude",
+            "domaine_turpe": "hta",
+            "est_zni": true
+          },
+          "apres": {
+            "puissance_mw": 40.0,
+            "domaine_tension": "HTB",
+            "gestionnaire": "EDF SEI",
+            "commentaire": "Réseau insulaire géré par EDF SEI, sans RTE : domaine de tension, capacité et délai fixés par son étude",
+            "domaine_turpe": "htb1",
+            "est_zni": true
+          },
+          "acheminement_avant": {
+            "domaine_turpe": "hta",
+            "utilisation": "longue",
+            "date_debut": "2026-08-01",
+            "puissance_kva": 40000.0,
+            "conso_mwh": 233333.3333,
+            "gestion_comptage_eur": 832.93,
+            "puissance_eur": 1456000.0,
+            "energie_eur": 3108071.918,
+            "total_eur": 4564904.848,
+            "prix_eur_mwh": 19.56387792,
+            "profil": "plat"
+          },
+          "acheminement_apres": {
+            "domaine_turpe": "htb1",
+            "utilisation": "longue",
+            "date_debut": "2026-08-01",
+            "puissance_kva": 40000.0,
+            "conso_mwh": 233333.3333,
+            "gestion_comptage_eur": 15857.88,
+            "puissance_eur": 1723200.0,
+            "energie_eur": 1430911.339,
+            "total_eur": 3169969.219,
+            "prix_eur_mwh": 13.58558237,
+            "profil": "plat"
+          }
+        }
+      ],
+      "souscription": null,
       "eau": null,
       "eau_erreur": null,
       "voisinage": null,

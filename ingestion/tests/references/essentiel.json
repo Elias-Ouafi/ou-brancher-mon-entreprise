@@ -41,6 +41,98 @@
     "prix_eur_mwh": 19.57220722,
     "profil": "plat"
   },
+  "montee": [],
+  "franchissements": [
+    {
+      "avant": {
+        "puissance_mw": 20.0,
+        "domaine_tension": "HTA",
+        "gestionnaire": "Enedis (ou ELD)",
+        "commentaire": "Raccordement en moyenne tension (20 kV), souvent sur un départ dédié au-delà de quelques MW",
+        "domaine_turpe": "hta",
+        "est_zni": false
+      },
+      "apres": {
+        "puissance_mw": 20.0,
+        "domaine_tension": "HTA – zone grise",
+        "gestionnaire": "Enedis ou RTE",
+        "commentaire": "Encore du ressort d'Enedis en HTA, mais un raccordement HTB par RTE est probable si le poste source local est saturé",
+        "domaine_turpe": "hta",
+        "est_zni": false
+      },
+      "acheminement_avant": {
+        "domaine_turpe": "hta",
+        "utilisation": "longue",
+        "date_debut": "2026-08-01",
+        "puissance_kva": 20000.0,
+        "conso_mwh": 116666.6667,
+        "gestion_comptage_eur": 832.93,
+        "puissance_eur": 728000.0,
+        "energie_eur": 1554035.959,
+        "total_eur": 2282868.889,
+        "prix_eur_mwh": 19.56744762,
+        "profil": "plat"
+      },
+      "acheminement_apres": {
+        "domaine_turpe": "hta",
+        "utilisation": "longue",
+        "date_debut": "2026-08-01",
+        "puissance_kva": 20000.0,
+        "conso_mwh": 116666.6667,
+        "gestion_comptage_eur": 832.93,
+        "puissance_eur": 728000.0,
+        "energie_eur": 1554035.959,
+        "total_eur": 2282868.889,
+        "prix_eur_mwh": 19.56744762,
+        "profil": "plat"
+      }
+    },
+    {
+      "avant": {
+        "puissance_mw": 40.0,
+        "domaine_tension": "HTA – zone grise",
+        "gestionnaire": "Enedis ou RTE",
+        "commentaire": "Encore du ressort d'Enedis en HTA, mais un raccordement HTB par RTE est probable si le poste source local est saturé",
+        "domaine_turpe": "hta",
+        "est_zni": false
+      },
+      "apres": {
+        "puissance_mw": 40.0,
+        "domaine_tension": "HTB",
+        "gestionnaire": "RTE",
+        "commentaire": "Raccordement au réseau public de transport (63 kV et plus) : délais annoncés de 2 à 7 ans",
+        "domaine_turpe": "htb1",
+        "est_zni": false
+      },
+      "acheminement_avant": {
+        "domaine_turpe": "hta",
+        "utilisation": "longue",
+        "date_debut": "2026-08-01",
+        "puissance_kva": 40000.0,
+        "conso_mwh": 233333.3333,
+        "gestion_comptage_eur": 832.93,
+        "puissance_eur": 1456000.0,
+        "energie_eur": 3108071.918,
+        "total_eur": 4564904.848,
+        "prix_eur_mwh": 19.56387792,
+        "profil": "plat"
+      },
+      "acheminement_apres": {
+        "domaine_turpe": "htb1",
+        "utilisation": "longue",
+        "date_debut": "2026-08-01",
+        "puissance_kva": 40000.0,
+        "conso_mwh": 233333.3333,
+        "gestion_comptage_eur": 15857.88,
+        "puissance_eur": 1723200.0,
+        "energie_eur": 1430911.339,
+        "total_eur": 3169969.219,
+        "prix_eur_mwh": 13.58558237,
+        "profil": "plat"
+      }
+    }
+  ],
+  "souscription": null,
   "part_chiffre_affaires": null,
   "part_valeur_ajoutee": null,
   "activite": {

@@ -19,7 +19,7 @@ from ingestion.georisques import Voisinage, lire_rapport
 from ingestion.image_site import ImageSite
 from ingestion.main_oeuvre import MainOeuvre
 from ingestion.solaire import Productible
-from ingestion.tests.conftest import FIXTURES_DIR
+from ingestion.tests.conftest import FIXTURES_DIR, courbe_annuelle
 from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
 from reporting import charte, implantation, implantation_charts, implantation_pdf
@@ -64,6 +64,7 @@ def _lyon(medallion_db: Path) -> Diagnostic:
         conso_mwh=350,
         ca_eur=5_000_000,
         va_eur=1_000_000,
+        courbe=courbe_annuelle(12000, 12000),
         activite="industrie",
         database=medallion_db,
     )
