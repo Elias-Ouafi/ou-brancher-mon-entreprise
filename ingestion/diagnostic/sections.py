@@ -26,8 +26,10 @@ from ingestion.diagnostic.lignes_facture import (
     ligne_courbe,
     ligne_entreprises_adresse,
     ligne_entreprises_commune,
+    ligne_flexible,
     ligne_locaux,
     ligne_souscription,
+    lignes_ecretage,
     lignes_franchissements,
     lignes_montee,
     part_ca,
@@ -40,6 +42,7 @@ from ingestion.diagnostic.lignes_site import (
     ligne_friches,
     ligne_image_site,
     ligne_main_oeuvre,
+    ligne_recharge,
     ligne_recrutements,
     ligne_reseaux_chaleur,
     ligne_solaire,
@@ -197,6 +200,13 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
             limite(s, "puissance_souscrite")
         if d.seuil.domaine_turpe != "bt_inf36":
             limite(s, "acheminement_turpe")
+        if (flexible := ligne_flexible(d)) is not None:
+            texte(s, f"Raccordement flexible : {flexible}")
+            limite(s, "raccordement_flexible")
+        for ligne in lignes_ecretage(d):
+            texte(s, f"Écrêtage : {ligne}")
+        if d.ecretage:
+            limite(s, "ecretage_pointe")
         for ligne in lignes_montee(d):
             texte(s, f"Montée en charge : {ligne}")
         for ligne in lignes_franchissements(d):
@@ -516,6 +526,10 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
     if d.nb_friches is not None:
         texte(s, f"Friches : {ligne_friches(d.nb_friches, d.friches)}")
         limite(s, "friches")
+    if d.recharge is not None:
+        texte(s, f"Recharge : {ligne_recharge(d.recharge, d.trafic)}")
+        limite(s, "bornes_recharge")
+        limite(s, "trafic_routier")
     if d.reseaux_chaleur is not None:
         texte(s, f"Réseaux de chaleur : {ligne_reseaux_chaleur(d.reseaux_chaleur)}")
         limite(s, "reseaux_chaleur")

@@ -17,6 +17,7 @@ from ingestion.diagnostic import (
     DonneesAbsentesError,
     avec_risques_locaux,
     completer_en_ligne,
+    completer_solaire_courbe,
     essentiel_en_dict,
     formater_diagnostic,
     formater_essentiel,
@@ -61,6 +62,7 @@ class Projet:
     complet: bool = False
     courbe: Courbe | None = None
     courbe_nom: str | None = None
+    solaire_kwc: float | None = None
 
 
 def _nombre(corps: dict[str, Any], cle: str, libelle: str) -> float | None:
@@ -106,7 +108,10 @@ def lire_projet(corps: dict[str, Any]) -> Projet:
         complet=bool(corps.get("complet")),
         courbe=courbe,
         courbe_nom=str(corps.get("courbe_nom") or "courbe.csv") if courbe else None,
+        solaire_kwc=_nombre(corps, "solaire_kwc", "solaire"),
     )
+    if projet.solaire_kwc is not None and courbe is None:
+        raise ProjetInvalideError("le solaire se compare à la courbe de charge : la joindre")
     # Même règle que la ligne de commande : les parts se calculent sur la consommation
     if (projet.ca_eur or projet.va_eur) and projet.conso_mwh is None and courbe is None:
         raise ProjetInvalideError(
@@ -153,6 +158,8 @@ def commande(projet: Projet, format: str, autres: list[str] | None = None) -> st
         morceaux.append(f"--montee {paliers}")
     if projet.courbe_nom:
         morceaux.append(f'--courbe "{projet.courbe_nom}"')
+    if projet.solaire_kwc is not None:
+        morceaux.append(f"--solaire-kwc {projet.solaire_kwc:g}")
     if not projet.complet:
         morceaux.append("--sans-risques")
     morceaux.append(f"--format {format}")
@@ -172,6 +179,10 @@ def diagnostiquer(projet: Projet, settings: Settings) -> Diagnostic:
         montee=projet.montee,
         settings=settings,
     )
+    if projet.solaire_kwc is not None:
+        diagnostic = completer_solaire_courbe(
+            diagnostic, projet.courbe, projet.solaire_kwc, settings=settings
+        )
     if projet.complet:
         return completer_en_ligne(diagnostic, settings=settings)
     return avec_risques_locaux(diagnostic, settings=settings)

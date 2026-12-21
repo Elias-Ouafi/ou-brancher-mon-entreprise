@@ -8,6 +8,7 @@ from pathlib import Path
 from ingestion.config import Settings, get_settings
 from ingestion.datasets import (
     AEROPORTS_FRET,
+    BORNES_RECHARGE,
     BRONZE_SPECS,
     CHANTIERS_RAIL_ROUTE,
     COMMUNES_CENTRES,
@@ -29,6 +30,7 @@ from ingestion.datasets import (
     RTE_ECOWATT,
     RTE_TEMPO,
     SITES_PRODUCTION,
+    TRAFIC_ROUTIER,
     VENTES_LOCAUX,
     ZONAGE_SISMIQUE,
     ZONES_REPARTITION_EAUX,
@@ -47,6 +49,7 @@ from ingestion.extract_fret import telecharger_aeroports, telecharger_chantiers,
 from ingestion.extract_friches import telecharger_friches
 from ingestion.extract_gaspar import lire_export, lire_plans, telecharger_archive
 from ingestion.extract_main_oeuvre import telecharger_diplomes, telecharger_recrutements
+from ingestion.extract_mobilite import telecharger_bornes, telecharger_trafic
 from ingestion.extract_odre import ExtractionWindow, OdreClient
 from ingestion.extract_production import telecharger_centres, telecharger_sites
 from ingestion.extract_reseaux_chaleur import telecharger_reseaux_chaleur
@@ -535,6 +538,28 @@ def run_locaux_ingestion(
     settings = settings or get_settings()
     lignes = telecharger_ventes_locaux(settings=settings)
     return _charger_fichier(lignes, VENTES_LOCAUX, settings, run_id, now)
+
+
+def run_bornes_ingestion(
+    *,
+    settings: Settings | None = None,
+    run_id: str = "manual",
+    now: datetime | None = None,
+) -> tuple[ExtractionOutcome, LoadResult]:
+    settings = settings or get_settings()
+    lignes = telecharger_bornes(settings=settings)
+    return _charger_fichier(lignes, BORNES_RECHARGE, settings, run_id, now)
+
+
+def run_trafic_ingestion(
+    *,
+    settings: Settings | None = None,
+    run_id: str = "manual",
+    now: datetime | None = None,
+) -> tuple[ExtractionOutcome, LoadResult]:
+    settings = settings or get_settings()
+    lignes = telecharger_trafic(settings=settings)
+    return _charger_fichier(lignes, TRAFIC_ROUTIER, settings, run_id, now)
 
 
 # Friches référencées : le foncier déjà bâti, souvent déjà desservi, qu'un projet peut reprendre

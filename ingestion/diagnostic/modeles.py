@@ -8,6 +8,7 @@ from datetime import date
 from ingestion.acces_routier import Acces
 from ingestion.courbe import BilanCourbe
 from ingestion.eau import SituationEau
+from ingestion.ecretage import Ecretage, SolaireCourbe
 from ingestion.geocode import Territoire
 from ingestion.georisques import (
     RisquesSite,
@@ -314,6 +315,24 @@ class ZoneRepartition:
 
 
 @dataclass(frozen=True, slots=True)
+class Recharge:
+    # Autour de l'adresse, dans un rayon de `RAYON_BORNES_KM`
+    nb_emplacements: int
+    nb_points: int
+    nb_points_rapides: int
+    puissance_mw: float
+
+
+@dataclass(frozen=True, slots=True)
+class Trafic:
+    route: str
+    annee: int
+    vehicules_par_jour: int
+    part_poids_lourds_pct: float | None
+    distance_km: float
+
+
+@dataclass(frozen=True, slots=True)
 class Friche:
     site_id: str
     nom: str
@@ -464,6 +483,10 @@ class Diagnostic:
     franchissements: list[Franchissement] = field(default_factory=list)
     # Puissance à souscrire par classe temporelle, avec une année de courbe en HTA ou HTB
     souscription: Souscription | None = None
+    # Stockage pour écrêter la pointe de la courbe de charge, avec ou sans solaire
+    ecretage: list[Ecretage] = field(default_factory=list)
+    solaire_courbe: SolaireCourbe | None = None
+    solaire_courbe_erreur: str | None = None
     eau: SituationEau | None = None
     eau_erreur: str | None = None
     voisinage: Voisinage | None = None
@@ -487,6 +510,9 @@ class Diagnostic:
     # Nombre de friches d'au moins 1 ha à moins de `RAYON_FRICHES_KM`, et les plus proches ;
     # `None` si Cartofriches n'est pas chargé
     nb_friches: int | None = None
+    # `None` si la source n'est pas chargée ; pour le trafic, aussi hors de portée
+    recharge: Recharge | None = None
+    trafic: Trafic | None = None
     friches: list[Friche] = field(default_factory=list)
     # Réseaux de chaleur les plus proches à moins de `RAYON_RESEAUX_CHALEUR_KM` ; `None` s'ils
     # ne sont pas chargés

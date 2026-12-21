@@ -10,10 +10,17 @@ from ingestion.diagnostic.modeles import (
     SEUIL_AUTORISATION_ZRE_M3H,
     Friche,
     PlanPrevention,
+    Recharge,
     ReseauChaleur,
+    Trafic,
     ZoneRepartition,
 )
-from ingestion.diagnostic.requetes import RAYON_FRICHES_KM, RAYON_RESEAUX_CHALEUR_KM
+from ingestion.diagnostic.requetes import (
+    RAYON_BORNES_KM,
+    RAYON_FRICHES_KM,
+    RAYON_RESEAUX_CHALEUR_KM,
+    RAYON_TRAFIC_KM,
+)
 from ingestion.eau import LIBELLES_NIVEAU, LIBELLES_TYPE, SituationEau
 from ingestion.georisques import (
     RAYON_ICPE_KM,
@@ -394,3 +401,29 @@ def ligne_image_site(image: ImageSite) -> str:
         f"vue aérienne de {image.cote_m} m de côté, prise de vue {prise}"
         f" (BD ORTHO de l'IGN) : {image.url}"
     )
+
+
+def ligne_recharge(r: Recharge | None, t: Trafic | None) -> str:
+    morceaux = []
+    if r is not None:
+        morceaux.append(
+            f"{nombre_fr(r.nb_points)} points de charge ouverts au public à moins de"
+            f" {RAYON_BORNES_KM} km ({nombre_fr(r.nb_emplacements)} emplacements,"
+            f" {nombre_fr(r.puissance_mw, 1)} MW installés), dont"
+            f" {nombre_fr(r.nb_points_rapides)} de 150 kW ou plus"
+        )
+    if t is not None:
+        lourds = (
+            ""
+            if t.part_poids_lourds_pct is None
+            else f", dont {nombre_fr(t.part_poids_lourds_pct)} % de poids lourds"
+        )
+        morceaux.append(
+            f"route nationale ou autoroute la plus proche : {t.route} {distance_fr(t.distance_km)},"
+            f" {nombre_fr(t.vehicules_par_jour)} véhicules par jour en {t.annee}{lourds}"
+        )
+    else:
+        morceaux.append(
+            f"aucun comptage publié sur le réseau national à moins de {RAYON_TRAFIC_KM} km"
+        )
+    return " ; ".join(morceaux) + "."

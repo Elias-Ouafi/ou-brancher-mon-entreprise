@@ -484,6 +484,16 @@ models:
         data_tests: [not_null]
       - name: surface_m2
         data_tests: [not_null]
+  - name: fct_bornes_recharge
+    description: Bornes de recharge autour de l'adresse (base nationale IRVE).
+    columns:
+      - name: latitude
+        data_tests: [not_null]
+  - name: fct_trafic_routier
+    description: Trafic du réseau routier national, pour la section la plus proche de l'adresse.
+    columns:
+      - name: vehicules_par_jour
+        data_tests: [not_null]
   - name: fct_reseaux_chaleur
     description: >
       Réseaux de chaleur de France Chaleur Urbaine, un point tous les 100 m de tracé ; le

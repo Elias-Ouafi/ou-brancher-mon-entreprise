@@ -30,10 +30,14 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 | Prix et facture | Tranches Eurostat, scénarios à 3 ans ; TURPE 7 HTA-BT et HTB 1 à 3 selon domaine, puissance et courbe de charge ; accise normale et réduite selon l'activité ; parts du CA et de la valeur ajoutée | `fct_prix_entreprise_tranche`, `ingestion/turpe.py`, seeds `turpe_*`, `accise_electricite` |
 | Montée en charge et seuils | `--montee` : gestionnaire, domaine de tension et acheminement par année ; de 1 MW à plus, le projet de part et d'autre de 20 et 40 MW (`diagnose`) | `ingestion/diagnostic/lecture.py`, `lignes_facture.py` |
 | Puissance à souscrire | Avec un an de `--courbe` en HTA ou HTB 1 : puissance par classe temporelle, dépassements et économie | `ingestion/turpe.py` |
+| Stockage et solaire | Avec `--courbe` : batterie nécessaire pour réduire la pointe de 10 et 20 % ; avec `--solaire-kwc`, la même après production PVGIS | `ingestion/ecretage.py` |
+| Raccordement flexible | En HTA et HTB : l'offre qui peut être demandée (Enedis, RTE, EDF SEI) et son échéance, sans gain chiffré | `ingestion/diagnostic/lignes_facture.py` |
 | Carbone | Facteur ADEME par système électrique ; profil horaire des îles (EDF SEI) | `fct_carbone_territoire`, `fct_carbone_horaire_zni` |
 | Raccordement | Gestionnaire et domaine de tension selon la puissance, zones RTE, qualité de fourniture du département, pièces du dossier RTE | seeds `seuils_raccordement`, `gestionnaires_zni`, `fct_continuite_departement` |
 | Risques | GASPAR, plans de prévention, zonage sismique (WFS), voisinage Géorisques (argiles, cavités, Seveso, ICPE, sols pollués) | `fct_risques_commune`, `ingestion/georisques.py` |
 | Foncier et site | Friches, zones d'activité, réseaux de chaleur, prix des locaux (DVF), bâtiment et solaire, obligations de solarisation, vue aérienne datée, accès routier | `ingestion/urbanisme.py`, `solaire.py`, `image_site.py`, `acces_routier.py`, `extract_*.py` |
+| Demande de recharge | Points de charge ouverts au public à 10 km, trafic de la section du réseau national la plus proche (`diagnose`) | `ingestion/extract_mobilite.py` |
+| Recherche de sites | `sites` : friches et sites clés en main d'un département compatibles avec le projet, sans classement | `ingestion/sites.py` |
 | Eau et main-d'œuvre | Arrêtés VigiEau, zones de répartition des eaux ; diplômés dans l'isochrone de 45 min, recrutements techniques | `ingestion/eau.py`, `main_oeuvre.py` |
 | Entreprises voisines | Consommation Enedis par commune et à l'adresse, profils de charge réels (> 250 kVA) | `fct_conso_entreprises_*`, `profils_charge_reels` |
 | Données | Médaillon bronze Parquet + `MERGE`, silver et gold dbt, étoile (5 dimensions, 8 faits) ; `refresh` charge tout | `ingestion/`, `dbt/` |
@@ -41,7 +45,7 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 | Application | Fenêtre d'accueil, une ou deux adresses, courbe de charge, rapport PDF, Markdown ou JSON | `reporting/app.py` |
 | PDF et charte | PDF court (3 pages) et visuel ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau | `ingestion/demo.py` |
-| Qualité | 784 tests sans réseau, couverture 94,4 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 805 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ### À surveiller
 
@@ -76,15 +80,10 @@ Hors de l'application, à dessein : `europe`, `refresh` (un seul writer DuckDB),
 ### Évolutions possibles
 
 Pistes sans échéance, à ne retenir que si la source existe en open data officiel (règle « Nouvelle
-source » : skill `nouvelle-source`). Aucune n'est commencée ; les quatre premières passent avant
-les autres.
+source » : skill `nouvelle-source`). Aucune n'est commencée.
 
 | Piste | Ce qu'elle apporterait | Condition |
 |---|---|---|
-| Demande de recharge (IRVE) | Bornes existantes et trafic routier autour du site | Vérifier sur data.gouv.fr les jeux officiels, leur licence et leur couverture |
-| Raccordement flexible | Raccordement plus tôt contre un effacement | Vérifier ce que publient la CRE et les gestionnaires, et à quelles conditions |
-| Solaire et stockage | Réduire la puissance demandée en écrêtant la pointe de la courbe de charge | PVGIS est déjà lu ; hypothèses de stockage à sourcer |
-| Recherche inversée | Lister les friches et sites clés en main compatibles avec le projet, sans classement | Données déjà chargées ; dire ce que « compatible » ne prouve pas (capacité au poste) |
 | Tension de la file d'attente | Indicateur par zone : puissance demandée et réservée face à la capacité | Chercher une publication de RTE ou de la CRE par zone ; sans maille locale, rester au niveau national dans « Pourquoi » |
 | Capacité d'accueil par poste | Remplacerait la zone prioritaire RTE, seul indice local aujourd'hui | S3REnR et cartes de capacité : vérifier qu'ils couvrent le soutirage et non la seule injection ; voir étape 19 |
 | Coût de raccordement et quote-part | Chiffrer le raccordement, aujourd'hui limité à l'acheminement | Barèmes publiés par gestionnaire (Enedis, RTE) ; le coût réel reste celui de l'étude |
@@ -134,6 +133,11 @@ profil poids lourd ; structure des toitures et surface des parkings ; niveau de 
 - Prix des locaux : ventes DVF seulement, aucun loyer (aucune source ouverte).
 - Corse et outre-mer : gestionnaire insulaire à toute puissance ; seuils de 20 et 40 MW dits indicatifs.
 - UE-27 : moyennes nationales seulement ; hors UE refusé.
+- Écrêtage : capacité minimale, sans pertes ni dimensionnement de batterie ; aucun rendement ni coût, faute de source.
+- Raccordement flexible : l'offre et son échéance seulement ; ni délai gagné ni volume de limitation, non publiés.
+- Trafic : autoroutes concédées au dernier millésime, reste du réseau national au dernier millésime complet (2019).
+- Site « compatible » : au moins 1 ha (ou `--surface`), non reconverti, hors zone A ou N, sans reconversion en
+  logements ou renaturation ; rien sur la capacité au poste.
 
 **Message sur le raccordement** (à tenir dans toute sortie)
 - Le raccordement est un droit, sans priorité : le délai dépend de la file d'attente et de la saturation du poste, donc d'un calcul local que seule l'étude du gestionnaire fait.

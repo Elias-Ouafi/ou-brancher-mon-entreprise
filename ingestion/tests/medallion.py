@@ -13,6 +13,7 @@ from typing import Any
 from ingestion.config import Settings
 from ingestion.datasets import (
     AEROPORTS_FRET,
+    BORNES_RECHARGE,
     CHANTIERS_RAIL_ROUTE,
     COMMUNES_CENTRES,
     CONSO_IRIS,
@@ -39,6 +40,7 @@ from ingestion.datasets import (
     RTE_ECOWATT,
     RTE_TEMPO,
     SITES_PRODUCTION,
+    TRAFIC_ROUTIER,
     VENTES_LOCAUX,
     ZONAGE_SISMIQUE,
     ZONES_REPARTITION_EAUX,
@@ -750,6 +752,44 @@ def ventes_locaux() -> list[dict[str, Any]]:
     ]
 
 
+# Autour de Lyon : deux emplacements à 1 et 3 km, un troisième hors rayon
+def bornes_recharge() -> list[dict[str, Any]]:
+    def emplacement(identifiant, nord_km, points, rapides, puissance_kw):
+        return {
+            "site_id": identifiant,
+            "code_insee_commune": "69123",
+            "nb_pdc": points,
+            "nb_pdc_rapides": rapides,
+            "puissance_kw": puissance_kw,
+            "latitude": 45.75 + nord_km / 111.0,
+            "longitude": 4.85,
+        }
+
+    return [
+        emplacement("B1", 1, 4, 0, 88.0),
+        emplacement("B2", 3, 8, 8, 1200.0),
+        emplacement("B3", 40, 2, 0, 44.0),
+    ]
+
+
+# Une autoroute qui passe à 2 km à l'est de Lyon, et une route nationale lointaine
+def trafic_routier() -> list[dict[str, Any]]:
+    def section(identifiant, route, est_degres, vehicules):
+        return {
+            "troncon_id": identifiant,
+            "route": route,
+            "annee": 2024,
+            "tmja": vehicules,
+            "part_poids_lourds_pct": 12.0,
+            "latitude_debut": 45.70,
+            "longitude_debut": 4.85 + est_degres,
+            "latitude_fin": 45.80,
+            "longitude_fin": 4.85 + est_degres,
+        }
+
+    return [section("T1", "A0007", 0.0258, 90_000), section("T2", "N0007", 0.2, 8_000)]
+
+
 # Friches autour de Lyon (45.75 N, 4.85 E) : deux gardées à 2 et 5 km ; écartées : trop loin
 # (12 km, hors rayon mais gardée en gold), trop petite, déjà reconvertie, sans surface
 def friches() -> list[dict[str, Any]]:
@@ -926,6 +966,8 @@ def build_warehouse(tmp_path: Path, *, with_tempo: bool = True) -> Path:
     load_bronze(database, tmp_path, CONTINUITE_ALIMENTATION, continuite_alimentation())
     load_bronze(database, tmp_path, VENTES_LOCAUX, ventes_locaux())
     load_bronze(database, tmp_path, FRICHES, friches())
+    load_bronze(database, tmp_path, BORNES_RECHARGE, bornes_recharge())
+    load_bronze(database, tmp_path, TRAFIC_ROUTIER, trafic_routier())
     load_bronze(
         database,
         tmp_path,

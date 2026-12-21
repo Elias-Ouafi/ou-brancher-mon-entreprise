@@ -499,6 +499,31 @@ FRICHES = DatasetSpec(
     description="Friches référencées dans Cartofriches (Cerema, Licence Ouverte v2)",
 )
 
+# Points de recharge ouverts au public, regroupés par emplacement
+BORNES_RECHARGE = DatasetSpec(
+    dataset_id="bornes-recharge",
+    keys=(code("site_id"),),
+    attributes=(label("code_insee_commune"),),
+    measures=measures("nb_pdc", "nb_pdc_rapides", "puissance_kw", "latitude", "longitude"),
+    description="Points de recharge par emplacement (base nationale IRVE, transport.data.gouv.fr)",
+)
+
+TRAFIC_ROUTIER = DatasetSpec(
+    dataset_id="trafic-routier",
+    keys=(code("troncon_id"),),
+    attributes=(label("route"),),
+    measures=measures(
+        "annee",
+        "tmja",
+        "part_poids_lourds_pct",
+        "latitude_debut",
+        "longitude_debut",
+        "latitude_fin",
+        "longitude_fin",
+    ),
+    description="Trafic moyen journalier annuel du réseau routier national (ministère)",
+)
+
 EDF_SEI_PRODUCTION = DatasetSpec(
     dataset_id="edf-sei-production",
     keys=(code("territoire"), instant("date_heure")),
@@ -628,6 +653,8 @@ BRONZE_SPECS: tuple[DatasetSpec, ...] = (
     VENTES_LOCAUX,
     FRICHES,
     RESEAUX_CHALEUR,
+    BORNES_RECHARGE,
+    TRAFIC_ROUTIER,
     DIPLOMES_COMMUNE,
     RECRUTEMENTS_BMO,
     *TERRITORIAL_SPECS,

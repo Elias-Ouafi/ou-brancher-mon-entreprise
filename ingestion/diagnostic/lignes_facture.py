@@ -27,6 +27,7 @@ from ingestion.diagnostic.modeles import (
     Seuil,
     ZoneRte,
 )
+from ingestion.ecretage import Ecretage
 from ingestion.turpe import (
     DOMAINES_PAR_CLASSE,
     PROFIL_ACTIVITE,
@@ -161,6 +162,33 @@ _CLASSES_LIBELLES = {
 }
 
 
+# Offres qui échangent un raccordement plus rapide contre des limitations de puissance. Aucun
+# gain de délai ni volume de coupure n'est publié : ils sont fixés au cas par cas
+def ligne_flexible(d: Diagnostic) -> str | None:
+    if d.seuil is None or d.seuil.domaine_turpe not in DOMAINES_PAR_CLASSE:
+        return None
+    if d.est_zni:
+        offre = (
+            "EDF SEI devra proposer des offres de raccordement flexibles en HTA et en HTB à partir"
+            " du 1er janvier 2028 (CRE, délibération 2026-16)"
+        )
+    elif d.seuil.domaine_turpe == "htb1":
+        offre = (
+            "à demander à RTE : une offre de raccordement optimisée, plus rapide ou moins chère"
+            " (CRE, délibération 2026-32)"
+        )
+    else:
+        offre = (
+            "Enedis doit proposer une offre de raccordement alternative à modulation de puissance à"
+            " tout utilisateur HTA qui la demande, au plus tard le 1er août 2027 (CRE, délibération"
+            " 2025-78) ; chez une entreprise locale de distribution, à lui demander"
+        )
+    return (
+        f"{offre}. En échange, le soutirage peut être limité selon des conditions écrites au"
+        " contrat : le délai gagné et les limitations ne sont connus qu'à l'étude."
+    )
+
+
 def ligne_souscription(d: Diagnostic) -> str | None:
     if d.courbe is None or d.seuil is None or d.seuil.domaine_turpe not in DOMAINES_PAR_CLASSE:
         return None
@@ -178,6 +206,36 @@ def ligne_souscription(d: Diagnostic) -> str | None:
         f" {euros_arrondis(s.economie_eur)} de moins qu'avec {nombre_fr(s.puissance_unique_kw)} kW"
         " partout. Calculé sur la courbe passée : un profil qui change déplace l'optimum"
     )
+
+
+def _stockage(ecretage: list[Ecretage]) -> str:
+    morceaux = []
+    for e in ecretage:
+        debut = f"de {nombre_fr(e.reduction * 100)} % (à {nombre_fr(e.pointe_visee_kw)} kW),"
+        if e.capacite_kwh is None:
+            morceaux.append(f"{debut} impossible : la pointe dure trop longtemps")
+        else:
+            morceaux.append(
+                f"{debut} au moins {nombre_fr(e.capacite_kwh)} kWh utiles et"
+                f" {nombre_fr(e.puissance_batterie_kw)} kW de batterie"
+            )
+    return " ; ".join(morceaux)
+
+
+def lignes_ecretage(d: Diagnostic) -> list[str]:
+    if not d.ecretage:
+        return []
+    lignes = [f"Réduire la pointe {_stockage(d.ecretage)} (pertes non comptées)."]
+    if (s := d.solaire_courbe) is not None:
+        lignes.append(
+            f"Avec {nombre_fr(s.puissance_kwc)} kWc de solaire ({nombre_fr(s.production_mwh)} MWh"
+            f" par an), la pointe passe de {nombre_fr(s.pointe_kw)} à"
+            f" {nombre_fr(s.pointe_nette_kw)} kW ; réduire cette pointe nette"
+            f" {_stockage(s.ecretage)}."
+        )
+    elif d.solaire_courbe_erreur is not None:
+        lignes.append(f"Solaire non évalué : {d.solaire_courbe_erreur}")
+    return lignes
 
 
 def ligne_activite(code: str, *, courbe_fournie: bool = False) -> str:

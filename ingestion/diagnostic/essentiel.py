@@ -14,8 +14,10 @@ from ingestion.diagnostic.lignes_facture import (
     ligne_activite,
     ligne_courbe,
     ligne_entreprises_adresse,
+    ligne_flexible,
     ligne_locaux,
     ligne_souscription,
+    lignes_ecretage,
     lignes_montee,
     part_ca,
     part_va,
@@ -23,7 +25,11 @@ from ingestion.diagnostic.lignes_facture import (
 )
 from ingestion.diagnostic.lignes_site import lignes_obligations_solaires
 from ingestion.diagnostic.modeles import ACTIVITES, SEUIL_AUTORISATION_ZRE_M3H, Diagnostic, Section
-from ingestion.diagnostic.requetes import RAYON_FRICHES_KM, RAYON_RESEAUX_CHALEUR_KM
+from ingestion.diagnostic.requetes import (
+    RAYON_BORNES_KM,
+    RAYON_FRICHES_KM,
+    RAYON_RESEAUX_CHALEUR_KM,
+)
 from ingestion.diagnostic.verdict import phrase_verdict, verdict
 from ingestion.zones_activite import (
     RAYON_KM as RAYON_ZONES_ACTIVITE_KM,
@@ -58,6 +64,10 @@ def essentiel(diagnostic: Diagnostic) -> Section:
         section.elements.append(("texte", f"Acheminement : {ligne_acheminement(d.acheminement)}"))
     if (souscription := ligne_souscription(d)) is not None:
         section.elements.append(("texte", f"Puissance à souscrire : {souscription}"))
+    if (flexible := ligne_flexible(d)) is not None:
+        section.elements.append(("texte", f"Raccordement flexible : {flexible}"))
+    for ligne in lignes_ecretage(d):
+        section.elements.append(("texte", f"Écrêtage : {ligne}"))
     for ligne in lignes_montee(d):
         section.elements.append(("texte", f"Montée en charge : {ligne}"))
     if d.carbone is None:
@@ -139,6 +149,9 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
         "souscription": None
         if (s := d.souscription) is None
         else {**asdict(s), "economie_eur": s.economie_eur},
+        "raccordement_flexible": ligne_flexible(d),
+        "ecretage": [asdict(e) for e in d.ecretage],
+        "solaire_courbe": None if d.solaire_courbe is None else asdict(d.solaire_courbe),
         "part_chiffre_affaires": None
         if d.part_chiffre_affaires is None
         else asdict(d.part_chiffre_affaires),
@@ -217,6 +230,14 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
             "plus_proches": [asdict(f) for f in d.friches],
             "source": "Cartofriches (Cerema)",
         },
+        "recharge": None
+        if d.recharge is None
+        else {
+            "rayon_km": RAYON_BORNES_KM,
+            **asdict(d.recharge),
+            "trafic": None if d.trafic is None else asdict(d.trafic),
+            "source": "base nationale IRVE et trafic du réseau national",
+        },
         "reseaux_chaleur": None
         if d.reseaux_chaleur is None
         else {
@@ -246,6 +267,9 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
                 ("entreprises_enedis", d.entreprises_adresse is not None),
                 ("prix_locaux", d.prix_locaux is not None),
                 ("friches", d.nb_friches is not None),
+                ("raccordement_flexible", ligne_flexible(d) is not None),
+                ("bornes_recharge", d.recharge is not None),
+                ("trafic_routier", d.recharge is not None),
                 ("reseaux_chaleur", d.reseaux_chaleur is not None),
                 ("acces_routier", d.acces_routier is not None),
                 ("solaire", d.solaire_consulte and d.productible is not None),

@@ -58,6 +58,7 @@ def test_projet_lu_depuis_le_formulaire() -> None:
         ({"adresse": "a", "conso_mwh": "-3"}, "consommation : valeur positive"),
         ({"adresse": "a", "activite": "bureaux"}, "activité inconnue"),
         ({"adresse": "a", "ca_eur": "1000"}, "demandent la consommation"),
+        ({"adresse": "a", "solaire_kwc": "100"}, "la joindre"),
     ],
 )
 def test_projet_invalide_refuse(corps: dict, message: str) -> None:
