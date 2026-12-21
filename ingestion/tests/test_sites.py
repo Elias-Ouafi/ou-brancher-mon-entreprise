@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from ingestion import cli, sites
+from ingestion.config import Settings
 from ingestion.diagnostic import DiagnosticIndisponibleError
 from ingestion.tests.medallion import DBT_BIN
 
@@ -41,7 +42,8 @@ def test_missing_warehouse_is_reported(tmp_path: Path) -> None:
 def test_sites_command_writes_json(
     medallion_db: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setenv("ECO2MIX_DUCKDB_PATH", str(medallion_db))
+    reglages = Settings(_env_file=None, duckdb_path=medallion_db)
+    monkeypatch.setattr(cli, "get_settings", lambda: reglages)
     sortie = tmp_path / "sites.json"
 
     code = cli.main(["sites", "--departement", "69", "--format", "json", "--output", str(sortie)])
