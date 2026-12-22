@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from ingestion.config import Settings
@@ -41,15 +42,48 @@ def settings_demo(dossier: Path = DOSSIER) -> Settings:
     )
 
 
-# Construite une seule fois (une à deux minutes : PySpark puis dbt build), relue ensuite
+# Empreinte du contenu, pas des dates : git change les dates sans rien modifier, et un modèle
+# renommé ou supprimé garde les siennes
+def _empreinte() -> str:
+    racine = Path(__file__).resolve().parents[1]
+    fichiers = [
+        racine / "dbt" / "dbt_project.yml",
+        racine / "ingestion" / "datasets.py",
+        racine / "ingestion" / "tests" / "medallion.py",
+    ]
+    for dossier in ("macros", "models", "seeds"):
+        fichiers += (f for f in (racine / "dbt" / dossier).rglob("*") if f.is_file())
+    condense = hashlib.sha256()
+    for fichier in sorted(fichiers):
+        condense.update(fichier.relative_to(racine).as_posix().encode())
+        condense.update(fichier.read_bytes())
+    return condense.hexdigest()
+
+
+def _fichier_empreinte(settings: Settings) -> Path:
+    return settings.duckdb_path.with_suffix(".empreinte")
+
+
+def base_a_jour(settings: Settings) -> bool:
+    empreinte = _fichier_empreinte(settings)
+    return (
+        settings.duckdb_path.exists()
+        and empreinte.exists()
+        and empreinte.read_text(encoding="utf-8") == _empreinte()
+    )
+
+
+# Refaite quand les modèles dbt ou les données synthétiques changent (une à deux minutes : PySpark
+# puis dbt build), relue sinon
 def preparer_base(dossier: Path = DOSSIER) -> Settings:
     from ingestion.tests import medallion
 
     settings = settings_demo(dossier)
-    if not settings.duckdb_path.exists():
+    if not base_a_jour(settings):
         if medallion.DBT_BIN is None:
             raise OSError("dbt introuvable : installer dbt-duckdb (voir le README)")
         dossier.mkdir(parents=True, exist_ok=True)
+        settings.duckdb_path.unlink(missing_ok=True)
         try:
             # Chemin absolu : dbt résout --target-path depuis son projet, pas depuis la racine
             medallion.build_warehouse(dossier.resolve())
@@ -57,4 +91,5 @@ def preparer_base(dossier: Path = DOSSIER) -> Settings:
             # Base à moitié construite : la refaire au prochain lancement plutôt que la relire
             settings.duckdb_path.unlink(missing_ok=True)
             raise
+        _fichier_empreinte(settings).write_text(_empreinte(), encoding="utf-8")
     return settings
