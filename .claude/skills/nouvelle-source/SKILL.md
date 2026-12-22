@@ -5,7 +5,7 @@ description: Ajouter une source de données publique au projet selon l'architect
 
 # Ajouter une source
 
-Modèle à suivre : le commit `242e88d` (DVF), `git show 242e88d`.
+Modèle à suivre : le commit `a0a1e48` (DVF), `git show a0a1e48`.
 
 ## Avant de coder
 
@@ -18,7 +18,7 @@ Modèle à suivre : le commit `242e88d` (DVF), `git show 242e88d`.
    sur l'eau, itinéraires). Modèle à la demande : `ingestion/eau.py` (client
    httpx, erreur propre `…Error`, `completer_…` dans `ingestion/diagnostic/completer.py` qui journalise
    l'échec sans bloquer, ajouté à `completer_en_ligne` que partagent `diagnose`, `compare` et
-   `app`, coupé par `--sans-risques`). Noter le choix dans « Règles en vigueur » de PLAN.
+   `app`, coupé par `--sans-risques`). Noter le choix dans « Décisions en vigueur » de PLAN.
 
 ## Fichiers à toucher, dans l'ordre
 
@@ -33,6 +33,7 @@ Modèle à suivre : le commit `242e88d` (DVF), `git show 242e88d`.
 | Gold | `dbt/models/gold/fct_<indicateur>.sql` + `_gold__models.yml` (tests de données) |
 | Limite de l'indicateur | `dbt/seeds/limites_methodologiques.csv` (chiffres de `diagnose` seulement) |
 | Sortie | `ingestion/diagnostic/` (libellé dans les chargements, `lignes_*` pour la ligne affichée) |
+| Application Windows | `infra/windows/SOURCES-ET-LICENCES.txt` ; `ingestion/export_app.py` si l'application lit une table silver (`SILVER_INCLUS`) ou n'a pas besoin d'une grosse table gold (`GOLD_EXCLU`) |
 | Base synthétique qui reproduit les pièges | `ingestion/tests/medallion.py` |
 | Tests sans réseau (`pytest-httpx`) | `ingestion/tests/test_<source>.py`, `test_refresh.py` |
 

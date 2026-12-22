@@ -3,7 +3,7 @@
 > **Un projet de 1 à 50 MW peut-il se brancher à cette adresse ? Qui le raccorde, dans quel délai,
 > à quel coût ? Réponse en une commande, à partir des seules données publiques.**
 
-![La carte 3D plonge du monde vers une adresse de Dunkerque, affiche le verdict « Brancher ici ? » et reverdit autour du site](docs/exemples/carte_demo.gif)
+![La carte 3D plonge du monde vers une adresse de Dunkerque, reverdit autour du site, puis lit un par un les cinq critères du verdict « Brancher ici ? »](docs/exemples/carte_demo.gif)
 
 *Exemple de référence : un data center de 12 MW et 70 000 MWh par an à Dunkerque (59).*
 
@@ -32,11 +32,13 @@ ici ? » en cinq critères :
 `sites` fait la recherche inverse : les friches et sites clés en main d'un département compatibles
 avec le projet, sans classement ni preuve de capacité électrique.
 
-`diagnose` ajoute les pièces du dossier de raccordement à rassembler (Enedis en HTA, RTE en HTB), l'eau, le solaire, la main-d'œuvre, les bornes de recharge et le trafic autour du
-site, et une vue aérienne datée.
+`diagnose` ajoute les pièces du dossier de raccordement à rassembler (Enedis en HTA, RTE en HTB),
+l'eau, le solaire, la main-d'œuvre, les bornes de recharge et le trafic autour du site, et une vue
+aérienne datée.
 
 **Ce que l'outil ne dit pas**, faute de source publique : la capacité réellement disponible au poste
-en consommation (Caparéseau ne publie que la production ; seule l'étude d'Enedis ou de RTE fait foi), le droit effectif à un tarif d'accise réduit, le loyer des locaux.
+en consommation (Caparéseau ne publie que la production ; seule l'étude d'Enedis ou de RTE fait foi),
+le droit effectif à un tarif d'accise réduit, le loyer des locaux.
 
 ## Bonnes pratiques de raccordement
 
@@ -49,7 +51,7 @@ en consommation (Caparéseau ne publie que la production ; seule l'étude d'Ened
   de RTE tranche.
 - Comparer plusieurs adresses avant de déposer une demande (`compare`), sans y chercher un classement.
 
-![L'application en trois temps : accueil, verdict sur la carte, comparaison de deux adresses](docs/exemples/application.png)
+![Dunkerque et Ajaccio côte à côte pour 12 MW : même facture, carbone, risques et gestionnaire différents](docs/exemples/comparaison.png)
 
 ## Démarrer
 
@@ -67,7 +69,7 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -m ingestion.cli demo
 ```
 
-**Vraies données** (une vingtaine de minutes ; à relancer pour les rafraîchir) :
+**Vraies données** (une demi-heure environ ; à relancer pour les rafraîchir) :
 
 ```powershell
 .\.venv\Scripts\python.exe -m ingestion.cli refresh --months 180
@@ -118,7 +120,7 @@ Toutes s'écrivent `.\.venv\Scripts\python.exe -m ingestion.cli <commande>` ; `-
 | Commande | Effet |
 |---|---|
 | `essentiel` | Réponse courte : prix, carbone, locaux d'activité, verdict |
-| `diagnose` | Diagnostic complet en PDF, Markdown ou JSON |
+| `diagnose` | Diagnostic complet (texte, PDF, Markdown, JSON) |
 | `compare` | 2 à 6 adresses côte à côte, sans classement (texte, Markdown, CSV, JSON) |
 | `sites` | `--departement 59 [--surface m²] [--puissance MW]` : friches et sites clés en main (texte, CSV, JSON) |
 | `app` | Application locale dans le navigateur |
@@ -142,14 +144,19 @@ Les identifiants RTE (`tempo`, `ecowatt` seulement) se mettent dans `identifiant
 
 ## La carte
 
-Une carte 3D hors ligne, générée en une page HTML (three.js embarqué). Trois vues : **Raccorder**
-(cases notées du rouge au vert, zones RTE, sites clés en main, centrales), **Terrain** (friches, zones
-d'activité, Seveso, fret autour de l'adresse) et **Territoire** (paysage réel, carbone, prix moyen).
-Un curseur horaire suit le carbone des îles. Touche 0 : le monde en tuiles.
+Une carte 3D hors ligne, générée en une page HTML (three.js embarqué). Trois vues, aux touches 1
+à 3 : **Raccorder** (cases notées du rouge au vert, zones RTE, sites clés en main, centrales),
+**Territoire** (paysage réel, carbone, prix moyen) et **Terrain** (friches, zones d'activité, Seveso,
+fret autour de l'adresse). Un curseur horaire suit le carbone des îles. Touche 0 : le monde en tuiles.
 
-![Vue Raccorder pour 12 MW à Dunkerque](docs/exemples/carte_dunkerque_raccorder.png)
+![La France en vue Raccorder : cases notées du rouge (défavorable) au vert (favorable)](docs/exemples/carte_france.png)
 
-Diagnostic complet de l'exemple : [PDF](docs/exemples/implantation_dunkerque.pdf).
+## Le rapport PDF
+
+Le diagnostic complet de l'exemple tient en trois pages :
+[implantation_dunkerque.pdf](docs/exemples/implantation_dunkerque.pdf).
+
+[![Haut du rapport de Dunkerque : le verdict en six lignes et la vue aérienne du site](docs/exemples/rapport.png)](docs/exemples/implantation_dunkerque.pdf)
 
 ## Architecture
 
@@ -179,7 +186,7 @@ flowchart LR
 |---|---|
 | `ingestion/` | CLI (`cli.py`), un `extract_*.py` par source, chargement (`pipeline.py`, `warehouse.py`), calculs (`turpe.py`, `courbe.py`), clients à la demande |
 | `ingestion/diagnostic/` | `requetes` et `lecture` (warehouse), `modeles`, `lignes_*` (une ligne de sortie par indicateur), `verdict` (cinq critères), `essentiel`, `sections`, `completer` (sources à la demande) |
-| `reporting/` | Carte 3D (`carte.py`, `carte.html`), application (`app.py`), PDF, Markdown, charte graphique |
+| `reporting/` | Carte 3D (`carte.py`, `carte.html`), application (`app.py` ; `lanceur.py` pour Windows), PDF, Markdown, charte graphique |
 | `infra/` | Construction de l'application Windows (`construire_windows.py`), notice et licences livrées avec elle |
 | `dbt/` | Modèles bronze, silver, gold, étoile ; seeds et leurs tests |
 | `ingestion/tests/` | Tests sans réseau et base synthétique (`medallion.py`) |

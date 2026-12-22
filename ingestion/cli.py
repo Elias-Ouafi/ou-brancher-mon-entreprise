@@ -61,7 +61,7 @@ COMMANDE_REFRESH = "python -m ingestion.cli refresh --months 180"
 
 def _donnees_absentes(error: DonneesAbsentesError) -> int:
     logger.error(
-        "Aucune donnée utilisable (%s). Lancez d'abord, une seule fois (une minute et demie"
+        "Aucune donnée utilisable (%s). Lancez d'abord, une seule fois (une demi-heure"
         " environ) :\n    %s\npuis reposez la question.",
         error,
         COMMANDE_REFRESH,
