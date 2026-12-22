@@ -128,7 +128,7 @@ select
     consommation_naf2_principal_mwh / 1000 as consommation_naf2_principal_gwh,
     rang_industrie_departement,
     nb_communes_departement
-from etoile.fait_conso_entreprises as conso
+from etoile.fct_etoile_conso_entreprises as conso
 left join etoile.dim_naf as naf on naf.code_naf2 = conso.code_naf2_principal
 where conso.code_insee_commune = $commune
 """
@@ -240,7 +240,7 @@ PLANS_SQL = """
 select
     code_procedure, type_plan, libelle_plan, risques, etat,
     jour_prescription as date_prescription, jour_approbation as date_approbation
-from etoile.fait_plan_prevention
+from etoile.fct_etoile_plan_prevention
 where code_insee_commune in (select unnest($codes))
 order by etat, coalesce(jour_approbation, jour_prescription) desc nulls last, libelle_plan
 """
@@ -256,7 +256,7 @@ select
     annees_au_dela_seuil_5_ans,
     mediane_nationale_pct,
     depasse_seuil
-from etoile.fait_continuite_departement
+from etoile.fct_etoile_continuite_departement
 where code_departement = $departement
 """
 
@@ -286,7 +286,7 @@ RECRUTEMENTS_SQL = """
 select
     code_departement, strftime(jour_reference, '%Y') as annee, projets, projets_difficiles,
     part_difficiles, nb_lignes_secretes, nb_lignes
-from etoile.fait_recrutements_techniques
+from etoile.fct_etoile_recrutements_techniques
 where code_departement = $departement
 """
 
@@ -301,7 +301,7 @@ select
     diplomes.nb_cap_bep_bac,
     diplomes.nb_15_ans_plus,
     strftime(diplomes.jour_reference, '%Y') as millesime
-from etoile.fait_diplomes_commune as diplomes
+from etoile.fct_etoile_diplomes_commune as diplomes
 inner join etoile.dim_commune as communes using (code_insee_commune)
 where communes.longitude between $lon_min and $lon_max
     and communes.latitude between $lat_min and $lat_max
