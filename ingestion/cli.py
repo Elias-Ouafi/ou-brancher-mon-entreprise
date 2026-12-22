@@ -727,8 +727,8 @@ def main(argv: list[str] | None = None) -> int:
 
             from ingestion import demo
 
-            if not demo.settings_demo().duckdb_path.exists():
-                _signaler("Préparation de la base de démonstration (une seule fois, 2 min environ)")
+            if not demo.base_a_jour(demo.settings_demo()):
+                _signaler("Préparation de la base de démonstration (2 min environ)")
             try:
                 settings_demo = demo.preparer_base()
                 diagnostic = lire_diagnostic(demo.TERRITOIRE, **demo.PROJET, settings=settings_demo)

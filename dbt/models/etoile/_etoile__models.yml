@@ -1,7 +1,7 @@
 version: 2
 
 # Modèle dimensionnel en étoile, bâti sur les tables gold : les faits portent des mesures et des clés,
-# les dimensions les attributs d'analyse. Les tables fct_* restent la source des commandes.
+# les dimensions les attributs d'analyse. Préfixe fct_etoile_ : dbt veut des noms uniques, et gold a déjà ses fct_*.
 models:
   - name: dim_commune
     description: Territoire à la maille commune, avec département et région.
@@ -23,7 +23,7 @@ models:
       - name: num_risque
         data_tests: [unique, not_null]
 
-  - name: fait_conso_entreprises
+  - name: fct_etoile_conso_entreprises
     description: Consommation des entreprises raccordées à Enedis, par commune et année.
     data_tests:
       - unique_combination:
@@ -50,7 +50,7 @@ models:
                 to: ref('dim_naf')
                 field: code_naf2
 
-  - name: fait_prix_locaux
+  - name: fct_etoile_prix_locaux
     description: Prix de vente au m² des locaux d'activité, par commune (cinq dernières années DVF).
     columns:
       - name: code_insee_commune
@@ -68,7 +68,7 @@ models:
                 to: ref('dim_date')
                 field: jour
 
-  - name: fait_reseau_chaleur
+  - name: fct_etoile_reseau_chaleur
     description: Réseaux de chaleur par département traversé (France Chaleur Urbaine).
     data_tests:
       - unique_combination:
@@ -82,7 +82,7 @@ models:
                 to: ref('dim_departement_region')
                 field: code_departement
 
-  - name: fait_risque_commune
+  - name: fct_etoile_risque_commune
     description: Risques recensés par commune (dernier export GASPAR).
     data_tests:
       - unique_combination:
@@ -103,7 +103,7 @@ models:
                 to: ref('dim_risque')
                 field: num_risque
 
-  - name: fait_mix_journalier
+  - name: fct_etoile_mix_journalier
     description: Bilan énergétique et carbone national par jour civil.
     columns:
       - name: jour
@@ -127,7 +127,7 @@ models:
       - name: code_naf2
         data_tests: [unique, not_null]
 
-  - name: fait_plan_prevention
+  - name: fct_etoile_plan_prevention
     description: Plans de prévention des risques en vigueur par commune (dernier export GASPAR).
     data_tests:
       - unique_combination:
@@ -154,7 +154,7 @@ models:
                 to: ref('dim_date')
                 field: jour
 
-  - name: fait_diplomes_commune
+  - name: fct_etoile_diplomes_commune
     description: Diplômés du supérieur et titulaires d'un CAP-BEP ou d'un bac par commune (Insee).
     columns:
       - name: code_insee_commune
@@ -172,7 +172,7 @@ models:
                 to: ref('dim_date')
                 field: jour
 
-  - name: fait_recrutements_techniques
+  - name: fct_etoile_recrutements_techniques
     description: Projets de recrutement des métiers techniques par département (BMO).
     columns:
       - name: code_departement
@@ -190,7 +190,7 @@ models:
                 to: ref('dim_date')
                 field: jour
 
-  - name: fait_continuite_departement
+  - name: fct_etoile_continuite_departement
     description: Qualité de fourniture du département, dernière année publiée par Enedis.
     columns:
       - name: code_departement

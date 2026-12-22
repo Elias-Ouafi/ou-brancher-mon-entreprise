@@ -127,7 +127,7 @@ def test_seul_le_dernier_chargement_et_un_fait_par_departement(medallion_db: Pat
             "select rang from gold.fct_reseaux_chaleur where reseau_id = '6901C' order by 1"
         ).fetchall()
         departements = connection.execute(
-            "select code_departement from etoile.fait_reseau_chaleur"
+            "select code_departement from etoile.fct_etoile_reseau_chaleur"
             " where reseau_id = '6902C' order by 1"
         ).fetchall()
 

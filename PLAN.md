@@ -33,19 +33,19 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 | Stockage et solaire | Avec `--courbe` : batterie nécessaire pour réduire la pointe de 10 et 20 % ; avec `--solaire-kwc`, la même après production PVGIS | `ingestion/ecretage.py` |
 | Raccordement flexible | En HTA et HTB : l'offre qui peut être demandée (Enedis, RTE, EDF SEI) et son échéance, sans gain chiffré | `ingestion/diagnostic/lignes_facture.py` |
 | Carbone | Facteur ADEME par système électrique ; profil horaire des îles (EDF SEI) | `fct_carbone_territoire`, `fct_carbone_horaire_zni` |
-| Raccordement | Gestionnaire et domaine de tension selon la puissance, zones RTE, qualité de fourniture du département, pièces du dossier RTE | seeds `seuils_raccordement`, `gestionnaires_zni`, `fct_continuite_departement` |
+| Raccordement | Gestionnaire et domaine de tension selon la puissance, zones RTE, qualité de fourniture du département ; pièces du dossier par gestionnaire (Enedis en HTA, RTE en HTB, les deux en zone grise) dans `diagnose` | seeds `seuils_raccordement`, `gestionnaires_zni`, `fct_continuite_departement`, `ingestion/diagnostic/lignes_facture.py` |
 | Risques | GASPAR, plans de prévention, zonage sismique (WFS), voisinage Géorisques (argiles, cavités, Seveso, ICPE, sols pollués) | `fct_risques_commune`, `ingestion/georisques.py` |
 | Foncier et site | Friches, zones d'activité, réseaux de chaleur, prix des locaux (DVF), bâtiment et solaire, obligations de solarisation, vue aérienne datée, accès routier | `ingestion/urbanisme.py`, `solaire.py`, `image_site.py`, `acces_routier.py`, `extract_*.py` |
 | Demande de recharge | Points de charge ouverts au public à 10 km, trafic de la section du réseau national la plus proche (`diagnose`) | `ingestion/extract_mobilite.py` |
 | Recherche de sites | `sites` : friches et sites clés en main d'un département compatibles avec le projet, sans classement | `ingestion/sites.py` |
 | Eau et main-d'œuvre | Arrêtés VigiEau, zones de répartition des eaux ; diplômés dans l'isochrone de 45 min, recrutements techniques | `ingestion/eau.py`, `main_oeuvre.py` |
 | Entreprises voisines | Consommation Enedis par commune et à l'adresse, profils de charge réels (> 250 kVA) | `fct_conso_entreprises_*`, `profils_charge_reels` |
-| Données | Médaillon bronze Parquet + `MERGE`, silver et gold dbt, étoile (5 dimensions, 8 faits) ; `refresh` charge tout | `ingestion/`, `dbt/` |
+| Données | Médaillon bronze Parquet + `MERGE`, silver et gold dbt, étoile (5 dimensions `dim_*`, 9 faits `fct_etoile_*`) ; `refresh` charge tout | `ingestion/`, `dbt/` |
 | Carte 3D | Trois vues (Raccorder, Terrain, Territoire), monde en tuiles, relief continu, curseur horaire des îles, comparaison épinglée, 60 images/s, ambiance sonore, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
 | Application | Fenêtre d'accueil, une ou deux adresses, courbe de charge, rapport PDF, Markdown ou JSON | `reporting/app.py` |
 | PDF et charte | PDF court (3 pages) et visuel ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
-| Démonstration | `demo` construit une base synthétique sans réseau | `ingestion/demo.py` |
-| Qualité | 805 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
+| Qualité | 813 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ### À surveiller
 
@@ -56,6 +56,9 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 - **EDF SEI** : données jusqu'à 2024, sans Mayotte ; facteurs ADEME de décembre 2020.
 - **DVF 2026** : pas encore publié.
 - **Solarisation** : toiture des bâtiments existants (2028) en attente de décret ; Mayotte sans seuil de parking.
+- **Procédures de raccordement** : listes de pièces relevées dans Enedis-NMO-RAC_005E v2 (3 septembre 2026) et la
+  délibération CRE 2026-32 ; la CRE attend de RTE une évolution sur la maturité des projets, à reporter dès son
+  approbation. La procédure d'EDF SEI (SEI REF 16) n'est pas reprise : son site refuse la lecture automatisée.
 - **Rendu 3D** : vérifié à la main (skill `essai-carte`), pas par les tests.
 
 ## Prochaines étapes
@@ -100,7 +103,6 @@ source » : skill `nouvelle-source`). Aucune n'est commencée.
 | Règle « premier arrivé, premier servi » | Elle change l'ordre de traitement des demandes, pas le classement des sites : l'outil ne classe pas | Suivre la réforme ; en reporter le texte dans `seuils_raccordement` et la limite du critère Raccordement |
 | Simulation de réseau (PowSyBl) | Impact d'un nouveau site sur le réseau | Exige un modèle de réseau que l'open data ne publie pas ; à n'envisager que sur données synthétiques, en démonstration |
 | Plan de renforcement RTE | Signaler les zones qui se débloquent | Seulement si le plan est publié par poste ou par zone |
-| Pièces du dossier et maturité | Liste de contrôle par gestionnaire (usage, puissance justifiée, calendrier, flexibilité) : la file « premier arrivé, premier servi » de RTE exige un projet mûr | Texte de la procédure RTE (délibération CRE 2026-173) et de celle d'Enedis ; l'outil liste les pièces, ne juge pas le dossier |
 | Délai HTA observé | Comparer le délai du projet au délai moyen de réalisation d'un soutirage en HTA (296 jours en 2025, objectif de 250) | Chiffre lu dans une reprise de la délibération CRE 2026-105 : le relire dans le texte de la CRE avant tout affichage |
 | Aires autoroutières | Dire si l'adresse est sur une aire du réseau national, où Enedis applique une procédure de raccordement accélérée (septembre 2026) | Texte de la procédure Enedis et liste des aires ; ne vaut pas pour un site logistique privé |
 | Part pilotable de la courbe | Estimer, avec la courbe de charge, la puissance qui pourrait être effacée (dispositif NEBCO de RTE dès 100 kW) | Règle de 10 % de la puissance souscrite citée par un prestataire, sans source officielle : à documenter auprès de RTE ; aucune rémunération chiffrée |
@@ -110,7 +112,6 @@ source » : skill `nouvelle-source`). Aucune n'est commencée.
 
 | Piste | Ce qu'elle apporterait | Condition |
 |---|---|---|
-| Un seul préfixe de table de faits | `fct_` (gold) et `fait_` (étoile) coexistent ; un seul rend le dépôt plus lisible | Renommer modèles, références, tests et sorties de référence ensemble |
 | Grain dans la description | Le grain de chaque modèle de l'étoile tient aujourd'hui dans un commentaire SQL ; la description YAML le rend lisible dans la documentation dbt | Un test d'unicité sur le grain, en plus |
 | Tests unitaires dbt | Figer la logique métier (prix, carbone, TURPE) sans base complète | Seulement les modèles à règle de calcul |
 | Snapshot de barèmes | Garder l'historique d'un barème daté (TURPE, accise), aujourd'hui recréé à chaque `dbt build` | Seulement si l'historique des barèmes sert à une sortie |

@@ -32,7 +32,7 @@ ici ? » en cinq critères :
 `sites` fait la recherche inverse : les friches et sites clés en main d'un département compatibles
 avec le projet, sans classement ni preuve de capacité électrique.
 
-`diagnose` ajoute l'eau, le solaire, la main-d'œuvre, les bornes de recharge et le trafic autour du
+`diagnose` ajoute les pièces du dossier de raccordement à rassembler (Enedis en HTA, RTE en HTB), l'eau, le solaire, la main-d'œuvre, les bornes de recharge et le trafic autour du
 site, et une vue aérienne datée.
 
 **Ce que l'outil ne dit pas**, faute de source publique : la capacité réellement disponible au poste
@@ -151,7 +151,7 @@ flowchart LR
   (`data/bronze/<jeu>/ingest_date=…/`), puis fusionné par `MERGE` dans DuckDB : relancer ne duplique rien.
 - **Silver et gold** : dbt-duckdb (`dbt/`), reconstruits à chaque `refresh`. Les barèmes datés
   (TURPE, accise, facteurs ADEME) sont des seeds ; `limites_methodologiques` porte la limite de chaque indicateur.
-- **Étoile** : `dbt/models/etoile/`, pour l'analyse en SQL ou en outil de BI.
+- **Étoile** : `dbt/models/etoile/` (dimensions `dim_*`, faits `fct_etoile_*` tirés des `fct_*` de gold), pour l'analyse en SQL ou en outil de BI.
 - **À la demande** : ce qui dépend du point et change sans prévenir (eau, solaire, itinéraires)
   est appelé au moment de la question, jamais stocké ; une source en panne est signalée dans sa section
   sans bloquer le reste.
@@ -175,7 +175,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (805 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (813 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et
