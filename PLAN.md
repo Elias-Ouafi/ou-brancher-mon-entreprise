@@ -62,17 +62,21 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 
 ### Échéances
 
-1. **1er janvier 2027, étape 19** : refonte de Caparéseau attendue de RTE (délibération CRE
-   2026-173) ; vérifier si elle couvre le soutirage, sinon la limite `capacite_raccordement` reste.
-   La cartographie détaillée des capacités en soutirage est à l'étude chez RTE, sans date : à
-   intégrer dès publication. La capacité d'Enedis en HTA reste réservée à son portail.
+1. **1er janvier 2027, Caparéseau** : RTE doit avoir refondu l'outil (délibération CRE 2026-173,
+   du 28 juillet 2026, qui reprend l'action prioritaire de la délibération 2025-39). Caparéseau
+   n'affiche que les capacités d'accueil en production ; le texte de la CRE ne dit pas que la
+   refonte ajoute le soutirage. Après cette date, ouvrir le site : si une couche consommation
+   apparaît, l'intégrer (skill `nouvelle-source`) et lever la limite `capacite_raccordement` ;
+   sinon la limite reste. RTE étudie une cartographie plus détaillée des capacités en soutirage
+   que Toprac, sans date : à intégrer dès publication. La capacité d'Enedis en HTA reste réservée
+   à son portail.
 2. **1er février 2027** : tarif normal d'accise (20,04 €/MWh, hors majoration ZNI) et majoration
    fixée par arrêté, à confirmer sur Légifrance puis à ajouter au seed `accise_electricite`.
 3. **1er août 2027** : nouvelle grille TURPE 7, à reporter dans les seeds `turpe_*` (les sorties le signalent).
 4. **Avril et octobre** : actualisation de DVF, puis `refresh`.
 5. **Chaque printemps** : nouveaux millésimes Diplômes-Formation (Insee) et BMO (France Travail) dans `ingestion/config.py`.
 6. **Chaque mois** : `ecowatt`, pour garder l'historique du signal, qui n'est pas rejouable.
-7. **Étape 6, extension internationale** (en attente d'un jeton ENTSO-E et des contours des zones
+7. **Extension internationale** (en attente d'un jeton ENTSO-E et des contours des zones
    de prix) : zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de
    l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg,
    Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie.
@@ -88,13 +92,30 @@ source » : skill `nouvelle-source`). Aucune n'est commencée.
 | Piste | Ce qu'elle apporterait | Condition |
 |---|---|---|
 | Tension de la file d'attente | Indicateur par zone : puissance demandée et réservée face à la capacité | Chercher une publication de RTE ou de la CRE par zone ; sans maille locale, rester au niveau national dans « Pourquoi » |
-| Capacité d'accueil par poste | Remplacerait la zone prioritaire RTE, seul indice local aujourd'hui | S3REnR et cartes de capacité : vérifier qu'ils couvrent le soutirage et non la seule injection ; voir étape 19 |
+| Capacité d'accueil par poste | Remplacerait la zone prioritaire RTE, seul indice local aujourd'hui | Caparéseau (production seulement) et S3REnR ne couvrent pas le soutirage ; attendre la cartographie en soutirage de RTE (échéance 1) |
+| Capacité de stockage par poste | Pour un projet avec batterie : capacité d'accueil maximale par poste (Cartostock, RTE) | Vérifier licence et format de téléchargement ; ne vaut pas capacité en consommation |
 | Coût de raccordement et quote-part | Chiffrer le raccordement, aujourd'hui limité à l'acheminement | Barèmes publiés par gestionnaire (Enedis, RTE) ; le coût réel reste celui de l'étude |
 | Délai observé par zone | Remplacerait la fourchette de 2 à 7 ans du seed `seuils_raccordement` | Séries publiées de délais réels ; sinon garder la fourchette et sa limite |
 | Intensité carbone horaire du continent | Courbe horaire comme pour les îles | éCO2mix (RTE, officiel) ; ajouterait une source à la demande ou un bronze, jamais un fournisseur privé |
 | Règle « premier arrivé, premier servi » | Elle change l'ordre de traitement des demandes, pas le classement des sites : l'outil ne classe pas | Suivre la réforme ; en reporter le texte dans `seuils_raccordement` et la limite du critère Raccordement |
 | Simulation de réseau (PowSyBl) | Impact d'un nouveau site sur le réseau | Exige un modèle de réseau que l'open data ne publie pas ; à n'envisager que sur données synthétiques, en démonstration |
 | Plan de renforcement RTE | Signaler les zones qui se débloquent | Seulement si le plan est publié par poste ou par zone |
+| Pièces du dossier et maturité | Liste de contrôle par gestionnaire (usage, puissance justifiée, calendrier, flexibilité) : la file « premier arrivé, premier servi » de RTE exige un projet mûr | Texte de la procédure RTE (délibération CRE 2026-173) et de celle d'Enedis ; l'outil liste les pièces, ne juge pas le dossier |
+| Délai HTA observé | Comparer le délai du projet au délai moyen de réalisation d'un soutirage en HTA (296 jours en 2025, objectif de 250) | Chiffre lu dans une reprise de la délibération CRE 2026-105 : le relire dans le texte de la CRE avant tout affichage |
+| Aires autoroutières | Dire si l'adresse est sur une aire du réseau national, où Enedis applique une procédure de raccordement accélérée (septembre 2026) | Texte de la procédure Enedis et liste des aires ; ne vaut pas pour un site logistique privé |
+| Part pilotable de la courbe | Estimer, avec la courbe de charge, la puissance qui pourrait être effacée (dispositif NEBCO de RTE dès 100 kW) | Règle de 10 % de la puissance souscrite citée par un prestataire, sans source officielle : à documenter auprès de RTE ; aucune rémunération chiffrée |
+| Stabilité de la courbe pour un PPA | Dire si la courbe est assez stable pour un contrat long terme | Aucun prix de PPA en open data : indicateur de stabilité seulement |
+
+**Modélisation dbt, pistes** (conventions de la communauté dbt et du guide dbt sur Kimball ; aucune n'est une exigence) :
+
+| Piste | Ce qu'elle apporterait | Condition |
+|---|---|---|
+| Un seul préfixe de table de faits | `fct_` (gold) et `fait_` (étoile) coexistent ; un seul rend le dépôt plus lisible | Renommer modèles, références, tests et sorties de référence ensemble |
+| Grain dans la description | Le grain de chaque modèle de l'étoile tient aujourd'hui dans un commentaire SQL ; la description YAML le rend lisible dans la documentation dbt | Un test d'unicité sur le grain, en plus |
+| Tests unitaires dbt | Figer la logique métier (prix, carbone, TURPE) sans base complète | Seulement les modèles à règle de calcul |
+| Snapshot de barèmes | Garder l'historique d'un barème daté (TURPE, accise), aujourd'hui recréé à chaque `dbt build` | Seulement si l'historique des barèmes sert à une sortie |
+| Couche intermédiaire | Isoler jointures de nettoyage et calculs métier dans un gold qui dépasse une dizaine de blocs `with` | À ne créer que pour un modèle devenu illisible, pas par principe |
+| Couche sémantique (MetricFlow) | Métriques définies une fois, interrogeables sur DuckDB | Sert à la démonstration seulement : les sorties du projet ne passent pas par elle |
 
 **Chiffres à vérifier à la source avant tout affichage** : file d'attente de 28,6 GW demandés et
 18 GW réservés, et seuil de 63 kV entre transport et distribution (tirés de transcriptions

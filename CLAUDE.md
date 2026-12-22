@@ -31,8 +31,7 @@ les trois, sur un projet de 1 à 50 MW.
 
 ## Règles du projet
 
-- Persona : projets de 1 à 50 MW (data centers, IRVE, industrie, logistique). Les bureaux ne sont
-  plus la cible.
+- Persona : projets de 1 à 50 MW (data centers, IRVE, industrie, logistique).
 - Local et à la demande : jamais de tâche planifiée, cron, workflow programmé ni Airflow ; pas
   d'hébergement en ligne. Le projet se présente à des recruteurs depuis le dépôt GitHub et se lance
   sur son poste.

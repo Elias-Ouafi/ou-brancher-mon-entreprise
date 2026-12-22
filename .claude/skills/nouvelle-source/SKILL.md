@@ -5,7 +5,7 @@ description: Ajouter une source de données publique au projet selon l'architect
 
 # Ajouter une source
 
-Modèle à suivre : le commit `242e88d` (DVF, étape 12), `git show 242e88d`.
+Modèle à suivre : le commit `242e88d` (DVF), `git show 242e88d`.
 
 ## Avant de coder
 
@@ -32,7 +32,7 @@ Modèle à suivre : le commit `242e88d` (DVF, étape 12), `git show 242e88d`.
 | Silver nettoyé (codes INSEE en texte) | `dbt/models/silver/<jeu>.sql` + `_silver__models.yml` |
 | Gold | `dbt/models/gold/fct_<indicateur>.sql` + `_gold__models.yml` (tests de données) |
 | Limite de l'indicateur | `dbt/seeds/limites_methodologiques.csv` (chiffres de `diagnose` seulement) |
-| Sortie | `ingestion/diagnostic.py` (libellé dans les chargements, ligne affichée) |
+| Sortie | `ingestion/diagnostic/` (libellé dans les chargements, `lignes_*` pour la ligne affichée) |
 | Base synthétique qui reproduit les pièges | `ingestion/tests/medallion.py` |
 | Tests sans réseau (`pytest-httpx`) | `ingestion/tests/test_<source>.py`, `test_refresh.py` |
 
