@@ -100,6 +100,22 @@ source » : skill `nouvelle-source`). Aucune n'est commencée.
 | Règle « premier arrivé, premier servi » | Elle change l'ordre de traitement des demandes, pas le classement des sites : l'outil ne classe pas | Suivre la réforme ; en reporter le texte dans `seuils_raccordement` et la limite du critère Raccordement |
 | Simulation de réseau (PowSyBl) | Impact d'un nouveau site sur le réseau | Exige un modèle de réseau que l'open data ne publie pas ; à n'envisager que sur données synthétiques, en démonstration |
 | Plan de renforcement RTE | Signaler les zones qui se débloquent | Seulement si le plan est publié par poste ou par zone |
+| Pièces du dossier et maturité | Liste de contrôle par gestionnaire (usage, puissance justifiée, calendrier, flexibilité) : la file « premier arrivé, premier servi » de RTE exige un projet mûr | Texte de la procédure RTE (délibération CRE 2026-173) et de celle d'Enedis ; l'outil liste les pièces, ne juge pas le dossier |
+| Délai HTA observé | Comparer le délai du projet au délai moyen de réalisation d'un soutirage en HTA (296 jours en 2025, objectif de 250) | Chiffre lu dans une reprise de la délibération CRE 2026-105 : le relire dans le texte de la CRE avant tout affichage |
+| Aires autoroutières | Dire si l'adresse est sur une aire du réseau national, où Enedis applique une procédure de raccordement accélérée (septembre 2026) | Texte de la procédure Enedis et liste des aires ; ne vaut pas pour un site logistique privé |
+| Part pilotable de la courbe | Estimer, avec la courbe de charge, la puissance qui pourrait être effacée (dispositif NEBCO de RTE dès 100 kW) | Règle de 10 % de la puissance souscrite citée par un prestataire, sans source officielle : à documenter auprès de RTE ; aucune rémunération chiffrée |
+| Stabilité de la courbe pour un PPA | Dire si la courbe est assez stable pour un contrat long terme | Aucun prix de PPA en open data : indicateur de stabilité seulement |
+
+**Modélisation dbt, pistes** (conventions de la communauté dbt et du guide dbt sur Kimball ; aucune n'est une exigence) :
+
+| Piste | Ce qu'elle apporterait | Condition |
+|---|---|---|
+| Un seul préfixe de table de faits | `fct_` (gold) et `fait_` (étoile) coexistent ; un seul rend le dépôt plus lisible | Renommer modèles, références, tests et sorties de référence ensemble |
+| Grain dans la description | Le grain de chaque modèle de l'étoile tient aujourd'hui dans un commentaire SQL ; la description YAML le rend lisible dans la documentation dbt | Un test d'unicité sur le grain, en plus |
+| Tests unitaires dbt | Figer la logique métier (prix, carbone, TURPE) sans base complète | Seulement les modèles à règle de calcul |
+| Snapshot de barèmes | Garder l'historique d'un barème daté (TURPE, accise), aujourd'hui recréé à chaque `dbt build` | Seulement si l'historique des barèmes sert à une sortie |
+| Couche intermédiaire | Isoler jointures de nettoyage et calculs métier dans un gold qui dépasse une dizaine de blocs `with` | À ne créer que pour un modèle devenu illisible, pas par principe |
+| Couche sémantique (MetricFlow) | Métriques définies une fois, interrogeables sur DuckDB | Sert à la démonstration seulement : les sorties du projet ne passent pas par elle |
 
 **Chiffres à vérifier à la source avant tout affichage** : file d'attente de 28,6 GW demandés et
 18 GW réservés, et seuil de 63 kV entre transport et distribution (tirés de transcriptions
