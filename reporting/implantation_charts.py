@@ -53,9 +53,9 @@ def couverture_regions(diagnostic: Diagnostic, comparaisons: Comparaisons) -> by
 
 
 # Départements les plus consommateurs ; celui de l'adresse ajouté s'il est plus loin
-def pression_departements(diagnostic: Diagnostic, comparaisons: Comparaisons) -> bytes | None:
-    if not comparaisons.departements:
-        return None
+def lignes_departements(
+    diagnostic: Diagnostic, comparaisons: Comparaisons
+) -> list[tuple[str, float, bool]]:
     affiches = comparaisons.departements[:NB_DEPARTEMENTS_AFFICHES]
     codes = [code for code, _, _ in affiches]
     libelles = [f"{nom} ({code})" for code, nom, _ in affiches]
@@ -70,9 +70,15 @@ def pression_departements(diagnostic: Diagnostic, comparaisons: Comparaisons) ->
         else:
             libelles.append(f"{nom} : aucun site")
             valeurs.append(0.0)
+    return list(zip(libelles, valeurs, ici, strict=True))
 
+
+def pression_departements(diagnostic: Diagnostic, comparaisons: Comparaisons) -> bytes | None:
+    if not comparaisons.departements:
+        return None
+    libelles, valeurs, ici = zip(*lignes_departements(diagnostic, comparaisons), strict=True)
     fig, ax = plt.subplots(figsize=(7.2, 0.2 * len(valeurs) + 0.7))
-    _barres(ax, libelles, valeurs, ici)
+    _barres(ax, list(libelles), list(valeurs), list(ici))
     ax.set_xlabel(
         f"consommation des sites raccordés au transport, GWh/an ({diagnostic.annee_pression})"
     )

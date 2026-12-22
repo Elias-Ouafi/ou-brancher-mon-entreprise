@@ -18,7 +18,8 @@ logger = logging.getLogger(__name__)
 COUCHE_GRAPHE = "ORTHOIMAGERY.ORTHOPHOTOS.GRAPHE-MOSAIQUAGE:graphe_bdortho"
 COUCHE_IMAGE = "HR.ORTHOIMAGERY.ORTHOPHOTOS"
 COTE_M = 400
-PIXELS = 800
+# 20 cm par pixel : la résolution native de la BD ORTHO
+PIXELS = 2000
 # Le point d'adresse sert de boîte de requête : le graphe ne répond que par ses polygones
 DEMI_POINT_DEG = 1e-5
 

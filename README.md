@@ -74,7 +74,10 @@ Copy-Item .env.example .env
 ```
 
 **Application** : le navigateur s'ouvre sur `http://127.0.0.1:8770/` ; on saisit une ou deux adresses,
-on précise le projet si on veut, puis « Analyser ».
+le type de projet et sa puissance si on les connaît, puis « Analyser ». Les cinq critères se lisent
+un par un sur une ligne électrique qui s'allume au fil de la lecture (elle compte les critères lus, elle
+ne note pas le site) ; le rapport PDF s'ouvre dans le navigateur
+et s'enregistre sous `ou-brancher-son-entreprise.pdf`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m ingestion.cli app
@@ -93,6 +96,20 @@ Acheminement : environ 1 370 000 € HTVA par an, déjà compris dans le prix mo
 Locaux d'activité : 976 €/m² à la vente à Dunkerque (médiane de 321 ventes ; DVF)
 Brancher ici ? À vérifier avant de s'engager : risques.
 ```
+
+## Application Windows autonome
+
+Un `.zip` à extraire puis `Ou brancher.exe` à lancer d'un double-clic, sans Python ni Java. Il se
+construit depuis un poste où `refresh` a chargé les données :
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pyinstaller
+.\.venv\Scripts\python.exe infra/construire_windows.py
+```
+
+Le fichier sort dans `dist/` (165 Mo environ). Ses données sont celles du dernier `refresh` et ne se
+mettent pas à jour ; Internet reste nécessaire pour trouver l'adresse et interroger les sources à la
+demande. L'exécutable n'est pas signé : Windows peut demander une confirmation au premier lancement.
 
 ## Commandes
 
@@ -163,6 +180,7 @@ flowchart LR
 | `ingestion/` | CLI (`cli.py`), un `extract_*.py` par source, chargement (`pipeline.py`, `warehouse.py`), calculs (`turpe.py`, `courbe.py`), clients à la demande |
 | `ingestion/diagnostic/` | `requetes` et `lecture` (warehouse), `modeles`, `lignes_*` (une ligne de sortie par indicateur), `verdict` (cinq critères), `essentiel`, `sections`, `completer` (sources à la demande) |
 | `reporting/` | Carte 3D (`carte.py`, `carte.html`), application (`app.py`), PDF, Markdown, charte graphique |
+| `infra/` | Construction de l'application Windows (`construire_windows.py`), notice et licences livrées avec elle |
 | `dbt/` | Modèles bronze, silver, gold, étoile ; seeds et leurs tests |
 | `ingestion/tests/` | Tests sans réseau et base synthétique (`medallion.py`) |
 
@@ -175,7 +193,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (813 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (836 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et
@@ -200,7 +218,8 @@ Toutes les sources sont officielles et en licence ouverte : [ODRÉ](https://odre
 [SNCF Réseau](https://www.data.gouv.fr/datasets/chantiers-de-transport-combines),
 [Natural Earth](https://www.naturalearthdata.com), [Nominatim](https://nominatim.openstreetmap.org) (© OpenStreetMap),
 barèmes de la CRE (TURPE 7), textes de [Légifrance](https://www.legifrance.gouv.fr) (accise, obligations de solarisation).
-La licence exacte de chaque jeu est celle de son producteur.
+La licence de chaque jeu livré avec l'application Windows est dans
+[SOURCES-ET-LICENCES.txt](infra/windows/SOURCES-ET-LICENCES.txt).
 
 Code sous [licence MIT](LICENSE). [three.js](https://threejs.org) r186 (`reporting/vendor/`, MIT) ;
 polices [Spectral](https://github.com/productiontype/Spectral) et [Inter](https://github.com/rsms/inter)

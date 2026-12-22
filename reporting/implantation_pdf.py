@@ -53,7 +53,6 @@ from reporting.pdf import (
     TEXTE_GRAS,
     TITRE_GRAS,
     TITRES,
-    _image,
     _pied_de_page,
 )
 from reporting.tuile import Tuile, dessin_tuile, legende, lire_tuile
@@ -70,6 +69,7 @@ TEINTES_ETAT = {
 }
 LARGEUR_TUILE = 58 * mm
 LARGEUR_VISUEL = LARGEUR - 24
+HAUTEUR_VUE = 50 * mm
 NOTE_TUILE = (
     "Tuile de la carte, large de {km} km : illustration de ce que porte la case, pas un plan"
     " du site."
@@ -124,8 +124,12 @@ def _pastille(etat: str) -> Drawing:
 
 
 # Les premières phrases du détail, puis la limite et son conseil : trois phrases au plus
-def _trois_phrases(critere: Critere) -> str:
+def _trois_phrases(d: Diagnostic, critere: Critere) -> str:
     phrases = re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý0-9])", critere.detail.strip())
+    # Le tableau des plans dit déjà ce que la première phrase énumère
+    plans = (d.plans_prevention or [])[:NB_PLANS_DESSINES]
+    if critere.nom == "Risques" and plans and phrases[0].startswith(plans[0].libelle_plan):
+        phrases = phrases[1:]
     return " ".join([*phrases[:NB_PHRASES_DETAIL], CONSEILS[critere.nom]])
 
 
@@ -139,34 +143,19 @@ def _vue_aerienne(diagnostic: Diagnostic, settings: Settings | None) -> list:
     except ImageSiteError as error:
         logger.warning("vue aerienne absente du rapport : %s", error)
         return []
-    cote = 52 * mm
-    legende = Paragraph(
-        _pdf(
-            f"Vue aérienne de {image.cote_m} m de côté, prise de vue"
-            f" {libelle_prise_de_vue(image.debut, image.fin)} (BD ORTHO, IGN). Image d'une"
-            " campagne passée : un chantier ou une démolition depuis cette date n'y figure pas."
-        ),
-        STYLES["cellule_note"],
+    legende = (
+        f"Vue aérienne de {image.cote_m} m de large, l'adresse au centre, prise de vue"
+        f" {libelle_prise_de_vue(image.debut, image.fin)} (BD ORTHO, IGN). Image d'une"
+        " campagne passée : un chantier ou une démolition depuis cette date n'y figure pas."
     )
-    table = Table(
-        [[Image(BytesIO(jpeg), cote, cote), legende]],
-        colWidths=[cote + 8, LARGEUR - cote - 8],
-        hAlign="LEFT",
-    )
-    table.setStyle(
-        TableStyle(
-            [
-                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-            ]
-        )
-    )
-    return [table, Spacer(1, 6)]
+    vue = visuels.VueAerienne(jpeg, image.cote_m, LARGEUR, HAUTEUR_VUE)
+    return [vue, Spacer(1, 4), Paragraph(_pdf(legende), STYLES["note"]), Spacer(1, 4)]
 
 
 # Même lecture que l'encart de la carte : la tuile à gauche, le résumé à droite
-def _carte_adresse(diagnostic: Diagnostic, tuile: Tuile | None) -> list:
+def _carte_adresse(
+    diagnostic: Diagnostic, tuile: Tuile | None, tuile_3d: bytes | None = None
+) -> list:
     largeur_info = LARGEUR - (LARGEUR_TUILE if tuile else 0)
     lignes = [
         [
@@ -199,7 +188,12 @@ def _carte_adresse(diagnostic: Diagnostic, tuile: Tuile | None) -> list:
     if tuile is None:
         cellules, largeurs = [[info]], [LARGEUR]
     else:
-        gauche = [dessin_tuile(tuile, LARGEUR_TUILE - 8, LARGEUR_TUILE - 8)]
+        cote = LARGEUR_TUILE - 8
+        gauche: list = [
+            Image(BytesIO(tuile_3d), cote, cote, kind="proportional", mask="auto")
+            if tuile_3d
+            else dessin_tuile(tuile, cote, cote)
+        ]
         gauche += [Paragraph(ligne, STYLES["cellule_note"]) for ligne in legende(tuile)]
         cellules, largeurs = [[gauche, info]], [LARGEUR_TUILE, largeur_info]
     carte = Table(cellules, colWidths=largeurs, hAlign="LEFT", cornerRadii=[8, 8, 8, 8])
@@ -319,8 +313,24 @@ def _visuel_facture(d: Diagnostic, comparaisons: Comparaisons) -> list:
                 marge=200,
             ),
         ]
-    if (png := implantation_charts.prix_tranche(d, comparaisons)) is not None:
-        dessins += [Spacer(1, 4), _image(png, LARGEUR_VISUEL)]
+    if p is not None and comparaisons.historique_prix:
+        scenarios = comparaisons.scenarios_prix if p.prix_3_ans_central_eur_kwh is not None else []
+        statut = "" if p.est_fourchette_validee else ", indicatifs"
+        dessins += [
+            Spacer(1, 6),
+            Paragraph(
+                f"Prix de la tranche {p.code_tranche} ({_pdf(p.libelle_tranche)})",
+                STYLES["cellule_discrete"],
+            ),
+            Spacer(1, 3),
+            visuels.courbe_prix(
+                comparaisons.historique_prix,
+                scenarios,
+                p.prix_reference_eur_kwh,
+                LARGEUR_VISUEL,
+                f"scénarios à 3 ans, 10e – 90e centile{statut}",
+            ),
+        ]
     return dessins
 
 
@@ -395,8 +405,8 @@ def _fiche(d: Diagnostic, critere: Critere, comparaisons: Comparaisons) -> Table
             ]
         )
     )
-    contenu = [tete, Spacer(1, 3), *VISUELS[critere.nom](d, comparaisons), Spacer(1, 4)]
-    contenu.append(Paragraph(_pdf(_trois_phrases(critere)), STYLE_COURT))
+    contenu = [tete, Spacer(1, 3), *VISUELS[critere.nom](d, comparaisons), Spacer(1, 8)]
+    contenu.append(Paragraph(_pdf(_trois_phrases(d, critere)), STYLE_COURT))
     fiche = Table([[contenu]], colWidths=[LARGEUR], hAlign="LEFT")
     fiche.setStyle(
         TableStyle(
@@ -413,25 +423,26 @@ def _fiche(d: Diagnostic, critere: Critere, comparaisons: Comparaisons) -> Table
 
 
 def _reperes(d: Diagnostic) -> list:
-    lignes = [
+    reperes = [
         [
-            Paragraph(_pdf(ligne.indicateur), STYLES["cellule_discrete"]),
+            Paragraph(_pdf(ligne.indicateur), STYLES["cellule_note"]),
             Paragraph(f"<b>{_pdf(ligne.valeurs[0])}</b>", STYLES["cellule"]),
         ]
         for ligne in comparaison.lignes([d])
         if ligne.indicateur not in REPERES_ECARTES and ligne.valeurs[0] != "—"
     ]
-    if not lignes:
+    if not reperes:
         return []
-    tableau = Table(lignes, colWidths=[LARGEUR * 0.32, LARGEUR * 0.68], hAlign="LEFT")
+    lignes = [[*reperes[k : k + 2], ""][:2] for k in range(0, len(reperes), 2)]
+    tableau = Table(lignes, colWidths=[LARGEUR / 2] * 2, hAlign="LEFT")
     tableau.setStyle(
         TableStyle(
             [
                 ("LINEBELOW", (0, 0), (-1, -2), 0.35, FILET),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                ("TOPPADDING", (0, 0), (-1, -1), 3),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                ("TOPPADDING", (0, 0), (-1, -1), 2),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
             ]
         )
     )
@@ -439,18 +450,38 @@ def _reperes(d: Diagnostic) -> list:
 
 
 def _territoire(d: Diagnostic, comparaisons: Comparaisons) -> list:
-    images = [
-        _image(png, LARGEUR * 0.7)
-        for graphique in (
-            implantation_charts.pression_departements,
-            implantation_charts.couverture_regions,
-        )
-        if (png := graphique(d, comparaisons)) is not None
-    ]
-    if not images:
+    moitie = LARGEUR / 2 - 6
+    colonnes = []
+    if comparaisons.departements:
+        lignes = implantation_charts.lignes_departements(d, comparaisons)
+        titre = f"Industrie raccordée au transport, GWh par an ({d.annee_pression})"
+        colonnes.append((titre, visuels.barres_territoire(lignes, moitie, "")))
+    if comparaisons.regions:
+        lignes = [(r, taux * 100, r == d.region) for r, taux in comparaisons.regions[::-1]]
+        titre = "Production de la région face à sa consommation"
+        repere = (100, "production = consommation")
+        colonnes.append((titre, visuels.barres_territoire(lignes, moitie, "%", repere)))
+    if not colonnes:
         return []
-    titre = "Le territoire face aux autres (en sombre : celui de l'adresse)"
-    return [KeepTogether([Paragraph(titre, STYLES["h1"]), images[0]]), *images[1:]]
+    tableau = Table(
+        [
+            [Paragraph(_pdf(titre), STYLES["cellule_discrete"]) for titre, _ in colonnes],
+            [dessin for _, dessin in colonnes],
+        ],
+        colWidths=[LARGEUR / 2] * len(colonnes),
+        hAlign="LEFT",
+    )
+    tableau.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+            ]
+        )
+    )
+    titre = "Le territoire face aux autres (en vert : celui de l'adresse)"
+    return [KeepTogether([Paragraph(titre, STYLES["h1"]), tableau])]
 
 
 def _ornement(canvas, _document) -> None:
@@ -489,6 +520,7 @@ def rendre(
     now: datetime,
     commande: str | None = None,
     settings: Settings | None = None,
+    tuile_3d: bytes | None = None,
 ) -> Path:
     titre = "Diagnostic d'implantation électrique"
     document = SimpleDocTemplate(
@@ -507,7 +539,7 @@ def rendre(
         Paragraph(_pdf(diagnostic.territoire.adresse), STYLES["sous_titre"]),
     ]
     tuile = lire_tuile(diagnostic.territoire, settings) if settings else None
-    blocs += _carte_adresse(diagnostic, tuile)
+    blocs += _carte_adresse(diagnostic, tuile, tuile_3d)
     blocs += _vue_aerienne(diagnostic, settings)
     lieu = " · ".join(entete(diagnostic))
     blocs.append(Paragraph(_pdf(f"{_projet(diagnostic)} · {lieu}"), STYLES["note"]))
@@ -521,7 +553,7 @@ def rendre(
         Paragraph(
             f"Établi le {now:%d/%m/%Y} à partir de données publiques. Ce rapport ne garde que la"
             " limite qui pèse sur chacun des cinq critères ; toutes les limites méthodologiques"
-            " sont dans le rapport Markdown (--format md). " + SOURCES,
+            " sont dans le diagnostic détaillé. " + SOURCES,
             STYLES["note"],
         ),
     ]

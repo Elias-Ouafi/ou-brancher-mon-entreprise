@@ -1,0 +1,38 @@
+SOURCES ET LICENCES
+
+Données chargées le {date}, puis nettoyées, jointes et agrégées par le projet. Les producteurs
+ne cautionnent ni le projet ni ses résultats.
+
+LICENCE OUVERTE (Etalab), https://www.etalab.gouv.fr/licence-ouverte-open-licence
+- ODRÉ, RTE : éCO2mix, consommation par IRIS, équilibre régional, contraintes, registre des sites
+- Enedis : consommation des entreprises, profils de charge, continuité d'alimentation
+- EDF SEI : production des zones non interconnectées
+- ADEME : Base Carbone
+- Géorisques : GASPAR, zonage sismique
+- DVF (DGFiP, Etalab) : prix des locaux d'activité, agrégés par territoire
+- Cartofriches (Cerema)
+- France Chaleur Urbaine : réseaux de chaleur et de froid
+- transport.data.gouv.fr : points de recharge
+- Ministère de la Transition écologique : trafic routier ; SDES : fret maritime
+- DGAC : trafic aérien
+- France Travail : enquête Besoins en main-d'œuvre
+- Insee : diplômes ; IGN : altimétrie ; Sandre : zones de répartition des eaux
+
+CREATIVE COMMONS ATTRIBUTION 4.0, https://creativecommons.org/licenses/by/4.0/
+- Eurostat : prix de l'électricité (nrg_pc_205)
+- Ember : intensité carbone par pays
+
+ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/
+- SNCF Réseau : chantiers de transport combiné, repris dans la table gold.fct_poles_fret
+- data.gouv.fr : contours administratifs, © les contributeurs d'OpenStreetMap
+  (data/bronze/contours_departements)
+Ces deux extraits de la base restent sous ODbL : les réutiliser oblige à citer la source et à
+partager sous la même licence.
+
+DOMAINE PUBLIC
+- Natural Earth : terres émergées et pays
+
+LOGICIEL
+- Code du projet : licence MIT (licences/LICENSE)
+- three.js : MIT ; polices Spectral et Inter : SIL OFL 1.1
+- Python et bibliothèques : dossier « licences »

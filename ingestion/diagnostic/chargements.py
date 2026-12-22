@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -37,6 +38,10 @@ SOURCES_CHARGEES: dict[str, str] = {
 AGE_MAX_JOURS = 45
 # Une source rechargée à part (un `refresh` partiel) n'est signalée qu'au-delà
 ECART_TOLERE_JOURS = 7
+# L'application empaquetée ne recharge rien : ses données suivent la version publiée
+CONSEIL_RETARD = (
+    "télécharger la dernière version" if getattr(sys, "frozen", False) else "relancer refresh"
+)
 
 
 def lire_chargements(connection: duckdb.DuckDBPyConnection) -> dict[str, date]:
@@ -72,5 +77,5 @@ def ligne_chargements(chargements: dict[str, date], *, aujourd_hui: date | None 
         ligne = f"Données chargées le {dernier:%d/%m/%Y}, sauf {retard}"
     age = ((aujourd_hui or date.today()) - premier).days
     if age > AGE_MAX_JOURS:
-        ligne += f" : plus de {AGE_MAX_JOURS} jours, relancer refresh"
+        ligne += f" : plus de {AGE_MAX_JOURS} jours, {CONSEIL_RETARD}"
     return ligne + "."

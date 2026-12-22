@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import logging
+import re
+import time
+from collections import deque
 from dataclasses import dataclass, replace
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from typing import Any
 
 from ingestion import comparaison
@@ -38,11 +44,15 @@ MARQUEUR_APP = "/*__APP__*/false"
 # commande en accepte jusqu'à six
 NB_ADRESSES_APP = 2
 COMMANDE_REFRESH = "python -m ingestion.cli refresh --months 180"
-TYPES = {
-    "pdf": "application/pdf",
-    "md": "text/markdown; charset=utf-8",
-    "json": "application/json; charset=utf-8",
-}
+# Seuls les rapports de l'application se lisent par une adresse : jamais un autre fichier du poste
+# Le nom téléchargé est le même pour tous ; le nom du dossier garde l'adresse, pour ne rien écraser
+NOM_TELECHARGE = "ou-brancher-son-entreprise.pdf"
+CHEMIN_RAPPORT = re.compile(rf"/rapports/(implantation_[\w-]+)/{re.escape(NOM_TELECHARGE)}")
+TAILLE_MAX_TUILE = 8_000_000
+# Le PDF et la comparaison reprennent l'analyse affichée : les sources à la demande peuvent prendre
+# plus d'une minute, et une seconde lecture pourrait contredire l'écran
+DUREE_ANALYSE_S = 3600
+_analyses: deque[tuple[Projet, Settings, float, Diagnostic]] = deque(maxlen=4)
 
 
 class ProjetInvalideError(ValueError):
@@ -139,9 +149,8 @@ def lire_autres(corps: dict[str, Any]) -> list[str]:
     return autres
 
 
-def commande(projet: Projet, format: str, autres: list[str] | None = None) -> str:
-    morceaux = [f"python -m ingestion.cli {'compare' if autres else 'diagnose'}"]
-    morceaux += [f'--adresse "{a}"' for a in (projet.adresse, *(autres or []))]
+def commande(projet: Projet, format: str) -> str:
+    morceaux = ["python -m ingestion.cli diagnose", f'--adresse "{projet.adresse}"']
     for option, valeur in (
         ("--puissance", projet.puissance_mw),
         ("--conso", projet.conso_mwh),
@@ -166,6 +175,17 @@ def commande(projet: Projet, format: str, autres: list[str] | None = None) -> st
     return " ".join(morceaux)
 
 
+def analyse_recente(projet: Projet, settings: Settings) -> Diagnostic:
+    for connu, reglages, instant, diagnostic in _analyses:
+        if (
+            connu == projet
+            and reglages == settings
+            and time.monotonic() - instant < DUREE_ANALYSE_S
+        ):
+            return diagnostic
+    return diagnostiquer(projet, settings)
+
+
 def diagnostiquer(projet: Projet, settings: Settings) -> Diagnostic:
     diagnostic = lire_diagnostic(
         geocode(projet.adresse, settings=settings),
@@ -183,9 +203,10 @@ def diagnostiquer(projet: Projet, settings: Settings) -> Diagnostic:
         diagnostic = completer_solaire_courbe(
             diagnostic, projet.courbe, projet.solaire_kwc, settings=settings
         )
-    if projet.complet:
-        return completer_en_ligne(diagnostic, settings=settings)
-    return avec_risques_locaux(diagnostic, settings=settings)
+    completer = completer_en_ligne if projet.complet else avec_risques_locaux
+    diagnostic = completer(diagnostic, settings=settings)
+    _analyses.appendleft((projet, settings, time.monotonic(), diagnostic))
+    return diagnostic
 
 
 @dataclass(frozen=True)
@@ -279,7 +300,6 @@ def analyser(corps: dict[str, Any], settings: Settings) -> Reponse:
                     "saisie": p.adresse,
                     "texte": formater(d),
                     "essentiel": essentiel_en_dict(d),
-                    "commande": commande(p, "pdf"),
                 }
                 for p, d in zip(projets, diagnostics, strict=True)
             ]
@@ -287,29 +307,58 @@ def analyser(corps: dict[str, Any], settings: Settings) -> Reponse:
     )
 
 
+# La tuile 3D telle que la page l'affiche ; illisible ou absente, le rapport garde son dessin
+def lire_tuile_3d(corps: dict[str, Any]) -> bytes | None:
+    entete, _, donnees = str(corps.get("tuile_png") or "").partition(",")
+    if entete != "data:image/png;base64" or len(donnees) > TAILLE_MAX_TUILE:
+        return None
+    from PIL import Image
+
+    try:
+        png = base64.b64decode(donnees, validate=True)
+        with Image.open(BytesIO(png), formats=["PNG"]) as image:
+            # Sans les marges transparentes du canevas, la tuile occupe toute sa place
+            recadree = image.convert("RGBA")
+            cadre = recadree.getchannel("A").getbbox()
+            if cadre is None:
+                return None
+            recadree = recadree.crop(cadre)
+            sortie = BytesIO()
+            recadree.save(sortie, "PNG")
+    except (binascii.Error, OSError, ValueError, SyntaxError) as error:
+        logger.warning("tuile 3D illisible : %s", error)
+        return None
+    return sortie.getvalue()
+
+
 def rapport(corps: dict[str, Any], settings: Settings) -> Reponse:
-    format = corps.get("format", "pdf")
-    if format not in TYPES:
-        return _json(HTTPStatus.BAD_REQUEST, {"erreur": f"format inconnu : {format}"})
     from reporting.implantation import generer_rapport_implantation
 
     try:
         projet = lire_projet(corps)
-        diagnostic = diagnostiquer(projet, settings)
-        # Markdown sans graphiques : un seul fichier à télécharger, sans images à côté
         chemin = generer_rapport_implantation(
-            diagnostic,
-            format=format,
+            analyse_recente(projet, settings),
+            format="pdf",
             settings=settings,
-            graphiques=format != "md",
-            commande=commande(projet, format),
+            commande=commande(projet, "pdf"),
+            tuile_3d=lire_tuile_3d(corps),
         )
     except ECHECS_PREVUS as error:
         return _erreur(error)
-    return Reponse(HTTPStatus.OK, TYPES[format], chemin.read_bytes(), fichier=chemin.name)
+    return _json(
+        HTTPStatus.OK,
+        {"fichier": NOM_TELECHARGE, "url": f"/rapports/{chemin.stem}/{NOM_TELECHARGE}"},
+    )
 
 
-# Les diagnostics ne sont calculés qu'une fois : la page reçoit les trois fichiers à enregistrer
+def lire_rapport(nom: str, settings: Settings) -> Reponse:
+    fichier = settings.reports_dir / f"{nom}.pdf"
+    if not fichier.is_file():
+        return _json(HTTPStatus.NOT_FOUND, {"erreur": f"{nom} n'existe pas ou plus"})
+    return Reponse(HTTPStatus.OK, "application/pdf", fichier.read_bytes(), fichier=NOM_TELECHARGE)
+
+
+# Les diagnostics ne sont calculés qu'une fois : la page reçoit le tableau et son export
 def comparer(corps: dict[str, Any], settings: Settings) -> Reponse:
     try:
         projet = lire_projet(corps)
@@ -319,7 +368,7 @@ def comparer(corps: dict[str, Any], settings: Settings) -> Reponse:
         diagnostics = []
         for adresse in (projet.adresse, *autres):
             try:
-                diagnostics.append(diagnostiquer(replace(projet, adresse=adresse), settings))
+                diagnostics.append(analyse_recente(replace(projet, adresse=adresse), settings))
             except AdresseAmbigueError as error:
                 raise ProjetInvalideError(
                     f"« {adresse} » est ambiguë, préciser la commune :"
@@ -332,12 +381,8 @@ def comparer(corps: dict[str, Any], settings: Settings) -> Reponse:
     return _json(
         HTTPStatus.OK,
         {
-            "commande": commande(projet, "md", autres),
-            "fichiers": {
-                "md": comparaison.comparaison_en_markdown(diagnostics),
-                "csv": comparaison.comparaison_en_csv(diagnostics),
-                "json": comparaison.comparaison_en_json(diagnostics),
-            },
+            "comparaison": json.loads(comparaison.comparaison_en_json(diagnostics)),
+            "csv": comparaison.comparaison_en_csv(diagnostics),
         },
     )
 
@@ -348,6 +393,8 @@ ROUTES = {"/api/analyse": analyser, "/api/rapport": rapport, "/api/compare": com
 def traiter(methode: str, chemin: str, corps: bytes, settings: Settings) -> Reponse:
     if methode == "GET" and chemin in ("/", "/index.html"):
         return page(settings)
+    if methode == "GET" and (rapport_demande := CHEMIN_RAPPORT.fullmatch(chemin)):
+        return lire_rapport(rapport_demande[1], settings)
     if methode == "POST" and chemin in ROUTES:
         try:
             donnees = json.loads(corps or b"{}")
@@ -372,7 +419,7 @@ def creer_serveur(settings: Settings | None = None, *, port: int = PORT) -> Thre
             self.send_header("Content-Length", str(len(reponse.corps)))
             self.send_header("Cache-Control", "no-store")
             if reponse.fichier:
-                self.send_header("Content-Disposition", f'attachment; filename="{reponse.fichier}"')
+                self.send_header("Content-Disposition", f'inline; filename="{reponse.fichier}"')
             self.end_headers()
             self.wfile.write(reponse.corps)
 
