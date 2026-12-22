@@ -3,7 +3,7 @@
 > **Un projet de 1 à 50 MW peut-il se brancher à cette adresse ? Qui le raccorde, dans quel délai,
 > à quel coût ? Réponse en une commande, à partir des seules données publiques.**
 
-![La carte 3D plonge du monde vers une adresse de Dunkerque, reverdit autour du site, puis lit un par un les cinq critères du verdict « Brancher ici ? »](docs/exemples/carte_demo.gif)
+![La carte 3D plonge du monde vers une adresse de Dunkerque, reverdit autour du site, lit un par un les cinq critères du verdict « Brancher ici ? », puis montre le territoire, le terrain et le carbone de La Réunion heure par heure](docs/exemples/carte_demo.gif)
 
 *Exemple de référence : un data center de 12 MW et 70 000 MWh par an à Dunkerque (59).*
 
@@ -51,7 +51,7 @@ le droit effectif à un tarif d'accise réduit, le loyer des locaux.
   de RTE tranche.
 - Comparer plusieurs adresses avant de déposer une demande (`compare`), sans y chercher un classement.
 
-![L'application en trois temps : accueil, verdict sur la carte, comparaison de deux adresses](docs/exemples/application.png)
+![L'application en quatre temps : saisie du projet, cinq critères, comparaison de Dunkerque et d'Ajaccio, tableau détaillé](docs/exemples/application.png)
 
 ## Démarrer
 
@@ -149,9 +149,14 @@ Une carte 3D hors ligne, générée en une page HTML (three.js embarqué). Trois
 **Territoire** (paysage réel, carbone, prix moyen) et **Terrain** (friches, zones d'activité, Seveso,
 fret autour de l'adresse). Un curseur horaire suit le carbone des îles. Touche 0 : le monde en tuiles.
 
-![Vue Raccorder pour 12 MW à Dunkerque](docs/exemples/carte_dunkerque_raccorder.png)
+![Les vues Raccorder, Territoire et Terrain, et le carbone de La Réunion à 19 h](docs/exemples/carte_vues.png)
 
-Diagnostic complet de l'exemple : [PDF](docs/exemples/implantation_dunkerque.pdf).
+## Le rapport PDF
+
+Le diagnostic complet de l'exemple tient en trois pages :
+[implantation_dunkerque.pdf](docs/exemples/implantation_dunkerque.pdf).
+
+[![Les trois pages du rapport de Dunkerque : verdict et vue aérienne, critères chiffrés, autres repères du site](docs/exemples/rapport.png)](docs/exemples/implantation_dunkerque.pdf)
 
 ## Architecture
 
