@@ -392,11 +392,8 @@ def prix_court(d: Diagnostic) -> str:
     )
 
 
-# Pièces exigées par la procédure de raccordement de RTE (CRE, délibération 2026-32 du 4 février
-# 2026, § 2) : une liste à rassembler, jamais une note du projet. La CRE a demandé à RTE une
-# évolution qui tienne mieux compte de la maturité au plus tard le 1er octobre 2026 : la procédure
-# en vigueur se relit chez RTE. La procédure d'Enedis (HTA) n'est pas couverte.
-def pieces_dossier_rte(puissance_mw: float) -> list[str]:
+# Pièces exigées par la procédure de RTE (CRE, délibération 2026-32 du 4 février 2026, § 2)
+def _pieces_rte(puissance_mw: float) -> list[str]:
     forfait = euros_arrondis(puissance_mw * 1000)
     return [
         "Dossier de raccordement RTE, pièces à rassembler (CRE, délibération 2026-32) :",
@@ -409,10 +406,61 @@ def pieces_dossier_rte(puissance_mw: float) -> list[str]:
         " point de raccordement, premier acompte ;",
         "  - pour y rester : ces deux justificatifs chaque année (le versement de remplacement,"
         " deux fois au plus) ; un calendrier non tenu peut allonger le délai.",
-        "  Limite : liste de la procédure approuvée en février 2026, à relire chez RTE avant de"
-        " déposer ; la maturité des projets doit y entrer plus largement, et Enedis (HTA) a sa"
-        " propre procédure.",
     ]
+
+
+# Au-delà de 5 MW demandés, le distributeur doit consulter RTE avant de faire son offre (procédure
+# approuvée par la CRE, délibération 2026-173, § 6.1)
+SEUIL_ETUDE_INSERTION_MW = 5
+
+
+# Procédure Enedis-NMO-RAC_005E (v2, 3 septembre 2026, § 7.1 et 7.2) et formulaire HTA
+# Enedis-MOP-RAC_023E (v1, 3 juillet 2025, rubrique F)
+def _pieces_enedis(puissance_mw: float) -> list[str]:
+    if puissance_mw > SEUIL_ETUDE_INSERTION_MW:
+        etude = "au-delà de 5 MW, Enedis doit d'abord consulter RTE (étude d'insertion)"
+    else:
+        etude = (
+            "Enedis doit d'abord consulter RTE (étude d'insertion) si les demandes cumulées au"
+            " poste source dépassent 5 MW ou 10 % de sa puissance de raccordement"
+        )
+    return [
+        "Dossier de raccordement Enedis en HTA, pièces à rassembler (procédure"
+        " Enedis-NMO-RAC_005E, formulaire Enedis-MOP-RAC_023E) :",
+        "  - à la demande, sur le portail Enedis : formulaire signé (puissance, calendrier, paliers"
+        " de puissance, fiches techniques des équipements perturbateurs), plan de situation, plan"
+        " de masse avec le poste de livraison et le comptage, plan cadastral, photographie du"
+        " site ;",
+        "  - selon le cas : copie de l'autorisation d'urbanisme si le projet y est soumis, mandat"
+        " si un tiers dépose la demande, accord du propriétaire si le terrain n'est pas à vous ;",
+        "  - pour entrer dans la file d'attente : un dossier complet, dont la date fixe le rang."
+        " Sans l'autorisation d'urbanisme, une demande anticipée (payante) donne une première"
+        " proposition, valable trois mois ;",
+        f"  - l'offre : trois mois au plus après la qualification de la demande ; {etude}."
+        " Acompte à l'acceptation : 5 % de la contribution si l'offre est estimative, 30 % si elle"
+        " est définitive ;",
+        "  - pour rester dans la file : une autorisation d'urbanisme toujours valide et pas plus de"
+        " douze mois de report de la mise à disposition du raccordement.",
+    ]
+
+
+# Une liste à rassembler, jamais une note du projet. En zone grise (20 à 40 MW), le gestionnaire
+# n'est connu qu'à l'étude : les deux listes sont données
+def lignes_pieces_dossier(d: Diagnostic) -> list[str]:
+    if d.seuil is None or d.seuil.domaine_turpe not in DOMAINES_PAR_CLASSE:
+        return []
+    if d.est_zni:
+        return [
+            f"Dossier de raccordement {d.seuil.gestionnaire} : liste des pièces non disponible"
+            " ici, à demander au gestionnaire ; les procédures d'Enedis et de RTE ne s'y"
+            " appliquent pas."
+        ]
+    lignes = []
+    if "Enedis" in d.seuil.gestionnaire:
+        lignes += _pieces_enedis(d.seuil.puissance_mw)
+    if "RTE" in d.seuil.gestionnaire:
+        lignes += _pieces_rte(d.seuil.puissance_mw)
+    return lignes
 
 
 def heures_carbone(c: Carbone) -> str | None:

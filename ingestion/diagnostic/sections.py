@@ -32,9 +32,9 @@ from ingestion.diagnostic.lignes_facture import (
     lignes_ecretage,
     lignes_franchissements,
     lignes_montee,
+    lignes_pieces_dossier,
     part_ca,
     part_va,
-    pieces_dossier_rte,
 )
 from ingestion.diagnostic.lignes_site import (
     ligne_acces,
@@ -259,9 +259,10 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
                 " financier des industriels.",
             )
         limite(s, "zones_raccordement_rte")
-    if d.seuil is not None and "RTE" in d.seuil.gestionnaire:
-        for ligne in pieces_dossier_rte(d.seuil.puissance_mw):
+    if pieces := lignes_pieces_dossier(d):
+        for ligne in pieces:
             texte(s, ligne)
+        limite(s, "dossier_raccordement")
     if d.site_cle_en_main is not None:
         site = d.site_cle_en_main
         texte(

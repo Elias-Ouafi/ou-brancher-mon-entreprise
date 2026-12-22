@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import date
@@ -259,20 +260,39 @@ def test_verdict_connection_follows_who_connects(
     assert ("RTE" in raccordement.detail) is (etat == "attention")
 
 
-# La liste des pièces du dossier suit le gestionnaire : RTE seulement, ni Enedis ni EDF SEI
+# La liste des pièces suit le gestionnaire ; en zone grise, Enedis et RTE ; aucune en basse tension
 @pytest.mark.parametrize(
-    ("commune", "puissance", "liste"),
-    [("69123", 100, True), ("69123", 0.25, False), ("2A004", 45, False)],
+    ("commune", "puissance", "attendus"),
+    [
+        ("69123", 0.1, []),
+        ("69123", 12, ["Enedis en HTA"]),
+        ("69123", 30, ["Enedis en HTA", "RTE"]),
+        ("69123", 100, ["RTE"]),
+        ("2A004", 12, ["EDF SEI"]),
+        ("2A004", 45, ["EDF SEI"]),
+    ],
 )
-def test_connection_file_checklist_only_when_rte_connects(
-    medallion_db: Path, commune: str, puissance: float, liste: bool
+def test_connection_file_checklist_follows_the_operator(
+    medallion_db: Path, commune: str, puissance: float, attendus: list[str]
 ) -> None:
     d = lire_diagnostic(territoire(commune), puissance_mw=puissance, database=medallion_db)
     texte = formater_diagnostic(d)
-    assert ("Dossier de raccordement RTE" in texte) is liste
-    if liste:
-        assert "42 000 € HT" in texte
-        assert "1 000 €/MW" in texte
+    listes = re.findall(r"Dossier de raccordement (Enedis en HTA|RTE|EDF SEI)", texte)
+    assert listes == attendus
+    assert ("Liste de pièces à rassembler" in texte) is bool(attendus)
+    assert ("1 000 €/MW" in texte) is ("RTE" in attendus)
+    assert ("plan cadastral" in texte) is ("Enedis en HTA" in attendus)
+
+
+# Au-delà de 5 MW demandés, l'étude de RTE est certaine ; à 5 MW, elle dépend du poste source
+@pytest.mark.parametrize(("puissance", "certaine"), [(5, False), (5.1, True)])
+def test_enedis_checklist_announces_the_rte_study(
+    medallion_db: Path, puissance: float, certaine: bool
+) -> None:
+    d = lire_diagnostic(territoire("69123"), puissance_mw=puissance, database=medallion_db)
+    texte = formater_diagnostic(d)
+    assert ("au-delà de 5 MW, Enedis doit" in texte) is certaine
+    assert ("si les demandes cumulées" in texte) is not certaine
 
 
 # Réseau insulaire au-dessus du seuil européen : le carbone passe à vérifier
@@ -397,7 +417,7 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
     limites = [
         limite for (limite,) in _rows(warehouse, "SELECT limite FROM gold.limites_methodologiques")
     ]
-    assert len(limites) == 39
+    assert len(limites) == 40
     for limite in limites:
         assert limite in texte
 
