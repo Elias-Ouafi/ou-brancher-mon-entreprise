@@ -62,17 +62,21 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 
 ### Échéances
 
-1. **1er janvier 2027, étape 19** : refonte de Caparéseau attendue de RTE (délibération CRE
-   2026-173) ; vérifier si elle couvre le soutirage, sinon la limite `capacite_raccordement` reste.
-   La cartographie détaillée des capacités en soutirage est à l'étude chez RTE, sans date : à
-   intégrer dès publication. La capacité d'Enedis en HTA reste réservée à son portail.
+1. **1er janvier 2027, Caparéseau** : RTE doit avoir refondu l'outil (délibération CRE 2026-173,
+   du 28 juillet 2026, qui reprend l'action prioritaire de la délibération 2025-39). Caparéseau
+   n'affiche que les capacités d'accueil en production ; le texte de la CRE ne dit pas que la
+   refonte ajoute le soutirage. Après cette date, ouvrir le site : si une couche consommation
+   apparaît, l'intégrer (skill `nouvelle-source`) et lever la limite `capacite_raccordement` ;
+   sinon la limite reste. RTE étudie une cartographie plus détaillée des capacités en soutirage
+   que Toprac, sans date : à intégrer dès publication. La capacité d'Enedis en HTA reste réservée
+   à son portail.
 2. **1er février 2027** : tarif normal d'accise (20,04 €/MWh, hors majoration ZNI) et majoration
    fixée par arrêté, à confirmer sur Légifrance puis à ajouter au seed `accise_electricite`.
 3. **1er août 2027** : nouvelle grille TURPE 7, à reporter dans les seeds `turpe_*` (les sorties le signalent).
 4. **Avril et octobre** : actualisation de DVF, puis `refresh`.
 5. **Chaque printemps** : nouveaux millésimes Diplômes-Formation (Insee) et BMO (France Travail) dans `ingestion/config.py`.
 6. **Chaque mois** : `ecowatt`, pour garder l'historique du signal, qui n'est pas rejouable.
-7. **Étape 6, extension internationale** (en attente d'un jeton ENTSO-E et des contours des zones
+7. **Extension internationale** (en attente d'un jeton ENTSO-E et des contours des zones
    de prix) : zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de
    l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg,
    Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie.
@@ -88,7 +92,8 @@ source » : skill `nouvelle-source`). Aucune n'est commencée.
 | Piste | Ce qu'elle apporterait | Condition |
 |---|---|---|
 | Tension de la file d'attente | Indicateur par zone : puissance demandée et réservée face à la capacité | Chercher une publication de RTE ou de la CRE par zone ; sans maille locale, rester au niveau national dans « Pourquoi » |
-| Capacité d'accueil par poste | Remplacerait la zone prioritaire RTE, seul indice local aujourd'hui | S3REnR et cartes de capacité : vérifier qu'ils couvrent le soutirage et non la seule injection ; voir étape 19 |
+| Capacité d'accueil par poste | Remplacerait la zone prioritaire RTE, seul indice local aujourd'hui | Caparéseau (production seulement) et S3REnR ne couvrent pas le soutirage ; attendre la cartographie en soutirage de RTE (échéance 1) |
+| Capacité de stockage par poste | Pour un projet avec batterie : capacité d'accueil maximale par poste (Cartostock, RTE) | Vérifier licence et format de téléchargement ; ne vaut pas capacité en consommation |
 | Coût de raccordement et quote-part | Chiffrer le raccordement, aujourd'hui limité à l'acheminement | Barèmes publiés par gestionnaire (Enedis, RTE) ; le coût réel reste celui de l'étude |
 | Délai observé par zone | Remplacerait la fourchette de 2 à 7 ans du seed `seuils_raccordement` | Séries publiées de délais réels ; sinon garder la fourchette et sa limite |
 | Intensité carbone horaire du continent | Courbe horaire comme pour les îles | éCO2mix (RTE, officiel) ; ajouterait une source à la demande ou un bronze, jamais un fournisseur privé |

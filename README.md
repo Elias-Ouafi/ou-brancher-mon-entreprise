@@ -16,8 +16,6 @@ partout (péréquation), mais **la puissance disponible, son délai et le gestio
 dépendent du site. L'outil rassemble ce que l'open data permet de dire, avec la source et la limite
 de chaque chiffre, et écrit « non disponible » plutôt que de deviner.
 
-Pour des bureaux, rien de décisif : le prix de l'électricité ne départage pas les villes.
-
 ## Ce que l'outil répond
 
 Une adresse (et, si on les connaît, la puissance et la consommation) donne un verdict « Brancher
@@ -38,7 +36,7 @@ avec le projet, sans classement ni preuve de capacité électrique.
 site, et une vue aérienne datée.
 
 **Ce que l'outil ne dit pas**, faute de source publique : la capacité réellement disponible au poste
-(seule l'étude d'Enedis ou de RTE fait foi), le droit effectif à un tarif d'accise réduit, le loyer des locaux.
+en consommation (Caparéseau ne publie que la production ; seule l'étude d'Enedis ou de RTE fait foi), le droit effectif à un tarif d'accise réduit, le loyer des locaux.
 
 ## Bonnes pratiques de raccordement
 
