@@ -11,7 +11,9 @@ ligne de « État » (skill `cloturer-etape`).
 - Tout se lance par `.\.venv\Scripts\python.exe -m …` depuis la racine du dépôt.
 - `data/` (bronze, warehouse DuckDB, rapports) n'est pas versionné et se recrée par
   `python -m ingestion.cli refresh --months 180`. DuckDB n'accepte qu'un writer : pas de session
-  `duckdb` ouverte pendant un `refresh` ou un `dbt build`.
+  `duckdb` ouverte pendant un `refresh` (une demi-heure environ) ou un `dbt build`.
+- L'application Windows se construit par `infra/construire_windows.py` ; `build/` et `dist/` ne sont
+  pas versionnés. Elle n'embarque ni PySpark ni dbt : `app` ne doit jamais les importer.
 - `identifiants.local.txt` et `.env` ne se lisent pas et ne se citent jamais.
 - `prive/` est ignoré par git : rien n'en sort vers README, PLAN ou un commit.
 
