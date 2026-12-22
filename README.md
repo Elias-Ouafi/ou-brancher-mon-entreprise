@@ -3,7 +3,7 @@
 > **Un projet de 1 à 50 MW peut-il se brancher à cette adresse ? Qui le raccorde, dans quel délai,
 > à quel coût ? Réponse en une commande, à partir des seules données publiques.**
 
-![La carte 3D plonge du monde vers une adresse de Dunkerque, reverdit autour du site, lit un par un les cinq critères du verdict « Brancher ici ? », puis montre le territoire, le terrain et le carbone de La Réunion heure par heure](docs/exemples/carte_demo.gif)
+![La carte 3D plonge du monde vers une adresse de Dunkerque, reverdit autour du site, puis lit un par un les cinq critères du verdict « Brancher ici ? »](docs/exemples/carte_demo.gif)
 
 *Exemple de référence : un data center de 12 MW et 70 000 MWh par an à Dunkerque (59).*
 
@@ -51,7 +51,7 @@ le droit effectif à un tarif d'accise réduit, le loyer des locaux.
   de RTE tranche.
 - Comparer plusieurs adresses avant de déposer une demande (`compare`), sans y chercher un classement.
 
-![L'application en quatre temps : saisie du projet, cinq critères, comparaison de Dunkerque et d'Ajaccio, tableau détaillé](docs/exemples/application.png)
+![Dunkerque et Ajaccio côte à côte pour 12 MW : même facture, carbone, risques et gestionnaire différents](docs/exemples/comparaison.png)
 
 ## Démarrer
 
@@ -149,14 +149,14 @@ Une carte 3D hors ligne, générée en une page HTML (three.js embarqué). Trois
 **Territoire** (paysage réel, carbone, prix moyen) et **Terrain** (friches, zones d'activité, Seveso,
 fret autour de l'adresse). Un curseur horaire suit le carbone des îles. Touche 0 : le monde en tuiles.
 
-![Les vues Raccorder, Territoire et Terrain, et le carbone de La Réunion à 19 h](docs/exemples/carte_vues.png)
+![La France en vue Raccorder : cases notées du rouge (défavorable) au vert (favorable)](docs/exemples/carte_france.png)
 
 ## Le rapport PDF
 
 Le diagnostic complet de l'exemple tient en trois pages :
 [implantation_dunkerque.pdf](docs/exemples/implantation_dunkerque.pdf).
 
-[![Les trois pages du rapport de Dunkerque : verdict et vue aérienne, critères chiffrés, autres repères du site](docs/exemples/rapport.png)](docs/exemples/implantation_dunkerque.pdf)
+[![Haut du rapport de Dunkerque : le verdict en six lignes et la vue aérienne du site](docs/exemples/rapport.png)](docs/exemples/implantation_dunkerque.pdf)
 
 ## Architecture
 

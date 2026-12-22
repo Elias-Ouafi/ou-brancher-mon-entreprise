@@ -53,7 +53,7 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 - **Zonage d'urbanisme** : retiré (l'API Carto de l'IGN répond 404 depuis le 12 novembre 2026). À rebrancher
   quand le Géoportail de l'urbanisme sera de nouveau joignable ; le critère foncier ne le lit plus.
 - **PVGIS** : service fermé par le JRC jusqu'au 4 janvier 2027. Le solaire est dit « non évalué » d'ici là, y compris
-  dans `implantation_dunkerque.pdf` et `rapport.png` (`docs/exemples/`), à régénérer à la réouverture.
+  dans `docs/exemples/implantation_dunkerque.pdf`, à régénérer à la réouverture.
 - **Géorisques** : le rapport à l'adresse est instable ; repli sur GASPAR et le zonage WFS.
 - **Fourchette de prix à 3 ans** : indicative tant que moins de 20 périodes sont contrôlées (8 aujourd'hui).
 - **EDF SEI** : données jusqu'à 2024, sans Mayotte ; facteurs ADEME de décembre 2020.
