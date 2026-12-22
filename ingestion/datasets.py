@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -10,6 +11,13 @@ KEY_COLUMN = "date_heure"
 
 INGESTED_AT_COLUMN = "ingested_at_utc"
 SOURCE_COLUMN = "source_dataset"
+
+_UNSAFE_FILENAME_CHARS = re.compile(r"[^A-Za-z0-9_.-]+")
+
+
+# Ici et non dans `transform` : l'application s'en sert, et `transform` chargerait PySpark
+def safe_run_id(run_id: str) -> str:
+    return _UNSAFE_FILENAME_CHARS.sub("-", run_id).strip("-") or "run"
 
 
 class ColumnKind(StrEnum):

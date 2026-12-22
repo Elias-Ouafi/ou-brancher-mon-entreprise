@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import re
 from collections.abc import Iterable, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -14,7 +13,13 @@ from pyspark.sql import Column as SparkColumn
 from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as F
 
-from ingestion.datasets import INGESTED_AT_COLUMN, SOURCE_COLUMN, ColumnKind, DatasetSpec
+from ingestion.datasets import (
+    INGESTED_AT_COLUMN,
+    SOURCE_COLUMN,
+    ColumnKind,
+    DatasetSpec,
+    safe_run_id,
+)
 from ingestion.spark import session
 
 logger = logging.getLogger(__name__)
@@ -22,8 +27,6 @@ logger = logging.getLogger(__name__)
 PARIS_TZ = ZoneInfo("Europe/Paris")
 PARIS = "Europe/Paris"
 ORDRE = "_ordre"
-
-_UNSAFE_FILENAME_CHARS = re.compile(r"[^A-Za-z0-9_.-]+")
 
 
 class NonExistentLocalTimeError(ValueError):
@@ -149,10 +152,6 @@ def normalize_datetimes(raw_values: Iterable[str]) -> list[datetime]:
 
 def to_utc(raw: str) -> datetime:
     return normalize_datetimes([raw])[0]
-
-
-def safe_run_id(run_id: str) -> str:
-    return _UNSAFE_FILENAME_CHARS.sub("-", run_id).strip("-") or "run"
 
 
 # Bronze immuable : un fichier par exécution, partitionné par date d'ingestion

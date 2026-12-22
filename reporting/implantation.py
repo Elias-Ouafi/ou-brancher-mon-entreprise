@@ -151,6 +151,7 @@ def generer_rapport_implantation(
     graphiques: bool = True,
     now: datetime | None = None,
     commande: str | None = None,
+    tuile_3d: bytes | None = None,
 ) -> Path:
     if format not in FORMATS:
         raise ValueError(f"format inconnu : {format!r} (attendu : {', '.join(FORMATS)})")
@@ -185,6 +186,7 @@ def generer_rapport_implantation(
                 now=genere_le,
                 commande=commande,
                 settings=settings,
+                tuile_3d=tuile_3d,
             )
     logger.info(
         "rapport d'implantation genere format=%s commune=%s path=%s",

@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import duckdb
 
-from ingestion.transform import PARIS_TZ
+from ingestion.turpe import PARIS_TZ
 
 COULEURS = ("bleu", "blanc", "rouge")
 

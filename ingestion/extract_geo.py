@@ -11,6 +11,7 @@ import pyarrow.parquet as pq
 from tenacity import Retrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from ingestion.config import Settings, get_settings
+from ingestion.datasets import safe_run_id
 from ingestion.extract_odre import RETRYABLE_STATUS_CODES, USER_AGENT, RetryableStatusError
 from ingestion.hexagones import (
     arrondir,
@@ -19,7 +20,6 @@ from ingestion.hexagones import (
     lire_terres,
     points_terrestres,
 )
-from ingestion.transform import safe_run_id
 
 logger = logging.getLogger(__name__)
 

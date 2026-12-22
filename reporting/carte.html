@@ -44,6 +44,7 @@ button { font: inherit; }
 .btn:hover, .btn:focus-visible { border-color: var(--feuille); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--soleil) 22%, transparent); }
 .btn.primaire { background: var(--vert); border-color: var(--vert); color: var(--papier); font-weight: 600; }
 .btn.primaire:hover, .btn.primaire:focus-visible { background: color-mix(in srgb, var(--vert) 85%, var(--soleil)); }
+a.btn { text-decoration: none; }
 .btn[disabled] { opacity: .55; cursor: progress; }
 @keyframes tourne { to { transform: rotate(360deg); } }
 .attente .soleil { animation: tourne 3s linear infinite; }
@@ -56,8 +57,8 @@ button { font: inherit; }
 .brand { font-family: var(--f-display); font-weight: 700; letter-spacing: .04em; color: var(--gold); font-size: 14px; text-transform: uppercase; text-shadow: 0 0 8px var(--papier), 0 0 2px var(--papier); pointer-events: none; }
 .brand { display: inline-flex; align-items: center; gap: 8px; }
 /* Fenêtre d'accueil : une adresse, une seconde si on veut comparer, le projet replié */
-.voile { position: fixed; inset: 0; z-index: 8; display: grid; justify-items: center; align-items: start; padding: 16px; overflow-y: auto; background: color-mix(in srgb, var(--encre) 30%, transparent); }
-.accueil { position: relative; box-sizing: border-box; margin: auto 0; width: min(540px, 100%); border-radius: 18px; padding: 22px 24px 20px; display: grid; gap: 12px; }
+.voile { position: fixed; inset: 0; z-index: 8; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: start; padding: 16px; overflow-y: auto; background: color-mix(in srgb, var(--encre) 30%, transparent); }
+.accueil { position: relative; box-sizing: border-box; margin: auto 0; width: min(540px, 100%); border-radius: 18px; padding: 22px 24px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .accueil h2 { margin: 0; font-family: var(--f-display); font-size: 25px; line-height: 1.15; text-wrap: balance; padding-right: 28px; }
 .accueil .chapeau { margin: 0; color: var(--parch-dim); font-size: 14px; line-height: 1.45; }
 .accueil .close { position: absolute; right: 12px; top: 10px; background: none; border: 0; color: var(--parch); font-size: 22px; line-height: 1; cursor: pointer; padding: 4px; }
@@ -78,7 +79,8 @@ button { font: inherit; }
 .message { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13.5px; line-height: 1.35; color: var(--orange); }
 .message.attente { color: var(--parch); }
 .btn.grand { padding: 10px 18px; font-size: 15px; }
-.projet { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.accueil > *, .projet > *, .projet input { min-width: 0; }
+.projet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
 .projet .large { grid-column: 1 / -1; }
 .projet label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--parch-dim); }
 .projet input, .projet select { font: inherit; font-size: 14px; color: var(--parch); background: var(--papier); border: 1px solid var(--gold-dim); border-radius: 8px; padding: 5px 8px; }
@@ -96,8 +98,6 @@ button { font: inherit; }
 .dossier header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--gold-dim); }
 .dossier h2 { margin: 0; font-family: var(--f-display); font-size: 19px; flex: 1; }
 .dossier pre { margin: 0; padding: 12px 14px; overflow: auto; flex: 1; white-space: pre-wrap; font: 13px/1.5 var(--f-body); background: var(--panel); }
-.dossier footer { padding: 8px 14px; font-size: 12px; color: var(--parch-dim); border-top: 1px solid var(--gold-dim); overflow-wrap: anywhere; }
-.dossier footer code { font-size: 11.5px; }
 .dossier.compare { width: min(1100px, calc(100vw - 32px)); }
 #dossierTable { overflow: auto; flex: 1; padding: 0 14px 12px; background: var(--panel); font-size: 12.5px; line-height: 1.45; }
 #dossierTable table { border-collapse: collapse; width: 100%; }
@@ -207,8 +207,55 @@ button.hero:hover, button.mini:hover, button.hero:focus-visible, button.mini:foc
 .mini .v { display: block; font-size: 13px; font-weight: 700; line-height: 1.22; font-variant-numeric: tabular-nums; }
 .mini.attention { background: color-mix(in srgb, var(--warn) 10%, var(--panel)); border-color: color-mix(in srgb, var(--warn) 55%, var(--gold-dim)); }
 .detail { padding: 8px 10px; border-radius: 10px; background: var(--panel-2); font-size: 12.5px; line-height: 1.4; }
+/* Parcours : cinq critères sur une ligne électrique, un seul ouvert à la fois ; la ligne s'allume à mesure qu'on les lit */
+.parcours { min-width: 0; padding: 14px; display: grid; gap: 12px; align-content: start; transition: opacity .5s ease .5s; }
+.parcours.attente { opacity: 0; transition: none; }
+.ligne { display: grid; grid-template-columns: repeat(5, 1fr); }
+.noeud { position: relative; display: grid; justify-items: center; gap: 5px; padding: 2px 0; background: none; border: 0; font: inherit; font-size: 11.5px; color: var(--parch-dim); cursor: pointer; }
+.noeud::before { content: ""; position: absolute; top: 17px; left: -50%; width: 100%; height: 4px; background: var(--gold-dim); }
+.noeud:first-child::before { display: none; }
+.noeud.lu + .noeud.lu::before { background: var(--soleil); box-shadow: 0 0 8px var(--soleil); }
+.noeud .s { position: relative; z-index: 1; width: 34px; height: 34px; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 15px; background: var(--panel); color: var(--parch-dim); border: 2px solid var(--gold-dim); transition: transform .2s; }
+.noeud.lu .s { color: var(--papier); background: var(--parch-dim); border-color: transparent; }
+.noeud.lu .s.ok { background: var(--good); } .noeud.lu .s.attention { background: var(--warn); } .noeud.lu .s.info { background: var(--soleil); }
+.noeud:hover .s { transform: translateY(-2px); }
+.noeud[aria-pressed="true"] { color: var(--parch); font-weight: 700; }
+.noeud[aria-pressed="true"] .s { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--encre); }
+.noeud:focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; border-radius: 8px; }
+.critere { min-height: 176px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--gold-dim); display: grid; gap: 6px; align-content: start; }
+.critere .k { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--parch-dim); }
+.critere .v { font-family: var(--f-display); font-weight: 700; font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; text-wrap: balance; }
+.critere p { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.suite { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--parch-dim); }
+@keyframes sousTension { 0% { box-shadow: 0 0 0 0 var(--soleil); } 100% { box-shadow: 0 0 0 14px transparent; } }
+.tension-ok .noeud .s { animation: sousTension .9s ease-out; }
+.tension-ok .noeud:nth-child(2) .s { animation-delay: .1s; } .tension-ok .noeud:nth-child(3) .s { animation-delay: .2s; }
+.tension-ok .noeud:nth-child(4) .s { animation-delay: .3s; } .tension-ok .noeud:nth-child(5) .s { animation-delay: .4s; }
+@media (prefers-reduced-motion: reduce) { .tension-ok .noeud .s { animation: none; } }
+/* Commandes secondaires de la carte, repliées */
+.menu-carte { width: 300px; max-width: calc(100vw - 32px); box-sizing: border-box; border-radius: 14px; }
+.menu-carte:not([open]) { width: auto; }
+.menu-carte summary { padding: 6px 14px; font-size: 13px; cursor: pointer; }
+.menu-carte .contenu { display: grid; gap: 10px; padding: 4px 10px 10px; max-height: calc(100vh - var(--haut, 52px) - 200px); overflow-y: auto; }
+.menu-carte .vues { justify-content: flex-start; }
+.menu-carte .legend { width: auto; max-height: none; border: 0; overflow: visible; background: none; padding: 0 2px; }
+.menu-carte .legend .plus { margin: 8px 0 0; }
+.menu-carte .legend .plus summary, .menu-carte .legend .plus p { padding: 6px 0 0; }
+.lenses:has(.menu-carte[open]) { z-index: 6; }
+/* Saisie du projet : un type et une puissance, en deux gestes */
+.types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.types button { display: grid; justify-items: center; gap: 4px; padding: 10px 4px 8px; border-radius: 12px; border: 1px solid var(--gold-dim); background: var(--papier); color: var(--parch); font: inherit; font-size: 12.5px; cursor: pointer; }
+.types svg { width: 28px; height: 28px; }
+.types button:hover, .types button:focus-visible { border-color: var(--feuille); outline: none; }
+.types button[aria-pressed="true"] { border-color: var(--vert); box-shadow: 0 0 0 2px var(--vert); font-weight: 600; }
+.puissance { display: grid; gap: 4px; font-size: 13px; color: var(--parch-dim); }
+.puissance .haut { display: flex; justify-content: space-between; gap: 10px; }
+.puissance output { color: var(--parch); font-weight: 600; text-align: right; }
+.puissance input { width: 100%; margin: 4px 0 0; accent-color: var(--vert); }
+.puissance .reperes { position: relative; height: 15px; font-size: 11px; }
+.puissance .reperes span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 /* Plusieurs adresses : onglets pour passer de l'une à l'autre, et tableau côte à côte */
-.onglets { display: flex; gap: 4px; overflow-x: auto; padding: 6px 10px 0; background: var(--panel); border-bottom: 1px solid var(--gold-dim); }
+.onglets { display: flex; gap: 4px; overflow: auto hidden; padding: 6px 10px 0; background: var(--panel); border-bottom: 1px solid var(--gold-dim); }
 .onglets button { display: flex; align-items: center; gap: 6px; min-width: 0; font: inherit; font-size: 12.5px; color: var(--parch-dim); background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; padding: 6px 10px; margin-bottom: -1px; cursor: pointer; }
 .onglets button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .onglets button:hover, .onglets button:focus-visible { color: var(--parch); outline: none; }
@@ -263,7 +310,7 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
 /* Entre le téléphone et le grand écran, l'encart passe devant : la légende et l'aide cèdent la place */
 @media (max-width: 1040px) {
   .city { z-index: 5; }
-  .legend, .hint { display: none; }
+  .hint { display: none; }
 }
 @media (max-width: 760px) {
   .city { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); width: auto; right: max(16px, env(safe-area-inset-right, 0px)); max-height: 55vh; overflow-y: auto; }
@@ -276,11 +323,11 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
   .chiffre { font-size: 24px; }
   .chiffre.fourchette { font-size: 17px; line-height: 1.65; }
   .lenses { left: max(16px, env(safe-area-inset-left, 0px)); align-items: center; }
-  .vues { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; max-width: 100%; scrollbar-width: none; }
-  .vues button { flex: none; }
+  .critere { min-height: 0; }
+  .noeud { font-size: 10.5px; }
+  .types { grid-template-columns: 1fr 1fr; }
   .rlabel { font-size: 10px; letter-spacing: .14em; }
 }
-@media (max-height: 640px) and (min-width: 761px) { .legend p { display: none; } }
 </style>
 </head>
 <body>
@@ -296,26 +343,35 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
 <form class="accueil frame feuillage" id="saisie" role="dialog" aria-modal="true" aria-labelledby="accueilTitre">
   <button class="close" type="button" id="fermerAccueil" aria-label="Fermer" hidden>×</button>
   <h2 id="accueilTitre">Où voulez-vous brancher votre entreprise ?</h2>
-  <p class="chapeau">Saisissez l'adresse du site envisagé. La carte s'ouvre dessus et dit, en cinq critères, si le projet peut s'y raccorder.</p>
+  <p class="chapeau">Une adresse suffit. Le type et la puissance du projet précisent la réponse.</p>
   <label class="champ"><span><b class="rang">1</b>Adresse du site</span><input id="q" name="adresse" type="search" autocomplete="street-address" placeholder="Place Charles Valentin 59140 Dunkerque" required></label>
   <div class="candidats" id="candidats0" hidden></div>
   <label class="champ" id="champ2" hidden><span><b class="rang deux">2</b>Seconde adresse, pour comparer<button class="lien" type="button" id="retirer2">Retirer</button></span><input id="q2" name="adresse2" type="search" placeholder="Place Bellecour 69002 Lyon"></label>
   <div class="candidats" id="candidats1" hidden></div>
   <button class="btn seul" type="button" id="ajouter2">+ Ajouter une seconde adresse</button>
-  <details class="reglages" id="reglages"><summary>Préciser le projet (facultatif) : puissance, consommation, activité</summary>
+  <input type="hidden" id="activite">
+  <div class="types" id="types" role="group" aria-label="Type de projet">
+    <button type="button" data-type="data-center"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v5H5zM5 9.5h14v5H5zM5 16h14v5H5z" fill="#6f8aa3"/><path d="M7.5 5.5h.01M7.5 12h.01M7.5 18.5h.01" stroke="#f2cf4a" stroke-width="2" stroke-linecap="round"/></svg>Data center</button>
+    <button type="button" data-type="irve"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4h9v17z" fill="#6E9F4E"/><path d="m9 6-3 6h2l-1 5 4-7H9z" fill="#fff"/><path d="M13 12h3v5a2 2 0 0 0 4 0V8l-3-3" stroke="#5b6670" stroke-width="1.6" fill="none"/></svg>Bornes</button>
+    <button type="button" data-type="industrie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V11l5 3v-3l5 3v-3l5 3V4h3v17H3Z" fill="#e3892b"/></svg>Industrie</button>
+    <button type="button" data-type="logistique"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v11H2zM15 10h4l3 3v4h-7z" fill="#b07a4a"/><circle cx="6.5" cy="18" r="2" fill="#33404d"/><circle cx="18" cy="18" r="2" fill="#33404d"/></svg>Logistique</button>
+  </div>
+  <div class="puissance"><div class="haut"><label for="jaugePuissance">Puissance du projet</label><output id="lecturePuissance" for="jaugePuissance"></output></div>
+    <input type="range" id="jaugePuissance" min="0" max="50" step="1" value="0">
+    <div class="reperes" aria-hidden="true"><span style="left:20%">Enedis</span><span style="left:60%">Enedis ou RTE</span><span style="left:90%">RTE</span></div><small>En Corse et outre-mer, le gestionnaire est local.</small></div>
+  <details class="reglages" id="reglages"><summary>Affiner (facultatif)</summary>
   <div class="projet">
-  <label>Puissance (MW)<input id="puissance_mw" inputmode="decimal" placeholder="12"></label>
+  <label>Puissance exacte (MW)<input id="puissance_mw" inputmode="decimal" placeholder="12"></label>
   <label>Consommation (MWh/an)<input id="conso_mwh" inputmode="decimal" placeholder="70 000"></label>
   <label class="large">Montée en charge (année:MW, à la place de la puissance)<input id="montee" placeholder="2027:5,2028:12"></label>
-  <label class="large">Activité<select id="activite"><option value="">Non précisée</option><option value="data-center">Data center</option><option value="irve">Bornes de recharge</option><option value="industrie">Industrie</option><option value="logistique">Logistique</option></select></label>
   <label>Surface (m²)<input id="surface_m2" inputmode="decimal" placeholder="coût d'achat"></label>
   <label>Chiffre d'affaires (€)<input id="ca_eur" inputmode="decimal"></label>
   <label class="large">Valeur ajoutée (€)<input id="va_eur" inputmode="decimal" placeholder="électro-intensité, accise réduite"></label>
   <label class="large">Courbe de charge Enedis (CSV, facultatif)<input type="file" id="courbe" accept=".csv,text/csv"></label>
   <p class="large" id="courbeGardee" hidden></p>
   <label class="large">Solaire envisagé (kWc, avec la courbe)<input id="solaire_kwc" inputmode="decimal" placeholder="1 000"></label>
-  <label class="case large"><input type="checkbox" id="complet">Diagnostic complet : interroge aussi Géorisques, VigiEau, PVGIS et la desserte (20 s environ par adresse, réseau requis)</label>
-  <p class="large">Laissez vide ce que vous ne connaissez pas : l'outil dit « non disponible » plutôt que de deviner. Sans puissance, il ne peut pas dire qui raccorde. Le chiffre d'affaires et la valeur ajoutée demandent la consommation ou la courbe.</p>
+  <label class="case large"><input type="checkbox" id="complet">Diagnostic complet : risques à l'adresse, eau, solaire et desserte (10 s environ, plus si une source publique est lente)</label>
+  <p class="large">Laissez vide ce que vous ne connaissez pas. Le chiffre d'affaires et la valeur ajoutée demandent la consommation ou la courbe.</p>
   </div></details>
   <p class="message" id="message" role="status" hidden></p>
   <button class="btn primaire grand" type="submit" id="analyser">Analyser</button>
@@ -323,10 +379,9 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
 </div>
 <div class="etat frame" id="etat" role="status" hidden></div>
 <section class="dossier frame" id="dossier" aria-label="Diagnostic" hidden>
-  <header class="feuillage"><h2 id="dossierTitre">Diagnostic</h2><button class="btn" type="button" id="relancerComplet" hidden>Diagnostic complet</button><button class="btn primaire" type="button" id="dossierPdf" data-format="pdf">Rapport PDF</button><span id="exports" hidden><button class="btn" type="button" data-export="csv">CSV</button> <button class="btn" type="button" data-export="md">Markdown</button> <button class="btn" type="button" data-export="json">JSON</button></span><button class="btn" type="button" id="fermerDossier" aria-label="Fermer le diagnostic">×</button></header>
+  <header class="feuillage"><h2 id="dossierTitre">Diagnostic</h2><button class="btn" type="button" id="relancerComplet" hidden>Diagnostic complet</button><button class="btn primaire" type="button" id="dossierPdf" data-format="pdf">Rapport PDF</button><button class="btn" type="button" id="exportTableau" hidden>Tableau Excel (CSV)</button><button class="btn" type="button" id="fermerDossier" aria-label="Fermer le diagnostic">×</button></header>
   <pre id="dossierTexte"></pre>
   <div id="dossierTable" hidden></div>
-  <footer id="dossierPied"></footer>
 </section>
 <div class="hint">Glisser pour se déplacer · clic droit pour pivoter · molette pour zoomer jusqu'au monde · cliquer sur une case</div>
 
@@ -334,7 +389,6 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
 <canvas id="tuile3d" hidden aria-hidden="true"></canvas>
 
 <div class="lenses">
-  <div class="vues"><button type="button" id="image" title="Enregistre la vue en image PNG, avec un cartouche : adresses, date et sources">Image</button><button type="button" id="son" aria-pressed="false" title="Ambiance discrète de la case ouverte, selon sa filière de production dominante">Son coupé</button></div>
   <div class="heure frame" id="heure" hidden>
     <label for="heureCurseur">Carbone heure par heure · <span id="heureNom"></span></label>
     <input type="range" id="heureCurseur" min="0" max="23" step="1" value="12">
@@ -342,8 +396,11 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
     <button type="button" class="btn" id="heureRaz" hidden>Lumière d'origine</button>
     <small>Estimation : profil thermique de la dernière année publiée par EDF SEI, calé sur l'ADEME ; un ordre de grandeur.</small>
   </div>
-  <div class="vues" id="cartes" role="group" aria-label="Carte affichée"></div>
-  <div class="legend frame" id="legend"></div>
+  <details class="menu-carte frame"><summary>Carte et légende</summary><div class="contenu">
+    <div class="vues" id="cartes" role="group" aria-label="Carte affichée"></div>
+    <div class="legend" id="legend"></div>
+    <div class="vues"><button type="button" id="image" title="Enregistre la vue en image PNG, avec un cartouche : adresses, date et sources">Image</button><button type="button" id="son" aria-pressed="false" title="Ambiance discrète de la case ouverte, selon sa filière de production dominante">Son coupé</button></div>
+  </div></details>
   <div class="lensbar" role="toolbar" aria-label="Lentilles">
     <button class="lens" data-lens="raccordement" aria-pressed="true"><span class="disc"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill="#e3b341"/></svg></span>Raccorder</button>
     <button class="lens" data-lens="territoire" aria-pressed="false"><span class="disc"><svg viewBox="0 0 24 24"><path d="M2 20 9 7l4 7 2-3 7 9H2Z" fill="#8b877c"/><path d="m9 7 2 3.6-2-1-2 1L9 7Z" fill="#f1f3f4"/><path d="M18 20v-3" stroke="#6b4f2a" stroke-width="1.6"/><path d="m18 8-3.5 6h2l-2 3h7l-2-3h2L18 8Z" fill="#5f8f3e"/></svg></span>Territoire</button>
@@ -939,14 +996,16 @@ const sources = (...lignes) => `<details class="plus"><summary>Sources et limite
 // Carte chiffrée : un bouton quand un détail existe, qui s'ouvre sous la grille
 const cliquable = (cls, detail, contenu) => detail ? `<button class="${cls}" type="button" aria-expanded="false" data-detail="${esc(detail)}">${contenu}</button>` : `<div class="${cls}">${contenu}</div>`;
 // Le seuil de décarbonation est au milieu de la jauge : l'échelle est dilatée sous le seuil, où se joue la lecture
-function heroCarbone(g, seuil = 100, detail) { if (g == null) return cliquable("hero", detail, `<span class="k">${ICON.leaf}Électricité</span><span class="chiffre">n.d.</span>`);
-  const co2 = DATA.departements.map(d => d.co2).filter(v => v != null), max = Math.max(seuil * 2, g, ...co2), pos = g <= seuil ? g / seuil * .5 : .5 + (g - seuil) / (max - seuil) * .5;
-  return cliquable("hero", detail, `<span class="k">${ICON.leaf}Électricité${g <= seuil ? '<span class="pill good">décarbonée</span>' : '<span class="pill bad">carbonée</span>'}</span><span class="chiffre">${fmt(g)}<small>gCO₂e/kWh</small></span><span class="jauge" style="background:linear-gradient(90deg,var(--good) 44%,var(--warn) 56%,var(--bad))"><i style="left:${pos * 100}%"></i></span><span class="graduations"><span>0</span><span>seuil ${fmt(seuil)}</span><span>${fmt(max)}</span></span>`); }
+function jaugeCarbone(g, seuil = 100) { const co2 = DATA.departements.map(d => d.co2).filter(v => v != null), max = Math.max(seuil * 2, g, ...co2), pos = g <= seuil ? g / seuil * .5 : .5 + (g - seuil) / (max - seuil) * .5;
+  return `<span class="jauge" style="background:linear-gradient(90deg,var(--good) 44%,var(--warn) 56%,var(--bad))"><i style="left:${pos * 100}%"></i></span><span class="graduations"><span>0</span><span>seuil ${fmt(seuil)}</span><span>${fmt(max)}</span></span>`; }
+function heroCarbone(g) { if (g == null) return `<div class="hero"><span class="k">${ICON.leaf}Électricité</span><span class="chiffre">n.d.</span></div>`;
+  return `<div class="hero"><span class="k">${ICON.leaf}Électricité${g <= 100 ? '<span class="pill good">décarbonée</span>' : '<span class="pill bad">carbonée</span>'}</span><span class="chiffre">${fmt(g)}<small>gCO₂e/kWh</small></span>${jaugeCarbone(g)}</div>`; }
 // Le prix se lit entre les tranches de consommation d'Eurostat : il dépend du volume, pas du lieu
-function heroPrix(e, detail, annuel) { const min = PRIX.length ? Math.min(...PRIX.map(p => p.e)) : null, max = PRIX.length ? Math.max(...PRIX.map(p => p.e)) : null, ampleur = max - min || 1;
-  const chiffre = e != null ? `<span class="chiffre">${fmt(e, 2)}<small>€/kWh HTVA</small></span>` : `<span class="chiffre fourchette">${min == null ? "n.d." : `${fmt(min, 2)} à ${fmt(max, 2)}`}<small>€/kWh HTVA</small></span>`;
-  const repere = e != null ? `<i style="left:${Math.max(0, Math.min(1, (e - min) / ampleur)) * 100}%"></i>` : "";
-  return cliquable("hero", detail, `<span class="k">${ICON.euro}Prix moyen</span>${chiffre}${annuel ? `<span class="annuel">${esc(annuel)}</span>` : ""}${min == null ? "" : `<span class="jauge" style="background:linear-gradient(90deg,var(--good),var(--soleil),var(--warn))">${repere}</span><span class="graduations"><span>${fmt(min, 2)}</span><span>selon la conso.</span><span>${fmt(max, 2)}</span></span>`}`); }
+const PRIX_MIN = PRIX.length ? Math.min(...PRIX.map(p => p.e)) : null, PRIX_MAX = PRIX.length ? Math.max(...PRIX.map(p => p.e)) : null;
+function jaugePrix(e) { if (PRIX_MIN == null) return "";
+  const repere = e != null ? `<i style="left:${Math.max(0, Math.min(1, (e - PRIX_MIN) / (PRIX_MAX - PRIX_MIN || 1))) * 100}%"></i>` : "";
+  return `<span class="jauge" style="background:linear-gradient(90deg,var(--good),var(--soleil),var(--warn))">${repere}</span><span class="graduations"><span>${fmt(PRIX_MIN, 2)} €/kWh</span><span>selon la conso.</span><span>${fmt(PRIX_MAX, 2)}</span></span>`; }
+const heroPrix = () => `<div class="hero"><span class="k">${ICON.euro}Prix moyen</span><span class="chiffre fourchette">${PRIX_MIN == null ? "n.d." : `${fmt(PRIX_MIN, 2)} à ${fmt(PRIX_MAX, 2)}`}<small>€/kWh HTVA</small></span>${jaugePrix(null)}</div>`;
 const mini = (nom, valeur, etat, detail) => cliquable(`mini ${esc(etat)}`, detail, `<span class="s ${esc(etat)}" aria-label="${esc((PILL[etat] || PILL.info)[1])}">${SYMBOLE[etat] || "i"}</span><span><span class="k">${esc(nom)}</span><span class="v">${valeur}</span></span>`);
 const PILL = { ok: ["good", "favorable"], attention: ["warn", "à vérifier"], inconnu: ["neutre", "non évalué"], info: ["neutre", "pour information"] };
 const cityEl = document.getElementById("city");
@@ -959,21 +1018,29 @@ const contenuCase = t => { const l = [
   ...fretObjs.filter(o => o.t === t).map(o => `<b>${esc(NOM_FRET[o.p.m])}</b> · ${esc(o.p.n)}`),
   ...DATA.sites.filter(s => caseDe(s.case) === t).map(s => `<b>Site clé en main</b> · ${esc(s.n)}`),
   ...zoneObjs.filter(o => o.t === t).map(o => `<b>Zone RTE ${esc(o.z.pr)}</b> · ${esc(o.z.n)}`) ];
-  const relief = t.altMax >= 1000 ? `jusqu'à ${fmt(t.altMax)} m` : `${fmt(t.alt)} m d'altitude`;
-  return `<div class="tuile-contenu">${l.map(x => `<div>${x}</div>`).join("")}<div>${relief} · case ≈ ${fmt(GR[t.g].rayonKm * 2, GR[t.g].rayonKm < 5 ? 1 : 0)} km</div></div>`; };
-const ETATS = `<div class="etats">✓ favorable · ! à vérifier avant de s'engager · ? non évalué · i pour information. Un clic sur une carte chiffrée l'explique.</div>`;
+  const relief = l.length ? "" : t.altMax >= 1000 ? `jusqu'à ${fmt(t.altMax)} m` : `${fmt(t.alt)} m d'altitude`;
+  return `<div class="tuile-contenu">${l.map(x => `<div>${x}</div>`).join("")}${relief && `<div>${relief}</div>`}</div>`; };
+const ETATS = `<div class="etats">✓ favorable · ! à vérifier avant de s'engager · ? non évalué · i pour information. Un onglet ouvre le détail d'une adresse.</div>`;
 const onglets = choisi => ADRESSES.length < 2 ? "" : `<div class="onglets" role="tablist">${ADRESSES.map((a, k) => `<button type="button" role="tab" aria-selected="${choisi === k}" data-adresse="${k}">${rang(k)}<span>${esc(a.libelle)}</span></button>`).join("")}<button type="button" role="tab" aria-selected="${choisi === "cote"}" data-adresse="cote"><span>Côte à côte</span></button></div>`;
 function showVerdict(enAttente = false, k = courante) { const A = ADRESSES[k], V = A && A.verdict; if (!V) return ficheVide(); courante = k; selBand.set([]); cityEl.style.removeProperty("--rc"); cityEl.classList.remove("cote"); cityEl.classList.add("avec-tuile"); if (enAttente) cacherTuile();
-  const criteres = Object.fromEntries(V.criteres.map(c => [c.nom, c])), general = V.criteres.some(c => c.etat === "attention") ? "attention" : V.criteres.some(c => c.etat === "inconnu") ? "inconnu" : "ok";
-  const plein = c => c && `${c.valeur}. ${c.detail}`;
-  const lignes = (V.resume || V.criteres).filter(l => !["Électricité", "Facture", "Carbone"].includes(l.nom))
-    // « dans la commune » reste dans le détail : la carte garde le mot qui décide
-    .map(l => mini(l.nom, esc(l.valeur.replace(" dans la commune", "")), l.etat, criteres[l.nom] && criteres[l.nom].detail)).join("");
+  const general = V.criteres.some(c => c.etat === "attention") ? "attention" : V.criteres.some(c => c.etat === "inconnu") ? "inconnu" : "ok";
   cityEl.innerHTML = `<header class="tete ${general}"><span class="sceau">${SYMBOLE[general]}</span><div><h2>Brancher ici ?</h2><div class="reponse">${esc(V.phrase)}</div><div class="lieu">${esc(A.libelle)}</div></div></header>${onglets(k)}
   <div class="tuile-corps"><div class="tuile-gauche"><div class="tuile-place" id="tuilePlace"></div>${A.tile ? contenuCase(A.tile) : ""}</div>
-  <div class="tuile-info${enAttente ? " attente" : ""}" id="tuileInfo"><div class="heros">${heroCarbone(V.carbone && V.carbone.g, V.carbone && V.carbone.seuil, plein(criteres.Carbone))}${heroPrix(V.prix && V.prix.eur_kwh, plein(criteres.Facture), criteres.Facture && criteres.Facture.valeur.includes("par an") ? criteres.Facture.valeur : null)}</div>
-  <div class="minis">${lignes}</div><div class="detail" hidden></div></div></div>${ETATS}${actions(k)}${sources(esc(LIMITE), noteRapport(A), esc(FRAICHEUR))}`;
+  <div class="parcours${enAttente ? " attente" : ""}" id="tuileInfo"></div></div>${actions(k)}${sources(esc(LIMITE), noteRapport(A), esc(FRAICHEUR))}`;
+  // Le parcours s'ouvre sur ce qui bloque, sinon sur le raccordement
+  ouvrirCritere(A.ouvert ?? Math.max(0, V.criteres.findIndex(c => c.etat === "attention")));
   if (A.tile && !enAttente) montrerTuile(A.tile); }
+// La progression compte les critères lus, jamais la qualité du site : l'outil ne note ni ne classe
+function ouvrirCritere(n) { const A = ADRESSES[courante], V = A.verdict, lus = A.lus ??= new Set(), avant = lus.size; lus.add(n); A.ouvert = n;
+  const total = V.criteres.length, c = V.criteres[n], fini = lus.size === total, zone = $("tuileInfo"), focus = zone.contains(document.activeElement);
+  const suivant = V.criteres.findIndex((_, i) => !lus.has(i)), locaux = (V.resume || []).find(l => l.nom === "Prix des locaux");
+  const jauge = c.nom === "Carbone" && V.carbone ? jaugeCarbone(V.carbone.g, V.carbone.seuil) : c.nom === "Facture" && V.prix ? jaugePrix(V.prix.eur_kwh) : "";
+  zone.classList.toggle("tension-ok", fini && avant < total);
+  zone.innerHTML = `<div class="ligne" role="group" aria-label="Les cinq critères">${V.criteres.map((x, i) => `<button class="noeud${lus.has(i) ? " lu" : ""}" type="button" data-critere="${i}" aria-pressed="${i === n}"><span class="s ${esc(x.etat)}">${lus.has(i) ? SYMBOLE[x.etat] || "i" : i + 1}</span>${esc(x.nom)}</button>`).join("")}</div>
+  <div class="critere"><div class="k"><span>${esc(c.nom)}</span><span class="pill ${(PILL[c.etat] || PILL.info)[0]}">${(PILL[c.etat] || PILL.info)[1]}</span></div><div class="v">${esc(c.valeur)}</div>${jauge}<p>${esc(c.detail)}</p>${c.nom === "Foncier" && locaux ? `<p>Prix des locaux : <b>${esc(locaux.valeur)}</b></p>` : ""}</div>
+  <div class="suite"><span role="status">${fini ? "Ligne sous tension : tout est lu." : `${lus.size} critère${lus.size > 1 ? "s" : ""} lu${lus.size > 1 ? "s" : ""} sur ${total}`}</span>${fini ? "" : `<button class="btn" type="button" data-critere="${suivant}">Suivant : ${esc(V.criteres[suivant].nom)} →</button>`}</div>`;
+  // Le contenu est refait : au clavier, la lecture reprend sur le critère ouvert
+  if (focus) zone.querySelector('[aria-pressed="true"]').focus(); }
 // Plusieurs adresses : les mêmes lignes en regard, sans classement
 function showCote() { selBand.set([]); cacherTuile(); cityEl.style.removeProperty("--rc"); cityEl.classList.remove("avec-tuile"); cityEl.classList.add("cote"); cityEl.style.setProperty("--n", ADRESSES.length);
   const noms = [...new Set(ADRESSES.flatMap(a => a.verdict.resume.map(l => l.nom)))];
@@ -981,13 +1048,13 @@ function showCote() { selBand.set([]); cacherTuile(); cityEl.style.removePropert
   cityEl.innerHTML = `<header><h2>Vos ${ADRESSES.length} adresses</h2><div class="sub">Côte à côte, sans classement : à vous de peser les critères.</div></header>${onglets("cote")}
   <div class="defile"><table class="cote"><thead><tr><th></th>${ADRESSES.map((a, k) => `<th>${rang(k)}${esc(a.libelle)}</th>`).join("")}</tr></thead><tbody>
   <tr><th>Brancher ici ?</th>${ADRESSES.map(a => `<td>${esc(a.verdict.phrase)}</td>`).join("")}</tr>
-  ${noms.map(n => `<tr><th>${esc(n)}</th>${ADRESSES.map(a => `<td>${cellule(a, n)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${ETATS.replace(" Un clic sur une carte chiffrée l'explique.", " Un onglet ouvre le détail d'une adresse.")}
+  ${noms.map(n => `<tr><th>${esc(n)}</th>${ADRESSES.map(a => `<td>${cellule(a, n)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${ETATS}
   ${APP ? `<div class="actions">${ADRESSES.map((_, k) => `<button class="btn primaire" type="button" data-format="pdf" data-k="${k}">Rapport PDF · adresse ${k + 1}</button>`).join("")}<button class="btn" type="button" data-action="comparer">Tableau détaillé</button></div>` : ""}${sources(esc(LIMITE), esc(FRAICHEUR))}`; }
-// Après le verdict : le rapport PDF en un clic, puis le détail et les autres formats
-const actions = k => APP ? `<div class="actions"><button class="btn primaire" type="button" data-format="pdf" data-k="${k}">Télécharger le rapport PDF</button><button class="btn" type="button" data-action="lire" data-k="${k}">Lire le détail</button><button class="btn" type="button" data-format="md" data-k="${k}">Markdown</button><button class="btn" type="button" data-format="json" data-k="${k}">JSON</button></div>` : "";
+// Après le verdict : le rapport PDF en un clic, puis le détail
+const actions = k => APP ? `<div class="actions"><button class="btn primaire" type="button" data-format="pdf" data-k="${k}">Rapport PDF</button><button class="btn" type="button" data-action="lire" data-k="${k}">Tout le détail</button></div>` : "";
 const noteRapport = A => APP ? `Le rapport reprend le projet saisi${((derniere() || {}).projet || {}).complet ? ", diagnostic complet" : " ; « Diagnostic complet », dans Nouvelle analyse, ajoute les risques à l'adresse, l'urbanisme, l'eau et le solaire"}.`
   : `Rapport complet : python -m ingestion.cli diagnose --adresse "${esc(A.libelle)}", ou l'application (python -m ingestion.cli app).`;
-cityEl.addEventListener("click", e => { const o = e.target.closest("[data-adresse]"); if (o) return choisir(o.dataset.adresse); const b = e.target.closest("[data-detail]"); if (!b) return; const zone = cityEl.querySelector(".detail"), ouvert = b.getAttribute("aria-expanded") === "true";
+cityEl.addEventListener("click", e => { const n = e.target.closest("[data-critere]"); if (n) return ouvrirCritere(+n.dataset.critere); const o = e.target.closest("[data-adresse]"); if (o) return choisir(o.dataset.adresse); const b = e.target.closest("[data-detail]"); if (!b) return; const zone = cityEl.querySelector(".detail"), ouvert = b.getAttribute("aria-expanded") === "true";
   cityEl.querySelectorAll("[data-detail]").forEach(x => x.setAttribute("aria-expanded", "false")); zone.hidden = ouvert; if (!ouvert) { zone.textContent = b.dataset.detail; b.setAttribute("aria-expanded", "true"); } });
 function showDep(code, tuile) { const d = DEP[code]; if (!d) return;
   const ts = depTiles[code] || []; cityEl.classList.remove("cote"); cityEl.classList.toggle("avec-tuile", !!tuile); cacherTuile();
@@ -995,7 +1062,7 @@ function showDep(code, tuile) { const d = DEP[code]; if (!d) return;
   const equilibre = d.tc == null ? "inconnu" : d.tc >= 1 ? "ok" : "attention";
   cityEl.style.setProperty("--rc", REGION_COLORS[d.r] || CHARTE("encart"));
   cityEl.innerHTML = `<header><h2>${esc(d.n)}</h2><div class="sub">${esc(d.c)} · ${esc(d.rn)}</div><button class="close" aria-label="Fermer la fiche">×</button></header>
-  <div class="${tuile ? "tuile-corps" : ""}">${tuile ? `<div class="tuile-gauche"><div class="tuile-place" id="tuilePlace"></div>${contenuCase(tuile)}</div>` : ""}<div class="tuile-info"><div class="heros">${heroCarbone(d.co2)}${heroPrix(null)}</div>
+  <div class="${tuile ? "tuile-corps" : ""}">${tuile ? `<div class="tuile-gauche"><div class="tuile-place" id="tuilePlace"></div>${contenuCase(tuile)}</div>` : ""}<div class="tuile-info"><div class="heros">${heroCarbone(d.co2)}${heroPrix()}</div>
   <div class="minis">${mini(`Conso. industrielle ${d.an || ""}`, `${fmt(d.gwh)} GWh`, "info", d.rk ? `Rang ${d.rk} sur ${d.nc} départements.` : "")}${mini("Postes RTE", fmt(d.p), "info", `Dont ${fmt(d.p3)} en 400 kV${d.pp ? ", " + d.pp + " en projet" : ""}.`)}${mini("Couverture régionale", d.tc == null ? "n.d." : fmt(d.tc * 100) + " %", equilibre, d.tc == null ? "" : d.tc >= 1 ? "La région produit plus qu'elle ne consomme." : "La région importe une partie de son électricité.")}</div><div class="detail" hidden></div></div></div>${sources(esc(LIMITE), esc(FRAICHEUR))}`;
   cityEl.querySelector(".close").onclick = () => !VERDICT ? ficheVide() : PLUSIEURS ? showCote() : showVerdict();
   if (tuile) montrerTuile(tuile); }
@@ -1086,7 +1153,7 @@ const memoire = {
   lire() { try { return JSON.parse(sessionStorage.getItem("brancher") || "null"); } catch { return null; } },
   // Une courbe trop lourde pour le stockage est oubliée au rechargement, pas le reste du projet
   ecrire(v) { for (const w of [v, { ...v, projet: { ...v.projet, courbe_nom: "", courbe_csv: "" } }]) try { sessionStorage.setItem("brancher", JSON.stringify(w)); return; } catch { /* stockage refusé : rien à garder */ } } };
-let courbe = null, exports = null;
+let courbe = null, tableauCsv = "";
 const CHAMPS = ["puissance_mw", "montee", "conso_mwh", "activite", "surface_m2", "ca_eur", "va_eur", "solaire_kwc"];
 const $ = id => document.getElementById(id);
 const etatEl = $("etat"), accueilEl = $("accueil"), dossierEl = $("dossier");
@@ -1100,18 +1167,22 @@ function ouvrirAccueil() { accueilEl.hidden = false; $("fermerAccueil").hidden =
 function secondeAdresse(oui) { $("champ2").hidden = !oui; $("ajouter2").hidden = oui; $("candidats1").hidden = true; if (!oui) $("q2").value = ""; }
 const saisie = () => { const p = { adresse: $("q").value.trim(), autre: $("champ2").hidden ? "" : $("q2").value.trim(), complet: $("complet").checked, courbe_nom: courbe ? courbe.nom : "", courbe_csv: courbe ? courbe.csv : "" };
   for (const k of CHAMPS) p[k] = $(k).value.trim(); return p; };
+// Le type et la jauge reflètent les champs envoyés ; les seuils de 20 et 40 MW sont ceux du seed, indicatifs
+function majProjet() { document.querySelectorAll("#types button").forEach(b => b.setAttribute("aria-pressed", b.dataset.type === $("activite").value));
+  const mw = parseFloat($("puissance_mw").value.replace(",", ".")) || 0, qui = mw <= 20 ? "Enedis" : mw <= 40 ? "Enedis ou RTE" : "RTE"; $("jaugePuissance").value = mw;
+  $("lecturePuissance").textContent = $("montee").value ? "Montée en charge saisie" : mw ? `${fmt(mw, mw % 1 ? 1 : 0)} MW · ${qui} (indicatif)` : "Je ne sais pas encore"; }
 // Un champ fichier ne se remplit pas par script : la courbe gardée est rappelée par son nom
 function garderCourbe(c) { courbe = c; $("courbe").value = ""; $("courbeGardee").hidden = !c;
   $("courbeGardee").innerHTML = c ? `Courbe prise en compte : ${esc(c.nom)} <button class="btn" type="button" id="retirerCourbe">Retirer</button>` : ""; }
-const remplir = p => { if (!p) return; $("q").value = p.adresse || ""; $("q2").value = p.autre || ""; secondeAdresse(!!p.autre); $("complet").checked = !!p.complet; for (const k of CHAMPS) $(k).value = p[k] || "";
-  $("reglages").open = !!p.complet || !!p.courbe_csv || CHAMPS.some(k => p[k]); garderCourbe(p.courbe_csv ? { nom: p.courbe_nom, csv: p.courbe_csv } : null); };
+const remplir = p => { if (!p) return; $("q").value = p.adresse || ""; $("q2").value = p.autre || ""; secondeAdresse(!!p.autre); $("complet").checked = !!p.complet; for (const k of CHAMPS) $(k).value = p[k] || ""; majProjet();
+  $("reglages").open = !!p.complet || !!p.courbe_csv || CHAMPS.some(k => p[k] && !["activite", "puissance_mw"].includes(k)); garderCourbe(p.courbe_csv ? { nom: p.courbe_nom, csv: p.courbe_csv } : null); };
 // La dernière analyse ne vaut que si la carte épingle encore ses adresses (la ligne de commande a pu en épingler une autre)
 const derniere = () => { const m = memoire.lire(); return m && m.projet && m.adresses && m.adresses.length === ADRESSES.length && m.adresses.every((a, k) => a.adresse === ADRESSES[k].libelle) ? m : null; };
 const epinglees = () => ({ adresse: ADRESSES[0] ? ADRESSES[0].libelle : "", autre: ADRESSES[1] ? ADRESSES[1].libelle : "" });
 // Le projet envoyé au serveur pour l'adresse k : celui de la dernière analyse, à l'adresse telle qu'elle a été saisie
 const projetDe = k => { const m = derniere(); return { ...(m ? m.projet : {}), adresse: m ? m.adresses[k].saisie : ADRESSES[k].libelle, autres: [] }; };
 const appeler = (chemin, corps) => fetch(chemin, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
-const HORS_LIGNE = "Le serveur de l'application ne répond pas : relancer python -m ingestion.cli app.";
+const HORS_LIGNE = "L'application ne répond plus : la relancer, puis recharger cette page.";
 const occupe = oui => document.querySelectorAll("#analyser, [data-format], [data-action]").forEach(b => b.disabled = oui);
 function enregistrer(blob, nom) { const lien = document.createElement("a"); lien.href = URL.createObjectURL(blob); lien.download = nom;
   document.body.appendChild(lien); lien.click(); lien.remove(); setTimeout(() => URL.revokeObjectURL(lien.href), 5000); }
@@ -1142,51 +1213,61 @@ async function analyser(projet, lireApres = false) {
   if (accueilEl.hidden) ouvrirAccueil();
   if (!projet.adresse) { dire("Saisissez l'adresse du site."); $("q").focus(); return; }
   for (const k of [0, 1]) $("candidats" + k).hidden = true;
-  occupe(true); dire(projet.complet ? "Diagnostic complet en cours (20 s environ par adresse)…" : "Analyse en cours…", "attente");
+  occupe(true); dire(projet.complet ? "Diagnostic complet en cours : les sources publiques répondent une à une…" : "Analyse en cours…", "attente");
   try { const r = await appeler("/api/analyse", { ...projet, autres: projet.autre ? [projet.autre] : [] }), j = await r.json();
     if (r.status === 409) { const rang = j.rang || 0, zone = $("candidats" + rang); dire(j.erreur); zone.hidden = false;
       zone.innerHTML = j.candidats.map(c => `<button class="btn" type="button">${esc(c)}</button>`).join("");
       zone.querySelectorAll("button").forEach((b, k) => b.onclick = () => { $(rang ? "q2" : "q").value = j.candidats[k]; analyser(saisie(), lireApres); }); return; }
     if (!r.ok) { dire(j.erreur || "Analyse impossible."); return; }
-    memoire.ecrire({ projet, adresses: j.adresses.map(a => ({ adresse: a.adresse, saisie: a.saisie, texte: a.texte, commande: a.commande })), lireApres });
+    memoire.ecrire({ projet, adresses: j.adresses.map(a => ({ adresse: a.adresse, saisie: a.saisie, texte: a.texte })), lireApres });
     dire(j.adresses.length > 1 ? "Verdicts prêts : la carte s'ouvre sur vos deux adresses." : "Verdict prêt : la carte s'ouvre sur l'adresse.", "attente"); location.reload();
   } catch (e) { dire(HORS_LIGNE); }
   finally { occupe(false); } }
-async function telecharger(format, k = courante) {
-  occupe(true); etat(`Préparation du ${format === "md" ? "Markdown" : format.toUpperCase()}…`, "attente");
-  try { const r = await appeler("/api/rapport", { ...projetDe(k), format });
-    if (!r.ok) { const j = await r.json(); etat(j.erreur || "Rapport impossible.", "erreur"); return; }
-    const nom = ((r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/) || [])[1] || "diagnostic." + format;
-    enregistrer(await r.blob(), nom);
-    etat(`${nom} téléchargé (copie dans data/reports).`);
+// La tuile 3D de l'adresse, en haute définition, pour la première page du PDF ; sans elle, le PDF a son dessin vectoriel
+function photographierTuile(k) { const t = ADRESSES[k] && ADRESSES[k].tile; if (!t) return ""; const visible = tuile3d.active && courante === k;
+  try { if (!visible) montrerTuile(t); if (!REDUCED) animerPousse(10); const r = tuile3d.renderer, pr = r.getPixelRatio(), angle = tuile3d.groupe.rotation.y;
+    r.setPixelRatio(1); r.setSize(1200, 1200, false); tuile3d.groupe.rotation.y = 0; r.render(tuile3d.scene, tuile3d.camera); const png = tuile3d.el.toDataURL("image/png");
+    r.setPixelRatio(pr); tuile3d.groupe.rotation.y = angle; tuile3d.taille = 0; return png;
+  } catch (e) { return ""; }
+  finally { if (!visible) cacherTuile(); } }
+// Le PDF est un vrai lien servi par l'application, pas un fichier fabriqué dans la page : certains navigateurs
+// bloquent ce second cas sans rien dire. Il s'ouvre seul si le clic est assez récent ; le lien reste affiché
+async function preparerPdf(k = courante) {
+  // Carte rouverte dans un autre navigateur : l'adresse est là, pas le projet ; un PDF sans puissance tromperait
+  if (!derniere()) { ouvrirAccueil(); dire("Cette carte est rouverte sans son projet : vérifiez la puissance, relancez l'analyse, puis demandez le PDF."); return; }
+  occupe(true); etat("Préparation du PDF…", "attente");
+  try { const r = await appeler("/api/rapport", { ...projetDe(k), tuile_png: photographierTuile(k) }), j = await r.json();
+    if (!r.ok) { etat(j.erreur || "Rapport impossible.", "erreur"); return; }
+    etat("Votre rapport est prêt.");
+    etatEl.insertAdjacentHTML("beforeend", `<a class="btn primaire" href="${esc(j.url)}" target="_blank" rel="noopener">Ouvrir le PDF</a><a class="btn" href="${esc(j.url)}" download="${esc(j.fichier)}">Enregistrer</a><button class="btn" type="button" id="fermerEtat" aria-label="Fermer">×</button>`);
+    $("fermerEtat").onclick = () => etat("");
+    if (navigator.userActivation && navigator.userActivation.isActive) window.open(j.url, "_blank", "noopener");
   } catch (e) { etat(HORS_LIGNE, "erreur"); }
   finally { occupe(false); } }
 // Tableau détaillé des deux adresses dans le panneau, avec ses exports
 const modeDossier = compare => { dossierEl.classList.toggle("compare", compare); $("dossierTable").hidden = !compare; $("dossierTexte").hidden = compare;
-  $("exports").hidden = !compare; $("dossierPdf").hidden = compare; if (compare) $("relancerComplet").hidden = true; dossierEl.hidden = false; };
+  $("exportTableau").hidden = !compare; $("dossierPdf").hidden = compare; if (compare) $("relancerComplet").hidden = true; dossierEl.hidden = false; };
 const liste = v => `<ul>${v.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
 async function comparer() {
   const complet = ((derniere() || {}).projet || {}).complet;
-  occupe(true); etat(complet ? "Comparaison complète (20 s environ par adresse)…" : "Comparaison en cours…", "attente");
+  occupe(true); etat(complet ? "Comparaison complète en cours…" : "Comparaison en cours…", "attente");
   try { const r = await appeler("/api/compare", { ...projetDe(0), autres: [projetDe(1).adresse] }), j = await r.json();
     if (!r.ok) { etat(j.erreur || "Comparaison impossible.", "erreur"); return; }
-    const c = JSON.parse(j.fichiers.json); exports = j.fichiers;
+    const c = j.comparaison; tableauCsv = j.csv;
     $("dossierTitre").textContent = `Comparaison de ${c.adresses.length} adresses, sans classement`;
     $("dossierTable").innerHTML = `<table><thead><tr><th></th>${c.adresses.map(a => `<th>${esc(a)}</th>`).join("")}</tr></thead><tbody>`
       + c.tableau.map(l => `<tr><th>${esc(l.indicateur)}</th>${l.valeurs.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")
       + `</tbody></table><h3>Identique pour toutes les adresses</h3>${liste(c.communs)}<h3>Limites</h3>${liste(Object.values(c.limites))}`;
-    $("dossierPied").innerHTML = `Même comparaison en ligne de commande : <code>${esc(j.commande)}</code>`;
     modeDossier(true); etat("");
   } catch (e) { etat(HORS_LIGNE, "erreur"); }
   finally { occupe(false); } }
 // BOM pour le CSV : Excel le lit alors en UTF-8 sans casser les accents
-const exporter = format => enregistrer(new Blob([(format === "csv" ? "\ufeff" : "") + exports[format]], { type: "text/plain;charset=utf-8" }), "comparaison." + format);
+const exporterTableau = () => enregistrer(new Blob(["\ufeff" + tableauCsv], { type: "text/csv;charset=utf-8" }), "comparaison.csv");
 // Le détail de la dernière analyse ; une adresse épinglée par la ligne de commande est d'abord analysée
 function lireDiagnostic(k = courante) { const m = derniere();
   if (!m) { remplir(epinglees()); return analyser(saisie(), true); }
   courante = k; $("dossierTitre").textContent = (m.projet.complet ? "Diagnostic complet" : "L'essentiel") + (ADRESSES.length > 1 ? ` · adresse ${k + 1}` : "");
   $("dossierTexte").textContent = m.adresses[k].texte;
-  $("dossierPied").innerHTML = `Même rapport en ligne de commande : <code>${esc(m.adresses[k].commande)}</code>`;
   modeDossier(false); $("relancerComplet").hidden = !!m.projet.complet; }
 function fermer() { if (!dossierEl.hidden) dossierEl.hidden = true; else if (ADRESSES.length) accueilEl.hidden = true; }
 if (APP) {
@@ -1194,14 +1275,20 @@ if (APP) {
   $("nouvelle").onclick = ouvrirAccueil; $("fermerAccueil").onclick = fermer;
   remplir((derniere() || {}).projet || (ADRESSES.length ? epinglees() : (memoire.lire() || {}).projet));
   $("saisie").onsubmit = e => { e.preventDefault(); analyser(saisie()); };
+  $("types").onclick = e => { const b = e.target.closest("button"); if (!b) return; $("activite").value = $("activite").value === b.dataset.type ? "" : b.dataset.type; majProjet(); };
+  $("jaugePuissance").oninput = e => { $("puissance_mw").value = +e.target.value ? e.target.value : ""; $("montee").value = ""; majProjet(); };
+  $("puissance_mw").oninput = majProjet;
+  $("montee").oninput = e => { if (e.target.value) $("puissance_mw").value = ""; majProjet(); };
+  majProjet();
   $("ajouter2").onclick = () => { secondeAdresse(true); $("q2").focus(); };
   $("retirer2").onclick = () => secondeAdresse(false);
+  $("exportTableau").onclick = exporterTableau;
   $("fermerDossier").onclick = () => dossierEl.hidden = true;
   $("courbe").onchange = async e => { const f = e.target.files[0]; if (f) garderCourbe({ nom: f.name, csv: await f.text() }); };
   $("courbeGardee").onclick = e => { if (e.target.id === "retirerCourbe") garderCourbe(null); };
   $("relancerComplet").onclick = () => { dossierEl.hidden = true; remplir({ ...derniere().projet, complet: true }); analyser(saisie(), true); };
-  document.addEventListener("click", e => { const b = e.target.closest("[data-format], [data-action], [data-export]"); if (!b || b.disabled) return; const k = b.dataset.k == null ? courante : +b.dataset.k;
-    if (b.dataset.export) exporter(b.dataset.export); else if (b.dataset.format) telecharger(b.dataset.format, k); else if (b.dataset.action === "comparer") comparer(); else lireDiagnostic(k); });
+  document.addEventListener("click", e => { const b = e.target.closest("[data-format], [data-action]"); if (!b || b.disabled) return; const k = b.dataset.k == null ? courante : +b.dataset.k;
+    if (b.dataset.format) preparerPdf(k); else if (b.dataset.action === "comparer") comparer(); else lireDiagnostic(k); });
   if (!ADRESSES.length) ouvrirAccueil();
   else if ((memoire.lire() || {}).lireApres && derniere()) { memoire.ecrire({ ...memoire.lire(), lireApres: false }); lireDiagnostic(0); }
 }

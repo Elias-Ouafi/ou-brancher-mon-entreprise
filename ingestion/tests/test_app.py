@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import base64
 import json
+import re
 import threading
 import urllib.error
 import urllib.request
 from http import HTTPStatus
+from io import BytesIO
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from ingestion.config import Settings
 from ingestion.geocode import AdresseAmbigueError, AdresseIntrouvableError
@@ -91,7 +95,6 @@ def test_analyse_epingle_le_verdict(
     (donnees,) = _json(reponse)["adresses"]
     assert donnees["texte"].startswith("1 rue de test, Lyon")
     assert donnees["saisie"] == "Lyon"
-    assert donnees["commande"].endswith("--conso 15000 --sans-risques --format pdf")
     assert sans_carte[0]["territoire"] == LYON
     assert sans_carte[0]["verdict_adresse"]["phrase"]
     assert sans_carte[0]["autres"] == []
@@ -170,28 +173,102 @@ def test_corps_illisible(settings: Settings, corps: bytes, statut: HTTPStatus) -
 
 
 @pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé")
-@pytest.mark.parametrize(("format", "debut"), [("md", b"# "), ("json", b"{")])
-def test_rapport_telechargeable(
-    settings_app: Settings,
-    monkeypatch: pytest.MonkeyPatch,
-    no_network: None,
-    format: str,
-    debut: bytes,
+def test_rapport_pdf_ouvert_par_un_lien(
+    settings_app: Settings, monkeypatch: pytest.MonkeyPatch, no_network: None
 ) -> None:
     monkeypatch.setattr(app, "geocode", lambda *args, **kwargs: LYON)
-    corps = json.dumps({"adresse": "Lyon", "format": format}).encode()
-    reponse = app.traiter("POST", "/api/rapport", corps, settings_app)
-
+    reponse = app.traiter("POST", "/api/rapport", b'{"adresse": "Lyon"}', settings_app)
     assert reponse.statut == HTTPStatus.OK
-    assert reponse.type == app.TYPES[format]
-    assert reponse.fichier and reponse.fichier.endswith("." + format)
-    assert reponse.corps.lstrip().startswith(debut)
-    assert (settings_app.reports_dir / reponse.fichier).exists()
+    lien = _json(reponse)
+    assert lien["fichier"] == "ou-brancher-son-entreprise.pdf"
+    assert re.fullmatch(
+        r"/rapports/implantation_69123_[\w-]+/ou-brancher-son-entreprise.pdf", lien["url"]
+    )
+
+    pdf = app.traiter("GET", lien["url"], b"", settings_app)
+    assert pdf.type == "application/pdf" and pdf.corps.startswith(b"%PDF-")
+    assert pdf.fichier == lien["fichier"]
 
 
-def test_format_inconnu(settings: Settings) -> None:
-    reponse = app.traiter("POST", "/api/rapport", b'{"adresse": "a", "format": "docx"}', settings)
-    assert reponse.statut == HTTPStatus.BAD_REQUEST
+def _tuile_png(mode: str = "RGBA") -> str:
+    image = Image.new(mode, (40, 40))
+    if mode == "RGBA":
+        image.paste((47, 95, 143, 255), (10, 5, 30, 35))
+    sortie = BytesIO()
+    image.save(sortie, "PNG")
+    return "data:image/png;base64," + base64.b64encode(sortie.getvalue()).decode()
+
+
+def test_la_tuile_3d_est_recadree() -> None:
+    png = app.lire_tuile_3d({"tuile_png": _tuile_png()})
+    assert png is not None and Image.open(BytesIO(png)).size == (20, 30)
+
+
+@pytest.mark.parametrize(
+    "recu",
+    [
+        None,
+        "",
+        "data:image/jpeg;base64,AAAA",
+        "data:image/png;base64,pas du base64",
+        "data:image/png;base64,AAAA",
+        _tuile_png()[:60],
+    ],
+)
+def test_une_tuile_illisible_laisse_le_dessin(recu: str | None) -> None:
+    assert app.lire_tuile_3d({"tuile_png": recu}) is None
+
+
+def test_une_tuile_trop_lourde_est_ignoree(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(app, "TAILLE_MAX_TUILE", 10)
+    assert app.lire_tuile_3d({"tuile_png": _tuile_png()}) is None
+
+
+def test_une_tuile_vide_ne_bloque_pas_le_rapport() -> None:
+    vide = BytesIO()
+    Image.new("RGBA", (8, 8)).save(vide, "PNG")
+    recu = "data:image/png;base64," + base64.b64encode(vide.getvalue()).decode()
+    assert app.lire_tuile_3d({"tuile_png": recu}) is None
+
+
+# Une seule lecture des sources par analyse : le PDF dit la même chose que l'écran, sans attente
+@pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé")
+def test_le_pdf_reprend_l_analyse_affichee(
+    settings_app: Settings,
+    sans_carte: list[dict],
+    monkeypatch: pytest.MonkeyPatch,
+    no_network: None,
+) -> None:
+    lectures = []
+    monkeypatch.setattr(app, "geocode", lambda adresse, **_: lectures.append(adresse) or LYON)
+    app._analyses.clear()
+    corps = b'{"adresse": "Lyon", "puissance_mw": 2}'
+    for chemin in ("/api/analyse", "/api/rapport", "/api/rapport"):
+        assert app.traiter("POST", chemin, corps, settings_app).statut == HTTPStatus.OK
+    assert lectures == ["Lyon"]
+
+    # Une nouvelle analyse, un autre projet ou une analyse trop ancienne relisent les sources
+    app.traiter("POST", "/api/analyse", corps, settings_app)
+    app.traiter("POST", "/api/rapport", b'{"adresse": "Lyon", "puissance_mw": 3}', settings_app)
+    monkeypatch.setattr(app, "DUREE_ANALYSE_S", 0)
+    app.traiter("POST", "/api/rapport", corps, settings_app)
+    assert len(lectures) == 4
+
+
+@pytest.mark.parametrize(
+    "chemin",
+    [
+        "/rapports/implantation_absent.pdf",
+        "/rapports/../warehouse/eco2mix.duckdb",
+        "/rapports/implantation_..%2Fsecret.pdf",
+        "/rapports/carte.html",
+        "/rapports/../ou-brancher-son-entreprise.pdf",
+        "/rapports/implantation_../ou-brancher-son-entreprise.pdf",
+        "/rapports/implantation_absent/ou-brancher-son-entreprise.pdf",
+    ],
+)
+def test_seuls_les_rapports_se_lisent(settings: Settings, chemin: str) -> None:
+    assert app.traiter("GET", chemin, b"", settings).statut == HTTPStatus.NOT_FOUND
 
 
 def test_page_servie_en_mode_application(
@@ -243,6 +320,8 @@ def test_gabarit_porte_les_marqueurs_de_l_application() -> None:
     # Fenêtre d'accueil : une adresse, une seconde à la demande, jamais une troisième
     assert all(f'id="{champ}"' in gabarit for champ in ("accueil", "q", "q2", "ajouter2"))
     assert 'id="q3"' not in gabarit
+    # Le PDF, le détail à l'écran et le tableau CSV suffisent : ni Markdown ni JSON à télécharger
+    assert 'data-format="md"' not in gabarit and 'data-format="json"' not in gabarit
 
 
 def test_adresses_suivantes_dans_la_ligne_de_la_premiere(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -293,15 +372,10 @@ def test_comparaison_rend_le_tableau_et_ses_fichiers(
 
     assert reponse.statut == HTTPStatus.OK
     donnees = _json(reponse)
-    assert donnees["commande"] == (
-        'python -m ingestion.cli compare --adresse "Lyon" --adresse "Lyon bis" --puissance 2'
-        " --sans-risques --format md"
-    )
-    tableau = json.loads(donnees["fichiers"]["json"])
+    tableau = donnees["comparaison"]
     assert len(tableau["adresses"]) == 2
     assert tableau["tableau"][-1]["indicateur"] == "Brancher ici ?"
-    assert donnees["fichiers"]["csv"].startswith("indicateur;")
-    assert donnees["fichiers"]["md"].startswith("# Comparaison de 2 adresses")
+    assert donnees["csv"].startswith("indicateur;")
 
     corps["autres"] = ["nulle part"]
     reponse = app.traiter("POST", "/api/compare", json.dumps(corps).encode(), settings_app)
