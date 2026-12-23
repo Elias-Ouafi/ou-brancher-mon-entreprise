@@ -46,7 +46,7 @@ order by commune
 """
 
 _ZONE_PROCHE_SQL = f"""
-select zone, priorite, annee_capacite, {_DISTANCE_KM_SQL} as distance_km
+select zone, annee_capacite, {_DISTANCE_KM_SQL} as distance_km
 from gold.zones_raccordement_rte
 where priorite in ('P1', 'P2')
 order by distance_km
@@ -104,8 +104,8 @@ def chercher_sites(
                 ).fetchone()
                 if ligne is None:
                     return None
-                nom, priorite, annee, km = ligne
-                return f"{nom} ({priorite}, {annee}) {distance_fr(km)}"
+                nom, annee, km = ligne
+                return f"{nom} ({annee}) {distance_fr(km)}"
 
             sites = [
                 Site(

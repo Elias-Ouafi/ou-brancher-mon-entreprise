@@ -80,7 +80,7 @@ def test_block_3_states_zone_calendar_and_limit(medallion_db: Path) -> None:
     bloc = texte[texte.index("3. Raccordement") : texte.index("4. Prix")]
 
     assert (
-        "Zone industrielle prioritaire de RTE la plus proche : Loire-Estuaire (P2), à 202 km"
+        "Zone industrielle prioritaire de RTE la plus proche : Loire-Estuaire, à 202 km"
         " (Donges) : capacité supplémentaire possible à partir de 2030, si les projets"
         " industriels de la zone se concrétisent" in bloc
     )

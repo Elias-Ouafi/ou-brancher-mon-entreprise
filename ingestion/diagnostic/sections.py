@@ -248,7 +248,7 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
         z = d.zone_rte
         texte(
             s,
-            f"Zone industrielle prioritaire de RTE la plus proche : {z.zone} ({z.priorite}),"
+            f"Zone industrielle prioritaire de RTE la plus proche : {z.zone},"
             f" {distance_fr(z.distance_km)} ({z.point_reference}) : {calendrier_zone(z)} ;"
             f" ouvrages prévus : {z.ouvrages}",
         )
@@ -256,7 +256,7 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
             texte(
                 s,
                 f"Plus proche encore, {p3.zone} ({distance_fr(p3.distance_km)}) : exemple de zone"
-                " où RTE pourrait accélérer le réseau (P3), sans date et sous engagement"
+                " où RTE pourrait accélérer le réseau, sans date et sous engagement"
                 " financier des industriels.",
             )
         limite(s, "zones_raccordement_rte")

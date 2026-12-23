@@ -99,7 +99,7 @@ def test_rows_depend_on_the_address_only(medallion_db: Path) -> None:
         "aucun (réseau hors RTE)",
     ]
     lyon, corse = _valeurs(tableau, "Zone prioritaire RTE")
-    assert lyon.startswith("Vallée de la chimie (P2), à 7 km ; capacité 2029")
+    assert lyon.startswith("Vallée de la chimie, à 7 km ; capacité 2029")
     assert corse == "aucune (réseau hors RTE)"
 
 

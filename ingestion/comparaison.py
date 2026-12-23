@@ -107,10 +107,7 @@ def _zone(d: Diagnostic) -> str:
         return "aucune (réseau hors RTE)" if d.est_zni else "aucune"
     z = d.zone_rte
     condition = "dès les autorisations" if z.priorite == "P1" else "si les projets se concrétisent"
-    return (
-        f"{z.zone} ({z.priorite}), {distance_fr(z.distance_km)} ; capacité {z.annee_capacite},"
-        f" {condition}"
-    )
+    return f"{z.zone}, {distance_fr(z.distance_km)} ; capacité {z.annee_capacite}, {condition}"
 
 
 def _site(d: Diagnostic) -> str:

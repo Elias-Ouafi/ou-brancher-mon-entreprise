@@ -144,23 +144,25 @@ Les identifiants RTE (`tempo`, `ecowatt` seulement) se mettent dans `identifiant
 
 ## La carte
 
-Une carte 3D hors ligne, générée en une page HTML (three.js embarqué). Trois vues, aux touches 1
-à 3 : **Raccorder** (cases notées du rouge au vert, zones RTE, sites clés en main, centrales),
-**Territoire** (paysage réel, carbone, prix moyen) et **Terrain** (friches, zones d'activité, Seveso,
-fret autour de l'adresse). Un curseur horaire suit le carbone des îles. Touche 0 : le monde en tuiles.
+Une carte 3D hors ligne, générée en une page HTML (three.js embarqué). Deux vues, aux touches 1
+et 2 : **Raccorder** (cases notées du rouge au vert, zones RTE, sites clés en main, centrales) et
+**Territoire** (relief, massifs et forêts, prix moyen, carbone, friches, zones d'activité, Seveso et fret
+autour de l'adresse). Un clic sur une case ouvre sa fiche et joue un son bref, celui de son attrait principal
+(centrale, port, gare, montagne…) ; le bouton « Son » le coupe. Un curseur horaire suit le carbone des îles.
+Touche 0 : le monde en tuiles.
 
-Les étiquettes **P1, P2 et P3** de la vue « Raccorder » sont les zones industrielles où RTE prévoit, ou
-pourrait accélérer, le renforcement de son réseau (schéma décennal SDDR 2025, fiche 5, février 2025). L'année
-affichée est celle à partir de laquelle la capacité supplémentaire est visée.
+Les noms suivis d'une année, dans la vue « Raccorder », sont les zones industrielles où RTE prévoit de renforcer
+son réseau (schéma décennal SDDR 2025, fiche 5, février 2025). L'année est celle à partir de laquelle la
+capacité supplémentaire est visée.
 
-| Étiquette | Ce que dit RTE | Zones |
-|---|---|---|
-| P1 | Travaux lancés dès les autorisations obtenues | Dunkerque (2028), Le Havre et Fos-sur-Mer (2029) |
-| P2 | Travaux seulement si les projets industriels de la zone se concrétisent | Vallée de la chimie et Plan-de-Campagne (2029), Loire-Estuaire, Valenciennes, Sud Alsace, Saint-Avold et Sud Île-de-France (2030) |
-| P3 | Simples exemples d'accélération possible, sans date, sous engagement financier des industriels | Port-la-Nouvelle, Lacq, Châteauroux |
+| Ce que dit RTE | Zones |
+|---|---|
+| Travaux lancés dès les autorisations obtenues | Dunkerque (2028), Le Havre et Fos-sur-Mer (2029) |
+| Travaux seulement si les projets industriels de la zone se concrétisent | Vallée de la chimie et Plan-de-Campagne (2029), Loire-Estuaire, Valenciennes, Sud Alsace, Saint-Avold et Sud Île-de-France (2030) |
+| Simples exemples d'accélération possible, sans date, sous engagement financier des industriels | Port-la-Nouvelle, Lacq, Châteauroux |
 
-Ce n'est pas une note du lieu : être proche d'une zone ne donne aucun droit d'accès au réseau, et l'étiquette
-est posée sur une commune de référence, pas sur le poste. Elle compte surtout pour un raccordement à RTE.
+Être proche d'une zone ne donne aucun droit d'accès au réseau, et le nom est posé sur une commune de référence,
+pas sur le poste. L'indication compte surtout pour un raccordement à RTE.
 
 ![La France en vue Raccorder : cases notées du rouge (défavorable) au vert (favorable)](docs/exemples/carte_france.png)
 
@@ -238,7 +240,7 @@ SDES ([fret maritime](https://www.data.gouv.fr/datasets/maritime-transport-de-ma
 [DGAC](https://www.data.gouv.fr/datasets/64808a5811da153f1439914c),
 [SNCF Réseau](https://www.data.gouv.fr/datasets/chantiers-de-transport-combines),
 [Natural Earth](https://www.naturalearthdata.com), [Nominatim](https://nominatim.openstreetmap.org) (© OpenStreetMap),
-barèmes de la CRE (TURPE 7), schéma décennal de RTE (SDDR 2025, zones P1 à P3), textes de [Légifrance](https://www.legifrance.gouv.fr) (accise, obligations de solarisation).
+barèmes de la CRE (TURPE 7), schéma décennal de RTE (SDDR 2025), textes de [Légifrance](https://www.legifrance.gouv.fr) (accise, obligations de solarisation).
 La licence de chaque jeu livré avec l'application Windows est dans
 [SOURCES-ET-LICENCES.txt](infra/windows/SOURCES-ET-LICENCES.txt).
 
