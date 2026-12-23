@@ -298,6 +298,14 @@ sources:
         columns:
           - name: code_commune
             data_tests: [unique, not_null]
+      - name: population_commune
+        description: >
+          Population de 15 ans ou plus non scolarisée par commune, à chaque recensement publié dans le
+          même fichier de l'Insee que `diplomes_commune` (Licence Ouverte 2.0). Mayotte absente.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [code_commune, millesime]
       - name: recrutements_bmo
         description: >
           Enquête Besoins en main-d'œuvre (France Travail, Licence Ouverte) : projets de

@@ -49,8 +49,8 @@ def _telecharger(url: str, settings: Settings, client: httpx.Client | None) -> b
 
 
 # Le fichier mêle toutes les mailles (commune, arrondissement, zone d'emploi…), les deux sexes
-# et trois millésimes : on garde les communes entières, tous sexes, au dernier millésime
-def lire_diplomes(contenu: bytes) -> list[dict[str, Any]]:
+# et trois millésimes : on garde les communes entières, tous sexes
+def _lire_recensements(contenu: bytes) -> dict[str, dict[str, dict[str, float]]]:
     try:
         archive = zipfile.ZipFile(io.BytesIO(contenu))
     except zipfile.BadZipFile as error:
@@ -72,11 +72,31 @@ def lire_diplomes(contenu: bytes) -> list[dict[str, Any]]:
             par_annee[ligne["TIME_PERIOD"]][ligne["GEO"]][colonne] = valeur
     if not par_annee:
         raise MainOeuvreError("diplomes Insee : aucune commune lue")
+    return par_annee
+
+
+# Dernier millésime seulement
+def lire_diplomes(contenu: bytes) -> list[dict[str, Any]]:
+    par_annee = _lire_recensements(contenu)
     millesime = max(par_annee)
     return [
         {"code_commune": commune, "millesime": millesime, **{c: 0.0 for c in DIPLOMES.values()}}
         | valeurs
         for commune, valeurs in par_annee[millesime].items()
+    ]
+
+
+# Tous les millésimes : le modèle d'implantation ne doit voir que ceux d'avant la fenêtre prédite
+def lire_population(contenu: bytes) -> list[dict[str, Any]]:
+    return [
+        {
+            "code_commune": commune,
+            "millesime": millesime,
+            "nb_15_ans_plus": valeurs["nb_15_ans_plus"],
+        }
+        for millesime, communes in _lire_recensements(contenu).items()
+        for commune, valeurs in communes.items()
+        if "nb_15_ans_plus" in valeurs
     ]
 
 
@@ -138,6 +158,15 @@ def telecharger_diplomes(
     settings = settings or get_settings()
     lignes = lire_diplomes(_telecharger(settings.diplomes_url, settings, client))
     logger.info("diplomes Insee communes=%d", len(lignes))
+    return lignes
+
+
+def telecharger_population(
+    *, settings: Settings | None = None, client: httpx.Client | None = None
+) -> list[dict[str, Any]]:
+    settings = settings or get_settings()
+    lignes = lire_population(_telecharger(settings.diplomes_url, settings, client))
+    logger.info("population Insee communes x millesimes=%d", len(lignes))
     return lignes
 
 

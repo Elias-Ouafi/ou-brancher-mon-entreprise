@@ -526,6 +526,29 @@ models:
         data_tests: [not_null]
       - name: est_annee_complete
         data_tests: [not_null]
+  - name: fct_apprentissage_implantation
+    description: >
+      Table d'apprentissage du modèle d'implantation : une ligne par commune continentale et par
+      fenêtre de 3 ans (`annee_debut` : 2017, 2020, 2023). Cible : au moins un grand permis
+      d'industrie ou d'entrepôt non annulé dans la fenêtre. Variables arrêtées avant la fenêtre :
+      grands et petits permis des 4 et 7 années précédentes, dans la commune et dans les autres
+      communes à 15 km de centre à centre (7 ans absents en 2017, Sitadel débutant en 2013) ;
+      population du dernier recensement entièrement collecté avant. Limites : routes et pôles de
+      fret à leur état actuel, faute d'historique ; un permis annulé depuis est retiré du passé,
+      la date d'annulation n'étant pas publiée.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, annee_debut]
+    columns:
+      - name: est_positive
+        data_tests: [not_null]
+      - name: grands_permis_4_ans
+        data_tests: [not_null]
+      - name: distance_route_km
+        data_tests: [not_null]
+      - name: distance_fret_km
+        data_tests: [not_null]
   - name: fct_prix_locaux
     description: >
       Prix de vente au m² des locaux d'activité (DVF) sur les cinq dernières années de ventes :

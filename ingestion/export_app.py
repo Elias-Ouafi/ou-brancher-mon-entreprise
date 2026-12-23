@@ -15,9 +15,16 @@ from ingestion.extract_geo import (
     dernier_geojson,
 )
 
-# Tables volumineuses que l'application ne lit pas : calculs intermédiaires et rapport mensuel
+# Tables volumineuses que l'application ne lit pas : calculs intermédiaires, apprentissage du
+# modèle d'implantation et rapport mensuel
 GOLD_EXCLU = frozenset(
-    {"fct_production_filiere", "fct_cout_horaire_profil", "fct_mix", "fct_mix_journalier"}
+    {
+        "fct_apprentissage_implantation",
+        "fct_production_filiere",
+        "fct_cout_horaire_profil",
+        "fct_mix",
+        "fct_mix_journalier",
+    }
 )
 # Seule table silver lue par le rapport PDF (historique des prix)
 SILVER_INCLUS = frozenset({"prix_entreprises"})

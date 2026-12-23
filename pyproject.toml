@@ -42,6 +42,10 @@ report = [
     "matplotlib>=3.8",
     "reportlab>=4.0",
 ]
+# Modèle d'implantation (ingestion/modele_implantation.py), jamais importé par l'application
+ml = [
+    "scikit-learn>=1.5,<2",
+]
 # Application Windows autonome (infra/construire_windows.py)
 paquet = [
     "pyinstaller>=6.10",

@@ -27,7 +27,7 @@ def base_reduite(medallion_db: Path, tmp_path_factory: pytest.TempPathFactory) -
 def test_l_application_ne_charge_ni_spark_ni_dbt() -> None:
     code = (
         "import sys, reporting.lanceur, reporting.implantation_pdf, reporting.markdown;"
-        "print([m for m in ('pyspark', 'dbt') if m in sys.modules])"
+        "print([m for m in ('pyspark', 'dbt', 'sklearn') if m in sys.modules])"
     )
     sortie = subprocess.run(
         [sys.executable, "-c", code],

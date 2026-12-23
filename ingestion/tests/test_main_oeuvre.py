@@ -20,6 +20,7 @@ from ingestion.diagnostic import (
 )
 from ingestion.extract_main_oeuvre import (
     lire_diplomes,
+    lire_population,
     lire_recrutements,
     telecharger_diplomes,
 )
@@ -75,6 +76,23 @@ def test_diplomes_communes_entieres_tous_sexes_au_dernier_millesime() -> None:
             "nb_superieur": 5225.9,
             "nb_15_ans_plus": 14306.8,
         }
+    ]
+
+
+def test_population_garde_tous_les_millesimes() -> None:
+    contenu = _archive(
+        [
+            _ligne("91161", "COM", "_T", "_T", 2017, "14000"),
+            _ligne("91161", "COM", "_T", "_T", 2023, "14306.8"),
+            _ligne("91161", "COM", "F", "_T", 2017, "7000"),
+            # Effectif total absent : pas de population inventée
+            _ligne("01001", "COM", "_T", "500T702_RP", 2017, "70"),
+        ]
+    )
+
+    assert lire_population(contenu) == [
+        {"code_commune": "91161", "millesime": "2017", "nb_15_ans_plus": 14_000.0},
+        {"code_commune": "91161", "millesime": "2023", "nb_15_ans_plus": 14_306.8},
     ]
 
 
