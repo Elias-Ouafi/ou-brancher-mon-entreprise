@@ -230,6 +230,31 @@ sources:
             data_tests: [not_null]
           - name: valeur_fonciere
             data_tests: [not_null]
+      - name: permis_activite
+        description: >
+          Autorisations d'urbanisme délivrées depuis 2013 qui créent de l'industrie ou de l'entrepôt
+          (Sitadel, SDES, Licence Ouverte 2.0), une ligne par autorisation. Commune au jour du
+          permis. Ni nom, ni SIREN, ni adresse du demandeur ne sont chargés.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [type_autorisation, numero]
+        columns:
+          - name: etat
+            data_tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: ['2', '4', '5', '6']
+          - name: date_autorisation
+            data_tests: [not_null]
+      - name: mouvements_communes
+        description: >
+          Fusions et changements de code des communes depuis 1943 (Insee, code officiel
+          géographique, Licence Ouverte 2.0).
+        columns:
+          - name: code_avant
+            data_tests: [not_null]
       - name: friches
         description: >
           Friches référencées dans Cartofriches (Cerema, Licence Ouverte v2), une ligne par site

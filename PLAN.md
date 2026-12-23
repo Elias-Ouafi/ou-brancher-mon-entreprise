@@ -40,13 +40,14 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 | Recherche de sites | `sites` : friches et sites clés en main d'un département compatibles avec le projet, sans classement | `ingestion/sites.py` |
 | Eau et main-d'œuvre | Arrêtés VigiEau, zones de répartition des eaux ; diplômés dans l'isochrone de 45 min, recrutements techniques | `ingestion/eau.py`, `main_oeuvre.py` |
 | Entreprises voisines | Consommation Enedis par commune et à l'adresse, profils de charge réels (> 250 kVA) | `fct_conso_entreprises_*`, `profils_charge_reels` |
+| Permis d'activité | Permis d'industrie et d'entrepôt depuis 2013 (Sitadel), par commune en vigueur et par année ; chargés, pas encore affichés | `ingestion/extract_sitadel.py`, `fct_permis_activite_commune` |
 | Données | Médaillon bronze Parquet + `MERGE`, silver et gold dbt, étoile (5 dimensions `dim_*`, 9 faits `fct_etoile_*`) ; `refresh` charge tout | `ingestion/`, `dbt/` |
 | Carte 3D | Trois vues (Raccorder, Territoire, Terrain), monde en tuiles, relief continu, curseur horaire des îles, comparaison épinglée, 60 images/s, ambiance sonore, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
 | Application | Fenêtre d'accueil (type de projet, jauge de puissance), une ou deux adresses, courbe de charge, parcours des cinq critères, rapport PDF, comparaison en CSV | `reporting/app.py` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
-| Qualité | 836 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 843 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ### À surveiller
 
@@ -80,7 +81,8 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
    fixée par arrêté, à confirmer sur Légifrance puis à ajouter au seed `accise_electricite`.
 3. **1er août 2027** : nouvelle grille TURPE 7, à reporter dans les seeds `turpe_*` (les sorties le signalent).
 4. **Avril et octobre** : actualisation de DVF, puis `refresh`.
-5. **Chaque printemps** : nouveaux millésimes Diplômes-Formation (Insee) et BMO (France Travail) dans `ingestion/config.py`.
+5. **Chaque printemps** : nouveaux millésimes Diplômes-Formation (Insee) et BMO (France Travail),
+   et mouvements de communes (Insee, COG) dans `ingestion/config.py`.
 6. **Chaque mois** : `ecowatt`, pour garder l'historique du signal, qui n'est pas rejouable.
 7. **Extension internationale** (en attente d'un jeton ENTSO-E et des contours des zones
    de prix) : zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de
@@ -133,9 +135,10 @@ profil poids lourd ; structure des toitures et surface des parkings ; niveau de 
 
 ## Modèle prédictif d'implantation (à l'étude)
 
-Rien n'est codé. Cette section fixe la cible, les mesures, les sources et les conditions d'arrêt. Ses
-chiffres viennent d'un essai jetable sur données réelles (Sitadel, millésime de novembre 2026), à
-reproduire dans le dépôt à l'étape 2.
+Seule la source de la cible est chargée (`fct_permis_activite_commune`). Cette section fixe la cible, les
+mesures, les sources et les conditions d'arrêt. Ses résultats viennent d'un essai jetable sur données réelles
+(Sitadel, millésime de novembre 2026), à reproduire dans le dépôt à l'étape 2 ; il ne rapprochait pas les
+communes fusionnées (808 communes positives).
 
 ### Ce que le modèle peut prédire
 
@@ -150,7 +153,7 @@ modèle n'a rien à apprendre ; entraîné sur les cinq critères du verdict, il
 | Unité | Commune de France continentale (34 386) × fenêtre de 3 ans. Pas l'adresse : trop peu de cas |
 | Cible | 1 si au moins un permis non annulé crée 5 000 m² ou plus d'industrie et d'entrepôt dans la fenêtre |
 | Source de la cible | Sitadel, locaux non résidentiels (SDES, Licence Ouverte 2.0), depuis 2013 |
-| Volume | 4 176 permis et 1 954 communes de 2013 à 2025 ; 808 communes positives sur 2023-2025, soit 2,35 % |
+| Volume | 4 176 permis et 1 940 communes de 2013 à 2025 ; 810 communes positives sur 2023-2025, soit 2,36 % |
 | Sortie | Probabilité calibrée à 3 ans et trois facteurs principaux, dits « implantations observées » |
 | Hors champ | Corse et outre-mer (489 communes, réseaux insulaires) : « non évalué » |
 
@@ -233,6 +236,7 @@ départements entiers mis de côté, contre l'apprentissage du voisinage.
 | Diplômes, Insee (`fct_diplomes_commune`) | Population de 15 ans et plus, qualification | Oui, avec réserve : seul 2023 est chargé, prendre un recensement antérieur |
 | Trafic routier, pôles de fret (`fct_trafic_routier`, `fct_poles_fret`) | Distances, trafic | Oui : évolue lentement |
 | Plans de prévention (`fct_plans_prevention_commune`) | Plan approuvé avant la fenêtre | Oui, grâce à la date d'approbation |
+| Permis d'activité, Sitadel (`fct_permis_activite_commune`) | Cible ; grands et petits permis passés, à la commune et autour | Oui : daté depuis 2013 |
 | Sismicité, zones de répartition des eaux | Contrainte du site | Oui : évolue lentement |
 | Prix des locaux, DVF (`ventes_locaux`) | Prix au m², nombre de ventes | En partie : débute en 2021, 5 215 communes au prix fiable |
 | Consommation à l'adresse, Enedis (`fct_conso_entreprises_*`) | Tissu consommateur | Pas en l'état : seul 2025 est chargé, donc postérieur à la cible |
@@ -245,12 +249,11 @@ départements entiers mis de côté, contre l'apprentissage du voisinage.
 
 | Priorité | Source | Apport | Vérifié |
 |---|---|---|---|
-| 1, indispensable | [Sitadel, locaux non résidentiels](https://www.data.gouv.fr/datasets/689c42fa521ccf80ce954f83/) (SDES) | Cible et historique des permis | Téléchargé : 802 474 lignes, 375 Mo, mise à jour mensuelle. Ne pas charger nom, SIREN ni adresse du demandeur |
-| 2 | [Consommation par commune et secteur, 2011-2025](https://opendata.enedis.fr/datasets/j75xc8cglfk5cp800y9uwqx9) (Enedis) | Industrie et tertiaire de la commune avant la fenêtre : la seule variable électrique historisée à cette maille | Licence Ouverte 2.0, 3,8 millions de lignes ; secret statistique et rupture de 2021-2022 à mesurer |
-| 3 | Sitadel, permis d'aménager (même jeu) | Zone d'activité en préparation : signal avancé | Fichier présent, contenu non examiné |
-| 4 | [Sirene](https://www.data.gouv.fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret) (Insee) | Établissements industriels et logistiques par commune et par date | Licence Ouverte 2.0 ; volume lourd, à agréger dès le bronze |
-| 5 | Zonage d'urbanisme (Géoportail de l'urbanisme, IGN) | Terrain constructible pour l'activité | L'API répond à Dunkerque ; zonage actuel, sans historique : en information |
-| 6 | Zones d'activité (BD TOPO, IGN) | Surface d'activité par commune | Lue aujourd'hui autour d'une adresse ; extraction nationale à étudier |
+| 1 | [Consommation par commune et secteur, 2011-2025](https://opendata.enedis.fr/datasets/j75xc8cglfk5cp800y9uwqx9) (Enedis) | Industrie et tertiaire de la commune avant la fenêtre : la seule variable électrique historisée à cette maille | Licence Ouverte 2.0, 3,8 millions de lignes ; secret statistique et rupture de 2021-2022 à mesurer |
+| 2 | [Sitadel](https://www.data.gouv.fr/datasets/689c42fa521ccf80ce954f83/), permis d'aménager | Zone d'activité en préparation : signal avancé | Fichier présent, contenu non examiné |
+| 3 | [Sirene](https://www.data.gouv.fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret) (Insee) | Établissements industriels et logistiques par commune et par date | Licence Ouverte 2.0 ; volume lourd, à agréger dès le bronze |
+| 4 | Zonage d'urbanisme (Géoportail de l'urbanisme, IGN) | Terrain constructible pour l'activité | L'API répond à Dunkerque ; zonage actuel, sans historique : en information |
+| 5 | Zones d'activité (BD TOPO, IGN) | Surface d'activité par commune | Lue aujourd'hui autour d'une adresse ; extraction nationale à étudier |
 
 **Manquantes, sans substitut ouvert trouvé**
 
@@ -267,13 +270,12 @@ Si l'une des deux premières paraît, la cible change et le modèle est à repre
 
 | Étape | Livrable | On continue si |
 |---|---|---|
-| 1. Sitadel en médaillon | Bronze, silver, `fct_permis_activite_commune`, limite et tests | Volumes proches de ceux de l'essai ; codes de communes fusionnées rapprochés (15 communes de la cible hors référentiel) |
 | 2. Table d'apprentissage et référence | `fct_apprentissage_implantation` (commune × fenêtre), test dbt : aucune variable postérieure au début de la fenêtre | Résultats de l'essai reproduits |
 | 3. Contrôle du lien avec l'électricité | Croisement des grands permis de 2022-2023 et de l'évolution des consommations Enedis de 2022 à 2025, à la commune | La consommation d'entreprise progresse plus dans les communes positives ; sinon, le modèle se présente comme foncier, sans mot sur l'électricité |
-| 4. Modèle | Logistique, puis arbres boostés ; sources 2 à 4 ajoutées une par une | Gain sur la référence dont l'intervalle exclut zéro, et seuils des KPI tenus. À gain égal, garder la logistique |
+| 4. Modèle | Logistique, puis arbres boostés ; sources 1 à 3 ajoutées une par une | Gain sur la référence dont l'intervalle exclut zéro, et seuils des KPI tenus. À gain égal, garder la logistique |
 | 5. Sortie | Table gold de probabilités par commune, lue par `diagnose` | Phrase comprise sans la confondre avec une capacité |
 
-L'étape 1 a sa valeur propre, même sans modèle : « grands permis d'activité autour de l'adresse ».
+Les permis ont leur valeur propre, même sans modèle : « grands permis d'activité autour de l'adresse ».
 
 **Technique** : `scikit-learn` en dépendance facultative (`ml`), entraînement lancé à la main, graine fixe ;
 fiche du modèle (période, métriques, limites) versionnée avec lui. L'application lit la table et n'importe
@@ -299,6 +301,8 @@ projet en 3 ans » (valeur d'illustration), suivie de la limite de la cible.
 **Données**
 - Bronze : un Parquet n'est jamais écrasé (suffixe `-2`, `-3`…), puis `MERGE` DuckDB. Seeds recréés à chaque `dbt build`.
 - Chaque sortie donne la date de chargement de ses sources ; au-delà de 45 jours, elle demande un `refresh`.
+- Permis Sitadel : aucune donnée sur le demandeur n'est chargée ; commune ramenée au code en vigueur par les mouvements
+  de l'Insee ; permis annulés écartés du gold.
 - Sources à la demande (eau, voisinage, solaire, itinéraires) : jamais stockées ; une panne
   est dite dans sa section et ne change aucun critère du verdict.
 - Distance à un poste RTE ou EDF exclue : coordonnées retirées en 2026 pour sécurité publique.

@@ -30,8 +30,10 @@ from ingestion.datasets import (
     FRICHES,
     GASPAR_PLANS,
     GASPAR_RISQUES,
+    MOUVEMENTS_COMMUNES,
     NATIONAL_CONS_DEF,
     NATIONAL_TR,
+    PERMIS_ACTIVITE,
     PORTS_FRET,
     POSTES_RTE,
     PROFILS_CHARGE_SUP36,
@@ -752,6 +754,52 @@ def ventes_locaux() -> list[dict[str, Any]]:
     ]
 
 
+# 01990 fusionne dans 01991, elle-même absorbée par 01001 ; 69123 existe toujours, son ancien
+# mouvement ne doit donc rien déplacer
+def mouvements_communes() -> list[dict[str, Any]]:
+    def mouvement(date, avant, apres):
+        return {
+            "type_mouvement": "32",
+            "date_effet": date,
+            "type_avant": "COM",
+            "code_avant": avant,
+            "type_apres": "COM",
+            "code_apres": apres,
+        }
+
+    return [
+        mouvement("2016-01-01", "01990", "01991"),
+        mouvement("2019-01-01", "01991", "01001"),
+        mouvement("1970-01-01", "69123", "01001"),
+    ]
+
+
+# Lyon : un grand entrepôt commencé et un atelier en 2024 ; écartés : permis annulé, moins de
+# 500 m². Le permis de la commune disparue revient à 01001
+def permis_activite() -> list[dict[str, Any]]:
+    def permis(numero, etat, commune, date, industrie, entrepot, chantier=None):
+        return {
+            "type_autorisation": "PC",
+            "numero": numero,
+            "etat": etat,
+            "code_commune": commune,
+            "date_autorisation": date,
+            "date_ouverture_chantier": chantier,
+            "date_achevement": None,
+            "surface_industrie_m2": industrie,
+            "surface_entrepot_m2": entrepot,
+        }
+
+    return [
+        permis("P1", "5", "69123", "2024-03-01", 1_000.0, 4_000.0, "2025-01-10"),
+        permis("P2", "2", "69123", "2024-06-01", 800.0, 0.0),
+        permis("P3", "4", "69123", "2024-07-01", 9_000.0, 0.0),
+        permis("P4", "6", "69123", "2024-08-01", 0.0, 499.0),
+        permis("P5", "2", "01990", "2015-05-01", 0.0, 12_000.0),
+        permis("P6", "2", "01001", "2026-02-01", 600.0, 0.0),
+    ]
+
+
 # Autour de Lyon : deux emplacements à 1 et 3 km, un troisième hors rayon
 def bornes_recharge() -> list[dict[str, Any]]:
     def emplacement(identifiant, nord_km, points, rapides, puissance_kw):
@@ -965,6 +1013,8 @@ def build_warehouse(tmp_path: Path, *, with_tempo: bool = True) -> Path:
     load_bronze(database, tmp_path, ENEDIS_CONSO_ENTREPRISES, conso_entreprises())
     load_bronze(database, tmp_path, CONTINUITE_ALIMENTATION, continuite_alimentation())
     load_bronze(database, tmp_path, VENTES_LOCAUX, ventes_locaux())
+    load_bronze(database, tmp_path, MOUVEMENTS_COMMUNES, mouvements_communes())
+    load_bronze(database, tmp_path, PERMIS_ACTIVITE, permis_activite())
     load_bronze(database, tmp_path, FRICHES, friches())
     load_bronze(database, tmp_path, BORNES_RECHARGE, bornes_recharge())
     load_bronze(database, tmp_path, TRAFIC_ROUTIER, trafic_routier())

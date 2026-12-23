@@ -22,7 +22,9 @@ from ingestion.datasets import (
     FRICHES,
     GASPAR_PLANS,
     GASPAR_RISQUES,
+    MOUVEMENTS_COMMUNES,
     NATIONAL_TR,
+    PERMIS_ACTIVITE,
     PORTS_FRET,
     PROFILS_CHARGE_SUP36,
     RECRUTEMENTS_BMO,
@@ -55,6 +57,7 @@ from ingestion.extract_production import telecharger_centres, telecharger_sites
 from ingestion.extract_reseaux_chaleur import telecharger_reseaux_chaleur
 from ingestion.extract_rte import DayRange, RteEcowattClient, RteTempoClient
 from ingestion.extract_sismique import telecharger_zonage
+from ingestion.extract_sitadel import telecharger_mouvements, telecharger_permis
 from ingestion.extract_zre import telecharger_zones
 from ingestion.transform import PARIS_TZ, records_to_table, write_parquet
 from ingestion.warehouse import LoadResult, build_loader
@@ -538,6 +541,20 @@ def run_locaux_ingestion(
     settings = settings or get_settings()
     lignes = telecharger_ventes_locaux(settings=settings)
     return _charger_fichier(lignes, VENTES_LOCAUX, settings, run_id, now)
+
+
+# Les mouvements d'abord : sans eux, les permis des communes fusionnées seraient perdus
+def run_permis_ingestion(
+    *,
+    settings: Settings | None = None,
+    run_id: str = "manual",
+    now: datetime | None = None,
+) -> tuple[ExtractionOutcome, LoadResult]:
+    settings = settings or get_settings()
+    mouvements = telecharger_mouvements(settings=settings)
+    _charger_fichier(mouvements, MOUVEMENTS_COMMUNES, settings, run_id, now)
+    lignes = telecharger_permis(settings=settings)
+    return _charger_fichier(lignes, PERMIS_ACTIVITE, settings, run_id, now)
 
 
 def run_bornes_ingestion(

@@ -200,7 +200,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (836 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (843 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et
@@ -220,7 +220,8 @@ Toutes les sources sont officielles et en licence ouverte : [ODRÉ](https://odre
 [PVGIS](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis_en),
 [transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/base-nationale-des-points-de-recharge-pour-vehicules-electriques-en-france-irve) (bornes de recharge),
 [trafic du réseau routier national](https://www.data.gouv.fr/datasets/trafic-moyen-journalier-annuel-sur-le-reseau-routier-national),
-[SDES](https://www.data.gouv.fr/datasets/maritime-transport-de-marchandises),
+SDES ([fret maritime](https://www.data.gouv.fr/datasets/maritime-transport-de-marchandises),
+[permis de construire Sitadel](https://www.data.gouv.fr/datasets/689c42fa521ccf80ce954f83/)),
 [DGAC](https://www.data.gouv.fr/datasets/64808a5811da153f1439914c),
 [SNCF Réseau](https://www.data.gouv.fr/datasets/chantiers-de-transport-combines),
 [Natural Earth](https://www.naturalearthdata.com), [Nominatim](https://nominatim.openstreetmap.org) (© OpenStreetMap),

@@ -3,6 +3,32 @@ version: 2
 # Couche silver : données nettoyées, typées et conformes, sans règle métier.
 # Une ligne = une mesure réelle ; la qualité et le pas de temps sont explicites.
 models:
+  - name: passage_communes
+    description: Code de chaque commune disparue vers la commune en vigueur qui l'a absorbée.
+    columns:
+      - name: code_ancien
+        data_tests: [unique, not_null]
+      - name: code_insee_commune
+        data_tests: [not_null]
+  - name: permis_activite
+    description: >
+      Permis créant de l'industrie ou de l'entrepôt, une ligne par autorisation, ramenée à la commune
+      en vigueur. `date_autorisation` est la date réelle de la décision.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [type_autorisation, numero]
+    columns:
+      - name: etat
+        data_tests: [not_null]
+      - name: code_insee_commune
+        data_tests:
+          - not_null
+          - exact_length:
+              arguments:
+                length: 5
+      - name: date_autorisation
+        data_tests: [not_null]
   - name: friches
     description: >
       Friches de plus de `friches_surface_min_m2` (défaut 1 ha) qui ne sont pas déjà
