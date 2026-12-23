@@ -33,7 +33,7 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 | Stockage et solaire | Avec `--courbe` : batterie nécessaire pour réduire la pointe de 10 et 20 % ; avec `--solaire-kwc`, la même après production PVGIS | `ingestion/ecretage.py` |
 | Raccordement flexible | En HTA et HTB : l'offre qui peut être demandée (Enedis, RTE, EDF SEI) et son échéance, sans gain chiffré | `ingestion/diagnostic/lignes_facture.py` |
 | Carbone | Facteur ADEME par système électrique ; profil horaire des îles (EDF SEI) | `fct_carbone_territoire`, `fct_carbone_horaire_zni` |
-| Raccordement | Gestionnaire et domaine de tension selon la puissance, zones RTE, qualité de fourniture du département ; pièces du dossier par gestionnaire (Enedis en HTA, RTE en HTB, les deux en zone grise) dans `diagnose` | seeds `seuils_raccordement`, `gestionnaires_zni`, `fct_continuite_departement`, `ingestion/diagnostic/lignes_facture.py` |
+| Raccordement | Gestionnaire et domaine de tension selon la puissance, zones industrielles de RTE (3 en P1, 7 en P2, 3 en P3), qualité de fourniture du département ; pièces du dossier par gestionnaire (Enedis en HTA, RTE en HTB, les deux en zone grise) dans `diagnose` | seeds `seuils_raccordement`, `zones_raccordement_rte`, `gestionnaires_zni`, `fct_continuite_departement`, `ingestion/diagnostic/lignes_facture.py` |
 | Risques | GASPAR, plans de prévention, zonage sismique (WFS), voisinage Géorisques (argiles, cavités, Seveso, ICPE, sols pollués) | `fct_risques_commune`, `ingestion/georisques.py` |
 | Foncier et site | Friches, zones d'activité, réseaux de chaleur, prix des locaux (DVF), bâtiment et solaire, obligations de solarisation, vue aérienne datée, accès routier | `ingestion/zones_activite.py`, `solaire.py`, `image_site.py`, `acces_routier.py`, `extract_*.py` |
 | Demande de recharge | Points de charge ouverts au public à 10 km, trafic de la section du réseau national la plus proche (`diagnose`) | `ingestion/extract_mobilite.py` |
@@ -65,6 +65,8 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 - **Procédures de raccordement** : listes de pièces relevées dans Enedis-NMO-RAC_005E v2 (3 septembre 2026) et la
   délibération CRE 2026-32 ; la CRE attend de RTE une évolution sur la maturité des projets, à reporter dès son
   approbation. La procédure d'EDF SEI (SEI REF 16) n'est pas reprise : son site refuse la lecture automatisée.
+- **Zones RTE P1 à P3** : seed saisi à la main depuis le SDDR 2025 (février 2025), à reprendre à chaque nouvelle édition.
+- **Application Windows** : le `.zip` ne suit pas le code ; à reconstruire après tout changement de `diagnose` ou un `refresh`.
 - **Rendu 3D** : vérifié à la main (skill `essai-carte`), pas par les tests.
 
 ## Prochaines étapes
@@ -251,14 +253,14 @@ Les seuils de 65 % et 55 % sont des objectifs de projet ; aucune norme ne les do
 
 | Métrique | Pourquoi |
 |---|---|
-| Précision moyenne (principale) | Adaptée à 2,35 % de positifs ; se lit face au hasard (0,02) et à la référence |
+| Précision moyenne (principale) | Adaptée à 2,36 % de positifs (2023-2025) ; se lit face au hasard (0,02) et à la référence |
 | Rappel et précision à 1 % et 5 % | Ce que voit l'utilisateur d'une liste courte |
 | Score de Brier et courbe de calibration | La probabilité est affichée : elle doit être juste |
 | Écart à la référence, intervalle par département | Un gain qui touche zéro n'est pas un gain |
 | Rappel par région et par taille de commune | Repère un modèle bon seulement en Île-de-France ou dans le Nord |
 | AUC (secondaire) | 0,92 pour la référence déjà : trop flatteuse avec si peu de positifs |
 
-L'exactitude est exclue : répondre « non » partout donne 97,65 %.
+L'exactitude est exclue : répondre « non » partout donne 97,64 % sur 2023-2025.
 
 **Validation** : toujours dans le temps, variables arrêtées avant la fenêtre prédite, et par départements
 entiers mis de côté, contre l'apprentissage du voisinage. La fenêtre 2023-2025 a servi : elle ne peut plus
