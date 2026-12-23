@@ -80,7 +80,7 @@ def _critere_raccordement(d: Diagnostic) -> Critere:
     if zone is not None and zone.distance_km <= DISTANCE_ZONE_UTILE_KM:
         annee = f" dès {zone.annee_capacite}" if zone.annee_capacite else ""
         detail = (
-            f"Zone prioritaire RTE {zone.zone} ({zone.priorite}) {distance_fr(zone.distance_km)} :"
+            f"Zone prioritaire RTE {zone.zone} {distance_fr(zone.distance_km)} :"
             f" capacité supplémentaire prévue{annee}. Étude RTE indispensable."
         )
     else:

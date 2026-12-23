@@ -290,8 +290,7 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
 .rlabel small { display: block; font-family: var(--f-body); font-weight: 500; font-size: 11px; letter-spacing: .04em; text-transform: none; color: var(--parch-dim); }
 .banner { position: absolute; transform: translate(-50%, -100%); display: flex; align-items: center; gap: 6px; padding: 2px 9px 2px 2px; border-radius: 14px;
   background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--gold); font-size: 12.5px; white-space: nowrap; }
-.banner .pr { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 11px; color: var(--ink); background: var(--gold); }
-.banner.p2 .pr { background: var(--parch-dim); }
+.banner.zone { padding: 2px 10px; }
 .banner .by { color: var(--parch-dim); font-variant-numeric: tabular-nums; }
 .banner.tension { padding: 2px 10px; font-weight: 700; }
 .banner.tension.ok { border-color: var(--vert); }
@@ -399,12 +398,11 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
   <details class="menu-carte frame"><summary>Carte et légende</summary><div class="contenu">
     <div class="vues" id="cartes" role="group" aria-label="Carte affichée"></div>
     <div class="legend" id="legend"></div>
-    <div class="vues"><button type="button" id="image" title="Enregistre la vue en image PNG, avec un cartouche : adresses, date et sources">Image</button><button type="button" id="son" aria-pressed="false" title="Ambiance discrète de la case ouverte, selon sa filière de production dominante">Son coupé</button></div>
+    <div class="vues"><button type="button" id="image" title="Enregistre la vue en image PNG, avec un cartouche : adresses, date et sources">Image</button><button type="button" id="son" aria-pressed="true" title="Au clic sur une case, un son bref évoque ce qu'elle porte">Son</button></div>
   </div></details>
   <div class="lensbar" role="toolbar" aria-label="Lentilles">
     <button class="lens" data-lens="raccordement" aria-pressed="true"><span class="disc"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill="#e3b341"/></svg></span>Raccorder</button>
     <button class="lens" data-lens="territoire" aria-pressed="false"><span class="disc"><svg viewBox="0 0 24 24"><path d="M2 20 9 7l4 7 2-3 7 9H2Z" fill="#8b877c"/><path d="m9 7 2 3.6-2-1-2 1L9 7Z" fill="#f1f3f4"/><path d="M18 20v-3" stroke="#6b4f2a" stroke-width="1.6"/><path d="m18 8-3.5 6h2l-2 3h7l-2-3h2L18 8Z" fill="#5f8f3e"/></svg></span>Territoire</button>
-    <button class="lens" data-lens="terrain" aria-pressed="false"><span class="disc"><svg viewBox="0 0 24 24"><path d="M3 19h18v-2H3z" fill="#b07a4a"/><path d="M4 17v-5l4-2v7zM10 17V8h4v9z" fill="#6f8aa3"/><path d="M17 17v-6h3v6z" fill="#c2571a"/></svg></span>Terrain</button>
   </div>
 </div>
 <div class="tip frame" id="tip" hidden></div>
@@ -424,11 +422,16 @@ const MEDITERRANEE = new Set(["06", "11", "13", "30", "34", "66", "83", "84", "2
 
 const col = h => new THREE.Color(h);
 const CHARTE = n => getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim();
+// Le bleu-gris de la charte virait au kaki sous la lumière dorée : la carte a son propre bleu
+const MER = "#357b9f", LAGON = "#62b7b6";
 const DEP = Object.fromEntries(DATA.departements.map(d => [d.c, d]));
 const GR = DATA.grilles, R = DATA.rayonScene, HW = Math.sqrt(3) * R, DZ = 1.5 * R, PS = R / 1.5;
 const centre = (g, c, r) => [GR[g].x0 + c * HW + (r & 1) * HW / 2, GR[g].z0 + r * DZ];
 const moyenne = (ts, k) => ts.reduce((a, t) => a + t[k], 0) / Math.max(1, ts.length);
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+
+const bruit = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), u = x - xi, v = z - zi, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+  return (hash(xi, zi) * (1 - a) + hash(xi + 1, zi) * a) * (1 - b) + (hash(xi, zi + 1) * (1 - a) + hash(xi + 1, zi + 1) * a) * b; };
 
 // Cases et voisinage
 const tiles = [], grid = new Map();
@@ -486,20 +489,27 @@ controls.enableDamping = true; controls.dampingFactor = .08; controls.screenSpac
 controls.minDistance = 10; controls.maxDistance = DISTANCE_MONDE * 1.25; controls.minPolarAngle = .3; controls.maxPolarAngle = 1.08;
 controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
 controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
-scene.add(new THREE.HemisphereLight(col("#e4efd6"), col("#4a3b2a"), .72 * Math.PI));
-const sun = new THREE.DirectionalLight(col("#ffd9a3"), 1.1 * Math.PI); sun.position.set(-45, 90, 35); sun.target.position.set(-45, 0, 0); scene.add(sun.target);
+// À peine doré : plus chaud, il jaunit les cases neutres et rougit la roche
+const OR_SOLEIL = "#fff0da";
+scene.add(new THREE.HemisphereLight(col("#eef3ee"), col("#5a5348"), .7 * Math.PI));
+const sun = new THREE.DirectionalLight(col(OR_SOLEIL), .95 * Math.PI); sun.position.set(-45, 90, 35); sun.target.position.set(-45, 0, 0); scene.add(sun.target);
 sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 90, bottom: -90, near: 10, far: 260 });
 sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0008; scene.add(sun);
-const seabed = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000), new THREE.MeshStandardMaterial({ color: col(CHARTE("mer")), roughness: .9 }));
+const seabed = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000), new THREE.MeshStandardMaterial({ color: col(MER), roughness: .9 }));
 seabed.rotation.x = -Math.PI / 2; seabed.position.y = -.05; seabed.receiveShadow = true; scene.add(seabed);
 // Le soleil et ses ombres suivent la carte affichée
 // Avec le curseur horaire (Corse et outre-mer), il suit l'heure : levé à l'est vers 6 h, couché à l'ouest vers 18 h, pâle et bleuté la nuit
-let soleilXZ = [0, 0];
+let soleilXZ = [0, 0], soleilDir = [-45, 90, 35], ombre = { x: 0, z: 0, d: 0 };
 const soleil = (x, z) => { soleilXZ = [x, z]; let o = [-45, 90, 35];
   if (heureActive()) { const p = Math.max(0, Math.min(1, (heure + .5 - 6) / 12)), s = Math.sin(Math.PI * p);
-    o = [100 * Math.cos(Math.PI * p), 25 + 70 * s, 35]; sun.intensity = (.25 + .75 * s) * 1.1 * Math.PI; sun.color.set("#9fb4d8").lerp(col("#ffd9a3"), Math.min(1, s * 1.6)); }
-  else { sun.intensity = 1.1 * Math.PI; sun.color.set("#ffd9a3"); }
-  sun.position.set(x + o[0], o[1], z + o[2]); sun.target.position.set(x, 0, z); renderer.shadowMap.needsUpdate = true; majHeure(); };
+    o = [100 * Math.cos(Math.PI * p), 25 + 70 * s, 35]; sun.intensity = (.25 + .75 * s) * .95 * Math.PI; sun.color.set("#9fb4d8").lerp(col(OR_SOLEIL), Math.min(1, s * 1.6)); }
+  else { sun.intensity = .95 * Math.PI; sun.color.set(OR_SOLEIL); }
+  soleilDir = o; ombre.d = 0; majHeure(); };
+// Étalée sur toute la carte, l'ombre d'une maquette tient en quelques pixels : l'étendue suit donc la distance de vue, par paliers
+function cadrerOmbres(tg, dist) { const d = dist > 90 ? 130 : 2 ** Math.ceil(Math.log2(dist)), [x, z] = d === 130 ? soleilXZ : [tg.x, tg.z];
+  if (d === ombre.d && Math.hypot(x - ombre.x, z - ombre.z) < d * .15) return; ombre = { x, z, d };
+  Object.assign(sun.shadow.camera, { left: -d, right: d, top: d * .75, bottom: -d * .75 }); sun.shadow.camera.updateProjectionMatrix();
+  sun.position.set(x + soleilDir[0], soleilDir[1], z + soleilDir[2]); sun.target.position.set(x, 0, z); renderer.shadowMap.needsUpdate = true; }
 // Métropole et Corse forment une carte, chaque département d'outre-mer la sienne, posée à sa place sur le monde
 let carte = 0;
 const nomCarte = gi => GR[gi].code ? GR[gi].nom : "Métropole et Corse";
@@ -511,9 +521,9 @@ land.forEach((t, i) => { t.i = i; curH[i] = tgtH[i] = t.baseH; t.biome.toArray(c
 
 // Relief continu : un maillage pour toute la terre, aux sommets partagés entre cases. Le centre d'une case a sa hauteur
 // (celle que suivent maquettes, bandes et bannières) ; un sommet prend la moyenne des trois cases qui le touchent, la mer
-// comptant pour 0,26 et une terre voisine pour 0,45 : la pente va de case en case sans marche, les cases restent des
+// comptant pour 0,12 et une terre voisine pour 0,45 : la pente va de case en case sans marche, les cases restent des
 // aplats de couleur cernés d'un filet
-const HAUT_MER = .26, HAUT_VOISIN = .45;
+const HAUT_MER = .12, HAUT_VOISIN = .45;
 const voisines = land.map(t => [0, 1, 2, 3, 4, 5].map(k => nb(t, k)));
 const idCoin = new Map(), coinXZ = [], coinDe = new Int32Array(land.length * 6);
 land.forEach((t, i) => { for (let k = 0; k < 6; k++) { const a = Math.PI / 3 * k, x = t.x + R * Math.sin(a), z = t.z + R * Math.cos(a), cle = Math.round(x * 200) + "," + Math.round(z * 200);
@@ -524,12 +534,28 @@ const sommets = new Float32Array(land.length * 54), normales = new Float32Array(
 const geoTerre = new THREE.BufferGeometry();
 geoTerre.setAttribute("position", new THREE.BufferAttribute(sommets, 3)); geoTerre.setAttribute("normal", new THREE.BufferAttribute(normales, 3)); geoTerre.setAttribute("color", new THREE.BufferAttribute(couleurs, 3));
 const landMesh = new THREE.Mesh(geoTerre, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+// Sol peint : deux échelles de bruit dans la teinte, sans texture à charger. Atténué dans « Raccorder », où la couleur est une note
+const PEINT = { value: 0 };
+landMesh.material.onBeforeCompile = sh => { sh.uniforms.peint = PEINT;
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vSol;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSol = position.xz;");
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+uniform float peint; varying vec2 vSol;
+float alea(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(alea(i), alea(i + vec2(1, 0)), f.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), f.x), f.y); }`)
+    .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= 1. + peint * ((grain(vSol * 1.7 + 500.) - .5) * .34 + (grain(vSol * 6. + 900.) - .5) * .24);"); };
 landMesh.castShadow = landMesh.receiveShadow = true; landMesh.frustumCulled = false; scene.add(landMesh);
 // Filet des cases : chaque arête une fois, posée sur le relief
 const aretes = []; { const vues = new Set(); for (let i = 0; i < land.length; i++) for (let k = 0; k < 6; k++) { const a = coinDe[i * 6 + k], b = coinDe[i * 6 + (k + 1) % 6], cle = Math.min(a, b) * 1e6 + Math.max(a, b); if (!vues.has(cle)) { vues.add(cle); aretes.push(a, b); } } }
 const geoFilet = new THREE.BufferGeometry(), posFilet = new Float32Array(aretes.length * 3);
 geoFilet.setAttribute("position", new THREE.BufferAttribute(posFilet, 3));
 const filet = new THREE.LineSegments(geoFilet, new THREE.LineBasicMaterial({ color: col(CHARTE("encre")), transparent: true, opacity: .2 })); filet.frustumCulled = false; filet.renderOrder = 1; scene.add(filet);
+// Flancs de terre au bord : sans eux, on voyait la mer sous le relief, jusque dans les Alpes
+const bords = []; land.forEach((t, i) => { for (let k = 0; k < 6; k++) if (!voisines[i][k] || !voisines[i][k].land) bords.push(coinDe[i * 6 + k], coinDe[i * 6 + (k + 1) % 6]); });
+const geoFlancs = new THREE.BufferGeometry(), posFlancs = new Float32Array(bords.length * 9), norFlancs = new Float32Array(bords.length * 9);
+for (let e = 0; e < bords.length; e += 2) { const [ax, az] = coinXZ[bords[e]], [bx, bz] = coinXZ[bords[e + 1]], l = Math.hypot(bx - ax, bz - az);
+  [[ax, az], [ax, az], [bx, bz], [bx, bz], [ax, az], [bx, bz]].forEach(([x, z], v) => { const o = (e * 3 + v) * 3; posFlancs[o] = x; posFlancs[o + 1] = -.05; posFlancs[o + 2] = z; norFlancs[o] = -(bz - az) / l; norFlancs[o + 2] = (bx - ax) / l; }); }
+geoFlancs.setAttribute("position", new THREE.BufferAttribute(posFlancs, 3)); geoFlancs.setAttribute("normal", new THREE.BufferAttribute(norFlancs, 3));
+const flancsMesh = new THREE.Mesh(geoFlancs, new THREE.MeshStandardMaterial({ color: col("#a8946c"), roughness: .95, side: THREE.DoubleSide })); flancsMesh.frustumCulled = false; scene.add(flancsMesh);
 function majRelief() {
   for (let i = 0; i < land.length; i++) { const v = voisines[i]; for (let k = 0; k < 6; k++) hCoin[coinDe[i * 6 + k]] = (curH[i] + hVoisine(v[(k + 5) % 6]) + hVoisine(v[k])) / 3; }
   nCoin.fill(0); nCentre.fill(0);
@@ -544,15 +570,28 @@ function majRelief() {
     for (let k = 0; k < 6; k++) { const a = coinDe[i * 6 + k], b = coinDe[i * 6 + (k + 1) % 6], o = (i * 6 + k) * 9;
       ecrire(o, t.x, curH[i], t.z, nCentre, i * 3); ecrire(o + 3, coinXZ[a][0], hCoin[a], coinXZ[a][1], nCoin, a * 3); ecrire(o + 6, coinXZ[b][0], hCoin[b], coinXZ[b][1], nCoin, b * 3); } }
   for (let e = 0; e < aretes.length; e += 2) for (let j = 0; j < 2; j++) { const id = aretes[e + j], o = (e + j) * 3; posFilet[o] = coinXZ[id][0]; posFilet[o + 1] = hCoin[id] + .02; posFilet[o + 2] = coinXZ[id][1]; }
-  geoTerre.attributes.position.needsUpdate = geoTerre.attributes.normal.needsUpdate = geoFilet.attributes.position.needsUpdate = true;
+  // Sommets hauts de chaque flanc : a, b et b des deux triangles (a haut, a bas, b bas ; b haut, a haut, b bas)
+  for (let e = 0; e < bords.length; e += 2) { const o = e * 9, ha = hCoin[bords[e]], hb = hCoin[bords[e + 1]]; posFlancs[o + 1] = ha; posFlancs[o + 10] = hb; posFlancs[o + 13] = ha; }
+  geoFlancs.attributes.position.needsUpdate = geoTerre.attributes.position.needsUpdate = geoTerre.attributes.normal.needsUpdate = geoFilet.attributes.position.needsUpdate = true;
   geoTerre.computeBoundingSphere(); }
-function majCouleurs() { for (let i = 0; i < land.length; i++) for (let v = 0; v < 18; v++) { couleurs[i * 54 + v * 3] = curC[i * 3]; couleurs[i * 54 + v * 3 + 1] = curC[i * 3 + 1]; couleurs[i * 54 + v * 3 + 2] = curC[i * 3 + 2]; }
+// Sable au bord de l'eau, dans la seule vue Territoire
+const SABLE = col("#e6d3a0"), coteCoin = new Uint8Array(coinXZ.length);
+land.forEach((t, i) => { for (let k = 0; k < 6; k++) for (const n of [voisines[i][(k + 5) % 6], voisines[i][k]]) if (!n || (!n.land && !n.fog)) coteCoin[coinDe[i * 6 + k]] = 1; });
+const teinteCoin = new Float32Array(coinXZ.length * 3), nbCoin = new Uint8Array(coinXZ.length); for (const q of coinDe) nbCoin[q]++;
+// « Territoire » fond les teintes d'une case à l'autre ; « Raccorder » garde des aplats, chaque case y porte sa note
+function majCouleurs() { const s = [SABLE.r, SABLE.g, SABLE.b], naturel = PEINT.value === 1;
+  if (naturel) { teinteCoin.fill(0); for (let i = 0; i < land.length; i++) for (let k = 0; k < 6; k++) { const q = coinDe[i * 6 + k]; for (let j = 0; j < 3; j++) teinteCoin[q * 3 + j] += curC[i * 3 + j] / nbCoin[q]; } }
+  for (let i = 0; i < land.length; i++) for (let k = 0; k < 6; k++) for (let v = 0; v < 3; v++) { const q = coinDe[i * 6 + (k + v + 5) % 6], fondu = naturel && v, sable = fondu && coteCoin[q] ? .7 : 0;
+    for (let j = 0; j < 3; j++) couleurs[i * 54 + (k * 3 + v) * 3 + j] = (fondu ? teinteCoin[q * 3 + j] : curC[i * 3 + j]) * (1 - sable) + s[j] * sable; }
   geoTerre.attributes.color.needsUpdate = true; }
 majRelief(); majCouleurs();
-const waterMesh = new THREE.InstancedMesh(hexGeo, new THREE.MeshStandardMaterial({ roughness: .35, metalness: .1, flatShading: true }), water.length);
-waterMesh.receiveShadow = true; scene.add(waterMesh);
-water.forEach((t, i) => { const d = t.dist, h = d <= 1 ? .26 : d <= 3 ? .18 : .1; dummy.position.set(t.x, 0, t.z); dummy.scale.set(1, h, 1); dummy.updateMatrix(); waterMesh.setMatrixAt(i, dummy.matrix);
-  const c = col(CHARTE("mer")).offsetHSL(0, 0, d <= 1 ? .06 : d <= 3 ? .02 : -.02); c.offsetHSL(0, 0, (hash(t.r, t.c) - .5) * .03); waterMesh.setColorAt(i, c); });
+// Mer d'un seul tenant : turquoise au rivage, elle fonce en trois cases jusqu'à la teinte du large, sans grille
+const posMer = [], teinteMer = [], normaleMer = [], fondMer = d => col(LAGON).lerp(col(MER), Math.min(1, d / 3));
+for (const t of water) { const proche = n => !n ? 3 : n.land || n.fog ? 0 : Math.min(3, n.dist), v = [0, 1, 2, 3, 4, 5].map(k => nb(t, k)), centreMer = fondMer(t.dist);
+  for (let k = 0; k < 6; k++) { posMer.push(t.x, .01, t.z); centreMer.toArray(teinteMer, teinteMer.length); normaleMer.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+    for (const c of [k, k + 1]) { const a = Math.PI / 3 * c; posMer.push(t.x + R * Math.sin(a), .01, t.z + R * Math.cos(a)); fondMer(v[(c + 5) % 6] && v[c % 6] ? (t.dist + proche(v[(c + 5) % 6]) + proche(v[c % 6])) / 3 : 3).toArray(teinteMer, teinteMer.length); } } }
+const geoMer = new THREE.BufferGeometry(); for (const [n, l] of [["position", posMer], ["color", teinteMer], ["normal", normaleMer]]) geoMer.setAttribute(n, new THREE.Float32BufferAttribute(l, 3));
+const waterMesh = new THREE.Mesh(geoMer, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 })); waterMesh.receiveShadow = true; scene.add(waterMesh);
 
 // Pays voisins en gris papier, hors de la lecture ; plus sombre que le filet, que la lumière dorée brûlerait en jaune.
 // Le monde, lui, y virait au sable : son gris tire vers le bleu pour rester neutre à l'écran
@@ -569,22 +608,11 @@ mondeMesh.count = MONDE.length; scene.add(mondeMesh);
 if (MONDE.length) { const k = DATA.monde.rayon / R; MONDE.forEach((t, i) => { dummy.position.set(t.x, 0, t.z); dummy.scale.set(k, .3 + hash(t.x, t.z) * .08, k); dummy.updateMatrix(); mondeMesh.setMatrixAt(i, dummy.matrix);
   const c = col(t.pays.e ? CHARTE("feuille") : TERNE_MONDE); c.offsetHSL(0, 0, (hash(t.z, t.x) - .5) * .04); mondeMesh.setColorAt(i, c); }); }
 
-// Les sommets (altitude maximale) ne se dessinent plus en cônes dans la scène : le relief continu les porte ; ces repères ne servent qu à la tuile ouverte
 const mountains = new THREE.Group(); scene.add(mountains);
 function instanced(geo, color, list, group) { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ ...(color && { color: col(color) }), roughness: .8, flatShading: true }), Math.max(list.length, 1));
   m.count = list.length;
   list.forEach((o, i) => { dummy.position.set(o.x, o.y, o.z); dummy.rotation.set(0, o.ry || 0, 0); dummy.scale.set(o.sx, o.sy, o.sx); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); if (o.c) m.setColorAt(i, o.c); });
   m.castShadow = true; group.add(m); return m; }
-const coneGeo = new THREE.ConeGeometry(1, 1, 5); coneGeo.translate(0, .5, 0);
-const rocks = [], snows = [];
-for (const t of land) {
-  const top = t.baseH;
-  if (t.alt >= 900 || t.altMax >= 2000) { const n = t.altMax >= 2800 ? 2 : 1; for (let j = 0; j < n; j++) {
-    const ox = n > 1 ? (j ? .45 : -.4) * PS : 0, oz = n > 1 ? (j ? .3 : -.28) * PS : 0, s = (.6 + hash(t.c + j, t.r) * .2) * PS, H = (.5 + 2 * Math.sqrt(t.altMax / 4800) - j * .35) * PS;
-    rocks.push({ x: t.x + ox, y: top, z: t.z + oz, sx: s, sy: H, ry: hash(t.r, j) * 6 });
-    if (t.altMax >= 2300) snows.push({ x: t.x + ox, y: top + H * .64, z: t.z + oz, sx: s * .37, sy: H * .37, ry: hash(t.r, j) * 6 }); } }
-}
-
 // Bandes de frontière qui suivent la hauteur des cases
 const vtx = (t, k, s) => { const a = 60 * k * Math.PI / 180; return [t.x + R * .97 * s * Math.sin(a), t.z + R * .97 * s * Math.cos(a)]; };
 class Band {
@@ -601,7 +629,7 @@ const regionBand = new Band(1, .025), depBand = new Band(.28, .02), selBand = ne
 const rE = [], dE = [];
 for (const t of land) for (let k = 0; k < 6; k++) { const n = nb(t, k);
   if (!n || !n.land) rE.push({ i: t.i, k, w: .12 * PS, c: col(CHARTE("papier")) });
-  else if (n.reg !== t.reg) rE.push({ i: t.i, k, w: .3 * PS, c: col("#26323b") });
+  else if (n.reg !== t.reg) rE.push({ i: t.i, k, w: .13 * PS, c: col("#26323b") });
   else if (n.dep !== t.dep) dE.push({ i: t.i, k, w: .06 * PS, c: col("#ffffff") }); }
 regionBand.set(rE); depBand.set(dE);
 const ringOf = (list, w, c) => { const set = new Set(list.map(t => t.i)), out = []; for (const t of list) for (let k = 0; k < 6; k++) { const n = nb(t, k); if (!n || !n.land || !set.has(n.i)) out.push({ i: t.i, k, w, c }); } return out; };
@@ -619,15 +647,8 @@ const markers = { sites: new THREE.Group(), zones: new THREE.Group(), liens: new
 const depTiles = {}; for (const t of land) (depTiles[t.dep] ||= []).push(t);
 const ringMat = new THREE.MeshBasicMaterial({ color: col(CHARTE("encre")), transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false });
 const zoneObjs = DATA.zones.map(z => ({ z, t: caseDe(z.case) })).filter(o => o.t && o.t.land);
-for (const { t } of zoneObjs) { const m = new THREE.Mesh(new THREE.RingGeometry(R * .9, R * 1.12, 6), ringMat.clone()); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 6;
-  m.position.set(t.x, 0, t.z); m.userData = { i: t.i, dy: .08, ring: true }; markers.zones.add(m); followers.push(m); }
-// Chaque zone RTE porte une colonne d'autant plus haute que sa capacité arrive tôt ; sans année publiée, elle reste basse
-const voile = (() => { const cv = document.createElement("canvas"); cv.width = 1; cv.height = 64; const c = cv.getContext("2d"), g = c.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, "#000"); g.addColorStop(1, "#fff"); c.fillStyle = g; c.fillRect(0, 0, 1, 64); return new THREE.CanvasTexture(cv); })();
-const colonneGeo = new THREE.CylinderGeometry(R * .93, R * .93, 1, 6, 1, true), colonneMat = new THREE.MeshBasicMaterial({ color: col(CHARTE("encre")), alphaMap: voile, transparent: true, opacity: .6, side: THREE.DoubleSide, depthWrite: false });
-colonneGeo.translate(0, .5, 0);
-const AN_MAX = Math.max(0, ...zoneObjs.map(o => o.z.a || 0));
-for (const o of zoneObjs) { o.h = (o.z.a ? 1.4 + .8 * (AN_MAX - o.z.a) : .5) * PS; const m = new THREE.Mesh(colonneGeo, colonneMat);
-  m.scale.y = o.h; m.position.set(o.t.x, 0, o.t.z); m.userData = { i: o.t.i }; markers.zones.add(m); followers.push(m); }
+for (const { t } of zoneObjs) { const m = new THREE.Mesh(new THREE.RingGeometry(R * .88, R * .97, 6), ringMat); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 6;
+  m.position.set(t.x, 0, t.z); m.userData = { i: t.i, dy: .08 }; markers.zones.add(m); followers.push(m); }
 for (const a of ADRESSES) a.tile = caseDe(a.case);
 const adresseTile = DATA.adresse ? DATA.adresse.tile : null;
 // Des adresses sur la même case n'ont qu'un bâtiment, celui de la première ; `rangDansCase` décale leurs étiquettes
@@ -649,28 +670,29 @@ const FILIERES = {
 const NOM_FILIERE = { "Thermique non renouvelable": "Thermique fossile", "Energies Marines": "Énergies marines", "Eolien": "Éolien" };
 const nomFiliere = f => NOM_FILIERE[f] || f;
 markers.production = new THREE.Group(); scene.add(markers.production);
-const mat = (c, extra) => new THREE.MeshStandardMaterial({ color: col(c), roughness: .75, flatShading: true, ...extra });
+const mat = (c, extra) => new THREE.MeshStandardMaterial({ color: col(c), roughness: .75, ...extra });
 // Maquette d'architecte : blanc cassé mat, la filière n'y met qu'une touche de sa couleur (`mat` garde la couleur, `ma` la blanchit)
 const ma = (c, extra) => mat(col(c).lerp(col("#f3efe4"), .78), { roughness: .95, ...extra });
 const piece = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; return o; };
 // Les maquettes d'un calque en deux appels de dessin (avec et sans ombre portée) au lieu d'un par pièce : chaque groupe reste
 // hors de la scène et ne sert qu'à poser ses pièces dans le lot. La couleur passe par instance, l'émission l'éclaircit, le métal se perd
 const maquettes = { production: [], fret: [], sites: [] }, plates = new Map();
-const plate = geo => { if (!plates.has(geo)) plates.set(geo, geo.index ? geo.toNonIndexed() : geo); return plates.get(geo); };
+// Les arrondis gardent leurs normales lisses ; seules les formes taillées (roche, feuillage) montrent leurs facettes
+const TAILLEES = new Set(), plate = geo => { if (!plates.has(geo)) { const g = geo.index ? geo.toNonIndexed() : geo; if (TAILLEES.has(geo)) g.computeVertexNormals(); plates.set(geo, g); } return plates.get(geo); };
 const poser = g => { g.updateMatrixWorld(true); g.traverse(o => { if (o.lot) o.lot.setMatrixAt(o.idLot, o.matrixWorld); }); };
 function enLot(calque, sujet) { const pieces = [], teinte = new THREE.Color(); for (const g of maquettes[calque]) g.traverse(o => { if (o.isMesh) pieces.push(o); });
   for (const ombre of [true, false]) { const ps = pieces.filter(o => o.castShadow === ombre); if (!ps.length) continue;
-    const geos = [...new Set(ps.map(o => plate(o.geometry)))], lot = new THREE.BatchedMesh(ps.length, geos.reduce((n, g) => n + g.attributes.position.count, 0), 0, new THREE.MeshStandardMaterial({ roughness: .75, flatShading: true }));
+    const geos = [...new Set(ps.map(o => plate(o.geometry)))], lot = new THREE.BatchedMesh(ps.length, geos.reduce((n, g) => n + g.attributes.position.count, 0), 0, new THREE.MeshStandardMaterial({ roughness: .75 }));
     const ids = new Map(geos.map(g => [g, lot.addGeometry(g)])); lot.sortObjects = false; lot.castShadow = ombre; lot.sujets = [];
     for (const o of ps) { o.lot = lot; o.idLot = lot.addInstance(ids.get(plate(o.geometry))); lot.sujets[o.idLot] = o.userData[sujet];
       lot.setColorAt(o.idLot, teinte.copy(o.material.emissive).multiplyScalar(o.material.emissiveIntensity).add(o.material.color)); }
     markers[calque].add(lot); }
   maquettes[calque].forEach(poser); }
-const boite = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(.5, .5, 1, 10), cone = new THREE.ConeGeometry(.5, 1, 5), fut = new THREE.CylinderGeometry(.3, .5, 1, 10);
-const dome = new THREE.SphereGeometry(.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), bulle = new THREE.IcosahedronGeometry(.5, 0);
-[boite, cyl, cone, fut].forEach(g => g.translate(0, .5, 0));
+const boite = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(.5, .5, 1, 20), cone = new THREE.ConeGeometry(.5, 1, 5), fut = new THREE.CylinderGeometry(.3, .5, 1, 20);
+const dome = new THREE.SphereGeometry(.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), bulle = new THREE.IcosahedronGeometry(.5, 0);
+[boite, cyl, cone, fut].forEach(g => g.translate(0, .5, 0)); TAILLEES.add(cone).add(bulle);
 // Tour aéroréfrigérante à paroi épaisse : fermée, elle se voit de dos comme de face
-const tourGeo = new THREE.LatheGeometry([[.5, 0], [.39, .4], [.31, .78], [.34, 1], [.3, 1], [.27, .78], [.35, .4], [.45, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 16);
+const tourGeo = new THREE.LatheGeometry([[.5, 0], [.39, .4], [.31, .78], [.34, 1], [.3, 1], [.27, .78], [.35, .4], [.45, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 28);
 // Prisme vertical tiré d'un contour au sol [x, z] : barrage et retenue fermés de tous côtés
 const prisme = (pts, h) => { const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: h, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); return geo; };
 const arc = (cx, cz, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, k) => { const a = a0 + (a1 - a0) * k / n; return [cx + r * Math.sin(a), cz - r * Math.cos(a)]; });
@@ -707,6 +729,13 @@ const MAQUETTES = {
 };
 // Socle hexagonal posé sur la case, pas affleurant : deux faces au même niveau scintillent
 const socleGeo = new THREE.CylinderGeometry(.5, .5, .035, 6); socleGeo.translate(0, .0175, 0);
+// Sous le socle, une assise de pierre : hors du centre de la case, le relief descend et la maquette flotterait
+const assiseGeo = new THREE.CylinderGeometry(.49, .46, .3, 6); assiseGeo.translate(0, -.15, 0);
+const parvisGeo = new THREE.CylinderGeometry(.455, .455, .012, 6); parvisGeo.translate(0, .034, 0);
+const PIERRE = mat("#b3aa95"), PARVIS = mat("#dbd8bd"), TRONC = mat("#6b4f2a"), FEUILLAGE = mat("#4c8f43");
+// La couleur du socle ne reste qu'en liseré autour d'un parvis clair, planté de quelques arbres
+const asseoir = (g, arbres = [[-.41, .06, 1], [-.36, .16, .75], [.4, -.1, .9], [.36, .2, .7]]) => { const a = piece(assiseGeo, PIERRE, 0, 0, 0), b = piece(parvisGeo, PARVIS, 0, 0, 0); a.castShadow = b.castShadow = false; g.add(a, b);
+  for (const [x, z, e] of arbres) g.add(piece(cyl, TRONC, x, .04, z, .014, .05 * e, .014), piece(bulle, FEUILLAGE, x, .04 + .075 * e, z, .08 * e, .085 * e, .08 * e)); };
 const autre = (g, f) => g.add(piece(cone, mat(FILIERES[f] || "#7fe3ff"), 0, 0, 0, .9, 1, .9));
 const D_MAX = 2 / 3 * HW * .97;
 const MAX_MW = {}, nCase = {}; for (const p of DATA.production) { const t = caseDe(p.case); if (!t) continue; MAX_MW[t.g] = Math.max(MAX_MW[t.g] || 0, p.mw); if (t.land) nCase[t.i] = (nCase[t.i] || 0) + 1; }
@@ -725,7 +754,7 @@ const place = (t, centre) => { const entoure = avecAdresse.has(t.i), n = nCase[t
 for (const p of DATA.production) { const t = caseDe(p.case); if (!t || !t.land) continue;
   const { d, x, z } = place(t), g = new THREE.Group(), s = d * (.45 + .55 * Math.sqrt(p.mw / MAX_MW[t.g]));
   (MAQUETTES[p.f] || (h => autre(h, p.f)))(g, p); g.scale.set(s, s, s);
-  const socle = piece(socleGeo, mat(FILIERES[p.f] || "#7fe3ff", { emissive: col(FILIERES[p.f] || "#7fe3ff"), emissiveIntensity: .25 }), 0, 0, 0); socle.castShadow = false; g.add(socle);
+  const socle = piece(socleGeo, mat(FILIERES[p.f] || "#7fe3ff", { emissive: col(FILIERES[p.f] || "#7fe3ff"), emissiveIntensity: .25 }), 0, 0, 0); socle.castShadow = false; g.add(socle); asseoir(g);
   g.position.set(x, 0, z); g.rotation.y = hash(t.c, t.r) * .8 - .4;
   g.userData = { ...g.userData, i: t.i, hub: p, ph: hash(t.r, t.c) * 6 }; g.traverse(o => o.userData.hub = p);
   maquettes.production.push(g); followers.push(g); prodObjs.push({ p, t }); }
@@ -738,17 +767,23 @@ markers.fret = new THREE.Group(); scene.add(markers.fret);
 const CONTENEURS = ["#c0392b", "#2f78b8", "#e3b341", "#3d8b4f", "#d9822b"].map(c => mat(c));
 const pile = (g, x, z, n, k0) => { for (let k = 0; k < n; k++) g.add(piece(boite, CONTENEURS[(k0 + k) % CONTENEURS.length], x, .04 + (k % 2) * .07, z + Math.floor(k / 2) * .09, .22, .07, .08)); };
 const MAQUETTES_FRET = {
-  port: g => { const quai = mat("#a9a59a"), acier = mat(FRET.port), eau = mat("#1f6f9e", { roughness: .2, metalness: .1 });
-    g.add(piece(boite, eau, 0, .035, .3, .8, .01, .22), piece(boite, quai, 0, .035, -.08, .8, .03, .55));
-    pile(g, -.2, -.25, 6, 0); pile(g, .12, -.25, 4, 2);
-    g.add(piece(boite, acier, -.05, .065, .12, .03, .5, .03), piece(boite, acier, .15, .065, .12, .03, .5, .03), piece(boite, acier, .05, .55, .2, .26, .04, .5)); },
+  port: g => { const quai = mat("#b9b4a6"), acier = mat(FRET.port), eau = mat(MER, { roughness: .3 }), coque = mat("#27455c"), blanc = mat("#f1f3f4");
+    g.add(piece(boite, eau, 0, .036, .25, .56, .012, .32), piece(boite, quai, 0, .036, -.12, .7, .035, .38));
+    for (const [x, k] of [[-.23, 0], [0, 2], [.23, 4]]) pile(g, x, -.25, 3 + k % 3, k);
+    // Porte-conteneurs à quai, étrave en pointe
+    const etrave = piece(cyl, coque, .19, .045, .24, .13, .06, .13);
+    g.add(piece(boite, coque, 0, .045, .24, .4, .06, .13), etrave, piece(boite, blanc, -.16, .105, .24, .06, .11, .11));
+    for (const x of [-.07, .02, .11]) g.add(piece(boite, CONTENEURS[Math.round(x * 100 + 7) % 5], x, .105, .24, .075, .05, .1));
+    for (const x of [-.1, .12]) { for (const [dx, z] of [[-.04, .02], [.04, .02], [-.04, .13], [.04, .13]]) g.add(piece(boite, acier, x + dx, .07, z - .02, .014, .3, .014));
+      g.add(piece(boite, acier, x, .36, .1, .1, .025, .42), piece(boite, acier, x, .385, .02, .03, .09, .03)); } },
   aeroport: g => { const piste = mat("#4a4d52"), blanc = mat("#f1f3f4"), vitre = mat("#7fc6e8", { metalness: .3 });
     g.add(piece(boite, piste, 0, .035, .1, .9, .01, .16), piece(boite, blanc, 0, .046, .1, .7, .002, .015));
     g.add(piece(cyl, blanc, -.3, .035, -.22, .07, .45, .07), piece(boite, vitre, -.3, .48, -.22, .14, .08, .14), piece(boite, mat("#6f6c66"), -.3, .56, -.22, .16, .02, .16));
-    const avion = new THREE.Group(); avion.position.set(.12, .12, -.12); avion.rotation.y = -.5;
-    const fuselage = piece(cyl, blanc, -.22, 0, 0, .08, .45, .08); fuselage.rotation.z = -Math.PI / 2;
-    avion.add(fuselage, piece(boite, blanc, 0, -.01, 0, .1, .02, .5), piece(boite, blanc, -.2, 0, 0, .06, .14, .02), piece(boite, mat(FRET.port), -.2, .1, 0, .06, .05, .021));
-    g.add(avion); },
+    const avion = new THREE.Group(); avion.position.set(.1, .085, -.13); avion.rotation.y = -.35;
+    const fuselage = piece(cyl, blanc, -.2, 0, 0, .055, .38, .055); fuselage.rotation.z = -Math.PI / 2; const nez = piece(bulle, blanc, .18, 0, 0, .08, .055, .055); avion.add(fuselage, nez);
+    for (const c of [-1, 1]) { const aile = piece(boite, blanc, -.03, -.012, c * .11, .07, .01, .24), plan = piece(boite, blanc, -.19, .01, c * .045, .04, .008, .1); aile.rotation.y = c * .5; plan.rotation.y = c * .5; avion.add(aile, plan, piece(cyl, vitre, .0, -.035, c * .1, .025, .02, .025)); }
+    avion.add(piece(boite, mat(FRET.port), -.19, .02, 0, .05, .09, .01));
+    g.add(avion, piece(boite, blanc, .2, .036, -.3, .3, .07, .09), piece(boite, vitre, .2, .06, -.253, .28, .03, .006)); },
   rail: g => { const ballast = mat("#8a8174"), rail = mat("#5b5f66"), wagon = mat("#6f6c66"), acier = mat(FRET.rail);
     g.add(piece(boite, ballast, 0, .035, .05, .85, .02, .3));
     for (const z of [-.01, .11]) g.add(piece(boite, rail, 0, .055, z, .85, .015, .015));
@@ -762,7 +797,7 @@ const fretObjs = [];
 for (const p of DATA.fret || []) { const t = caseDe(p.case); if (!t || !t.land) continue;
   const { d, x, z } = place(t), g = new THREE.Group(), s = d * (.45 + .55 * Math.sqrt((valeurFret(p) || 0) / (MAX_FRET[t.g + p.m] || 1)));
   MAQUETTES_FRET[p.m](g); g.scale.set(s, s, s);
-  const socle = piece(socleGeo, mat(FRET[p.m], { emissive: col(FRET[p.m]), emissiveIntensity: .25 }), 0, 0, 0); socle.castShadow = false; g.add(socle);
+  const socle = piece(socleGeo, mat(FRET[p.m], { emissive: col(FRET[p.m]), emissiveIntensity: .25 }), 0, 0, 0); socle.castShadow = false; g.add(socle); p.m === "aeroport" ? asseoir(g, [[-.14, .3, 1], [.02, .34, .8], [.15, .29, .9]]) : asseoir(g);
   g.position.set(x, 0, z); g.rotation.y = hash(t.r, t.c) * .8 - .4;
   g.userData = { i: t.i }; g.traverse(o => o.userData.fret = p); maquettes.fret.push(g); followers.push(g); fretObjs.push({ p, t }); }
 enLot("fret", "fret");
@@ -774,7 +809,7 @@ for (const s of DATA.sites) { const t = caseDe(s.case); if (!t || !t.land) conti
     piece(boite, SITE.murs, -.1, .055, .04, .44, .16, .3), piece(boite, SITE.toit, -.1, .215, .04, .46, .03, .32),
     ...[-.24, -.1, .04].map(x => { const p = piece(boite, SITE.pv, x, .245, .04, .12, .015, .26); p.rotation.z = -.35; return p; }),
     piece(boite, SITE.bureaux, .22, .055, -.14, .16, .12, .14), piece(cyl, SITE.mat, .3, .055, .18, .02, .42, .02), piece(boite, SITE.or, .37, .38, .18, .14, .08, .01));
-  g.children[0].castShadow = false; g.scale.set(e, e, e);
+  g.children[0].castShadow = false; asseoir(g); g.scale.set(e, e, e);
   g.position.set(x, 0, z); g.rotation.y = hash(t.r, t.c) * .8 - .4;
   g.userData = { i: t.i }; g.traverse(o => o.userData.site = s); maquettes.sites.push(g); followers.push(g); }
 enLot("sites", "site");
@@ -828,15 +863,34 @@ function poserEntreprise(t, teinte) { const or = col(teinte), { d: e, x, z } = p
 if (zoneCible) lienVers(zoneCible.t, CHARTE("encre"));
 if (siteCible) lienVers(caseDe(siteCible.case), CHARTE("soleil"), .5);
 
+// Massifs de la vue Territoire : des arêtes taillées dans le bruit, à la hauteur de l'altitude maximale, enneigés dès 2 300 m.
+// À côté d'une maquette, un petit massif au fond de la case ; aucun sur celle d'une adresse, qui se soulève
+function massifGeo(graine, neige) { const N = 9, S = 30, pos = [], cl = [], ROCHE = [neige ? "#8d877b" : "#6f7a4c", "#87796a", "#9b958d"].map(col), NEIGE = col("#f7fafc");
+  const pics = [[0, 0, 1, .98], [.42, .2, .66, .55], [-.36, .3, .56, .55], [.05, -.45, .6, .5]].map(([x, z, h, l], k) => { const a = graine * 1.9; return [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a), h * (.88 + .24 * hash(graine, k)), l]; });
+  const point = (n, k) => { const e = n / N, a = (k % S) / S * 6.283, x = Math.sin(a) * e, z = Math.cos(a) * e; let y = 0;
+    for (const [px, pz, h, l] of pics) { const d = Math.hypot(x - px, z - pz), arete = Math.abs(Math.sin(Math.atan2(x - px, z - pz) * 2.5 + graine + d * 3)); y = Math.max(y, h * Math.pow(Math.max(0, 1 - d / l), 1.1) * (1 - .5 * arete * Math.min(1, d / l * 2.4))); }
+    // Le pied passe sous le sol, qui le découpe : le contour suit les arêtes au lieu d'un disque
+    return [x, y + (bruit(x * 6 + graine * 9, z * 6) - .5) * .16 * Math.min(1, y * 5) - .17, z]; };
+  const tri = (...ps) => { const h = (ps[0][1] + ps[1][1] + ps[2][1]) / 3, b = bruit(ps[0][0] * 7 + graine, ps[0][2] * 7), c = ROCHE[0].clone().lerp(ROCHE[1], Math.min(1, h * 4)).lerp(ROCHE[2], Math.max(0, h * 1.5 - .4)).offsetHSL(0, 0, (b - .5) * .09);
+    if (neige && h + (b - .5) * .3 > .3) c.lerp(NEIGE, .92); for (const q of ps) { pos.push(...q); cl.push(c.r, c.g, c.b); } };
+  for (let n = 0; n < N; n++) for (let k = 0; k < S; k++) { const a = point(n, k), b = point(n + 1, k), c = point(n + 1, k + 1), d = point(n, k + 1); tri(a, b, c); if (n) tri(a, c, d); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(cl, 3)); geo.computeVertexNormals(); return geo; }
+const MASSIFS = [0, 1, 2, 3, 4, 5].map(k => ({ geo: massifGeo(k % 3 + 1, k > 2), poses: [] })), massifMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
+for (const t of land) { if ((t.alt < 900 && t.altMax < 1700) || avecAdresse.has(t.i)) continue;
+  const m = MASSIFS[Math.floor(hash(t.c, t.r) * 3) + (t.altMax >= 2300 ? 3 : 0)], e = nCase[t.i] ? .42 : 1;
+  m.poses.push({ t, x: t.x, y: t.baseH - .06 * PS, z: t.z - (e < 1 ? .58 * R : 0), ry: hash(t.r, t.c) * 6.283, sx: R * (e < 1 ? .45 : voisines[t.i].every(n => n && n.land) ? 1.04 : .84), sy: (.55 + 2.7 * Math.pow(t.altMax / 4800, .75)) * PS * (e < 1 ? .55 : 1) }); }
+for (const { geo, poses } of MASSIFS) { const m = instanced(geo, null, poses, mountains); m.material = massifMat; m.receiveShadow = true; }
+
 // Bosquets de la vue Territoire : feuillus en plaine, conifères en altitude, oliviers en garrigue ;
 // aucun sur une case qui porte une maquette, pour ne rien masquer
 markers.vegetation = new THREE.Group(); scene.add(markers.vegetation);
 const troncs = [], feuillus = [], coniferes = [];
-for (const t of land) { if (nCase[t.i] || t.alt > 1700) continue;
-  const n = t.alt > 300 ? 3 : MEDITERRANEE.has(t.dep) ? 1 : 2, haut = t.alt > 900;
+const casesTerrain = new Set(ADRESSES.flatMap(a => Object.values((a.verdict && a.verdict.couches) || {}).flat()).map(e => caseDe(e.case)));
+for (const t of land) { if (nCase[t.i] || casesTerrain.has(t) || t.alt > 1700) continue;
+  const n = t.alt > 900 ? 5 : t.alt > 300 ? 16 : MEDITERRANEE.has(t.dep) ? 3 : hash(t.r, t.c) < .35 ? 14 : 3, haut = t.alt > 900, bosquet = n > 5, [bx, bz] = [(hash(t.c, 5 + t.r) - .5) * .4 * R, (hash(t.r, 9 + t.c) - .5) * .4 * R];
   for (let j = 0; j < n; j++) { if (hash(t.c * 3 + j, t.r) < .35) continue;
-    const a = hash(t.r + j, t.c) * 6.283, d = (.25 + .45 * hash(t.c, t.r + j)) * R, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d;
-    const s = (.42 + .2 * hash(j, t.c + t.r)) * PS, y = t.baseH;
+    const a = hash(t.r + j, t.c) * 6.283, d = haut ? (.66 + .2 * hash(t.c, t.r + j)) * R : bosquet ? Math.sqrt(hash(t.c, t.r + j)) * .62 * R : (.25 + .45 * hash(t.c, t.r + j)) * R, x = t.x + (bosquet ? bx : 0) + Math.cos(a) * d, z = t.z + (bosquet ? bz : 0) + Math.sin(a) * d;
+    const s = (.3 + .16 * hash(j, t.c + t.r)) * PS, y = t.baseH - .05 * PS;
     const teinte = col(haut ? "#2f5530" : MEDITERRANEE.has(t.dep) ? "#7d8c45" : "#3f6f35").offsetHSL(0, 0, (hash(x, z) - .5) * .08);
     troncs.push({ x, y, z, sx: s * .18, sy: s * .8 });
     if (haut) coniferes.push({ x, y: y + s * .35, z, sx: s * .6, sy: s * 1.5, c: teinte });
@@ -845,20 +899,20 @@ instanced(cyl, "#6b4f2a", troncs, markers.vegetation); instanced(cone, null, con
 
 // Étiquettes et bannières projetées en HTML
 const labelsEl = document.getElementById("labels"), labels = [];
-const addLabel = (html, cls, at, lenses) => { const el = document.createElement("div"); el.className = cls; el.innerHTML = html; labelsEl.appendChild(el); labels.push({ el, g: 0, ...at, lenses }); };
+const addLabel = (html, cls, at, lenses) => { const el = document.createElement("div"); el.className = cls; el.innerHTML = html; labelsEl.appendChild(el); labels.push({ el, g: 0, ...at, lenses }); }; // `pres` : trop serrée de loin
 const regTiles = {}; for (const t of land) if (t.g === 0) (regTiles[t.reg] ||= []).push(t);
 for (const [r, ts] of Object.entries(regTiles)) { const d = DATA.departements.find(x => x.r === r); if (!d) continue;
   addLabel(esc(d.rn).replace(/-/g, "-&#8203;"), "rlabel", { x: ts.reduce((a, t) => a + t.x, 0) / ts.length, z: ts.reduce((a, t) => a + t.z, 0) / ts.length, y: 3.2 }, ["territoire"]); }
 GR.forEach((g, gi) => { if (!g.code) return; const ts = tiles.filter(t => t.g === gi);
   addLabel(`${esc(g.nom)}<small>1 case ≈ ${fmt(g.rayonKm * 2, 1)} km, contre ${fmt(GR[0].rayonKm * 2)} km en métropole</small>`, "rlabel",
     { g: gi, x: ts.reduce((a, t) => a + t.x, 0) / ts.length, z: Math.max(...ts.map(t => t.z)) + R * 1.2, y: 0 }, ["raccordement", "territoire"]); });
-for (const o of zoneObjs) { const { z, t } = o; addLabel(`<span class="pr">${esc(z.pr)}</span><span>${esc(z.n)}</span>${z.a ? `<span class="by">${z.a}</span>` : ""}`, "banner " + (z.pr === "P1" ? "p1" : "p2") + (o === zoneCible ? " cible" : ""), { g: t.g, i: t.i, x: t.x, z: t.z, y: o.h + .3 * PS }, ["raccordement"]); }
+for (const o of zoneObjs) { const { z, t } = o; addLabel(`<span>${esc(z.n)}</span>${z.a ? `<span class="by">${z.a}</span>` : ""}`, "banner zone" + (o === zoneCible ? " cible" : ""), { g: t.g, i: t.i, x: t.x, z: t.z, y: 1.7 * PS }, ["raccordement"]); }
 const parCarte = {}; for (const o of prodObjs) (parCarte[o.t.g] ||= []).push(o);
 for (const os of Object.values(parCarte)) for (const { p, t } of os.slice(0, 6))
   addLabel(`<span>${esc(p.n)}</span><span class="by">${fmt(p.mw)} MW</span>`, "banner prod", { g: t.g, i: t.i, x: t.x, z: t.z, y: 2.4 * PS }, ["territoire"]);
 ADRESSES.forEach((a, k) => { const t = a.tile; if (!t) return;
-  addLabel((ADRESSES.length > 1 ? rang(k) : "") + `<span>${esc(a.libelle)}</span>`, "banner adresse", { g: t.g, i: t.i, x: t.x, z: t.z, y: (3.6 + 1.4 * a.rangDansCase) * PS }, ["raccordement", "territoire", "terrain"]); });
-// Vue « Terrain » : ce que le diagnostic sait autour de chaque adresse, rangé par case, et sous les cases le voile des contraintes RTE
+  addLabel((ADRESSES.length > 1 ? rang(k) : "") + `<span>${esc(a.libelle)}</span>`, "banner adresse", { g: t.g, i: t.i, x: t.x, z: t.z, y: (3.6 + 1.4 * a.rangDansCase) * PS }, ["raccordement", "territoire"]); });
+// Dans « Territoire », ce que le diagnostic sait autour de chaque adresse, rangé par case
 markers.terrain = new THREE.Group(); scene.add(markers.terrain);
 const TERRAIN = {
   friches: { nom: "Friche", couleur: "#b07a4a", mot: e => `${fmt(e.ha, 1)} ha` },
@@ -869,21 +923,21 @@ const FORMES = {
   friches: (g, e, m) => g.add(piece(socleGeo, mat("#cdb88f"), 0, 0, 0, m, 1, m), piece(boite, mat("#8a6b4a"), -.2 * m, .035, .1 * m, .26 * m, .2 * m, .2 * m), piece(boite, mat("#8a6b4a"), .2 * m, .035, -.12 * m, .18 * m, .34 * m, .2 * m)),
   zones: (g, e, m) => g.add(piece(socleGeo, mat("#b8bfc5"), 0, 0, 0, m, 1, m), piece(boite, mat("#6f8aa3"), -.18 * m, .035, 0, .3 * m, .2 * m, .5 * m), piece(boite, mat("#8aa0b3"), .22 * m, .035, .05, .26 * m, .14 * m, .4 * m)),
   seveso: (g, e, m) => { const h = e.s === "seuil haut" ? 1 : .7; g.add(piece(socleGeo, mat("#c9b8aa"), 0, 0, 0, m, 1, m), piece(cyl, mat("#c2571a"), -.15 * m, .035, 0, .36 * m, .4 * m * h, .36 * m), piece(fut, mat("#d8d4cb"), .2 * m, .035, -.1 * m, .14 * m, .9 * m * h, .14 * m)); },
-  acces: (g, e, m) => g.add(piece(socleGeo, mat(FRET[e.t] || "#3f8fd2"), 0, 0, 0, m, 1, m), piece(cone, mat(FRET[e.t] || "#3f8fd2"), 0, .035, 0, .4 * m, .8 * m, .4 * m)) };
+  acces: (g, e, m) => { const v = new THREE.Group(); v.scale.set(m, m, m); (MAQUETTES_FRET[e.t] || (() => {}))(v); g.add(piece(socleGeo, mat(FRET[e.t] || "#3f8fd2"), 0, 0, 0, m, 1, m), v); } };
 const terrainObjs = [], pris = new Map(), etages = new Map();
 for (const A of ADRESSES) { const couches = (A.verdict && A.verdict.couches) || {};
   for (const [genre, elements] of Object.entries(couches)) elements.forEach((e, n) => { const t = caseDe(e.case); if (!t || !t.land || !TERRAIN[genre]) return;
-    // Plusieurs objets sur une case se répartissent autour de son centre, hors du bâtiment de l'adresse
-    const rang = (pris.get(t.i) || 0) + (ADRESSES.some(a => a.tile === t) ? 1 : 0); pris.set(t.i, (pris.get(t.i) || 0) + 1);
-    const a = rang * 2.4, d = rang ? R * .5 : 0, g = new THREE.Group(), m = R * (.5 + (genre === "friches" || genre === "zones" ? .35 * Math.min(1, e.ha / 10) : 0));
-    FORMES[genre](g, e, m); g.position.set(t.x + d * Math.sin(a), 0, t.z + d * Math.cos(a)); g.userData = { i: t.i }; markers.terrain.add(g); followers.push(g);
+    // Plusieurs objets sur une case se répartissent autour de son centre, hors du bâtiment de l'adresse et des autres maquettes
+    const rang = (pris.get(t.i) || 0) + (nCase[t.i] ? 1 : 0); pris.set(t.i, (pris.get(t.i) || 0) + 1);
+    const a = rang * 2.4, d = rang ? R * (nCase[t.i] ? .64 : .5) : 0, g = new THREE.Group(), m = R * (.5 + (genre === "friches" || genre === "zones" ? .35 * Math.min(1, e.ha / 10) : 0));
+    // Un pôle de fret déjà en maquette n'est pas dessiné deux fois : il ne reste que son arc et sa bannière
+    if (!(genre === "acces" && fretObjs.some(o => o.t === t))) FORMES[genre](g, e, m); g.position.set(t.x + d * Math.sin(a), 0, t.z + d * Math.cos(a)); g.userData = { i: t.i }; markers.terrain.add(g); followers.push(g);
     terrainObjs.push({ genre, e, t });
-    if (genre === "acces") lienVers(t, TERRAIN.acces.couleur, .6, A, markers.terrain);
+    if (genre === "acces" && t !== A.tile) lienVers(t, TERRAIN.acces.couleur, .6, A, markers.terrain);
     // Une bannière par couche (toutes pour la desserte, un mode chacune), étagées au-dessus de la case : une case fait des kilomètres, tout s'y empile
-    if (genre === "acces" || n === 0) { const etage = etages.get(t.i) || 0; etages.set(t.i, etage + 1); addLabel(`<span>${TERRAIN[genre].nom} · ${esc(e.n.length > 36 ? e.n.slice(0, 35) + "…" : e.n)}</span><span class="by">${[TERRAIN[genre].mot(e), e.km == null ? "" : fmt(e.km, e.km < 10 ? 1 : 0) + " km"].filter(Boolean).join(" · ")}</span>`, "banner prod", { g: t.g, i: t.i, x: g.position.x, z: g.position.z, y: (5 + 1.3 * etage) * PS }, ["terrain"]); } }); }
-const VOILE_RTE = col(CHARTE("orange")), voileRte = t => Math.max(0, Math.min(1, (((DEP[t.dep] || {}).k || 0) - 4) / 16));
-function legendeTerrain() { const lignes = Object.entries(TERRAIN).map(([k, T]) => `<span><i style="background:${T.couleur}"></i>${T.nom}</span><span>${terrainObjs.filter(o => o.genre === k && o.t.g === carte).length}</span>`).join("");
-  return `<h3>Autour de l'adresse</h3>${ADRESSES.length ? `<div class="filieres">${lignes}</div>` : "<p>Aucune adresse épinglée : python -m ingestion.cli essentiel --adresse \"…\" ou l'application la placent, avec ce qui l'entoure.</p>"}<h3>Contraintes RTE</h3><div class="bar" style="background:linear-gradient(90deg,${CHARTE("papier")},${CHARTE("orange")})"></div><div class="ticks"><span>peu</span><span>beaucoup</span></div><p>Les plus proches de chaque couche : friches de 1 ha ou plus à moins de 10 km (Cartofriches, Cerema), zones d'activité de la BD TOPO à moins de 5 km, sites Seveso en exploitation à moins de 5 km (Géorisques), pôle de fret le plus proche de chaque mode avec son temps de trajet en voiture quand il a été calculé. Une couche vide : rien trouvé, ou source non consultée (diagnostic lancé avec --sans-risques) ; le diagnostic le dit. Chaque objet est posé sur sa case (quelques km), pas à son adresse exacte : la distance et le détail se lisent dans le diagnostic.</p><p>Voile orange : contraintes prévues sur le réseau de transport du département d'ici 3 à 5 ans (RTE), plein à 20 contraintes ; il n'est pas une capacité d'accueil, qui reste non publique.</p>`; }
+    if (genre === "acces" || n === 0) { const etage = etages.get(t.i) || 0; etages.set(t.i, etage + 1); addLabel(`<span>${TERRAIN[genre].nom} · ${esc(e.n.length > 36 ? e.n.slice(0, 35) + "…" : e.n)}</span><span class="by">${[TERRAIN[genre].mot(e), e.km == null ? "" : fmt(e.km, e.km < 10 ? 1 : 0) + " km"].filter(Boolean).join(" · ")}</span>`, "banner prod", { g: t.g, i: t.i, x: g.position.x, z: g.position.z, y: (5 + 1.3 * etage) * PS, pres: true }, ["territoire"]); } }); }
+function legendeAdresse() { const lignes = Object.entries(TERRAIN).map(([k, T]) => `<span><i style="background:${T.couleur}"></i>${T.nom}</span><span>${terrainObjs.filter(o => o.genre === k && o.t.g === carte).length}</span>`).join("");
+  return !ADRESSES.length ? "" : `<h3>Autour de l'adresse</h3><div class="filieres">${lignes}</div><p>Les plus proches de chaque couche : friches de 1 ha ou plus à moins de 10 km (Cartofriches, Cerema), zones d'activité de la BD TOPO à moins de 5 km, sites Seveso en exploitation à moins de 5 km (Géorisques), pôle de fret le plus proche de chaque mode avec son temps de trajet en voiture quand il a été calculé. Une couche vide : rien trouvé, ou source non consultée (diagnostic lancé avec --sans-risques) ; le diagnostic le dit. Chaque objet est posé sur sa case (quelques km), pas à son adresse exacte : la distance et le détail se lisent dans le diagnostic.</p>`; }
 // « Raccorder » selon la puissance : un anneau par domaine de tension autour de l'adresse, celui du projet teinté selon le
 // critère Raccordement et nommé avec son gestionnaire. Ce ne sont pas des distances : la légende le dit
 markers.tension = new THREE.Group(); scene.add(markers.tension);
@@ -904,11 +958,11 @@ const etiquettesMonde = GR.map((g, gi) => { const ts = land.filter(t => t.g === 
 const ramp = (stops, s) => { s = Math.max(0, Math.min(1, s)); const n = stops.length - 1, k = Math.min(n - 1, Math.floor(s * n)); return col(stops[k]).lerp(col(stops[k + 1]), s * n - k); };
 // Seule la vue de décision porte des fausses couleurs : rouge défavorable, blanc neutre, vert favorable
 const NOTE = ["#c0392b", "#e8a59a", "#f4edd8", "#8fd07f", "#1f9a4a"];
-const TEINTES = [[CHARTE("mer"), "mer"], ["#5f8f3e", "plaines et forêts"], ["#b0a35f", "garrigue"], ["#41632f", "forêts et collines"], ["#8f8c82", "montagne"], ["#f1f3f4", "neige"]];
+const TEINTES = [[MER, "mer"], ["#5f8f3e", "plaines et forêts"], ["#b0a35f", "garrigue"], ["#41632f", "forêts et collines"], ["#8f8c82", "montagne"], ["#f1f3f4", "neige"]];
 // Note de chaque case, de -1 (défavorable) à +1 (favorable) : zone RTE prioritaire et site clé en main proches,
 // postes 400 kV, contraintes RTE prévues au-delà de la médiane (4 par département), carbone, équilibre régional et relief
 const enCases = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) / HW;
-const siteCases = DATA.sites.map(s => caseDe(s.case)).filter(t => t && t.land), POIDS_ZONE = { P1: 1, P2: .8, P3: .6 };
+const siteCases = DATA.sites.map(s => caseDe(s.case)).filter(t => t && t.land), POIDS_ZONE = { P1: 1, P2: .8, P3: .6 }; // codes du SDDR, jamais affichés
 for (const t of land) { const d = DEP[t.dep] || {}, r = [];
   const zone = Math.max(0, ...zoneObjs.filter(o => o.t.g === t.g).map(o => (POIDS_ZONE[o.z.pr] || .6) * Math.max(0, 1 - enCases(t, o.t) / 3)));
   const site = Math.max(0, ...siteCases.filter(c => c.g === t.g).map(c => Math.max(0, 1 - enCases(t, c) / 2)));
@@ -921,11 +975,10 @@ for (const t of land) { const d = DEP[t.dep] || {}, r = [];
 const avis = n => n > .15 ? "favorable" : n < -.15 ? "défavorable" : "neutre";
 const LENS = {
   raccordement: { tile: t => [ramp(NOTE, (t.note + 1) / 2), t.baseH], show: ["sites", "zones", "liens", "production", "fret", "tension"],
-    legend: `<h3>Note des cases</h3><div class="bar" style="background:linear-gradient(90deg,${NOTE.join(",")})"></div><div class="ticks"><span>défavorable</span><span>neutre</span><span>favorable</span></div><div class="teintes" style="margin-top:6px"><span><i style="background:${CHARTE("soleil")}"></i>votre site</span><span><i style="background:${CHARTE("encre")}"></i>zone RTE</span><span><i style="background:#f1c75b"></i>site clé en main</span></div><h3>Zones prioritaires RTE</h3><div class="teintes"><span><b>P1</b> travaux lancés dès les autorisations</span><span><b>P2</b> si les projets industriels se concrétisent</span><span><b>P3</b> exemple cité par RTE, sans date</span></div><p>Vert : zone de raccordement prioritaire RTE ou site clé en main à proximité, poste 400 kV dans le département. Rouge : contraintes RTE prévues, relief, électricité carbonée, région importatrice. Indicatif : seule une étude Enedis ou RTE fait foi.</p><p>Anneaux autour de votre site : les domaines de tension (HTA, zone grise, HTB), celui de votre puissance en couleur avec son gestionnaire ; ce ne sont pas des distances.</p><p>Anneau sombre, colonne et bannière : zone prioritaire RTE (SDDR 2025), colonne d'autant plus haute que la capacité arrive tôt. L'année est celle de la capacité visée. Hangar au drapeau doré : site clé en main France 2030. Maquettes : centrales d'au moins 200 MW (20 MW en Corse et outre-mer) ; ports (socle bleu), aéroports (socle gris-bleu) et chantiers rail-route (socle violet) au-delà d'un seuil de fret, détaillés dans la vue Territoire. Bâtiment au liseré doré : votre adresse, reliée à la zone RTE utile et au site le plus proche.</p>` },
-  terrain: { tile: t => { const k = voileRte(t); return [k ? t.biome.clone().lerp(VOILE_RTE, .55 * k) : t.biome, t.baseH]; }, show: ["terrain", "mountains", "vegetation"], legend: () => legendeTerrain() },
+    legend: `<h3>Note des cases</h3><div class="bar" style="background:linear-gradient(90deg,${NOTE.join(",")})"></div><div class="ticks"><span>défavorable</span><span>neutre</span><span>favorable</span></div><div class="teintes" style="margin-top:6px"><span><i style="background:${CHARTE("soleil")}"></i>votre site</span><span><i style="background:${CHARTE("encre")}"></i>zone RTE</span><span><i style="background:#f1c75b"></i>site clé en main</span></div><p>Vert : zone de raccordement prioritaire RTE ou site clé en main à proximité, poste 400 kV dans le département. Rouge : contraintes RTE prévues, relief, électricité carbonée, région importatrice. Indicatif : seule une étude Enedis ou RTE fait foi.</p><p>Anneaux autour de votre site : les domaines de tension (HTA, zone grise, HTB), celui de votre puissance en couleur avec son gestionnaire ; ce ne sont pas des distances.</p><p>Anneau et bannière : zone prioritaire RTE (SDDR 2025), avec l'année de la capacité visée, sous réserve des autorisations et souvent des projets industriels ; sans année, simple exemple cité par RTE. Hangar au drapeau doré : site clé en main France 2030. Maquettes : centrales d'au moins 200 MW (20 MW en Corse et outre-mer) ; ports (socle bleu), aéroports (socle gris-bleu) et chantiers rail-route (socle violet) au-delà d'un seuil de fret, détaillés dans la vue Territoire. Bâtiment au liseré doré : votre adresse, reliée à la zone RTE utile et au site le plus proche.</p>` },
   // Paysage réel : couleurs naturelles et relief IGN, sans note ; l'électricité du territoire passe par l'encart
-  territoire: { tile: t => [t.biome, t.baseH], show: ["mountains", "vegetation", "production", "fret"],
-    legend: () => `<h3>Territoire</h3><div class="teintes">${TEINTES.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div><p>Couleurs naturelles, hauteur selon l'altitude moyenne (IGN).</p>${legendeElectricite()}${legendeProduction()}${legendeFret()}` },
+  territoire: { tile: t => [t.biome, t.baseH], show: ["mountains", "vegetation", "production", "fret", "terrain"],
+    legend: () => `<h3>Territoire</h3><div class="teintes">${TEINTES.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div><p>Couleurs naturelles, hauteur selon l'altitude moyenne, sommets selon l'altitude maximale (IGN).</p>${legendeAdresse()}${legendeElectricite()}${legendeProduction()}${legendeFret()}` },
 };
 // Carbone et prix moyen de la carte affichée : le prix est le même partout, seule la consommation le fait varier
 const PRIX = DATA.prix || [];
@@ -975,7 +1028,7 @@ function majHeure() { const panneau = document.getElementById("heure"), regions 
 function poserTuiles() { const L = LENS[lens];
   land.forEach((t, i) => { const [c0, h0] = L.tile(t), c = teinteHeure(t, c0), h = t === tuileLevee ? h0 + 1.1 * PS : h0; c.toArray(tgtC, i * 3); tgtH[i] = h; if (REDUCED) { curH[i] = h; c.toArray(curC, i * 3); } });
   animating = relief = true; }
-function setLens(name) { lens = name; const L = LENS[name]; poserTuiles();
+function setLens(name) { lens = name; PEINT.value = name === "territoire" ? 1 : .15; filet.material.opacity = name === "territoire" ? .09 : .2; const L = LENS[name]; poserTuiles();
   mountains.visible = L.show.includes("mountains");
   for (const [k, g] of Object.entries(markers)) g.visible = L.show.includes(k);
   document.querySelectorAll(".lens").forEach(b => b.setAttribute("aria-pressed", b.dataset.lens === name));
@@ -1011,13 +1064,13 @@ const PILL = { ok: ["good", "favorable"], attention: ["warn", "à vérifier"], i
 const cityEl = document.getElementById("city");
 const ficheVide = () => { selBand.set([]); cityEl.style.removeProperty("--rc"); cityEl.classList.remove("avec-tuile"); cacherTuile();
   const ts = land.filter(t => t.g === carte), deps = new Set(ts.map(t => t.dep)).size;
-  cityEl.classList.remove("cote"); cityEl.innerHTML = `<header><h2>${esc(nomCarte(carte))}</h2><div class="sub">${ts.length} cases · ${deps} département${deps > 1 ? "s" : ""}</div></header><div class="vide">${APP ? "« Nouvelle analyse », en haut, ouvre la saisie d'une ou deux adresses. " : "Pour choisir une adresse depuis la carte : python -m ingestion.cli app. "}Cliquez sur une case pour afficher les indicateurs de son département. Changez de carte ou de lentille en bas à droite (touches 1 à 3 pour les lentilles).</div>`; };
+  cityEl.classList.remove("cote"); cityEl.innerHTML = `<header><h2>${esc(nomCarte(carte))}</h2><div class="sub">${ts.length} cases · ${deps} département${deps > 1 ? "s" : ""}</div></header><div class="vide">${APP ? "« Nouvelle analyse », en haut, ouvre la saisie d'une ou deux adresses. " : "Pour choisir une adresse depuis la carte : python -m ingestion.cli app. "}Cliquez sur une case pour afficher les indicateurs de son département. Changez de carte ou de lentille en bas à droite (touches 1 et 2 pour les lentilles).</div>`; };
 // Ce que porte la case, en noms courts : la maquette se lit, le nom la confirme
 const contenuCase = t => { const l = [
   ...prodObjs.filter(o => o.t === t).map(o => `<b>${esc(nomFiliere(o.p.f))}</b> · ${esc(o.p.n)}, ${fmt(o.p.mw)} MW`),
   ...fretObjs.filter(o => o.t === t).map(o => `<b>${esc(NOM_FRET[o.p.m])}</b> · ${esc(o.p.n)}`),
   ...DATA.sites.filter(s => caseDe(s.case) === t).map(s => `<b>Site clé en main</b> · ${esc(s.n)}`),
-  ...zoneObjs.filter(o => o.t === t).map(o => `<b>Zone RTE ${esc(o.z.pr)}</b> · ${esc(o.z.n)}`) ];
+  ...zoneObjs.filter(o => o.t === t).map(o => `<b>Zone prioritaire RTE</b> · ${esc(o.z.n)}`) ];
   const relief = l.length ? "" : t.altMax >= 1000 ? `jusqu'à ${fmt(t.altMax)} m` : `${fmt(t.alt)} m d'altitude`;
   return `<div class="tuile-contenu">${l.map(x => `<div>${x}</div>`).join("")}${relief && `<div>${relief}</div>`}</div>`; };
 const ETATS = `<div class="etats">✓ favorable · ! à vérifier avant de s'engager · ? non évalué · i pour information. Un onglet ouvre le détail d'une adresse.</div>`;
@@ -1058,12 +1111,12 @@ cityEl.addEventListener("click", e => { const n = e.target.closest("[data-criter
   cityEl.querySelectorAll("[data-detail]").forEach(x => x.setAttribute("aria-expanded", "false")); zone.hidden = ouvert; if (!ouvert) { zone.textContent = b.dataset.detail; b.setAttribute("aria-expanded", "true"); } });
 function showDep(code, tuile) { const d = DEP[code]; if (!d) return;
   const ts = depTiles[code] || []; cityEl.classList.remove("cote"); cityEl.classList.toggle("avec-tuile", !!tuile); cacherTuile();
-  selBand.set(ringOf(ts, .26 * PS, col(CHARTE("encre"))));
+  selBand.set(ringOf(ts, .12 * PS, col(CHARTE("encre"))));
   const equilibre = d.tc == null ? "inconnu" : d.tc >= 1 ? "ok" : "attention";
   cityEl.style.setProperty("--rc", REGION_COLORS[d.r] || CHARTE("encart"));
   cityEl.innerHTML = `<header><h2>${esc(d.n)}</h2><div class="sub">${esc(d.c)} · ${esc(d.rn)}</div><button class="close" aria-label="Fermer la fiche">×</button></header>
   <div class="${tuile ? "tuile-corps" : ""}">${tuile ? `<div class="tuile-gauche"><div class="tuile-place" id="tuilePlace"></div>${contenuCase(tuile)}</div>` : ""}<div class="tuile-info"><div class="heros">${heroCarbone(d.co2)}${heroPrix()}</div>
-  <div class="minis">${mini(`Conso. industrielle ${d.an || ""}`, `${fmt(d.gwh)} GWh`, "info", d.rk ? `Rang ${d.rk} sur ${d.nc} départements.` : "")}${mini("Postes RTE", fmt(d.p), "info", `Dont ${fmt(d.p3)} en 400 kV${d.pp ? ", " + d.pp + " en projet" : ""}.`)}${mini("Couverture régionale", d.tc == null ? "n.d." : fmt(d.tc * 100) + " %", equilibre, d.tc == null ? "" : d.tc >= 1 ? "La région produit plus qu'elle ne consomme." : "La région importe une partie de son électricité.")}</div><div class="detail" hidden></div></div></div>${sources(esc(LIMITE), esc(FRAICHEUR))}`;
+  <div class="minis">${mini(`Conso. industrielle ${d.an || ""}`, `${fmt(d.gwh)} GWh`, "info", d.rk ? `Rang ${d.rk} sur ${d.nc} départements.` : "")}${mini("Postes RTE", fmt(d.p), "info", `Dont ${fmt(d.p3)} en 400 kV${d.pp ? ", " + d.pp + " en projet" : ""}.`)}${mini("Couverture régionale", d.tc == null ? "n.d." : fmt(d.tc * 100) + " %", equilibre, d.tc == null ? "" : d.tc >= 1 ? "La région produit plus qu'elle ne consomme." : "La région importe une partie de son électricité.")}${mini("Contraintes RTE prévues", fmt(d.k), "info", "Contraintes prévues sur le réseau de transport du département d'ici 3 à 5 ans (RTE) ; ce n'est pas une capacité d'accueil, qui reste non publique.")}</div><div class="detail" hidden></div></div></div>${sources(esc(LIMITE), esc(FRAICHEUR))}`;
   cityEl.querySelector(".close").onclick = () => !VERDICT ? ficheVide() : PLUSIEURS ? showCote() : showVerdict();
   if (tuile) montrerTuile(tuile); }
 
@@ -1138,14 +1191,14 @@ renderer.domElement.addEventListener("pointerleave", () => { tip.hidden = true; 
 renderer.domElement.addEventListener("pointerdown", e => { document.querySelector(".hint").classList.add("vu"); down = [e.clientX, e.clientY]; if (vol) { const f = vol.fait ? null : vol.apres; vol = null; if (f) f(); } });
 renderer.domElement.addEventListener("pointerup", e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6 || e.button !== 0) return; const i = pick(e); if (i < 0) return;
   if (vueMonde) return montrerCarte(land[i].g);
-  const k = ADRESSES.findIndex(a => a.tile === land[i] && a.verdict); if (k >= 0) return showVerdict(false, k); showDep(land[i].dep, land[i]); });
+  jouerSon(sonPrincipal(land[i])); const k = ADRESSES.findIndex(a => a.tile === land[i] && a.verdict); if (k >= 0) return showVerdict(false, k); showDep(land[i].dep, land[i]); });
 document.querySelectorAll(".lens").forEach(b => b.onclick = () => setLens(b.dataset.lens));
 const changerHeure = h => { heure = h; soleil(...soleilXZ); poserTuiles(); };
 document.getElementById("heureCurseur").oninput = e => changerHeure(+e.target.value);
 document.getElementById("heureRaz").onclick = () => changerHeure(null);
-// Les touches 1 à 3 ne changent pas de lentille pendant la saisie d'un champ
+// Les touches 1 et 2 ne changent pas de lentille pendant la saisie d'un champ
 addEventListener("keydown", e => { if (e.key === "Escape") return fermer(); if (e.target.closest && e.target.closest("input, select, textarea")) return;
-  const k = { "1": "raccordement", "2": "territoire", "3": "terrain" }[e.key]; if (k) setLens(k); if (e.key === "0") montrerMonde(); });
+  const k = { "1": "raccordement", "2": "territoire" }[e.key]; if (k) setLens(k); if (e.key === "0") montrerMonde(); });
 
 // Application locale : la page parle au serveur de `app`, qui géocode, diagnostique, épingle et rend le rapport.
 // Tout part de la fenêtre d'accueil : une adresse, une seconde si l'on veut comparer (deux au plus)
@@ -1301,32 +1354,39 @@ tuile3d.scene.add(new THREE.HemisphereLight(col("#f2f5e4"), col("#6a5a42"), .8 *
 const soleilTuile = new THREE.DirectionalLight(col("#ffe0ad"), 1.25 * Math.PI); soleilTuile.position.set(-3 * R, 6 * R, 3.4 * R); soleilTuile.castShadow = true; soleilTuile.shadow.mapSize.set(1536, 1536); soleilTuile.shadow.bias = -.0006;
 Object.assign(soleilTuile.shadow.camera, { left: -2 * R, right: 2 * R, top: 2.4 * R, bottom: -2.4 * R, near: .1, far: 14 * R }); tuile3d.scene.add(soleilTuile, soleilTuile.target);
 const copie = g => { const c = new THREE.Group(); c.position.copy(g.position); c.rotation.copy(g.rotation); c.scale.copy(g.scale); for (const o of g.children) c.add(o.clone()); return c; };
-function cacherTuile() { tuile3d.el.hidden = true; tuile3d.active = false; ambiance(null); }
-// Ambiance de la tuile ouverte : la filière qui porte plus de la moitié de la puissance en service sur la case,
-// sinon aucun son ; une centrale solaire est silencieuse. Sons synthétisés, sans fichier ni requête.
-// Le son n'est jamais une information : coupé à l'ouverture, il ne démarre qu'au clic sur « Son »
-const SON_FILIERE = { "Nucléaire": "bourdonnement", "Thermique non renouvelable": "bourdonnement", "Bioénergies": "bourdonnement", "Géothermie": "bourdonnement",
-  "Eolien": "souffle", "Hydraulique": "eau", "Energies Marines": "ressac" };
-function sonDominant(prods) { const parF = {}; let tot = 0; for (const p of prods) { parF[p.f] = (parF[p.f] || 0) + p.mw; tot += p.mw; }
-  const [f, mw] = Object.entries(parF).sort((a, b) => b[1] - a[1])[0] || []; return tot > 0 && mw * 2 > tot ? SON_FILIERE[f] || null : null; }
-const son = { el: $("son"), ctx: null, actif: false, voulu: null, voix: null };
-function voixSon(ctx, nom) { const sortie = ctx.createGain(), sources = [], lfo = (hz, cible, ampleur, base) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz; g.gain.value = ampleur; cible.value = base; o.connect(g).connect(cible); sources.push(o); };
-  const passe = (type, hz, q = .7) => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.Q.value = q; return f; };
-  const souffle = () => { const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0); let brun = 0; for (let n = 0; n < d.length; n++) { brun = (brun + .02 * (Math.random() * 2 - 1)) / 1.02; d[n] = brun * 3.5; } const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; sources.push(s); return s; };
-  // 50 Hz et ses harmoniques : la fréquence du réseau, entendue près des transformateurs
-  if (nom === "bourdonnement") { const f = passe("lowpass", 420), g = ctx.createGain(); for (const [hz, a, forme] of [[50, .6, "sine"], [100, .5, "sine"], [150, .18, "triangle"], [200, .08, "sine"]]) { const o = ctx.createOscillator(), m = ctx.createGain(); o.type = forme; o.frequency.value = hz; m.gain.value = a; o.connect(m).connect(f); sources.push(o); } f.connect(g).connect(sortie); lfo(.27, g.gain, .15, .85); }
-  if (nom === "souffle") { const f = passe("bandpass", 520, .6), g = ctx.createGain(); souffle().connect(f).connect(g).connect(sortie); lfo(.11, g.gain, .45, .6); lfo(.07, f.frequency, 220, 520); }
-  if (nom === "eau") { const f = passe("bandpass", 1400, 1.2), g = ctx.createGain(); souffle().connect(passe("highpass", 300)).connect(f).connect(g).connect(sortie); g.gain.value = 1.4; lfo(3.1, f.frequency, 520, 1400); lfo(7.3, f.detune, 300, 0); }
-  if (nom === "ressac") { const f = passe("lowpass", 650), g = ctx.createGain(); souffle().connect(f).connect(g).connect(sortie); lfo(.09, g.gain, .55, .55); lfo(.09, f.frequency, 250, 650); }
-  return { sortie, sources }; }
-function ambiance(nom) { son.voulu = nom; son.el.dataset.son = nom || "aucun"; if (!son.ctx) return; const ctx = son.ctx, t = ctx.currentTime;
-  if (son.voix) { const v = son.voix; v.sortie.gain.cancelScheduledValues(t); v.sortie.gain.setTargetAtTime(0, t, .25); setTimeout(() => { v.sources.forEach(o => o.stop()); v.sortie.disconnect(); }, 1200); son.voix = null; }
-  if (!son.actif || !nom) return; const v = son.voix = voixSon(ctx, nom); v.sortie.gain.value = 0; v.sortie.connect(ctx.destination); v.sources.forEach(o => o.start()); v.sortie.gain.setTargetAtTime(.05, t, .6); }
+function cacherTuile() { tuile3d.el.hidden = true; tuile3d.active = false; }
+// Au clic sur une case, un son bref évoque son attrait principal : la filière la plus puissante, sinon le pôle de fret,
+// sinon le vent en montagne et les oiseaux ailleurs. Synthétisé, sans fichier ni requête ; ce n'est jamais une information
+const SON_FILIERE = { "Eolien": "vent", "Hydraulique": "eau", "Energies Marines": "ressac" }, SON_FRET = { port: "port", aeroport: "avion", rail: "train" };
+function sonPrincipal(t) { const parF = {}; for (const { p } of prodObjs.filter(o => o.t === t)) parF[p.f] = (parF[p.f] || 0) + p.mw;
+  const [f] = Object.entries(parF).sort((a, b) => b[1] - a[1])[0] || [], fret = fretObjs.find(o => o.t === t);
+  return f ? SON_FILIERE[f] || "bourdonnement" : fret ? SON_FRET[fret.p.m] : t.alt >= 900 ? "vent" : "oiseaux"; }
+const son = { el: $("son"), ctx: null, actif: true, sortie: null }, DUREE_SON = 2.8;
+// `courbe` : niveaux [seconde, valeur] reliés en ligne droite
+const VOIX = {
+  // 100 Hz et ses harmoniques, le ronflement d'un transformateur ; le 50 Hz seul ne sort pas d'un ordinateur portable
+  bourdonnement: s => { for (const [hz, a] of [[100, .5], [200, .4], [300, .22], [400, .12]]) s.note("sine", hz, [[0, a], [DUREE_SON, a]]); },
+  vent: s => s.bruit("bandpass", [[0, 380], [1.2, 760], [DUREE_SON, 420]], [[0, .8], [1.2, 2.6], [DUREE_SON, .6]]),
+  eau: s => { s.bruit("bandpass", [[0, 900], [DUREE_SON, 1100]], [[0, 1.3], [DUREE_SON, 1.3]]); s.bruit("highpass", [[0, 2400], [DUREE_SON, 2400]], [[0, .8], [DUREE_SON, .8]]); },
+  ressac: s => s.bruit("lowpass", [[0, 300], [1.1, 1300], [DUREE_SON, 350]], [[0, .2], [1.1, 1.2], [DUREE_SON, .1]]),
+  port: s => { VOIX.ressac(s); for (const hz of [146, 185, 220]) s.note("triangle", hz, [[0, 0], [.35, 0], [.5, .42], [1.8, .42], [2.2, 0]]); },
+  avion: s => { s.bruit("bandpass", [[0, 300], [1.4, 1500], [DUREE_SON, 350]], [[0, .1], [1.4, 2], [DUREE_SON, .1]]); s.note("sawtooth", 120, [[0, 0], [1.4, .12], [DUREE_SON, 0]]); },
+  train: s => { for (const t of [.1, .28, .9, 1.08, 1.7, 1.88]) { s.bruit("bandpass", [[0, 700], [DUREE_SON, 700]], [[0, 0], [t, 0], [t + .01, 3], [t + .12, 0]]); s.note("triangle", 95, [[0, 0], [t, 0], [t + .01, .6], [t + .14, 0]]); } },
+  oiseaux: s => { for (const [t, hz] of [[.1, 2900], [.3, 3300], [.5, 2900], [1.25, 3600], [1.42, 3200], [2, 3000], [2.18, 3500]]) s.note("sine", hz, [[0, 0], [t, 0], [t + .03, .7], [t + .13, 0]], [[0, hz], [t, hz], [t + .13, hz * 1.22]]); } };
+function jouerSon(nom) { son.el.dataset.son = nom; if (!son.actif) return; const ctx = son.ctx ||= new AudioContext(), t0 = ctx.currentTime + .03;
+  if (ctx.state === "suspended") ctx.resume();
+  // Un nouveau clic coupe le son précédent, sans claquement
+  if (son.sortie) son.sortie.gain.setTargetAtTime(0, ctx.currentTime, .04);
+  const sortie = son.sortie = ctx.createGain(), courbe = (param, pts) => pts.forEach(([s, v], k) => param[k ? "linearRampToValueAtTime" : "setValueAtTime"](v, t0 + s));
+  courbe(sortie.gain, [[0, 0], [.08, .36], [DUREE_SON - .8, .36], [DUREE_SON, 0]]); sortie.connect(ctx.destination);
+  const brancher = (source, niveaux, filtre) => { const g = ctx.createGain(); courbe(g.gain, niveaux); (filtre ? source.connect(filtre) : source).connect(g).connect(sortie); source.start(t0); source.stop(t0 + DUREE_SON); };
+  VOIX[nom]({
+    note(forme, hz, niveaux, glisse) { const o = ctx.createOscillator(); o.type = forme; courbe(o.frequency, glisse || [[0, hz]]); brancher(o, niveaux); },
+    bruit(type, hz, niveaux) { const n = Math.ceil(ctx.sampleRate * DUREE_SON), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let brun = 0;
+      for (let k = 0; k < n; k++) { const blanc = Math.random() * 2 - 1; brun = (brun + .06 * blanc) / 1.06; d[k] = brun * 1.6 + blanc * .12; }
+      const source = ctx.createBufferSource(), f = ctx.createBiquadFilter(); source.buffer = b; f.type = type; f.Q.value = .8; courbe(f.frequency, hz); brancher(source, niveaux, f); } }); }
 son.el.addEventListener("click", () => { son.actif = !son.actif; son.el.setAttribute("aria-pressed", son.actif); son.el.textContent = son.actif ? "Son" : "Son coupé";
-  if (!son.ctx && son.actif) son.ctx = new AudioContext(); if (son.ctx && son.ctx.state === "suspended") son.ctx.resume(); ambiance(son.voulu); });
-document.addEventListener("visibilitychange", () => { if (son.ctx) document.hidden ? son.ctx.suspend() : son.ctx.resume(); });
-const bruit = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), u = x - xi, v = z - zi, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
-  return (hash(xi, zi) * (1 - a) + hash(xi + 1, zi) * a) * (1 - b) + (hash(xi, zi + 1) * (1 - a) + hash(xi + 1, zi + 1) * a) * b; };
+  if (!son.actif && son.sortie) son.sortie.gain.setTargetAtTime(0, son.ctx.currentTime, .04); });
 const ondule = (x, z) => bruit(x, z) * .6 + bruit(x * 2.1 + 7, z * 2.1 + 3) * .28 + bruit(x * 4.3 + 1, z * 4.3 + 9) * .12;
 const lisse = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 // 1 sur le bord de l'hexagone, dont les sommets sont sur l'axe z comme ceux des cases
@@ -1397,14 +1457,12 @@ function montrerTuile(t) {
   tuile3d.plateau = plateau; tuile3d.t0 = performance.now() / 1000; tuile3d.fini = REDUCED; if (!REDUCED) animerPousse(0);
   const pollen = tuile3d.pollen = nuagePollen(46, R * .95, R * .95, .07); pollen.position.y = H + .05; decor.add(pollen); tuile3d.jetables.push(pollen.geometry);
   for (const { t: z } of zoneObjs) if (z === t) { const a = new THREE.Mesh(new THREE.RingGeometry(R * .86, R * .98, 6), new THREE.MeshBasicMaterial({ color: col(CHARTE("encre")), side: THREE.DoubleSide })); a.rotation.x = -Math.PI / 2; a.rotation.z = Math.PI / 6; a.position.y = H + .02; decor.add(a); tuile3d.jetables.push(a.geometry); }
-  const prochains = (l, geo, couleur) => { for (const o of l) { if (Math.hypot(o.x - t.x, o.z - t.z) > R) continue; const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: o.c || col(couleur), roughness: .8, flatShading: true })); m.position.set(o.x - t.x, o.y - t.baseH + H, o.z - t.z); m.rotation.y = o.ry || 0; m.scale.set(o.sx, o.sy, o.sx); m.castShadow = true; decor.add(m); } };
-  prochains(rocks, coneGeo, "#8b877c"); prochains(snows, coneGeo, "#f1f3f4");
+  for (const { geo, poses } of MASSIFS) for (const o of poses) if (o.t === t) { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 })), e = nCase[t.i] ? 1 : .72; m.position.set(o.x - t.x, H, o.z - t.z); m.rotation.y = o.ry; m.scale.set(o.sx * e, o.sy * e, o.sx * e); m.castShadow = m.receiveShadow = true; decor.add(m); }
   tuile3d.rotor = []; g.traverse(o => { if (o.name === "rotor") tuile3d.rotor.push(o); });
   tuile3d.scene.add(g); g.rotation.y = 0; soleilTuile.target.position.set(0, H * .7, 0);
   const boite3 = new THREE.Box3().setFromObject(g), c = boite3.getCenter(new THREE.Vector3()), r = boite3.getBoundingSphere(new THREE.Sphere()).radius;
   tuile3d.camera.position.set(c.x, c.y + r * 2.2, c.z + r * 3.3); tuile3d.camera.lookAt(c); tuile3d.camera.far = r * 12; tuile3d.camera.updateProjectionMatrix();
-  tuile3d.el.hidden = false; tuile3d.active = true; tuile3d.taille = 0; tuile3d.el.style.transition = "none"; tuile3d.el.style.transform = "none"; tuile3d.el.style.opacity = 1;
-  ambiance(sonDominant(prodObjs.filter(o => o.t === t).map(o => o.p))); }
+  tuile3d.el.hidden = false; tuile3d.active = true; tuile3d.taille = 0; tuile3d.el.style.transition = "none"; tuile3d.el.style.transform = "none"; tuile3d.el.style.opacity = 1; }
 // Le canevas suit sa place dans l'encart ; il reste hors de l'encart pour pouvoir y voler depuis la carte
 function animerTuile(t) { if (!tuile3d.active) return; const place = $("tuilePlace"); if (!place) return cacherTuile();
   const b = place.getBoundingClientRect(), n = Math.round(Math.min(b.width, b.height));
@@ -1455,12 +1513,12 @@ function tick(ms) {
   const tg = controls.target; tg.x = Math.max(bounds.x0, Math.min(bounds.x1, tg.x)); tg.z = Math.max(bounds.z0, Math.min(bounds.z1, tg.z));
   if (tuilesHoraire.length && !(imageHoraire++ & 7)) { const v = !GR[carte].code && tuilesHoraire.some(t => t.g === carte && Math.hypot(t.x - tg.x, t.z - tg.z) < 12);
     if (v !== corseVue) { corseVue = v; soleil(...soleilXZ); poserTuiles(); } }
-  controls.update(); const dist = camera.position.distanceTo(tg); cadrer(dist); renderer.render(scene, camera);
+  controls.update(); const dist = camera.position.distanceTo(tg); cadrer(dist); cadrerOmbres(tg, dist); renderer.render(scene, camera);
   const monde = dist > SEUIL_MONDE; if (monde !== vueMonde) { vueMonde = monde; majLegende(); }
   if (!monde) { const gi = emprises.findIndex(e => tg.x >= e.x0 && tg.x <= e.x1 && tg.z >= e.z0 && tg.z <= e.z1); if (gi >= 0) suivreCarte(gi); }
   for (const E of etiquettesMonde) { E.el.hidden = !monde || !MONDE.length; if (E.el.hidden) continue; v3.set(E.x, 2, E.z).project(camera); E.el.style.left = (v3.x + 1) / 2 * innerWidth + "px"; E.el.style.top = (1 - v3.y) / 2 * innerHeight + "px"; }
   animerTuile(t);
-  for (const L of labels) { if (monde || L.g !== carte || !L.lenses.includes(lens)) { L.el.hidden = true; continue; }
+  for (const L of labels) { if (monde || (L.pres && dist > 60) || L.g !== carte || !L.lenses.includes(lens)) { L.el.hidden = true; continue; }
     v3.set(L.x, (L.i != null ? curH[L.i] : 1) + L.y, L.z).project(camera);
     if (v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1) { L.el.hidden = true; continue; }
     L.el.hidden = false; L.el.style.left = (v3.x + 1) / 2 * innerWidth + "px"; L.el.style.top = (1 - v3.y) / 2 * innerHeight + "px"; }
