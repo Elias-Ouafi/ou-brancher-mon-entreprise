@@ -109,6 +109,17 @@ CHAINES = [
         [(datasets.VENTES_LOCAUX, medallion.ventes_locaux)],
     ),
     (
+        "run_permis_ingestion",
+        {
+            "telecharger_mouvements": medallion.mouvements_communes,
+            "telecharger_permis": medallion.permis_activite,
+        },
+        [
+            (datasets.MOUVEMENTS_COMMUNES, medallion.mouvements_communes),
+            (datasets.PERMIS_ACTIVITE, medallion.permis_activite),
+        ],
+    ),
+    (
         "run_friches_ingestion",
         {"telecharger_friches": medallion.friches},
         [(datasets.FRICHES, medallion.friches)],

@@ -503,6 +503,29 @@ models:
         data_tests: [not_null]
       - name: longitude
         data_tests: [not_null]
+  - name: fct_permis_activite_commune
+    description: >
+      Permis d'industrie et d'entrepôt non annulés d'au moins `permis_surface_min_m2` (défaut
+      500 m²), par commune et année d'autorisation ; « grand » dès `permis_grand_m2` (défaut
+      5 000 m²). Une commune sans ligne n'a aucun permis de cette taille. Limites : un permis
+      autorisé n'est pas toujours construit ; les m² ne disent rien de la puissance ; Sitadel n'a
+      pas de destination propre aux data centers ni aux hubs de recharge ; l'année en cours et la
+      précédente se complètent encore, les collectivités transmettant avec retard.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, annee]
+    columns:
+      - name: code_insee_commune
+        data_tests:
+          - not_null
+          - exact_length:
+              arguments:
+                length: 5
+      - name: nb_permis
+        data_tests: [not_null]
+      - name: est_annee_complete
+        data_tests: [not_null]
   - name: fct_prix_locaux
     description: >
       Prix de vente au m² des locaux d'activité (DVF) sur les cinq dernières années de ventes :

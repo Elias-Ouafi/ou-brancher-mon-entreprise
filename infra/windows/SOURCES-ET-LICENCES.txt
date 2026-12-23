@@ -13,10 +13,11 @@ LICENCE OUVERTE (Etalab), https://www.etalab.gouv.fr/licence-ouverte-open-licenc
 - Cartofriches (Cerema)
 - France Chaleur Urbaine : réseaux de chaleur et de froid
 - transport.data.gouv.fr : points de recharge
-- Ministère de la Transition écologique : trafic routier ; SDES : fret maritime
+- Ministère de la Transition écologique : trafic routier ; SDES : fret maritime, permis de
+  construire (Sitadel)
 - DGAC : trafic aérien
 - France Travail : enquête Besoins en main-d'œuvre
-- Insee : diplômes ; IGN : altimétrie ; Sandre : zones de répartition des eaux
+- Insee : diplômes, mouvements de communes ; IGN : altimétrie ; Sandre : zones de répartition des eaux
 
 CREATIVE COMMONS ATTRIBUTION 4.0, https://creativecommons.org/licenses/by/4.0/
 - Eurostat : prix de l'électricité (nrg_pc_205)

@@ -487,6 +487,36 @@ VENTES_LOCAUX = DatasetSpec(
     description="Ventes de locaux d'activité par mutation (DVF, DGFiP)",
 )
 
+# Autorisations d'urbanisme créant de l'industrie ou de l'entrepôt, sans donnée sur le demandeur
+PERMIS_ACTIVITE = DatasetSpec(
+    dataset_id="permis-activite",
+    keys=(code("type_autorisation"), code("numero")),
+    attributes=(
+        code("etat"),
+        code("code_commune"),
+        period("date_autorisation"),
+        period("date_ouverture_chantier"),
+        period("date_achevement"),
+    ),
+    measures=measures("surface_industrie_m2", "surface_entrepot_m2"),
+    description="Permis de locaux d'industrie et d'entrepôt (Sitadel, SDES)",
+)
+
+MOUVEMENTS_COMMUNES = DatasetSpec(
+    dataset_id="mouvements-communes",
+    keys=(
+        code("type_mouvement"),
+        period("date_effet"),
+        code("type_avant"),
+        code("code_avant"),
+        code("type_apres"),
+        code("code_apres"),
+    ),
+    attributes=(),
+    measures=(),
+    description="Fusions et changements de code des communes (Insee, COG)",
+)
+
 # Friches référencées dans Cartofriches (Cerema), une ligne par site géolocalisé
 FRICHES = DatasetSpec(
     dataset_id="friches",
@@ -659,6 +689,8 @@ BRONZE_SPECS: tuple[DatasetSpec, ...] = (
     PROFILS_CHARGE_SUP36,
     CONTINUITE_ALIMENTATION,
     VENTES_LOCAUX,
+    PERMIS_ACTIVITE,
+    MOUVEMENTS_COMMUNES,
     FRICHES,
     RESEAUX_CHALEUR,
     BORNES_RECHARGE,

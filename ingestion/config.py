@@ -101,6 +101,16 @@ class Settings(BaseSettings):
     dvf_url: str = "https://files.data.gouv.fr/geo-dvf/latest/csv/{annee}/full.csv.gz"
     dvf_nb_annees: int = 5
 
+    # Sitadel, autorisations créant des locaux non résidentiels (SDES, Licence Ouverte 2.0)
+    sitadel_locaux_url: str = (
+        "https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datafiles/"
+        "f8f0700f-806c-40a7-83b1-f21cf507e7c4/csv"
+    )
+    # Le millésime du COG est dans l'adresse, à changer chaque année
+    mouvements_communes_url: str = (
+        "https://www.insee.fr/fr/statistiques/fichier/8740222/v_mvt_commune_2026.csv"
+    )
+
     # Lien permanent data.gouv.fr : il suit la dernière version publiée de Cartofriches
     friches_url: str = "https://www.data.gouv.fr/fr/datasets/r/74feb3ed-5f9f-4ef8-8fab-b0128d569a99"
 
