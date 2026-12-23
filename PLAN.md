@@ -42,14 +42,14 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 | Consommation par commune | Industrie et tertiaire raccordés à Enedis, par commune, secteur et année depuis 2011 ; chargée, pas encore affichée | `fct_conso_activite_commune` |
 | Entreprises voisines | Consommation Enedis par commune et à l'adresse, profils de charge réels (> 250 kVA) | `fct_conso_entreprises_*`, `profils_charge_reels` |
 | Permis d'activité | Permis d'industrie et d'entrepôt depuis 2013 (Sitadel), par commune en vigueur et par année ; chargés, pas encore affichés | `ingestion/extract_sitadel.py`, `fct_permis_activite_commune` |
-| Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence et régression logistique évaluées ; lien avec la consommation électrique mesuré ; rien d'affiché | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py`, `lien_electricite.py` |
+| Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence, logistique et arbres boostés évalués ; conditions d'arrêt non tenues, donc rien d'affiché ; lien avec la consommation électrique mesuré | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py`, `lien_electricite.py` |
 | Données | Médaillon bronze Parquet + `MERGE`, silver et gold dbt, étoile (5 dimensions `dim_*`, 9 faits `fct_etoile_*`) ; `refresh` charge tout | `ingestion/`, `dbt/` |
 | Carte 3D | Trois vues (Raccorder, Territoire, Terrain), monde en tuiles, relief continu, curseur horaire des îles, comparaison épinglée, 60 images/s, ambiance sonore, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
 | Application | Fenêtre d'accueil (type de projet, jauge de puissance), une ou deux adresses, courbe de charge, parcours des cinq critères, rapport PDF, comparaison en CSV | `reporting/app.py` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
-| Qualité | 858 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 863 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ### À surveiller
 
@@ -135,10 +135,10 @@ les deux séries ne se mélangent pas sans date ni périmètre. Le seed `seuils_
 tarif d'accise des secteurs exposés à la concurrence internationale ; échangeur autoroutier et
 profil poids lourd ; structure des toitures et surface des parkings ; niveau de nappe face à un étiage.
 
-## Modèle prédictif d'implantation (à l'étude)
+## Modèle prédictif d'implantation (conditions non tenues)
 
-La table d'apprentissage et la référence existent ; aucune sortie n'affiche encore de probabilité. Cette
-section fixe la cible, les mesures, les sources et les conditions d'arrêt.
+Le modèle est bien calibré, mais il ne tient pas trois des quatre conditions fixées : aucune sortie n'affiche
+de probabilité. Cette section garde la cible, les mesures, les sources et les conditions de reprise.
 
 ### Ce que le modèle peut prédire
 
@@ -172,31 +172,43 @@ ressemblent à un renommage (même commune, consommation à ± 30 %) ; il en res
 d'adresses d'au moins 1 000 MWh passe en outre de 6 951 à 22 115 entre 2021 et 2022 : la série est rompue.
 Elle sert de contrôle, pas de cible.
 
-### Résultat actuel : le signal existe, le gain est modeste
+### Résultat : probabilités justes, gain trop faible
 
-Reproductible par `python -m ingestion.modele_implantation` (une demi-minute, warehouse requis). Contrôle sur
-2023-2025 : historique 2016-2022, apprentissage sur la fenêtre 2020-2022 et son historique 2013-2019.
-« Rappel à 5 % » : part des communes positives retrouvées dans les 5 % de communes les mieux notées.
+Reproductible par `python -m ingestion.modele_implantation` (moins d'une minute, warehouse requis). Contrôle
+sur 2023-2025, apprentissage sur les fenêtres 2017-2019 et 2020-2022. Variables et réglages arrêtés sur
+2020-2022, avant de lire ce contrôle. « Rappel à 5 % » : part des communes positives retrouvées dans les 5 %
+de communes les mieux notées.
 
-| Méthode | Précision moyenne | Rappel à 5 %, toutes | Rappel à 5 %, sans grand permis passé |
-|---|---|---|---|
-| Hasard | 0,02 | 5 % | 5 % |
-| Population de 15 ans et plus | 0,21 | 41 % | 36 % |
-| Grands permis passés, puis population (**référence**) | 0,37 | 58 % | 36 % |
-| Régression logistique, 7 variables | 0,39 | 62 % | 53 % |
+| Méthode | Précision moyenne | Rappel à 5 %, toutes | Rappel à 5 %, sans grand permis passé | Observé / annoncé, quatre derniers vingtièmes |
+|---|---|---|---|---|
+| Hasard | 0,02 | 5 % | 5 % | |
+| Population de 15 ans et plus | 0,21 | 41 % | 36 % | |
+| Grands permis passés, puis population (**référence**) | 0,37 | 58 % | 36 % | |
+| Régression logistique, 9 variables | 0,38 | 59 % | 51 % | 0,85 à 1,24 |
+| **Arbres boostés, 9 variables (retenus)** | 0,38 | 60 % | 53 % | 0,92 à 1,04 |
+| Arbres, départements jamais vus | 0,38 | 60 % | 51 % | 0,97 à 1,15 |
 
-- Gain sur la référence, intervalle à 95 % (rééchantillonnage par département) : + 0,005 à + 0,037 de
-  précision moyenne, + 1,8 à + 7,5 points de rappel. L'historique fait l'essentiel du travail.
-- Sur 2020-2022 (historique de 4 ans, apprentissage sur 2017-2019), le gain de précision moyenne n'est pas
-  établi : - 0,005 à + 0,036 ; celui du rappel l'est de peu : + 0,1 à + 5,8 points.
-- La valeur est dans les 33 063 communes **sans grand permis passé** (398 positives), où la référence ne
-  sait que suivre la population.
-- Calibration imparfaite : 2,6 % annoncés pour 3,6 % observés et 5,6 % pour 7,5 % dans les 18e et 19e
-  vingtièmes, 33 % pour 29 % dans le dernier.
-- Variables : grands et petits permis de la commune et des autres communes à 15 km, population du dernier
-  recensement collecté avant la fenêtre, distance au réseau routier national et au pôle de fret. Ces deux
-  distances sont à leur valeur actuelle : légère fuite du futur, faute d'historique. Un permis annulé depuis
-  est aussi retiré du passé, la date d'annulation n'étant pas publiée.
+| Condition | Résultat | Tenue |
+|---|---|---|
+| Gain sur la référence, intervalle à 95 % sans zéro | Précision - 0,005 à + 0,031 ; rappel + 0,3 à + 6,6 points | Non : précision non établie |
+| Rappel d'au moins 65 % | 60 % | Non |
+| Découverte d'au moins 55 % | 53 % | Non |
+| Observé / annoncé entre 0,8 et 1,25 | 0,92 à 1,04 | Oui |
+
+- L'historique des permis fait l'essentiel du travail. La valeur est dans les 33 063 communes **sans grand
+  permis passé** (398 positives), où la référence ne sait que suivre la population.
+- Variables : grands et petits permis des 4 années précédentes, dans la commune et les autres communes à 15 km ;
+  population du dernier recensement collecté avant la fenêtre ; consommation d'électricité de l'industrie et du
+  tertiaire l'année précédente ; distances au réseau routier national et au pôle de fret.
+- La consommation est l'apport le plus net sur 2020-2022 : à arbres identiques, le rappel passe de 59 à 62 %.
+  Deux sources essayées et non chargées : les permis d'aménager (aucun apport) et les établissements employeurs
+  de Sirene (aucun apport une fois la consommation présente, pour 0,8 Go à lire).
+- Une logistique plus simple (7 variables, historique de 7 ans, apprentissage sur 2020-2022 seul) atteint 0,39,
+  62 % et 53 % sur 2023-2025, mais manque aussi les seuils de rappel et la calibration. La retenir parce qu'elle
+  fait mieux ici serait choisir le modèle sur la fenêtre qui doit le juger.
+- Fuites restantes : routes et pôles de fret à leur état actuel, faute d'historique ; un permis annulé depuis est
+  retiré du passé, la date d'annulation n'étant pas publiée.
+- Non mesuré : rappel par région et par taille de commune.
 
 ### Lien avec l'électricité : réel, mais modeste
 
@@ -213,7 +225,7 @@ consommation sans grand permis ; communes d'au moins 1 000 MWh, intervalle à 95
 | Sans grand permis en 2019-2021 | + 6,4 (+ 4,3 à + 8,7) | + 5,4 (+ 2,8 à + 8,0) | + 1,1 (- 2,5 à + 4,9) |
 | Contrôle : permis de 2024-2025 | + 3,7 (+ 1,5 à + 5,8) | + 5,2 (+ 3,0 à + 7,7) | - 1,5 (- 4,7 à + 1,3) |
 
-- La consommation progresse plus dans les communes positives : le modèle peut parler d'électricité.
+- La consommation progresse plus dans les communes positives : un modèle affiché pourrait parler d'électricité.
 - Plus de la moitié de l'écart existe **avant** les permis : ils suivent des territoires déjà dynamiques. Le
   surcroît propre aux permis est à peine établi, et ne l'est ni par secteur, ni pour un premier grand permis.
 - Les permis trop récents pour être construits ne donnent aucun surcroît, comme attendu.
@@ -227,13 +239,13 @@ consommation sans grand permis ; communes d'au moins 1 000 MWh, intervalle à 95
 
 | KPI | Définition | Seuil |
 |---|---|---|
-| Communes utiles retrouvées | Rappel à 5 %, toutes communes | ≥ 65 % (référence 58 %, logistique 62 %) |
-| Découverte | Rappel à 5 %, communes sans grand permis passé | ≥ 55 % (référence 36 %, logistique 53 %) |
-| Fiabilité du chiffre affiché | Observé / annoncé, par vingtième du haut de la liste | entre 0,8 et 1,25 dans les quatre derniers (la logistique échoue sur deux) |
+| Communes utiles retrouvées | Rappel à 5 %, toutes communes | ≥ 65 % (référence 58 %, modèle 60 %) |
+| Découverte | Rappel à 5 %, communes sans grand permis passé | ≥ 55 % (référence 36 %, modèle 53 %) |
+| Fiabilité du chiffre affiché | Observé / annoncé, par vingtième du haut de la liste | entre 0,8 et 1,25 dans les quatre derniers (modèle : 0,92 à 1,04) |
 | Couverture | Communes continentales notées, sinon « non évalué » avec la raison | ≥ 99 % |
 | Réponse | Temps ajouté à `essentiel` | ≤ 0,1 s (lecture d'une table, aucun calcul) |
 
-Les seuils de 65 % et 55 % sont des objectifs de projet, fixés un peu au-dessus de la logistique ; aucune norme ne les donne.
+Les seuils de 65 % et 55 % sont des objectifs de projet ; aucune norme ne les donne.
 
 **Métriques du modèle** : comment on le juge.
 
@@ -248,11 +260,9 @@ Les seuils de 65 % et 55 % sont des objectifs de projet, fixés un peu au-dessus
 
 L'exactitude est exclue : répondre « non » partout donne 97,65 %.
 
-**Validation** : toujours dans le temps, variables arrêtées avant la fenêtre prédite. Réglages sur les
-fenêtres 2017-2019 et 2020-2022 (historique de 4 ans), puis contrôle final sur 2023-2025. Cette dernière a déjà
-servi à fixer les seuils : la confirmer sur l'année 2026 seule,
-une fois complète. En plus, validation par
-départements entiers mis de côté, contre l'apprentissage du voisinage.
+**Validation** : toujours dans le temps, variables arrêtées avant la fenêtre prédite, et par départements
+entiers mis de côté, contre l'apprentissage du voisinage. La fenêtre 2023-2025 a servi : elle ne peut plus
+départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucun choix n'a vue, à partir de 2026.
 
 ### Sources : ce qui sert, ce qui manque
 
@@ -273,12 +283,10 @@ départements entiers mis de côté, contre l'apprentissage du voisinage.
 | Postes RTE, contraintes, continuité | Réseau du département | À tester : maille grossière ; continuité seule historisée (2009-2024) |
 | Prix de l'électricité, carbone | Aucune | Non : identiques sur tout le continent |
 
-**À ajouter** (skill `nouvelle-source`)
+**À étudier** (skill `nouvelle-source`)
 
 | Priorité | Source | Apport | Vérifié |
 |---|---|---|---|
-| 2 | [Sitadel](https://www.data.gouv.fr/datasets/689c42fa521ccf80ce954f83/), permis d'aménager | Zone d'activité en préparation : signal avancé | Fichier présent, contenu non examiné |
-| 3 | [Sirene](https://www.data.gouv.fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret) (Insee) | Établissements industriels et logistiques par commune et par date | Licence Ouverte 2.0 ; volume lourd, à agréger dès le bronze |
 | 4 | Zonage d'urbanisme (Géoportail de l'urbanisme, IGN) | Terrain constructible pour l'activité | L'API répond à Dunkerque ; zonage actuel, sans historique : en information |
 | 5 | Zones d'activité (BD TOPO, IGN) | Surface d'activité par commune | Lue aujourd'hui autour d'une adresse ; extraction nationale à étudier |
 
@@ -293,20 +301,21 @@ départements entiers mis de côté, contre l'apprentissage du voisinage.
 
 Si l'une des deux premières paraît, la cible change et le modèle est à reprendre.
 
-### Étapes et conditions d'arrêt
+### Conditions de reprise
 
-| Étape | Livrable | On continue si |
-|---|---|---|
-| 4. Modèle | Logistique, puis arbres boostés ; consommation par commune, puis sources 2 et 3, ajoutées une par une | Gain sur la référence dont l'intervalle exclut zéro, et seuils des KPI tenus. À gain égal, garder la logistique |
-| 5. Sortie | Table gold de probabilités par commune, lue par `diagnose` | Phrase comprise sans la confondre avec une capacité |
+Le modèle se reprend dans l'un de ces cas, pas avant :
 
+- une année 2026 complète dans Sitadel (les collectivités transmettent avec retard), pour juger un nouveau modèle ;
+- une source nouvelle sur le foncier disponible ou sur les demandes de raccordement (tableau ci-dessus).
+
+La sortie (table de probabilités par commune, lue par `diagnose`) attend que les quatre conditions soient tenues.
 Les permis ont leur valeur propre, même sans modèle : « grands permis d'activité autour de l'adresse ».
 
 **Technique** : `scikit-learn` en dépendance facultative (`ml`), entraînement lancé à la main, graine fixe ;
 fiche du modèle (période, métriques, limites) versionnée avec lui. L'application lit la table et n'importe
 jamais `scikit-learn`, comme pour PySpark et dbt.
 
-### Affichage
+### Affichage, si les conditions sont tenues
 
 La probabilité est donnée **pour information** : hors des cinq critères du verdict, sans tri dans `compare` ni
 `sites`, sans note « propice ou non ». Forme : « 12 % des communes au profil proche ont accueilli un grand
@@ -326,6 +335,8 @@ projet en 3 ans » (valeur d'illustration), suivie de la limite de la cible.
 **Données**
 - Bronze : un Parquet n'est jamais écrasé (suffixe `-2`, `-3`…), puis `MERGE` DuckDB. Seeds recréés à chaque `dbt build`.
 - Chaque sortie donne la date de chargement de ses sources ; au-delà de 45 jours, elle demande un `refresh`.
+- Modèle d'implantation : aucune probabilité affichée tant que les quatre conditions ne sont pas tenues ; jamais de réglage
+  sur la fenêtre de contrôle.
 - Modèle d'implantation : variables arrêtées avant la fenêtre prédite, contrôlées par un test dbt depuis les permis datés.
 - Consommation par commune : entreprises seulement, le périmètre des petits professionnels changeant en 2018 ; communes
   fusionnées sommées.

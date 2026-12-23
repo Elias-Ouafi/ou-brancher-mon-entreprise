@@ -25,26 +25,21 @@ def base(tmp_path: Path) -> Path:
         for i in range(600):
             population, route = float(alea.lognormal(7, 1)), float(alea.uniform(0, 30))
             chance = 1 / (1 + np.exp(-(np.log(population) - 8 - route / 10)))
-            passe = [int(alea.random() < chance / 2), 0, 0, 0]
+            passe = int(alea.random() < chance / 2)
+            # Une commune sur dix hors du réseau Enedis : consommation inconnue
+            conso = None if i % 10 == 0 else population * 2
             lignes.append(
                 (
-                    *(f"{i:05d}", f"{i % 12:02d}", annee, bool(alea.random() < chance)),
-                    *(passe * 2),
-                    *(population, route, 50.0),
+                    *(f"{i:05d}", f"{i % 12:02d}", annee, bool(alea.random() < chance), passe),
+                    *(passe, 0, 0, 0, population, route, 50.0, conso, conso),
                 )
             )
-    permis = ", ".join(
-        f"{t}_permis_{d}_ans{z} integer"
-        for d in (4, 7)
-        for z in ("", "_15_km")
-        for t in ("grands", "petits")
-    )
+    colonnes = ", ".join(f"{c} double" for c in ("grands_permis_7_ans", *modele.VARIABLES))
     with duckdb.connect(str(chemin)) as connection:
         connection.execute("create schema gold")
         connection.execute(
             "create table gold.fct_apprentissage_implantation (code_insee_commune varchar,"
-            f" code_departement varchar, annee_debut integer, est_positive boolean, {permis},"
-            " population_15_ans_plus double, distance_route_km double, distance_fret_km double)"
+            f" code_departement varchar, annee_debut integer, est_positive boolean, {colonnes})"
         )
         connection.executemany(
             "insert into gold.fct_apprentissage_implantation values"
@@ -57,10 +52,10 @@ def base(tmp_path: Path) -> Path:
 def test_reference_classe_les_permis_passes_avant_la_population() -> None:
     fenetre = modele.Fenetre(
         positive=np.array([True, False, False]),
-        departement=np.array([0, 0, 1]),
+        departement=np.array(["01", "01", "02"]),
         grands_permis=np.array([0.0, 2.0, 0.0]),
         population=np.array([900.0, 10.0, 5_000.0]),
-        variables=np.zeros((3, 7)),
+        variables=np.zeros((3, len(modele.VARIABLES))),
     )
 
     assert list(np.argsort(-modele.score_reference(fenetre))) == [1, 2, 0]
@@ -74,23 +69,60 @@ def test_rappel_compte_les_positives_des_5_pour_cent_de_tete() -> None:
     assert modele.rappel_en_tete(positive, -np.arange(100.0), np.ones(100)) == 0.5
 
 
-def test_evaluation_sur_la_fenetre_suivante(
+def test_consommation_inconnue_gardee_vide(base: Path) -> None:
+    fenetre = modele.lire_fenetre(base, 2020)
+
+    industrie = fenetre.variables[:, modele.VARIABLES.index("consommation_industrie_mwh")]
+    assert np.isnan(industrie).sum() == 60
+
+
+def test_evaluation_reproductible_sur_la_fenetre_suivante(
     base: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    jugee = modele.lire_fenetre(base, 2023, 7)
-    resultat = modele.evaluer(modele.lire_fenetre(base, 2020, 7), jugee, tirages=30)
+    jugee = modele.lire_fenetre(base, 2023)
+    passe = [modele.lire_fenetre(base, annee) for annee in (2017, 2020)]
+    resultat = modele.evaluer(passe, jugee, tirages=20)
 
-    logistique = resultat.methodes["logistique"]
-    assert logistique.precision_moyenne > jugee.positive.mean()
+    assert resultat.methodes["arbres"].precision_moyenne > jugee.positive.mean()
+    assert len(resultat.methodes["arbres"].calibration) == 4
     assert resultat.gain_precision[0] <= resultat.gain_precision[1]
-    assert len(resultat.calibration) == 4
-    assert resultat == modele.evaluer(modele.lire_fenetre(base, 2020, 7), jugee, tirages=30)
+    assert resultat == modele.evaluer(passe, jugee, tirages=20)
 
-    monkeypatch.setattr(modele, "TIRAGES", 5)
     monkeypatch.setattr(modele, "get_settings", lambda: type("S", (), {"duckdb_path": base}))
     modele.main()
     sortie = capsys.readouterr().out
     assert "Fenêtre 2020-2022 : 600 communes" in sortie and "Fenêtre 2023-2025" in sortie
+
+
+def test_departement_mis_de_cote_jamais_appris(base: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    vus: list[tuple[set[str], set[str]]] = []
+
+    def espion(_, apprentissage, jugee):
+        vus.append((set(apprentissage[0].departement), set(jugee.departement)))
+        return np.zeros(len(jugee.positive))
+
+    monkeypatch.setattr(modele, "probabilites", espion)
+    modele.probabilites_departements_mis_de_cote(
+        [modele.lire_fenetre(base, 2020)], modele.lire_fenetre(base, 2023)
+    )
+
+    assert len(vus) == 5 and all(not appris & notes for appris, notes in vus)
+    assert len(set().union(*(notes for _, notes in vus))) == 12
+
+
+@pytest.mark.parametrize(
+    ("gain", "rappel", "decouverte", "observe", "attendu"),
+    [
+        ((0.01, 0.03), 0.66, 0.56, 0.10, [True, True, True, True]),
+        # Un intervalle qui touche zéro n'est pas un gain
+        ((-0.01, 0.03), 0.64, 0.54, 0.13, [False, False, False, False]),
+    ],
+)
+def test_conditions_d_arret(gain, rappel, decouverte, observe, attendu) -> None:
+    mesures = modele.Mesures(0.4, rappel, decouverte, 0.02, ((0.10, observe),))
+    resultat = modele.Resultat({"arbres": mesures}, gain, (0.01, 0.05))
+
+    assert list(modele.conditions(resultat).values()) == attendu
 
 
 @avec_dbt
@@ -121,6 +153,18 @@ def test_table_d_apprentissage_ne_voit_que_le_passe(medallion_db: Path) -> None:
         ("69290", 2020, 0, 1, 1, 0, 0, 0, None),
         ("69290", 2023, 0, 1, 1, 1, 0, 0, None),
     ]
+
+
+@avec_dbt
+def test_consommation_de_l_annee_d_avant_vide_si_non_publiee(medallion_db: Path) -> None:
+    with duckdb.connect(str(medallion_db), read_only=True) as connection:
+        lignes = connection.execute(
+            "select annee_debut, annee_consommation, consommation_industrie_mwh"
+            " from gold.fct_apprentissage_implantation"
+            " where code_insee_commune = '01001' order by 1"
+        ).fetchall()
+
+    assert lignes == [(2017, 2016, 150.0), (2020, None, None), (2023, None, None)]
 
 
 @avec_dbt

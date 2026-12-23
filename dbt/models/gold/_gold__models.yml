@@ -546,7 +546,8 @@ models:
       d'industrie ou d'entrepôt non annulé dans la fenêtre. Variables arrêtées avant la fenêtre :
       grands et petits permis des 4 et 7 années précédentes, dans la commune et dans les autres
       communes à 15 km de centre à centre (7 ans absents en 2017, Sitadel débutant en 2013) ;
-      population du dernier recensement entièrement collecté avant. Limites : routes et pôles de
+      population du dernier recensement entièrement collecté avant ; consommation des entreprises
+      (Enedis) de l'année précédente, vide hors réseau Enedis ou sans entreprise. Limites : routes et pôles de
       fret à leur état actuel, faute d'historique ; un permis annulé depuis est retiré du passé,
       la date d'annulation n'étant pas publiée.
     data_tests:

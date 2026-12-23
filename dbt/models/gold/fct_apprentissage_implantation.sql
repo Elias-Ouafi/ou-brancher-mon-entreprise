@@ -125,6 +125,10 @@ select
     {%- endfor %}
     population.millesime_population,
     population.population_15_ans_plus,
+    -- Sans ligne : commune hors réseau Enedis (Strasbourg, Grenoble) ou sans entreprise, donc inconnu
+    conso.annee as annee_consommation,
+    conso.consommation_industrie_mwh,
+    conso.consommation_tertiaire_mwh,
     distances.distance_route_km,
     distances.distance_fret_km
 from communes as c
@@ -136,6 +140,9 @@ left join historique_voisins as hv
     on hv.code_insee_commune = c.code_insee_commune and hv.annee_debut = f.annee_debut
 left join cible
     on cible.code_insee_commune = c.code_insee_commune and cible.annee_debut = f.annee_debut
+left join {{ ref('fct_conso_activite_commune') }} as conso
+    on conso.code_insee_commune = c.code_insee_commune
+    and conso.annee = f.annee_debut - 1
 left join population
     on population.code_insee_commune = c.code_insee_commune
     and population.annee_debut = f.annee_debut
