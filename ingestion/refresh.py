@@ -18,6 +18,7 @@ from ingestion.pipeline import (
     run_continuite_ingestion,
     run_edf_sei_ingestion,
     run_enedis_entreprises_ingestion,
+    run_enedis_secteurs_ingestion,
     run_europe_ingestion,
     run_fret_ingestion,
     run_friches_ingestion,
@@ -128,6 +129,10 @@ def run_refresh(
         (
             "entreprises-enedis",
             lambda: run_enedis_entreprises_ingestion(settings=settings, run_id=run_id),
+        ),
+        (
+            "secteurs-enedis",
+            lambda: run_enedis_secteurs_ingestion(settings=settings, run_id=run_id),
         ),
         ("profils-charge", lambda: run_profils_charge_ingestion(settings=settings, run_id=run_id)),
         (

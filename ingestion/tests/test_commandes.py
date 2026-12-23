@@ -135,6 +135,11 @@ CHAINES = [
         [(datasets.ENEDIS_CONSO_ENTREPRISES, medallion.conso_entreprises)],
     ),
     (
+        "run_enedis_secteurs_ingestion",
+        {"telecharger_conso_secteurs": medallion.conso_secteurs},
+        [(datasets.ENEDIS_CONSO_SECTEURS, medallion.conso_secteurs)],
+    ),
+    (
         "run_profils_charge_ingestion",
         {"telecharger_profils_charge": medallion.profils_charge_sup36},
         [(datasets.PROFILS_CHARGE_SUP36, medallion.profils_charge_sup36)],

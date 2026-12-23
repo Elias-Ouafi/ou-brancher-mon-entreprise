@@ -20,6 +20,7 @@ from ingestion.extract_geo import (
 GOLD_EXCLU = frozenset(
     {
         "fct_apprentissage_implantation",
+        "fct_conso_activite_commune",
         "fct_production_filiere",
         "fct_cout_horaire_profil",
         "fct_mix",

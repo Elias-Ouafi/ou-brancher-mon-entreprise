@@ -526,6 +526,19 @@ models:
         data_tests: [not_null]
       - name: est_annee_complete
         data_tests: [not_null]
+  - name: fct_conso_activite_commune
+    description: >
+      Consommation annuelle des entreprises raccordées à Enedis par commune en vigueur depuis 2011,
+      industrie et tertiaire. Une commune sans ligne une année n'a aucune entreprise raccordée à
+      Enedis. Limites : ni clients de RTE, ni réseaux des entreprises locales de distribution, ni
+      petits professionnels.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, annee]
+    columns:
+      - name: consommation_mwh
+        data_tests: [not_null]
   - name: fct_apprentissage_implantation
     description: >
       Table d'apprentissage du modèle d'implantation : une ligne par commune continentale et par

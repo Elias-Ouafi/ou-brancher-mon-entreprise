@@ -10,6 +10,7 @@ from ingestion.extract_enedis import (
     EnedisError,
     lire_page,
     telecharger_conso_entreprises,
+    telecharger_conso_secteurs,
 )
 
 ENEDIS_URL = "https://opendata.enedis.test/data-fair/api/v1/datasets/"
@@ -103,3 +104,39 @@ def test_load_profiles_cover_the_twelve_months_before_the_latest_curve(
     lignes = telecharger_profils_charge(settings=reglages)
 
     assert [ligne["code_region"] for ligne in lignes] == ["11"]
+
+
+SECTEURS = f"{ENEDIS_URL}consommation-electrique-par-secteur-dactivite-commune"
+ENTETE_SECTEURS = "Année,Commune,Secteur,NAF,Sites,Conso"
+
+
+def test_consommation_par_secteur_page_par_page_et_naf_absent(
+    httpx_mock: HTTPXMock, settings: Settings
+) -> None:
+    suivante = f"{SECTEURS}/lines?after=1"
+    httpx_mock.add_response(
+        url=re.compile(re.escape(f"{SECTEURS}/lines?format=csv") + ".*consommation%3AENT.*"),
+        text=f"\ufeff{ENTETE_SECTEURS}\n2016,59183,INDUSTRIE,,4,812.5\n",
+        headers={"Link": f'<{suivante}>; rel="next"'},
+    )
+    httpx_mock.add_response(
+        url=suivante, text=f"\ufeff{ENTETE_SECTEURS}\n2025,59183,TERTIAIRE,52,28,34005.6\n"
+    )
+    reglages = settings.model_copy(update={"enedis_base_url": ENEDIS_URL})
+
+    ancienne, recente = telecharger_conso_secteurs(settings=reglages)
+
+    assert ancienne["code_secteur_naf2"] == "00" and ancienne["conso_totale_mwh"] == "812.5"
+    assert (recente["annee"], recente["code_secteur_naf2"]) == ("2025", "52")
+
+
+@pytest.mark.parametrize(
+    ("contenu", "message"), [("a,b\n1,2\n", "2 colonnes"), (ENTETE_SECTEURS, "aucune ligne")]
+)
+def test_consommation_par_secteur_illisible_refusee(
+    httpx_mock: HTTPXMock, settings: Settings, contenu: str, message: str
+) -> None:
+    httpx_mock.add_response(text=contenu)
+    reglages = settings.model_copy(update={"enedis_base_url": ENEDIS_URL})
+    with pytest.raises(EnedisError, match=message):
+        telecharger_conso_secteurs(settings=reglages)

@@ -39,16 +39,17 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 | Demande de recharge | Points de charge ouverts au public à 10 km, trafic de la section du réseau national la plus proche (`diagnose`) | `ingestion/extract_mobilite.py` |
 | Recherche de sites | `sites` : friches et sites clés en main d'un département compatibles avec le projet, sans classement | `ingestion/sites.py` |
 | Eau et main-d'œuvre | Arrêtés VigiEau, zones de répartition des eaux ; diplômés dans l'isochrone de 45 min, recrutements techniques | `ingestion/eau.py`, `main_oeuvre.py` |
+| Consommation par commune | Industrie et tertiaire raccordés à Enedis, par commune, secteur et année depuis 2011 ; chargée, pas encore affichée | `fct_conso_activite_commune` |
 | Entreprises voisines | Consommation Enedis par commune et à l'adresse, profils de charge réels (> 250 kVA) | `fct_conso_entreprises_*`, `profils_charge_reels` |
 | Permis d'activité | Permis d'industrie et d'entrepôt depuis 2013 (Sitadel), par commune en vigueur et par année ; chargés, pas encore affichés | `ingestion/extract_sitadel.py`, `fct_permis_activite_commune` |
-| Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence et régression logistique évaluées ; rien d'affiché | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py` |
+| Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence et régression logistique évaluées ; lien avec la consommation électrique mesuré ; rien d'affiché | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py`, `lien_electricite.py` |
 | Données | Médaillon bronze Parquet + `MERGE`, silver et gold dbt, étoile (5 dimensions `dim_*`, 9 faits `fct_etoile_*`) ; `refresh` charge tout | `ingestion/`, `dbt/` |
 | Carte 3D | Trois vues (Raccorder, Territoire, Terrain), monde en tuiles, relief continu, curseur horaire des îles, comparaison épinglée, 60 images/s, ambiance sonore, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
 | Application | Fenêtre d'accueil (type de projet, jauge de puissance), une ou deux adresses, courbe de charge, parcours des cinq critères, rapport PDF, comparaison en CSV | `reporting/app.py` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
-| Qualité | 849 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 858 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ### À surveiller
 
@@ -197,6 +198,29 @@ Reproductible par `python -m ingestion.modele_implantation` (une demi-minute, wa
   distances sont à leur valeur actuelle : légère fuite du futur, faute d'historique. Un permis annulé depuis
   est aussi retiré du passé, la date d'annulation n'étant pas publiée.
 
+### Lien avec l'électricité : réel, mais modeste
+
+Reproductible par `python -m ingestion.lien_electricite`. Croissance de la consommation des entreprises
+(Enedis, industrie et tertiaire) des communes à grand permis de 2022-2023, moins celle des communes de même
+consommation sans grand permis ; communes d'au moins 1 000 MWh, intervalle à 95 % par département. La période
+2019-2022, avant l'essentiel de ces permis, sert de placebo ; le surcroît est la différence des deux.
+
+| Communes (écarts en points) | 2022-2025 | 2019-2022 (placebo) | Surcroît |
+|---|---|---|---|
+| Entreprises (555 communes) | + 7,9 (+ 6,1 à + 9,9) | + 4,4 (+ 2,6 à + 6,7) | + 3,5 (+ 0,2 à + 6,7) |
+| Industrie seule | + 7,0 (+ 4,1 à + 9,9) | + 7,3 (+ 3,1 à + 11,4) | - 0,3 (- 5,3 à + 5,4) |
+| Tertiaire seul | + 6,9 (+ 4,6 à + 9,1) | + 8,2 (+ 5,9 à + 10,7) | - 1,3 (- 5,3 à + 2,1) |
+| Sans grand permis en 2019-2021 | + 6,4 (+ 4,3 à + 8,7) | + 5,4 (+ 2,8 à + 8,0) | + 1,1 (- 2,5 à + 4,9) |
+| Contrôle : permis de 2024-2025 | + 3,7 (+ 1,5 à + 5,8) | + 5,2 (+ 3,0 à + 7,7) | - 1,5 (- 4,7 à + 1,3) |
+
+- La consommation progresse plus dans les communes positives : le modèle peut parler d'électricité.
+- Plus de la moitié de l'écart existe **avant** les permis : ils suivent des territoires déjà dynamiques. Le
+  surcroît propre aux permis est à peine établi, et ne l'est ni par secteur, ni pour un premier grand permis.
+- Les permis trop récents pour être construits ne donnent aucun surcroît, comme attendu.
+- Phrase permise : « la consommation d'électricité des entreprises y progresse plus qu'ailleurs ». Phrases
+  exclues : « un permis fait monter la consommation », et tout chiffre en MW.
+- Hors champ : clients de RTE et des entreprises locales de distribution, donc les plus gros sites.
+
 ### KPI et métriques
 
 **KPI du produit** : à quoi sert le modèle au porteur de projet.
@@ -242,6 +266,7 @@ départements entiers mis de côté, contre l'apprentissage du voisinage.
 | Permis d'activité, Sitadel (`fct_permis_activite_commune`) | Cible ; grands et petits permis passés, à la commune et autour | Oui : daté depuis 2013 |
 | Sismicité, zones de répartition des eaux | Contrainte du site | Oui : évolue lentement |
 | Prix des locaux, DVF (`ventes_locaux`) | Prix au m², nombre de ventes | En partie : débute en 2021, 5 215 communes au prix fiable |
+| [Consommation par commune et secteur](https://opendata.enedis.fr/datasets/j75xc8cglfk5cp800y9uwqx9), Enedis (`fct_conso_activite_commune`) | Industrie et tertiaire de la commune avant la fenêtre | Oui : 2011-2025, aucune valeur d'entreprise masquée, pas de rupture en 2021-2022 à cette maille |
 | Consommation à l'adresse, Enedis (`fct_conso_entreprises_*`) | Tissu consommateur | Pas en l'état : seul 2025 est chargé, donc postérieur à la cible |
 | Friches (`fct_friches`) | Foncier disponible | Non : état actuel seulement, sans historique ; en information |
 | Zones prioritaires RTE, sites clés en main | Politique d'accueil | **Non** : choisis à cause de la demande industrielle, ils contiennent la réponse |
@@ -252,7 +277,6 @@ départements entiers mis de côté, contre l'apprentissage du voisinage.
 
 | Priorité | Source | Apport | Vérifié |
 |---|---|---|---|
-| 1 | [Consommation par commune et secteur, 2011-2025](https://opendata.enedis.fr/datasets/j75xc8cglfk5cp800y9uwqx9) (Enedis) | Industrie et tertiaire de la commune avant la fenêtre : la seule variable électrique historisée à cette maille | Licence Ouverte 2.0, 3,8 millions de lignes ; secret statistique et rupture de 2021-2022 à mesurer |
 | 2 | [Sitadel](https://www.data.gouv.fr/datasets/689c42fa521ccf80ce954f83/), permis d'aménager | Zone d'activité en préparation : signal avancé | Fichier présent, contenu non examiné |
 | 3 | [Sirene](https://www.data.gouv.fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret) (Insee) | Établissements industriels et logistiques par commune et par date | Licence Ouverte 2.0 ; volume lourd, à agréger dès le bronze |
 | 4 | Zonage d'urbanisme (Géoportail de l'urbanisme, IGN) | Terrain constructible pour l'activité | L'API répond à Dunkerque ; zonage actuel, sans historique : en information |
@@ -273,8 +297,7 @@ Si l'une des deux premières paraît, la cible change et le modèle est à repre
 
 | Étape | Livrable | On continue si |
 |---|---|---|
-| 3. Contrôle du lien avec l'électricité | Croisement des grands permis de 2022-2023 et de l'évolution des consommations Enedis de 2022 à 2025, à la commune | La consommation d'entreprise progresse plus dans les communes positives ; sinon, le modèle se présente comme foncier, sans mot sur l'électricité |
-| 4. Modèle | Logistique, puis arbres boostés ; sources 1 à 3 ajoutées une par une | Gain sur la référence dont l'intervalle exclut zéro, et seuils des KPI tenus. À gain égal, garder la logistique |
+| 4. Modèle | Logistique, puis arbres boostés ; consommation par commune, puis sources 2 et 3, ajoutées une par une | Gain sur la référence dont l'intervalle exclut zéro, et seuils des KPI tenus. À gain égal, garder la logistique |
 | 5. Sortie | Table gold de probabilités par commune, lue par `diagnose` | Phrase comprise sans la confondre avec une capacité |
 
 Les permis ont leur valeur propre, même sans modèle : « grands permis d'activité autour de l'adresse ».
@@ -304,6 +327,8 @@ projet en 3 ans » (valeur d'illustration), suivie de la limite de la cible.
 - Bronze : un Parquet n'est jamais écrasé (suffixe `-2`, `-3`…), puis `MERGE` DuckDB. Seeds recréés à chaque `dbt build`.
 - Chaque sortie donne la date de chargement de ses sources ; au-delà de 45 jours, elle demande un `refresh`.
 - Modèle d'implantation : variables arrêtées avant la fenêtre prédite, contrôlées par un test dbt depuis les permis datés.
+- Consommation par commune : entreprises seulement, le périmètre des petits professionnels changeant en 2018 ; communes
+  fusionnées sommées.
 - Permis Sitadel : aucune donnée sur le demandeur n'est chargée ; commune ramenée au code en vigueur par les mouvements
   de l'Insee ; permis annulés écartés du gold.
 - Sources à la demande (eau, voisinage, solaire, itinéraires) : jamais stockées ; une panne
@@ -332,6 +357,7 @@ projet en 3 ans » (valeur d'illustration), suivie de la limite de la cible.
 **Message sur le raccordement** (à tenir dans toute sortie)
 - Le raccordement est un droit, sans priorité : le délai dépend de la file d'attente et de la saturation du poste, donc d'un calcul local que seule l'étude du gestionnaire fait.
 - La montée en charge se déclare au gestionnaire ; le verdict suit son pic, que le réseau doit tenir.
+- Grands permis et électricité : dire que la consommation progresse plus dans ces communes, jamais que les permis en sont la cause.
 - Réseau maillé : une zone prioritaire ou un poste voisin ne vaut pas capacité à l'adresse.
 
 **Carte, application et PDF**

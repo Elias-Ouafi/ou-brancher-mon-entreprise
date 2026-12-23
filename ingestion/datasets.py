@@ -261,6 +261,19 @@ ENEDIS_CONSO_ENTREPRISES = DatasetSpec(
     description="Consommation annuelle d'électricité des entreprises par adresse (Enedis)",
 )
 
+ENEDIS_CONSO_SECTEURS = DatasetSpec(
+    dataset_id="enedis-conso-secteurs-commune",
+    keys=(
+        period("annee"),
+        code("code_commune"),
+        code("code_grand_secteur"),
+        code("code_secteur_naf2"),
+    ),
+    attributes=(),
+    measures=measures("nb_sites", "conso_totale_mwh"),
+    description="Consommation annuelle des entreprises par commune et secteur depuis 2011 (Enedis)",
+)
+
 # Courbe moyenne par point de soutirage de plus de 250 kVA, au pas d'une demi-heure
 PROFILS_CHARGE_SUP36 = DatasetSpec(
     dataset_id="enedis-profils-charge-sup36",
@@ -695,6 +708,7 @@ BRONZE_SPECS: tuple[DatasetSpec, ...] = (
     EUROSTAT_PRIX_UE,
     EMBER_INTENSITE_CARBONE,
     ENEDIS_CONSO_ENTREPRISES,
+    ENEDIS_CONSO_SECTEURS,
     PROFILS_CHARGE_SUP36,
     CONTINUITE_ALIMENTATION,
     VENTES_LOCAUX,

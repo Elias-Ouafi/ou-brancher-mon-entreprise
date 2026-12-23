@@ -57,6 +57,19 @@ models:
     columns:
       - name: latitude
         data_tests: [not_null]
+  - name: conso_secteurs_commune
+    description: >
+      Consommation des entreprises par commune en vigueur, année et secteur (Enedis), les communes
+      fusionnées étant sommées.
+    columns:
+      - name: code_insee_commune
+        data_tests:
+          - not_null
+          - exact_length:
+              arguments:
+                length: 5
+      - name: consommation_mwh
+        data_tests: [not_null]
   - name: diplomes_commune
     description: Diplôme le plus élevé des 15 ans ou plus par commune (Insee).
     columns:

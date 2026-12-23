@@ -17,6 +17,7 @@ from ingestion.datasets import (
     EDF_SEI_PRODUCTION,
     EMBER_INTENSITE_CARBONE,
     ENEDIS_CONSO_ENTREPRISES,
+    ENEDIS_CONSO_SECTEURS,
     EUROSTAT_PRIX_ENTREPRISES,
     EUROSTAT_PRIX_UE,
     FRICHES,
@@ -44,6 +45,7 @@ from ingestion.extract_edf_sei import telecharger_production
 from ingestion.extract_ember import telecharger_intensites
 from ingestion.extract_enedis import (
     telecharger_conso_entreprises,
+    telecharger_conso_secteurs,
     telecharger_continuite,
     telecharger_profils_charge,
 )
@@ -646,6 +648,17 @@ def run_enedis_entreprises_ingestion(
     settings = settings or get_settings()
     lignes = telecharger_conso_entreprises(annee=annee, settings=settings)
     return _charger_fichier(lignes, ENEDIS_CONSO_ENTREPRISES, settings, run_id, now)
+
+
+def run_enedis_secteurs_ingestion(
+    *,
+    settings: Settings | None = None,
+    run_id: str = "manual",
+    now: datetime | None = None,
+) -> tuple[ExtractionOutcome, LoadResult]:
+    settings = settings or get_settings()
+    lignes = telecharger_conso_secteurs(settings=settings)
+    return _charger_fichier(lignes, ENEDIS_CONSO_SECTEURS, settings, run_id, now)
 
 
 def run_profils_charge_ingestion(

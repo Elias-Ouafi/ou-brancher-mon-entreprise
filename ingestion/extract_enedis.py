@@ -4,6 +4,7 @@ import csv
 import io
 import logging
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -49,6 +50,28 @@ def _client(settings: Settings) -> httpx.Client:
     )
 
 
+# data-fair donne l'adresse de la page suivante dans l'en-tête Link
+def _toutes_les_pages(
+    http: httpx.Client,
+    url: str | None,
+    params: dict[str, Any] | None,
+    lire: Callable[[bytes], list[dict[str, Any]]],
+    settings: Settings,
+) -> tuple[list[dict[str, Any]], int]:
+    lignes: list[dict[str, Any]] = []
+    pages = 0
+    while url:
+        reponse = _retrying(settings)(
+            lambda url=url, params=params: _verifier(http.get(url, params=params))
+        )
+        page = lire(reponse.content)
+        lignes += page
+        pages += 1
+        suivante = reponse.links.get("next", {}).get("url")
+        url, params = (suivante, None) if page and suivante else (None, None)
+    return lignes, pages
+
+
 def derniere_annee(http: httpx.Client, settings: Settings) -> str:
     reponse = _retrying(settings)(
         lambda: _verifier(http.get(f"{JEU_ENTREPRISES}/values_agg", params={"field": "annee"}))
@@ -80,25 +103,15 @@ def telecharger_conso_entreprises(
     http = client or _client(settings)
     try:
         annee = annee or derniere_annee(http, settings)
-        url: str | None = f"{JEU_ENTREPRISES}/lines"
-        params: dict[str, Any] | None = {
+        url = f"{JEU_ENTREPRISES}/lines"
+        params = {
             "format": "csv",
             "size": TAILLE_PAGE,
             "qs": f"annee:{annee}",
             "sort": "_i",
             "select": ",".join(CHAMPS),
         }
-        lignes: list[dict[str, Any]] = []
-        pages = 0
-        while url:
-            reponse = _retrying(settings)(
-                lambda url=url, params=params: _verifier(http.get(url, params=params))
-            )
-            page = lire_page(reponse.content)
-            lignes += page
-            pages += 1
-            suivante = reponse.links.get("next", {}).get("url")
-            url, params = (suivante, None) if page and suivante else (None, None)
+        lignes, pages = _toutes_les_pages(http, url, params, lire_page, settings)
     finally:
         if client is None:
             http.close()
@@ -225,29 +238,77 @@ def telecharger_profils_charge(
             raise EnedisError("profils de charge Enedis : aucune courbe publiée")
         fin = datetime.fromisoformat(derniere[0]["horodate"]).date()
         debut = fin - timedelta(days=round(MOIS_PROFILS * 30.4375))
-        url: str | None = f"{JEU_PROFILS}/lines"
-        params: dict[str, Any] | None = {
+        url = f"{JEU_PROFILS}/lines"
+        params = {
             "format": "csv",
             "size": TAILLE_PAGE,
             "qs": f"{FILTRE_PROFILS} AND horodate:[{debut} TO {fin}]",
             "sort": "_i",
             "select": ",".join(CHAMPS_PROFILS),
         }
-        lignes: list[dict[str, Any]] = []
-        pages = 0
-        while url:
-            reponse = _retrying(settings)(
-                lambda url=url, params=params: _verifier(http.get(url, params=params))
-            )
-            page = lire_page_profils(reponse.content)
-            lignes += page
-            pages += 1
-            suivante = reponse.links.get("next", {}).get("url")
-            url, params = (suivante, None) if page and suivante else (None, None)
+        lignes, pages = _toutes_les_pages(http, url, params, lire_page_profils, settings)
     finally:
         if client is None:
             http.close()
     logger.info(
         "enedis profils de charge du %s au %s lignes=%d pages=%d", debut, fin, len(lignes), pages
     )
+    return lignes
+
+
+JEU_SECTEURS = "consommation-electrique-par-secteur-dactivite-commune"
+CHAMPS_SECTEURS = (
+    "annee",
+    "code_commune",
+    "code_grand_secteur",
+    "code_secteur_naf2",
+    "nb_sites",
+    "conso_totale_mwh",
+)
+# Entreprises seulement : le petit professionnel change de définition en 2018. Les lignes à zéro
+# remplissent les combinaisons vides jusqu'en 2017 et n'existent plus ensuite
+FILTRE_SECTEURS = (
+    "code_categorie_consommation:ENT AND code_grand_secteur:(INDUSTRIE OR TERTIAIRE)"
+    " AND conso_totale_mwh:>0"
+)
+# Le détail NAF ne commence qu'en 2018
+NAF_ABSENT = "00"
+
+
+def lire_page_secteurs(contenu: bytes) -> list[dict[str, Any]]:
+    lecteur = csv.reader(io.StringIO(contenu.decode("utf-8-sig")))
+    entete = next(lecteur, None)
+    if entete is None:
+        return []
+    if len(entete) != len(CHAMPS_SECTEURS):
+        raise EnedisError(f"consommation par secteur Enedis : {len(entete)} colonnes reçues")
+    return [
+        dict(zip(CHAMPS_SECTEURS, ligne, strict=True))
+        | {"code_secteur_naf2": ligne[3] or NAF_ABSENT}
+        for ligne in lecteur
+    ]
+
+
+def telecharger_conso_secteurs(
+    *, settings: Settings | None = None, client: httpx.Client | None = None
+) -> list[dict[str, Any]]:
+    settings = settings or get_settings()
+    http = client or _client(settings)
+    params = {
+        "format": "csv",
+        "size": TAILLE_PAGE,
+        "qs": FILTRE_SECTEURS,
+        "sort": "_i",
+        "select": ",".join(CHAMPS_SECTEURS),
+    }
+    try:
+        lignes, pages = _toutes_les_pages(
+            http, f"{JEU_SECTEURS}/lines", params, lire_page_secteurs, settings
+        )
+    finally:
+        if client is None:
+            http.close()
+    if not lignes:
+        raise EnedisError("consommation par secteur Enedis : aucune ligne publiée")
+    logger.info("enedis secteurs lignes=%d pages=%d", len(lignes), pages)
     return lignes
