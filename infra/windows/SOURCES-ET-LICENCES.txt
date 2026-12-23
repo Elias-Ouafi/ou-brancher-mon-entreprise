@@ -5,7 +5,7 @@ ne cautionnent ni le projet ni ses résultats.
 
 LICENCE OUVERTE (Etalab), https://www.etalab.gouv.fr/licence-ouverte-open-licence
 - ODRÉ, RTE : éCO2mix, consommation par IRIS, équilibre régional, contraintes, registre des sites
-- Enedis : consommation des entreprises, profils de charge, continuité d'alimentation
+- Enedis : consommation des entreprises (à l'adresse, par commune et secteur), profils de charge, continuité d'alimentation
 - EDF SEI : production des zones non interconnectées
 - ADEME : Base Carbone
 - Géorisques : GASPAR, zonage sismique

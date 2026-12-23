@@ -298,6 +298,16 @@ sources:
         columns:
           - name: code_commune
             data_tests: [unique, not_null]
+      - name: enedis_conso_secteurs_commune
+        description: >
+          Consommation annuelle des entreprises raccordées à Enedis, par commune et secteur, depuis
+          2011 (Enedis, Licence Ouverte 2.0). Industrie et tertiaire, hors petits professionnels ;
+          code NAF « 00 » quand il n'est pas publié (avant 2018). Hors champ : clients de RTE et des
+          entreprises locales de distribution, Corse et outre-mer.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [annee, code_commune, code_grand_secteur, code_secteur_naf2]
       - name: population_commune
         description: >
           Population de 15 ans ou plus non scolarisée par commune, à chaque recensement publié dans le

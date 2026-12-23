@@ -24,6 +24,7 @@ from ingestion.datasets import (
     EDF_SEI_PRODUCTION,
     EMBER_INTENSITE_CARBONE,
     ENEDIS_CONSO_ENTREPRISES,
+    ENEDIS_CONSO_SECTEURS,
     EQUILIBRE_REGIONAL,
     EUROSTAT_PRIX_ENTREPRISES,
     EUROSTAT_PRIX_UE,
@@ -680,6 +681,27 @@ def chantiers_rail_route() -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
+# 01990 a disparu dans 01001 : leurs consommations s'ajoutent ; pas de code NAF avant 2018
+def conso_secteurs() -> list[dict[str, Any]]:
+    return [
+        {
+            "annee": annee,
+            "code_commune": commune,
+            "code_grand_secteur": secteur,
+            "code_secteur_naf2": naf,
+            "nb_sites": sites,
+            "conso_totale_mwh": mwh,
+        }
+        for annee, commune, secteur, naf, sites, mwh in [
+            ("2016", "01001", "INDUSTRIE", "00", 1, 100.0),
+            ("2016", "01990", "INDUSTRIE", "00", 2, 50.0),
+            ("2025", "69123", "INDUSTRIE", "24", 2, 300.0),
+            ("2025", "69123", "TERTIAIRE", "47", 1, 50.0),
+            ("2025", "69123", "TERTIAIRE", "52", 1, 70.0),
+        ]
+    ]
+
+
 # Lyon : deux lignes à la même adresse (casse différente) et une ligne sans adresse ;
 # Villeurbanne plus industrielle ; l'année 2024 doit être ignorée par le gold
 def conso_entreprises() -> list[dict[str, Any]]:
@@ -1030,6 +1052,7 @@ def build_warehouse(tmp_path: Path, *, with_tempo: bool = True) -> Path:
     load_bronze(database, tmp_path, AEROPORTS_FRET, aeroports_fret())
     load_bronze(database, tmp_path, CHANTIERS_RAIL_ROUTE, chantiers_rail_route())
     load_bronze(database, tmp_path, ENEDIS_CONSO_ENTREPRISES, conso_entreprises())
+    load_bronze(database, tmp_path, ENEDIS_CONSO_SECTEURS, conso_secteurs())
     load_bronze(database, tmp_path, CONTINUITE_ALIMENTATION, continuite_alimentation())
     load_bronze(database, tmp_path, VENTES_LOCAUX, ventes_locaux())
     load_bronze(database, tmp_path, MOUVEMENTS_COMMUNES, mouvements_communes())
