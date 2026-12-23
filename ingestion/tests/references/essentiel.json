@@ -22,6 +22,7 @@
     "enedis_continuite_alimentation": "2026-07-01",
     "ventes_locaux": "2026-07-01",
     "friches": "2026-07-01",
+    "permis_activite": "2026-07-01",
     "reseaux_chaleur": "2026-07-01",
     "bornes_recharge": "2026-07-01",
     "trafic_routier": "2026-07-01",
@@ -210,6 +211,15 @@
     ],
     "source": "Cartofriches (Cerema)"
   },
+  "permis_activite": {
+    "rayon_km": 15,
+    "annee_debut": 2020,
+    "annee_fin": 2024,
+    "nb_commune": 1,
+    "nb_autour": 0,
+    "nb_chantiers": 1,
+    "source": "Sitadel (SDES)"
+  },
   "recharge": {
     "rayon_km": 10,
     "nb_emplacements": 2,
@@ -330,6 +340,7 @@
     "accise_activite": "Tarif réduit des centres de stockage de données : 10 €/MWh sur la fraction au-delà de 1 GWh par an (L312-64 et L312-70), sous huit conditions cumulatives propres à l'exploitant (dont l'électro-sensibilité à 2,25 %, la valorisation de la chaleur fatale et la limitation de l'eau de refroidissement) que l'outil ne vérifie pas, hormis l'électro-sensibilité quand --va est donné. Aucun tarif réduit d'accise ne vise la recharge de véhicules ni l'entrepôt ; la réfaction des bornes de recharge porte sur le coût du raccordement, pas sur l'accise, et n'est pas chiffrée. Les montants sont des ordres de grandeur (consommation déclarée × tarif), sans retrancher l'accise du prix moyen Eurostat. Sans courbe publiée pour les data centers, les bornes de recharge et la logistique, la consommation est supposée à puissance constante ; pour l'industrie, la journée type est celle des points de plus de 250 kVA, pas celle du site.",
     "prix_locaux": "Prix de vente au m² des locaux industriels, commerciaux ou assimilés : DVF ne distingue pas les bureaux des commerces et entrepôts, et ne contient ni loyers ni locaux loués. Médiane des ventes d'un seul local, sans logement ni autre disposition dans l'acte, entre 15 et 5 000 m² et de 100 à 15 000 €/m² ; la valeur foncière comprend le terrain. Les ventes les plus récentes manquent de quelques mois de publication. Alsace, Moselle et Mayotte ne sont pas publiées. Ordre de grandeur pour comparer des villes, pas l'estimation d'un local précis.",
     "friches": "Inventaire déclaratif et incomplet : une friche non référencée n'y figure pas et une friche listée peut être déjà occupée ou en cours de projet (statut donné). Seules les friches de 1 ha ou plus non reconverties sont retenues, d'après la surface d'unité foncière quand elle est renseignée (les sites sans surface sont écartés). Ni la propriété, ni le prix, ni la constructibilité ne sont garantis : à confirmer auprès de la collectivité, de l'établissement public foncier et au règlement de la zone. Les zones d'activité ne sont pas dans cette source.",
+    "permis_activite": "Pour information, hors des cinq critères du verdict : ces permis montrent où des projets vont, pas où ils devraient aller, et une commune sans permis n'est pas un mauvais endroit. Un permis autorisé n'est pas toujours construit, les annulés sont écartés et les années récentes se complètent encore. Les m² ne disent rien de la puissance électrique, ni de la capacité du réseau à l'adresse. Sitadel n'a pas de destination propre aux data centers ni aux hubs de recharge.",
     "raccordement_flexible": "Ce sont des obligations ou des cadres, pas une offre acquise : le gestionnaire décide des conditions au cas par cas et le raccordement de référence reste l'offre par défaut. Aucun délai gagné ni volume de limitation n'est publié. Une limitation de soutirage a un coût pour l'activité que le diagnostic ne chiffre pas. Les échéances et les procédures sont à vérifier auprès du gestionnaire.",
     "bornes_recharge": "Bornes ouvertes au public déclarées par les opérateurs : les bornes privées (dépôts, entreprises) n'y sont pas et des déclarations manquent ou sont fausses. La puissance additionnée est celle des points de charge, pas la puissance souscrite au réseau, partagée entre eux. Ne dit rien de leur taux d'utilisation : beaucoup de bornes autour ne prouve ni la demande ni la saturation.",
     "trafic_routier": "Réseau national seulement : aucune route départementale ni communale. Des comptages manquent (dans le Nord, l'A16 et l'A25 n'en publient aucun en 2019) : « aucun comptage » ne veut pas dire « aucune route ». Hors autoroutes concédées, les comptages datent de 2019, avant la crise sanitaire. Moyenne annuelle tous sens : ne dit rien des pointes de vacances ni de l'accès à la section (un échangeur peut être loin).",

@@ -28,6 +28,7 @@ from ingestion.diagnostic.modeles import ACTIVITES, SEUIL_AUTORISATION_ZRE_M3H, 
 from ingestion.diagnostic.requetes import (
     RAYON_BORNES_KM,
     RAYON_FRICHES_KM,
+    RAYON_PERMIS_KM,
     RAYON_RESEAUX_CHALEUR_KM,
 )
 from ingestion.diagnostic.verdict import phrase_verdict, verdict
@@ -230,6 +231,13 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
             "plus_proches": [asdict(f) for f in d.friches],
             "source": "Cartofriches (Cerema)",
         },
+        "permis_activite": None
+        if d.permis_activite is None
+        else {
+            "rayon_km": RAYON_PERMIS_KM,
+            **asdict(d.permis_activite),
+            "source": "Sitadel (SDES)",
+        },
         "recharge": None
         if d.recharge is None
         else {
@@ -267,6 +275,7 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
                 ("entreprises_enedis", d.entreprises_adresse is not None),
                 ("prix_locaux", d.prix_locaux is not None),
                 ("friches", d.nb_friches is not None),
+                ("permis_activite", d.permis_activite is not None),
                 ("raccordement_flexible", ligne_flexible(d) is not None),
                 ("bornes_recharge", d.recharge is not None),
                 ("trafic_routier", d.recharge is not None),

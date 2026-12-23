@@ -336,6 +336,36 @@ order by distance_km
 """
 
 
+# Grands permis d'industrie et d'entrepôt : Sitadel ne place un permis qu'à sa commune, d'où une
+# distance de centre à adresse ; la commune de l'adresse compte toujours
+RAYON_PERMIS_KM = 15
+ANNEES_PERMIS = 5
+PERMIS_SQL = f"""
+with periode as (
+    select max(annee) as fin from gold.fct_permis_activite_commune where est_annee_complete
+),
+autour as (
+    select code_insee_commune
+    from etoile.dim_commune
+    where code_insee_commune = $commune or {_DISTANCE_KM_SQL} <= {RAYON_PERMIS_KM}
+)
+select
+    periode.fin - {ANNEES_PERMIS - 1} as annee_debut,
+    periode.fin as annee_fin,
+    coalesce(sum(nb_grands_permis) filter (where code_insee_commune = $commune), 0)::integer
+        as nb_commune,
+    coalesce(sum(nb_grands_permis) filter (where code_insee_commune <> $commune), 0)::integer
+        as nb_autour,
+    coalesce(sum(nb_grands_permis_commences), 0)::integer as nb_chantiers
+from periode
+left join (
+    select permis.* from gold.fct_permis_activite_commune as permis
+    inner join autour using (code_insee_commune)
+) on annee between periode.fin - {ANNEES_PERMIS - 1} and periode.fin
+where periode.fin is not null
+group by periode.fin
+"""
+
 # Bornes existantes autour du site et section de route nationale la plus proche
 RAYON_BORNES_KM = 10
 RAYON_TRAFIC_KM = 20

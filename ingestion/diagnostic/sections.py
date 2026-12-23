@@ -42,6 +42,7 @@ from ingestion.diagnostic.lignes_site import (
     ligne_friches,
     ligne_image_site,
     ligne_main_oeuvre,
+    ligne_permis_activite,
     ligne_recharge,
     ligne_recrutements,
     ligne_reseaux_chaleur,
@@ -527,6 +528,9 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
     if d.nb_friches is not None:
         texte(s, f"Friches : {ligne_friches(d.nb_friches, d.friches)}")
         limite(s, "friches")
+    if d.permis_activite is not None:
+        texte(s, f"Grands permis d'activité : {ligne_permis_activite(d.permis_activite)}")
+        limite(s, "permis_activite")
     if d.recharge is not None:
         texte(s, f"Recharge : {ligne_recharge(d.recharge, d.trafic)}")
         limite(s, "bornes_recharge")
