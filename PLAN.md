@@ -50,8 +50,8 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 
 ### À surveiller
 
-- **Zonage d'urbanisme** : retiré (l'API Carto de l'IGN répond 404 depuis le 12 novembre 2026). À rebrancher
-  quand le Géoportail de l'urbanisme sera de nouveau joignable ; le critère foncier ne le lit plus.
+- **Zonage d'urbanisme** : retiré après une panne de l'API Carto de l'IGN. Elle répond de nouveau (un essai à
+  Dunkerque, 22 décembre 2026) : à rebrancher si elle reste stable ; le critère foncier ne le lit pas.
 - **PVGIS** : service fermé par le JRC jusqu'au 4 janvier 2027. Le solaire est dit « non évalué » d'ici là, y compris
   dans `docs/exemples/implantation_dunkerque.pdf`, à régénérer à la réouverture.
 - **Géorisques** : le rapport à l'adresse est instable ; repli sur GASPAR et le zonage WFS.
@@ -131,13 +131,168 @@ les deux séries ne se mélangent pas sans date ni périmètre. Le seed `seuils_
 tarif d'accise des secteurs exposés à la concurrence internationale ; échangeur autoroutier et
 profil poids lourd ; structure des toitures et surface des parkings ; niveau de nappe face à un étiage.
 
+## Modèle prédictif d'implantation (à l'étude)
+
+Rien n'est codé. Cette section fixe la cible, les mesures, les sources et les conditions d'arrêt. Ses
+chiffres viennent d'un essai jetable sur données réelles (Sitadel, millésime de novembre 2026), à
+reproduire dans le dépôt à l'étape 2.
+
+### Ce que le modèle peut prédire
+
+**Non** : « ce lieu a la capacité électrique pour mon projet ». Aucune source ouverte trouvée ne donne, par
+poste, la capacité en soutirage, les demandes refusées ou les délais obtenus. Sans ces réponses passées, un
+modèle n'a rien à apprendre ; entraîné sur les cinq critères du verdict, il ne ferait que recopier nos règles.
+
+**Oui** : « des projets industriels ou logistiques comparables s'autorisent-ils dans cette commune ? ».
+
+| Élément | Choix |
+|---|---|
+| Unité | Commune de France continentale (34 386) × fenêtre de 3 ans. Pas l'adresse : trop peu de cas |
+| Cible | 1 si au moins un permis non annulé crée 5 000 m² ou plus d'industrie et d'entrepôt dans la fenêtre |
+| Source de la cible | Sitadel, locaux non résidentiels (SDES, Licence Ouverte 2.0), depuis 2013 |
+| Volume | 4 176 permis et 1 954 communes de 2013 à 2025 ; 808 communes positives sur 2023-2025, soit 2,35 % |
+| Sortie | Probabilité calibrée à 3 ans et trois facteurs principaux, dits « implantations observées » |
+| Hors champ | Corse et outre-mer (489 communes, réseaux insulaires) : « non évalué » |
+
+Limites de la cible, à afficher avec toute sortie :
+
+- Elle mesure où les projets **vont**, pas où ils **devraient** aller : elle favorise les territoires déjà
+  industriels. Une commune sans permis n'est pas un mauvais endroit, peut-être un endroit jamais demandé.
+- 5 000 m² ne disent rien des MW : un entrepôt peut consommer peu, un data center compact beaucoup.
+  Sitadel n'a pas de destination propre aux data centers, ni aux hubs de recharge.
+- Le permis est autorisé, pas toujours construit (136 des 359 grands permis de 2025 sont commencés) :
+  retenir les chantiers ouverts fausserait les années récentes.
+
+**Cible écartée : l'apparition d'un gros consommateur (Enedis, à l'adresse).** Plus proche de l'électricité,
+mais inexploitable seule : de 2023 à 2025, sur 998 adresses « nouvelles » d'au moins 5 000 MWh, 838
+ressemblent à un renommage (même commune, consommation à ± 30 %) ; il en reste 160 en trois ans. Le nombre
+d'adresses d'au moins 1 000 MWh passe en outre de 6 951 à 22 115 entre 2021 et 2022 : la série est rompue.
+Elle sert de contrôle, pas de cible.
+
+### Premier essai : le signal existe, le gain est modeste
+
+Historique 2016-2022, résultat observé sur 2023-2025 ; apprentissage sur la fenêtre précédente
+(2013-2019, puis 2020-2022). « Rappel à 5 % » : part des communes positives retrouvées dans les 5 % de
+communes les mieux notées.
+
+| Méthode | Précision moyenne | Rappel à 5 %, toutes | Rappel à 5 %, sans grand permis passé |
+|---|---|---|---|
+| Hasard | 0,02 | 6 % | 6 % |
+| Population de 15 ans et plus | 0,21 | 41 % | 37 % |
+| Grands permis passés, puis population (**référence**) | 0,37 | 57 % | 37 % |
+| Régression logistique, 7 variables | 0,39 | 62 % | 54 % |
+
+- Gain sur la référence, intervalle à 95 % (rééchantillonnage par département) : + 0,004 à + 0,036 de
+  précision moyenne, + 1,2 à + 7,6 points de rappel. L'historique fait l'essentiel du travail.
+- La valeur est dans les 33 067 communes **sans grand permis passé** (397 positives), où la référence ne
+  sait que suivre la population.
+- Calibration imparfaite : 5,6 % annoncés pour 7,7 % observés dans l'avant-dernier vingtième, 33 % pour
+  29 % dans le dernier.
+- Variables : grands et petits permis de la commune et à 15 km, population, distance au réseau
+  routier national et au pôle de fret. Les trois dernières sont à leur valeur actuelle : légère fuite du futur.
+
+### KPI et métriques
+
+**KPI du produit** : à quoi sert le modèle au porteur de projet.
+
+| KPI | Définition | Seuil |
+|---|---|---|
+| Communes utiles retrouvées | Rappel à 5 %, toutes communes | ≥ 65 % (référence 57 %, essai 62 %) |
+| Découverte | Rappel à 5 %, communes sans grand permis passé | ≥ 55 % (référence 37 %, essai 54 %) |
+| Fiabilité du chiffre affiché | Observé / annoncé, par vingtième du haut de la liste | entre 0,8 et 1,25 dans les quatre derniers (l'essai échoue) |
+| Couverture | Communes continentales notées, sinon « non évalué » avec la raison | ≥ 99 % |
+| Réponse | Temps ajouté à `essentiel` | ≤ 0,1 s (lecture d'une table, aucun calcul) |
+
+Les seuils de 65 % et 55 % sont des objectifs de projet, fixés un peu au-dessus de l'essai ; aucune norme ne les donne.
+
+**Métriques du modèle** : comment on le juge.
+
+| Métrique | Pourquoi |
+|---|---|
+| Précision moyenne (principale) | Adaptée à 2,35 % de positifs ; se lit face au hasard (0,02) et à la référence |
+| Rappel et précision à 1 % et 5 % | Ce que voit l'utilisateur d'une liste courte |
+| Score de Brier et courbe de calibration | La probabilité est affichée : elle doit être juste |
+| Écart à la référence, intervalle par département | Un gain qui touche zéro n'est pas un gain |
+| Rappel par région et par taille de commune | Repère un modèle bon seulement en Île-de-France ou dans le Nord |
+| AUC (secondaire) | 0,92 pour la référence déjà : trop flatteuse avec si peu de positifs |
+
+L'exactitude est exclue : répondre « non » partout donne 97,65 %.
+
+**Validation** : toujours dans le temps, variables arrêtées avant la fenêtre prédite. Réglages sur les
+fenêtres 2017-2019 et 2020-2022 (historique de 4 ans), puis contrôle final sur 2023-2025. Cette dernière a déjà
+servi à l'essai : la confirmer sur l'année 2026 seule,
+une fois complète. En plus, validation par
+départements entiers mis de côté, contre l'apprentissage du voisinage.
+
+### Sources : ce qui sert, ce qui manque
+
+**Déjà chargées**
+
+| Source (table) | Variable | Utilisable pour apprendre ? |
+|---|---|---|
+| Diplômes, Insee (`fct_diplomes_commune`) | Population de 15 ans et plus, qualification | Oui, avec réserve : seul 2023 est chargé, prendre un recensement antérieur |
+| Trafic routier, pôles de fret (`fct_trafic_routier`, `fct_poles_fret`) | Distances, trafic | Oui : évolue lentement |
+| Plans de prévention (`fct_plans_prevention_commune`) | Plan approuvé avant la fenêtre | Oui, grâce à la date d'approbation |
+| Sismicité, zones de répartition des eaux | Contrainte du site | Oui : évolue lentement |
+| Prix des locaux, DVF (`ventes_locaux`) | Prix au m², nombre de ventes | En partie : débute en 2021, 5 215 communes au prix fiable |
+| Consommation à l'adresse, Enedis (`fct_conso_entreprises_*`) | Tissu consommateur | Pas en l'état : seul 2025 est chargé, donc postérieur à la cible |
+| Friches (`fct_friches`) | Foncier disponible | Non : état actuel seulement, sans historique ; en information |
+| Zones prioritaires RTE, sites clés en main | Politique d'accueil | **Non** : choisis à cause de la demande industrielle, ils contiennent la réponse |
+| Postes RTE, contraintes, continuité | Réseau du département | À tester : maille grossière ; continuité seule historisée (2009-2024) |
+| Prix de l'électricité, carbone | Aucune | Non : identiques sur tout le continent |
+
+**À ajouter** (skill `nouvelle-source`)
+
+| Priorité | Source | Apport | Vérifié |
+|---|---|---|---|
+| 1, indispensable | [Sitadel, locaux non résidentiels](https://www.data.gouv.fr/datasets/689c42fa521ccf80ce954f83/) (SDES) | Cible et historique des permis | Téléchargé : 802 474 lignes, 375 Mo, mise à jour mensuelle. Ne pas charger nom, SIREN ni adresse du demandeur |
+| 2 | [Consommation par commune et secteur, 2011-2025](https://opendata.enedis.fr/datasets/j75xc8cglfk5cp800y9uwqx9) (Enedis) | Industrie et tertiaire de la commune avant la fenêtre : la seule variable électrique historisée à cette maille | Licence Ouverte 2.0, 3,8 millions de lignes ; secret statistique et rupture de 2021-2022 à mesurer |
+| 3 | Sitadel, permis d'aménager (même jeu) | Zone d'activité en préparation : signal avancé | Fichier présent, contenu non examiné |
+| 4 | [Sirene](https://www.data.gouv.fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret) (Insee) | Établissements industriels et logistiques par commune et par date | Licence Ouverte 2.0 ; volume lourd, à agréger dès le bronze |
+| 5 | Zonage d'urbanisme (Géoportail de l'urbanisme, IGN) | Terrain constructible pour l'activité | L'API répond à Dunkerque ; zonage actuel, sans historique : en information |
+| 6 | Zones d'activité (BD TOPO, IGN) | Surface d'activité par commune | Lue aujourd'hui autour d'une adresse ; extraction nationale à étudier |
+
+**Manquantes, sans substitut ouvert trouvé**
+
+| Donnée | Ce qu'elle permettrait | Suite |
+|---|---|---|
+| Capacité en soutirage par poste | Répondre vraiment à « puis-je me brancher ici ? » | Caparéseau et cartographie RTE (échéance 1) |
+| Demandes de raccordement en consommation : lieu, MW, issue | La bonne cible | Absentes des catalogues ODRÉ et Enedis, qui ne détaillent que les projets de production ; à demander à RTE, Enedis ou la CRE |
+| Délai et coût réels par raccordement | Prédire un délai plutôt qu'une présence | Moyennes nationales seulement |
+| Projets abandonnés faute de puissance | Vrais cas négatifs | Aucune source |
+
+Si l'une des deux premières paraît, la cible change et le modèle est à reprendre.
+
+### Étapes et conditions d'arrêt
+
+| Étape | Livrable | On continue si |
+|---|---|---|
+| 1. Sitadel en médaillon | Bronze, silver, `fct_permis_activite_commune`, limite et tests | Volumes proches de ceux de l'essai ; codes de communes fusionnées rapprochés (15 communes de la cible hors référentiel) |
+| 2. Table d'apprentissage et référence | `fct_apprentissage_implantation` (commune × fenêtre), test dbt : aucune variable postérieure au début de la fenêtre | Résultats de l'essai reproduits |
+| 3. Contrôle du lien avec l'électricité | Croisement des grands permis de 2022-2023 et de l'évolution des consommations Enedis de 2022 à 2025, à la commune | La consommation d'entreprise progresse plus dans les communes positives ; sinon, le modèle se présente comme foncier, sans mot sur l'électricité |
+| 4. Modèle | Logistique, puis arbres boostés ; sources 2 à 4 ajoutées une par une | Gain sur la référence dont l'intervalle exclut zéro, et seuils des KPI tenus. À gain égal, garder la logistique |
+| 5. Sortie | Table gold de probabilités par commune, lue par `diagnose` | Phrase comprise sans la confondre avec une capacité |
+
+L'étape 1 a sa valeur propre, même sans modèle : « grands permis d'activité autour de l'adresse ».
+
+**Technique** : `scikit-learn` en dépendance facultative (`ml`), entraînement lancé à la main, graine fixe ;
+fiche du modèle (période, métriques, limites) versionnée avec lui. L'application lit la table et n'importe
+jamais `scikit-learn`, comme pour PySpark et dbt.
+
+### Affichage
+
+La probabilité est donnée **pour information** : hors des cinq critères du verdict, sans tri dans `compare` ni
+`sites`, sans note « propice ou non ». Forme : « 12 % des communes au profil proche ont accueilli un grand
+projet en 3 ans » (valeur d'illustration), suivie de la limite de la cible.
+
 ## Décisions en vigueur
 
 **Périmètre**
 - Local et à la demande : aucune exécution planifiée, aucun hébergement.
 - Sources : producteur officiel, licence ouverte, méthode publiée. Tout chiffre a sa source et sa limite ;
   « non disponible » plutôt qu'un chiffre inventé.
-- Comparaison sans classement. Adresse refusée plutôt que devinée (score BAN sous 0,65, deux communes
+- Comparaison sans classement, y compris pour une probabilité issue d'un modèle : pour information, hors verdict et sans tri.
+- Adresse refusée plutôt que devinée (score BAN sous 0,65, deux communes
   trop proches, code postal absent).
 - Projet incohérent refusé : consommation supérieure à la puissance × 8 784 h.
 
