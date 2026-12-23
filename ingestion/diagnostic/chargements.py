@@ -27,6 +27,7 @@ SOURCES_CHARGEES: dict[str, str] = {
     "enedis_continuite_alimentation": "continuité Enedis",
     "ventes_locaux": "ventes de locaux DVF",
     "friches": "friches Cartofriches",
+    "permis_activite": "permis Sitadel",
     "reseaux_chaleur": "réseaux de chaleur",
     "bornes_recharge": "bornes de recharge",
     "trafic_routier": "trafic routier",

@@ -315,6 +315,17 @@ class ZoneRepartition:
 
 
 @dataclass(frozen=True, slots=True)
+class PermisActivite:
+    # Permis d'industrie et d'entrepôt de 5 000 m² ou plus, sur les dernières années complètes
+    annee_debut: int
+    annee_fin: int
+    nb_commune: int
+    # Autres communes dont le centre est à moins de `RAYON_PERMIS_KM`
+    nb_autour: int
+    nb_chantiers: int
+
+
+@dataclass(frozen=True, slots=True)
 class Recharge:
     # Autour de l'adresse, dans un rayon de `RAYON_BORNES_KM`
     nb_emplacements: int
@@ -510,6 +521,8 @@ class Diagnostic:
     # Nombre de friches d'au moins 1 ha à moins de `RAYON_FRICHES_KM`, et les plus proches ;
     # `None` si Cartofriches n'est pas chargé
     nb_friches: int | None = None
+    # `None` si Sitadel n'est pas chargé
+    permis_activite: PermisActivite | None = None
     # `None` si la source n'est pas chargée ; pour le trafic, aussi hors de portée
     recharge: Recharge | None = None
     trafic: Trafic | None = None

@@ -127,6 +127,10 @@
 
 > **Limite.** Inventaire déclaratif et incomplet : une friche non référencée n'y figure pas et une friche listée peut être déjà occupée ou en cours de projet (statut donné). Seules les friches de 1 ha ou plus non reconverties sont retenues, d'après la surface d'unité foncière quand elle est renseignée (les sites sans surface sont écartés). Ni la propriété, ni le prix, ni la constructibilité ne sont garantis : à confirmer auprès de la collectivité, de l'établissement public foncier et au règlement de la zone. Les zones d'activité ne sont pas dans cette source.
 
+- Grands permis d'activité : 1 permis d'industrie ou d'entrepôt de 5 000 m² ou plus de 2020 à 2024, dont 1 dans la commune et 0 dans les autres communes à moins de 15 km ; chantier déjà ouvert pour 1
+
+> **Limite.** Pour information, hors des cinq critères du verdict : ces permis montrent où des projets vont, pas où ils devraient aller, et une commune sans permis n'est pas un mauvais endroit. Un permis autorisé n'est pas toujours construit, les annulés sont écartés et les années récentes se complètent encore. Les m² ne disent rien de la puissance électrique, ni de la capacité du réseau à l'adresse. Sitadel n'a pas de destination propre aux data centers ni aux hubs de recharge.
+
 - Recharge : 12 points de charge ouverts au public à moins de 10 km (2 emplacements, 1,3 MW installés), dont 8 de 150 kW ou plus ; route nationale ou autoroute la plus proche : A0007 à 3 km, 90 000 véhicules par jour en 2024, dont 12 % de poids lourds.
 
 > **Limite.** Bornes ouvertes au public déclarées par les opérateurs : les bornes privées (dépôts, entreprises) n'y sont pas et des déclarations manquent ou sont fausses. La puissance additionnée est celle des points de charge, pas la puissance souscrite au réseau, partagée entre eux. Ne dit rien de leur taux d'utilisation : beaucoup de bornes autour ne prouve ni la demande ni la saturation.

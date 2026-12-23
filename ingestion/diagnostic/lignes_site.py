@@ -9,6 +9,7 @@ from ingestion.diagnostic.formats import MOIS, distance_fr, nombre_fr, pourcenta
 from ingestion.diagnostic.modeles import (
     SEUIL_AUTORISATION_ZRE_M3H,
     Friche,
+    PermisActivite,
     PlanPrevention,
     Recharge,
     ReseauChaleur,
@@ -18,6 +19,7 @@ from ingestion.diagnostic.modeles import (
 from ingestion.diagnostic.requetes import (
     RAYON_BORNES_KM,
     RAYON_FRICHES_KM,
+    RAYON_PERMIS_KM,
     RAYON_RESEAUX_CHALEUR_KM,
     RAYON_TRAFIC_KM,
 )
@@ -359,6 +361,19 @@ def ligne_friches(nb: int, friches: list[Friche]) -> str:
     return (
         f"{nb} friche{pluriel} de 1 ha ou plus à moins de {RAYON_FRICHES_KM} km ; les plus"
         f" proches : {' ; '.join(details)}"
+    )
+
+
+def ligne_permis_activite(p: PermisActivite) -> str:
+    objet = "permis d'industrie ou d'entrepôt de 5 000 m² ou plus"
+    periode = f"de {p.annee_debut} à {p.annee_fin}"
+    total = p.nb_commune + p.nb_autour
+    if not total:
+        return f"aucun {objet} {periode} dans la commune ni à moins de {RAYON_PERMIS_KM} km"
+    return (
+        f"{nombre_fr(total)} {objet} {periode}, dont {nombre_fr(p.nb_commune)} dans la commune et"
+        f" {nombre_fr(p.nb_autour)} dans les autres communes à moins de {RAYON_PERMIS_KM} km ;"
+        f" chantier déjà ouvert pour {nombre_fr(p.nb_chantiers)}"
     )
 
 

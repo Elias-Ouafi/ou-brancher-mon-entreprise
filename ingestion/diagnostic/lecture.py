@@ -31,6 +31,7 @@ from ingestion.diagnostic.modeles import (
     Franchissement,
     Friche,
     Palier,
+    PermisActivite,
     PlanPrevention,
     PrixEntreprise,
     PrixLocaux,
@@ -59,6 +60,7 @@ from ingestion.diagnostic.requetes import (
     LOCAUX_SQL,
     NB_CONTRAINTES_AFFICHEES,
     NB_FRICHES_AFFICHEES,
+    PERMIS_SQL,
     PLANS_SQL,
     POLES_PROCHES_SQL,
     PRIX_DEFAUT_SQL,
@@ -299,6 +301,11 @@ def lire_diagnostic(
                 },
             ).fetchall()
             position = {"latitude": territoire.latitude, "longitude": territoire.longitude}
+            permis_activite = (
+                _une_ligne(connection, PERMIS_SQL, {"commune": commune, **position})
+                if "permis_activite" in chargements
+                else None
+            )
             recharge = (
                 Recharge(*connection.execute(BORNES_SQL, position).fetchone())
                 if "bornes_recharge" in chargements
@@ -385,6 +392,7 @@ def lire_diagnostic(
         surface_m2=surface_m2,
         activite=activite,
         poles_proches=poles_proches,
+        permis_activite=None if permis_activite is None else PermisActivite(**permis_activite),
         recharge=recharge,
         trafic=trafic,
         nb_friches=None if friches_proches is None else len(friches_proches),
