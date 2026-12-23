@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
 import duckdb
 import numpy as np
+from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, brier_score_loss
-from sklearn.pipeline import make_pipeline
+from sklearn.model_selection import GroupKFold
+from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
 from ingestion.config import get_settings
@@ -16,14 +18,29 @@ from ingestion.config import get_settings
 GRAINE = 0
 TIRAGES = 500
 PART_LISTE = 0.05
-# (fenêtre d'apprentissage, fenêtre jugée, années d'historique) : réglage, puis contrôle final
-ESSAIS = ((2017, 2020, 4), (2020, 2023, 7))
+# (fenêtres d'apprentissage, fenêtre jugée) : réglage, puis contrôle final
+ESSAIS = (((2017,), 2020), ((2017, 2020), 2023))
+# Historique de 4 ans : le seul que Sitadel, ouvert en 2013, permette pour la fenêtre 2017
+VARIABLES = (
+    "grands_permis_4_ans",
+    "petits_permis_4_ans",
+    "grands_permis_4_ans_15_km",
+    "petits_permis_4_ans_15_km",
+    "population_15_ans_plus",
+    "distance_route_km",
+    "distance_fret_km",
+    "consommation_industrie_mwh",
+    "consommation_tertiaire_mwh",
+)
+SEUIL_RAPPEL, SEUIL_DECOUVERTE = 0.65, 0.55
+CALIBRATION = (0.8, 1.25)
 
 
 @dataclass(frozen=True)
 class Fenetre:
     positive: np.ndarray
     departement: np.ndarray
+    # Sur 7 ans : la référence dispose de tout l'historique publié
     grands_permis: np.ndarray
     population: np.ndarray
     variables: np.ndarray
@@ -34,43 +51,38 @@ class Mesures:
     precision_moyenne: float
     rappel: float
     rappel_decouverte: float
+    brier: float | None = None
+    # (annoncé, observé) dans les quatre vingtièmes les mieux notés, du plus bas au plus haut
+    calibration: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass(frozen=True)
 class Resultat:
     methodes: dict[str, Mesures]
-    # Écart logistique moins référence, intervalle à 95 %
+    # Écart arbres moins référence, intervalle à 95 %
     gain_precision: tuple[float, float]
     gain_rappel: tuple[float, float]
-    brier: float
-    # (annoncé, observé) dans les quatre vingtièmes les mieux notés, du plus bas au plus haut
-    calibration: list[tuple[float, float]]
 
 
-def lire_fenetre(base: Path, annee_debut: int, historique: int) -> Fenetre:
-    permis = [
-        f"{taille}_permis_{historique}_ans{zone}"
-        for zone in ("", "_15_km")
-        for taille in ("grands", "petits")
-    ]
-    colonnes = [*permis, "population_15_ans_plus", "distance_route_km", "distance_fret_km"]
+def lire_fenetre(base: Path, annee_debut: int) -> Fenetre:
     with duckdb.connect(str(base), read_only=True) as connection:
         lignes = connection.execute(
-            f"select est_positive, code_departement, {', '.join(colonnes)}"
+            f"select est_positive, code_departement, grands_permis_7_ans, {', '.join(VARIABLES)}"
             " from gold.fct_apprentissage_implantation"
             " where annee_debut = ? and population_15_ans_plus is not null"
             " order by code_insee_commune",
             [annee_debut],
         ).fetchnumpy()
-    variables = np.column_stack([np.ma.filled(lignes[c].astype(float), np.nan) for c in colonnes])
+
+    def nombres(colonne: str) -> np.ndarray:
+        return np.ma.filled(np.ma.asarray(lignes[colonne]).astype(float), np.nan)
+
     return Fenetre(
         positive=np.asarray(lignes["est_positive"], dtype=bool),
-        departement=np.unique(
-            np.asarray(lignes["code_departement"], dtype=str), return_inverse=True
-        )[1],
-        grands_permis=variables[:, 0],
-        population=variables[:, 4],
-        variables=variables,
+        departement=np.asarray(lignes["code_departement"], dtype=str),
+        grands_permis=nombres("grands_permis_7_ans"),
+        population=nombres("population_15_ans_plus"),
+        variables=np.column_stack([nombres(c) for c in VARIABLES]),
     )
 
 
@@ -89,13 +101,23 @@ def rappel_en_tete(positive: np.ndarray, score: np.ndarray, poids: np.ndarray) -
     return float(trouvees[en_tete].sum() / trouvees.sum())
 
 
-def mesurer(fenetre: Fenetre, score: np.ndarray) -> Mesures:
+def mesurer(fenetre: Fenetre, score: np.ndarray, *, probabilite: bool = False) -> Mesures:
     poids = np.ones(len(score))
     nouvelles = fenetre.grands_permis == 0
-    return Mesures(
+    mesures = Mesures(
         float(average_precision_score(fenetre.positive, score)),
         rappel_en_tete(fenetre.positive, score, poids),
         rappel_en_tete(fenetre.positive[nouvelles], score[nouvelles], poids[nouvelles]),
+    )
+    if not probabilite:
+        return mesures
+    vingtiemes = np.array_split(np.argsort(score, kind="stable"), 20)[-4:]
+    return replace(
+        mesures,
+        brier=float(brier_score_loss(fenetre.positive, score)),
+        calibration=tuple(
+            (float(score[v].mean()), float(fenetre.positive[v].mean())) for v in vingtiemes
+        ),
     )
 
 
@@ -104,11 +126,12 @@ def intervalles_du_gain(
     fenetre: Fenetre, score: np.ndarray, reference: np.ndarray, tirages: int
 ) -> tuple[tuple[float, float], tuple[float, float]]:
     alea = np.random.default_rng(GRAINE)
-    nombre = fenetre.departement.max() + 1
+    departement = np.unique(fenetre.departement, return_inverse=True)[1]
+    nombre = departement.max() + 1
     gains = []
     for _ in range(tirages):
         tirage = np.bincount(alea.integers(nombre, size=nombre), minlength=nombre)
-        poids = tirage[fenetre.departement].astype(float)
+        poids = tirage[departement].astype(float)
         if not poids[fenetre.positive].any():
             continue
         precision = [
@@ -121,57 +144,119 @@ def intervalles_du_gain(
     return (float(bas[0]), float(haut[0])), (float(bas[1]), float(haut[1]))
 
 
-def evaluer(apprentissage: Fenetre, jugee: Fenetre, tirages: int = TIRAGES) -> Resultat:
-    modele = make_pipeline(
-        FunctionTransformer(np.log1p), StandardScaler(), LogisticRegression(max_iter=1000)
+def logistique() -> Pipeline:
+    return make_pipeline(
+        # Consommation inconnue : la logistique n'accepte pas de vide
+        FunctionTransformer(lambda x: np.log1p(np.nan_to_num(x))),
+        StandardScaler(),
+        LogisticRegression(max_iter=1000),
     )
-    modele.fit(apprentissage.variables, apprentissage.positive)
-    probabilite = modele.predict_proba(jugee.variables)[:, 1]
+
+
+# Arbres courts et feuilles larges : 700 à 800 communes positives par fenêtre seulement
+def arbres() -> HistGradientBoostingClassifier:
+    return HistGradientBoostingClassifier(
+        learning_rate=0.04,
+        max_iter=150,
+        max_leaf_nodes=8,
+        min_samples_leaf=100,
+        l2_regularization=5,
+        early_stopping=False,
+        random_state=GRAINE,
+    )
+
+
+def probabilites(modele, apprentissage: list[Fenetre], jugee: Fenetre) -> np.ndarray:
+    modele.fit(
+        np.concatenate([f.variables for f in apprentissage]),
+        np.concatenate([f.positive for f in apprentissage]),
+    )
+    return modele.predict_proba(jugee.variables)[:, 1]
+
+
+# Chaque commune notée par un modèle qui n'a jamais vu son département
+def probabilites_departements_mis_de_cote(
+    apprentissage: list[Fenetre], jugee: Fenetre
+) -> np.ndarray:
+    notes = np.empty(len(jugee.positive))
+    for _, exclues in GroupKFold(5).split(jugee.variables, groups=jugee.departement):
+        departements = np.unique(jugee.departement[exclues])
+        gardees = [_filtrer(f, ~np.isin(f.departement, departements)) for f in apprentissage]
+        masque = np.isin(np.arange(len(notes)), exclues)
+        notes[exclues] = probabilites(arbres(), gardees, _filtrer(jugee, masque))
+    return notes
+
+
+def _filtrer(fenetre: Fenetre, masque: np.ndarray) -> Fenetre:
+    return Fenetre(**{c.name: getattr(fenetre, c.name)[masque] for c in fields(Fenetre)})
+
+
+def evaluer(apprentissage: list[Fenetre], jugee: Fenetre, tirages: int = TIRAGES) -> Resultat:
     reference = score_reference(jugee)
-    vingtiemes = np.array_split(np.argsort(probabilite, kind="stable"), 20)[-4:]
-    gain_precision, gain_rappel = intervalles_du_gain(jugee, probabilite, reference, tirages)
+    notes = probabilites(arbres(), apprentissage, jugee)
     return Resultat(
-        methodes={
+        {
             "population": mesurer(jugee, jugee.population),
             "référence": mesurer(jugee, reference),
-            "logistique": mesurer(jugee, probabilite),
+            "logistique": mesurer(
+                jugee, probabilites(logistique(), apprentissage, jugee), probabilite=True
+            ),
+            "arbres": mesurer(jugee, notes, probabilite=True),
+            "arbres, départements non vus": mesurer(
+                jugee,
+                probabilites_departements_mis_de_cote(apprentissage, jugee),
+                probabilite=True,
+            ),
         },
-        gain_precision=gain_precision,
-        gain_rappel=gain_rappel,
-        brier=float(brier_score_loss(jugee.positive, probabilite)),
-        calibration=[
-            (float(probabilite[v].mean()), float(jugee.positive[v].mean())) for v in vingtiemes
-        ],
+        *intervalles_du_gain(jugee, notes, reference, tirages),
     )
+
+
+# Les conditions d'arrêt de PLAN, sur le modèle retenu
+def conditions(resultat: Resultat) -> dict[str, bool]:
+    modele = resultat.methodes["arbres"]
+    bas, haut = CALIBRATION
+    return {
+        "gain sur la référence établi": resultat.gain_precision[0] > 0
+        and resultat.gain_rappel[0] > 0,
+        f"rappel d'au moins {SEUIL_RAPPEL:.0%}": modele.rappel >= SEUIL_RAPPEL,
+        f"découverte d'au moins {SEUIL_DECOUVERTE:.0%}": modele.rappel_decouverte
+        >= SEUIL_DECOUVERTE,
+        f"observé / annoncé entre {bas} et {haut}": all(
+            bas <= observe / annonce <= haut for annonce, observe in modele.calibration
+        ),
+    }
 
 
 def formater(annee_debut: int, jugee: Fenetre, resultat: Resultat) -> str:
     lignes = [
         f"Fenêtre {annee_debut}-{annee_debut + 2} : {len(jugee.positive)} communes,"
         f" {jugee.positive.sum()} positives ({jugee.positive.mean():.2%})",
-        f"{'méthode':<12}{'précision moy.':>16}{'rappel à 5 %':>14}{'sans permis passé':>19}",
+        f"{'méthode':<30}{'précision moy.':>15}{'rappel à 5 %':>14}{'sans permis passé':>19}"
+        f"{'Brier':>9}  observé / annoncé, 4 derniers vingtièmes",
     ]
-    lignes += [
-        f"{nom:<12}{m.precision_moyenne:>16.3f}{m.rappel:>14.1%}{m.rappel_decouverte:>19.1%}"
-        for nom, m in resultat.methodes.items()
-    ]
+    for nom, m in resultat.methodes.items():
+        brier = "" if m.brier is None else f"{m.brier:.4f}"
+        rapports = "  ".join(f"{observe / annonce:.2f}" for annonce, observe in m.calibration)
+        lignes.append(
+            f"{nom:<30}{m.precision_moyenne:>15.3f}{m.rappel:>14.1%}{m.rappel_decouverte:>19.1%}"
+            f"{brier:>9}  {rapports}".rstrip()
+        )
     (p_bas, p_haut), (r_bas, r_haut) = resultat.gain_precision, resultat.gain_rappel
-    lignes += [
-        f"Gain sur la référence, à 95 % : précision {p_bas:+.3f} à {p_haut:+.3f},"
-        f" rappel {100 * r_bas:+.1f} à {100 * r_haut:+.1f} points",
-        f"Brier : {resultat.brier:.4f}",
-        "Calibration, quatre derniers vingtièmes (annoncé / observé) : "
-        + ", ".join(f"{a:.1%} / {o:.1%}" for a, o in resultat.calibration),
-    ]
+    lignes.append(
+        f"Gain des arbres sur la référence, à 95 % : précision {p_bas:+.3f} à {p_haut:+.3f},"
+        f" rappel {100 * r_bas:+.1f} à {100 * r_haut:+.1f} points"
+    )
+    lignes += [f"{'oui' if ok else 'NON'} : {c}" for c, ok in conditions(resultat).items()]
     return "\n".join(lignes)
 
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     base = Path(get_settings().duckdb_path)
-    for annee_apprentissage, annee_jugee, historique in ESSAIS:
-        jugee = lire_fenetre(base, annee_jugee, historique)
-        resultat = evaluer(lire_fenetre(base, annee_apprentissage, historique), jugee)
+    for annees, annee_jugee in ESSAIS:
+        jugee = lire_fenetre(base, annee_jugee)
+        resultat = evaluer([lire_fenetre(base, a) for a in annees], jugee)
         print(formater(annee_jugee, jugee, resultat), end="\n\n")
 
 

@@ -60,6 +60,7 @@ from table_apprentissage as t
 left join attendu_commune as c using (code_insee_commune, annee_debut)
 left join attendu_voisins as v using (code_insee_commune, annee_debut)
 where t.millesime_population + 2 >= t.annee_debut
+    or t.annee_consommation >= t.annee_debut
     {%- for taille in ['grands', 'petits'] %}
     or t.{{ taille }}_permis_4_ans <> coalesce(c.{{ taille }}_4, 0)
     or t.{{ taille }}_permis_7_ans <> coalesce(c.{{ taille }}_7, 0)
