@@ -21,7 +21,7 @@ TRAVAIL = RACINE / "build" / "windows"
 DIST = RACINE / "dist"
 MODELES = RACINE / "infra" / "windows"
 # Chargement des données et tests : absents de l'application
-EXCLUS = ("pyspark", "dbt", "pandas", "pytest", "tkinter", "IPython", "ingestion.tests")
+EXCLUS = ("pyspark", "dbt", "pandas", "sklearn", "pytest", "tkinter", "IPython", "ingestion.tests")
 BIBLIOTHEQUES = (
     "httpx",
     "tenacity",

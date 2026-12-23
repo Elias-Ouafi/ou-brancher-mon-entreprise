@@ -46,9 +46,9 @@ jobs:
       - name: Install uv
         run: pip install "uv==${{ env.UV_VERSION }}"
 
-      # dbt et report activent les tests de bout en bout
+      # dbt, report et ml activent les tests de bout en bout
       - name: Install dependencies
-        run: uv sync --group dev --group dbt --group report
+        run: uv sync --group dev --group dbt --group report --group ml
 
       - name: Lint
         run: uv run ruff check .

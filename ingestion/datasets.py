@@ -617,6 +617,15 @@ DIPLOMES_COMMUNE = DatasetSpec(
     description="Diplôme le plus élevé des 15 ans ou plus par commune (Insee, recensement)",
 )
 
+# Même fichier de l'Insee, tous les millésimes
+POPULATION_COMMUNE = DatasetSpec(
+    dataset_id="population-commune",
+    keys=(code("code_commune"), period("millesime")),
+    attributes=(),
+    measures=measures("nb_15_ans_plus"),
+    description="Population de 15 ans ou plus par commune et recensement (Insee)",
+)
+
 # Projets de recrutement par département et métier (BMO, France Travail), bassins sommés
 RECRUTEMENTS_BMO = DatasetSpec(
     dataset_id="recrutements-bmo",
@@ -696,6 +705,7 @@ BRONZE_SPECS: tuple[DatasetSpec, ...] = (
     BORNES_RECHARGE,
     TRAFIC_ROUTIER,
     DIPLOMES_COMMUNE,
+    POPULATION_COMMUNE,
     RECRUTEMENTS_BMO,
     *TERRITORIAL_SPECS,
 )

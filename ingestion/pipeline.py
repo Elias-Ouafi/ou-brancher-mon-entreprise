@@ -25,6 +25,7 @@ from ingestion.datasets import (
     MOUVEMENTS_COMMUNES,
     NATIONAL_TR,
     PERMIS_ACTIVITE,
+    POPULATION_COMMUNE,
     PORTS_FRET,
     PROFILS_CHARGE_SUP36,
     RECRUTEMENTS_BMO,
@@ -50,7 +51,11 @@ from ingestion.extract_eurostat import EurostatClient
 from ingestion.extract_fret import telecharger_aeroports, telecharger_chantiers, telecharger_ports
 from ingestion.extract_friches import telecharger_friches
 from ingestion.extract_gaspar import lire_export, lire_plans, telecharger_archive
-from ingestion.extract_main_oeuvre import telecharger_diplomes, telecharger_recrutements
+from ingestion.extract_main_oeuvre import (
+    telecharger_diplomes,
+    telecharger_population,
+    telecharger_recrutements,
+)
 from ingestion.extract_mobilite import telecharger_bornes, telecharger_trafic
 from ingestion.extract_odre import ExtractionWindow, OdreClient
 from ingestion.extract_production import telecharger_centres, telecharger_sites
@@ -611,6 +616,9 @@ def run_main_oeuvre_ingestion(
     settings = settings or get_settings()
     _charger_fichier(
         telecharger_diplomes(settings=settings), DIPLOMES_COMMUNE, settings, run_id, now
+    )
+    _charger_fichier(
+        telecharger_population(settings=settings), POPULATION_COMMUNE, settings, run_id, now
     )
     return _charger_fichier(
         telecharger_recrutements(settings=settings), RECRUTEMENTS_BMO, settings, run_id, now

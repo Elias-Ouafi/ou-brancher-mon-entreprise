@@ -34,6 +34,7 @@ from ingestion.datasets import (
     NATIONAL_CONS_DEF,
     NATIONAL_TR,
     PERMIS_ACTIVITE,
+    POPULATION_COMMUNE,
     PORTS_FRET,
     POSTES_RTE,
     PROFILS_CHARGE_SUP36,
@@ -625,6 +626,8 @@ def communes_centres() -> list[dict[str, Any]]:
             ("34301", "Sète", "34", 3.6969, 43.4028),
             ("69299", "Colombier-Saugnieu", "69", 5.1036, 45.7175),
             ("44020", "Bouguenais", "44", -1.6232, 47.1777),
+            # À 11 km de Lyon : la seule paire de communes à moins de 15 km
+            ("69290", "Saint-Priest", "69", 4.9414, 45.6967),
         ]
     ]
 
@@ -797,6 +800,9 @@ def permis_activite() -> list[dict[str, Any]]:
         permis("P4", "6", "69123", "2024-08-01", 0.0, 499.0),
         permis("P5", "2", "01990", "2015-05-01", 0.0, 12_000.0),
         permis("P6", "2", "01001", "2026-02-01", 600.0, 0.0),
+        # De part et d'autre du début de la fenêtre 2020
+        permis("P7", "2", "69290", "2019-12-31", 0.0, 8_000.0),
+        permis("P8", "2", "69290", "2020-01-01", 700.0, 0.0),
     ]
 
 
@@ -924,6 +930,19 @@ def diplomes_commune() -> list[dict[str, Any]]:
     ]
 
 
+# Un effectif par millésime : le modèle d'implantation doit prendre celui d'avant la fenêtre
+def population_commune() -> list[dict[str, Any]]:
+    return [
+        {"code_commune": commune, "millesime": millesime, "nb_15_ans_plus": effectif}
+        for commune, effectifs in {
+            "69123": (400_000.0, 420_000.0, 450_000.0),
+            "69299": (2_300.0, 2_400.0, 2_500.0),
+            "01001": (580.0, 590.0, 600.0),
+        }.items()
+        for millesime, effectif in zip(("2012", "2017", "2023"), effectifs, strict=True)
+    ]
+
+
 # Rhône : deux métiers techniques du seed (l'un avec un bassin sous secret) et un métier hors seed
 def recrutements_bmo() -> list[dict[str, Any]]:
     def ligne(departement, metier, projets, difficiles, bassins=1.0, secrets=0.0):
@@ -1027,6 +1046,7 @@ def build_warehouse(tmp_path: Path, *, with_tempo: bool = True) -> Path:
     )
     load_bronze(database, tmp_path, RESEAUX_CHALEUR, reseaux_chaleur())
     load_bronze(database, tmp_path, DIPLOMES_COMMUNE, diplomes_commune())
+    load_bronze(database, tmp_path, POPULATION_COMMUNE, population_commune())
     load_bronze(database, tmp_path, RECRUTEMENTS_BMO, recrutements_bmo())
     ensure_bronze_tables(settings=Settings(_env_file=None, duckdb_path=database))
     dbt_build(database, tmp_path)
