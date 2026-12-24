@@ -1,0 +1,18 @@
+code_secteur,libelle_secteur,activite
+AZ,agriculture,
+C1,industrie agroalimentaire,industrie
+C2,raffinage,industrie
+C3,"équipements électriques, électroniques et machines",industrie
+C4,matériels de transport,industrie
+C5,autres produits industriels,industrie
+DE,"énergie, eau, déchets et extraction",
+FZ,construction,
+GZ,commerce,
+HZ,transports et entreposage,logistique
+IZ,hébergement et restauration,
+JZ,information et communication,data-center
+KZ,finance et assurance,
+LZ,immobilier,
+MN,services aux entreprises,
+OQ,"administration, enseignement, santé et action sociale",
+RU,autres services,

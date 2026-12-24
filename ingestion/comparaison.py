@@ -17,7 +17,10 @@ from ingestion.diagnostic import (
     euros_arrondis,
     gwh_fr,
     ligne_chargements,
+    ligne_cout_site,
     ligne_diplomes_par_poste,
+    ligne_meme_secteur,
+    ligne_tissu,
     lignes_obligations_solaires,
     liste_risques,
     nombre_court,
@@ -199,12 +202,13 @@ def _acces(d: Diagnostic) -> str:
         return "—"
     morceaux = []
     for a in d.acces_routier:
+        nom = LIBELLES_ACCES[a.type_acces]
         if a.type_acces == "autoroute":
-            morceaux.append(f"autoroute {a.nom} {distance_fr(a.distance_vol_km)}")
-        elif a.duree_min is None:
-            morceaux.append(f"{LIBELLES_ACCES[a.type_acces]} {distance_fr(a.distance_vol_km)}")
+            nom += f" {a.nom}"
+        if a.duree_min is None:
+            morceaux.append(f"{nom} {distance_fr(a.distance_vol_km)} à vol d'oiseau")
         else:
-            morceaux.append(f"{LIBELLES_ACCES[a.type_acces]} à {nombre_fr(a.duree_min)} min")
+            morceaux.append(f"{nom} à {nombre_fr(a.duree_min)} min")
     if not any(a.type_acces == "autoroute" for a in d.acces_routier):
         morceaux.insert(0, "pas d'autoroute à moins de 10 km")
     return " ; ".join(morceaux)
@@ -270,6 +274,20 @@ def _recrutements(d: Diagnostic) -> str:
     return f"{nombre_fr(r.projets)} projets, {pourcentage(r.part_difficiles)} difficiles"
 
 
+def _tissu(d: Diagnostic) -> str:
+    return "—" if d.tissu is None else ligne_tissu(d.tissu)
+
+
+def _meme_secteur(d: Diagnostic) -> str:
+    if d.tissu is None or d.activite is None:
+        return "—"
+    return ligne_meme_secteur(d.tissu, d.activite)
+
+
+def _cout_site(d: Diagnostic) -> str:
+    return ligne_cout_site(d.couts_site) if d.couts_site else "—"
+
+
 def _brancher_ici(d: Diagnostic) -> str:
     return phrase_verdict(verdict(d))
 
@@ -303,6 +321,8 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
         ligne("Électricité décarbonée", _carbone, "carbone_territoire"),
         ligne("Locaux d'activité (vente DVF)", _locaux, "prix_locaux"),
     ]
+    if any(d.couts_site for d in diagnostics):
+        resultat.append(ligne("Coût du site, sans total", _cout_site, "cout_site"))
     # Une ligne par source consultée à la demande : « — » pour l'adresse qui ne l'a pas été
     if consultee("nb_friches"):
         resultat.append(ligne("Friches (Cartofriches)", _friches, "friches"))
@@ -322,6 +342,10 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
         resultat.append(
             ligne("Recrutements techniques (BMO)", _recrutements, "recrutements_techniques")
         )
+    if consultee("tissu"):
+        resultat.append(ligne("Tissu économique (Flores)", _tissu, "tissu_economique"))
+        if consultee("activite"):
+            resultat.append(ligne("Même secteur que le projet", _meme_secteur, "tissu_economique"))
     if any(d.solaire_consulte for d in diagnostics) or consultee("solaire_erreur"):
         resultat.append(ligne("Bâtiment et solaire (PVGIS)", _solaire, "solaire"))
     resultat.append(ligne("Parking à solariser (APER)", _parking, "obligations_solaires"))

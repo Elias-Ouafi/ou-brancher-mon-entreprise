@@ -35,9 +35,9 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 |---|---|---|---|
 | 1 | Vivier de compétences | Personnes formées à 45 min ÷ postes à pourvoir | Les diplômés à 45 min, rapportés aux postes avec `--postes` |
 | 2 | Délai de mise en service | Mois, en fourchette : la plus longue des chaînes raccordement, autorisations et terrain, puis travaux | Délais nationaux côte à côte : raccordement HTA et HTB, instruction et délais constatés des autorisations ; rien sur le terrain, les recours ni les travaux |
-| 3 | Coût complet propre au site | €/an : terrain, raccordement, transport, fiscalité locale, salaires, énergie | Énergie, acheminement et prix des locaux |
-| 4 | Accès au marché et aux axes | Minutes | Port, aéroport et rail par la route ; autoroute à vol d'oiseau |
-| 5 | Tissu économique | Établissements de la zone d'emploi, dont ceux du même secteur | Rien, hors consommation des entreprises voisines |
+| 3 | Coût complet propre au site | €/an : terrain, raccordement, transport, fiscalité locale, salaires, énergie | Postes réunis avec `--conso` et `--surface` : énergie (acheminement compris) et achat des locaux ; raccordement, transport, fiscalité locale et salaires dits non chiffrés, sans total |
+| 4 | Accès au marché et aux axes | Minutes | Entrée d'autoroute, port, aéroport et rail par la route, en voiture |
+| 5 | Tissu économique | Établissements de la zone d'emploi, dont ceux du même secteur | Établissements et salariés de la commune et de la zone d'emploi, dont ceux du secteur du projet, en 17 secteurs ; consommation des entreprises voisines |
 | 6 | Exposition aux risques | €/an ; à défaut, zonages touchés | Zonages |
 | 7 | Carbone de l'électricité | tCO₂e/an | Facteur d'émission |
 
@@ -69,10 +69,12 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Délai de mise en service | En HTA et HTB : raccordement (296 jours en moyenne chez Enedis ; 2 à 7 ans en HTB) et autorisations (repères de l'administration, délais constatés de 2017 à 2019), chacun avec sa source (`diagnose`, `compare`) ; raccordement non disponible en Corse et outre-mer | seed `delais_mise_en_service`, `ingestion/diagnostic/lignes_facture.py` |
 | Coût du retard | Avec `--marge-mensuelle` : marge non réalisée par mois, et sur l'écart entre délai attendu et délai long (HTA, HTB, enregistrement) (`diagnose`, `compare`) | seed `delais_mise_en_service`, `ingestion/diagnostic/lignes_facture.py` |
 | Risques | GASPAR, plans de prévention, zonage sismique (WFS), voisinage Géorisques (argiles, cavités, Seveso, ICPE, sols pollués) | `fct_risques_commune`, `ingestion/georisques.py` |
-| Foncier et site | Friches, zones d'activité, réseaux de chaleur, prix des locaux (DVF), bâtiment et solaire, obligations de solarisation, vue aérienne datée, accès routier | `ingestion/zones_activite.py`, `solaire.py`, `image_site.py`, `acces_routier.py`, `extract_*.py` |
+| Foncier et site | Friches, zones d'activité, réseaux de chaleur, prix des locaux (DVF), bâtiment et solaire, obligations de solarisation, vue aérienne datée, accès routier (entrée d'autoroute comprise) | `ingestion/zones_activite.py`, `solaire.py`, `image_site.py`, `acces_routier.py`, `extract_*.py` |
 | Demande de recharge | Points de charge ouverts au public à 10 km, trafic de la section du réseau national la plus proche (`diagnose`) | `ingestion/extract_mobilite.py` |
 | Recherche de sites | `sites` : friches et sites clés en main d'un département compatibles avec le projet, sans classement | `ingestion/sites.py` |
 | Eau et main-d'œuvre | Arrêtés VigiEau, zones de répartition des eaux ; diplômés dans l'isochrone de 45 min, rapportés aux postes du projet avec `--postes` (`diagnose`, `compare`), recrutements techniques | `ingestion/eau.py`, `main_oeuvre.py` |
+| Coût du site | Postes chiffrés (énergie avec `--conso`, achat des locaux avec `--surface`) et postes manquants, sans total (`diagnose`, `compare`) | `couts_site` dans `ingestion/diagnostic/modeles.py` |
+| Tissu économique | Établissements et salariés (Insee, Flores 2024) de la commune et de sa zone d'emploi, premiers secteurs, et secteur du projet avec `--activite`, face à la France (`diagnose`, `compare`) | `ingestion/extract_tissu.py`, `fct_tissu_economique`, `zone_emploi_commune`, seed `dim_secteur_a17` |
 | Consommation par commune | Industrie et tertiaire raccordés à Enedis, par commune, secteur et année depuis 2011 ; sert au modèle d'implantation, aucune sortie ne l'affiche | `fct_conso_activite_commune` |
 | Entreprises voisines | Consommation Enedis par commune et à l'adresse, profils de charge réels (> 250 kVA) | `fct_conso_entreprises_*`, `profils_charge_reels` |
 | Permis d'activité | Permis d'industrie et d'entrepôt depuis 2013 (Sitadel), par commune en vigueur et par année ; `diagnose` compte ceux de 5 000 m² ou plus des cinq dernières années complètes, dans la commune et à 15 km | `ingestion/extract_sitadel.py`, `fct_permis_activite_commune` |
@@ -83,7 +85,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
-| Qualité | 889 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 910 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ### À surveiller
 
@@ -125,7 +127,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
    fixée par arrêté, à confirmer sur Légifrance puis à ajouter au seed `accise_electricite`.
 3. **1er août 2027** : nouvelle grille TURPE 7, à reporter dans les seeds `turpe_*` (les sorties le signalent).
 4. **Avril et octobre** : actualisation de DVF ; `refresh` une fois la version géolocalisée mise à jour.
-5. **Chaque printemps** : nouveaux millésimes Diplômes-Formation (Insee) et BMO (France Travail),
+5. **Chaque printemps** : nouveaux millésimes Diplômes-Formation, Flores et zones d'emploi (Insee) et BMO (France Travail),
    et mouvements de communes (Insee, COG) dans `ingestion/config.py`.
 6. **Chaque mois** : `ecowatt`, pour garder l'historique du signal, qui n'est pas rejouable.
 7. **Extension internationale** (en attente d'un jeton ENTSO-E et des contours des zones
@@ -135,19 +137,6 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 
 Hors de l'application, à dessein : `europe`, `refresh` (un seul writer DuckDB), `tempo`, `ecowatt`,
 `report` (comptes RTE), `demo`.
-
-### Couvrir les KPI d'implantation
-
-Par ordre de priorité, d'après « Critères d'implantation ». Chaque étape reste une information, hors verdict, sans
-note ni classement.
-
-1. **Tissu économique** : établissements et salariés par secteur dans la commune et la zone d'emploi (skill `nouvelle-source`).
-   Source : Insee, [Flores en 17 secteurs](https://www.data.gouv.fr/datasets/nombre-detablissements-et-effectifs-salaries-en-17-grands-secteurs),
-   licence ouverte. 17 secteurs ne décrivent pas une filière précise.
-2. **Accès à l'autoroute en minutes** : remplacer la distance à vol d'oiseau par un trajet jusqu'à l'échangeur, si la
-   BD TOPO permet de le situer ; sinon la limite reste.
-3. **Coût complet propre au site** : réunir les postes déjà chiffrés et dire lesquels manquent, sans total tant que le
-   raccordement ne l'est pas (« Coût de raccordement et quote-part » ci-dessous).
 
 ### Évolutions possibles
 
@@ -418,6 +407,12 @@ projet en 3 ans » (valeur d'illustration), suivie de la limite de la cible.
 - Raccordement flexible : l'offre et son échéance seulement ; ni délai gagné ni volume de limitation, non publiés.
 - Délais de mise en service : moyennes et repères nationaux affichés côte à côte, hors verdict, jamais additionnés ni
   présentés comme une prévision ; le régime d'autorisation du projet n'est pas déterminé.
+- Tissu économique : pour information, hors verdict ; data center rapproché de l'information et communication, logistique des
+  transports et entreposage, industrie des cinq secteurs manufacturiers, recharge d'aucun.
+- Accès à l'autoroute : entrée lue dans l'itinéraire vers trois tronçons proches ; la couche des échangeurs de la BD TOPO
+  est incomplète (aucun autour de Rungis).
+- Coût du site : postes chiffrés et postes manquants côte à côte, sans total tant que le raccordement n'est pas chiffré ;
+  coût annuel et achat jamais additionnés.
 - Coût du retard : mois de retard × marge déclarée, sans total ni prévision ; aucun montant sur un délai sans durée attendue.
 - Trafic : autoroutes concédées au dernier millésime, reste du réseau national au dernier millésime complet (2019).
 - Site « compatible » : au moins 1 ha (ou `--surface`), non reconverti, hors zone A ou N, sans reconversion en

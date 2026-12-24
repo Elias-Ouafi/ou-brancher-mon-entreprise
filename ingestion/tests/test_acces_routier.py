@@ -13,7 +13,8 @@ from ingestion.acces_routier import (
     Acces,
     AccesRoutierError,
     lire_acces,
-    lire_autoroute,
+    lire_entree,
+    lire_troncons,
 )
 from ingestion.config import Settings
 from ingestion.diagnostic import (
@@ -54,18 +55,76 @@ def reglages(settings: Settings) -> Settings:
 
 
 def test_nearest_motorway_section_gives_its_route_and_distance() -> None:
-    nom, distance = lire_autoroute(
+    proche, loin = lire_troncons(
         collection(troncon("A7", 0.05), troncon("A46", 0.01)), latitude=LAT, longitude=LON
     )
 
-    assert nom == "A46"
-    assert distance == pytest.approx(0.78, abs=0.02)
-    assert lire_autoroute(collection(), latitude=LAT, longitude=LON) is None
+    assert (proche.nom, loin.nom) == ("A46", "A7")
+    assert proche.distance_km == pytest.approx(0.78, abs=0.02)
+    assert lire_troncons(collection(), latitude=LAT, longitude=LON) == []
 
 
 def test_unexpected_payload_is_refused() -> None:
     with pytest.raises(AccesRoutierError):
-        lire_autoroute({}, latitude=LAT, longitude=LON)
+        lire_troncons({}, latitude=LAT, longitude=LON)
+
+
+def trajet(*etapes: tuple[str, str | None, float, float]) -> dict[str, Any]:
+    return {
+        "distance": sum(e[2] for e in etapes),
+        "duration": sum(e[3] for e in etapes),
+        "portions": [
+            {
+                "steps": [
+                    {
+                        "attributes": {
+                            "nature": nature,
+                            "cpx_numero": numero,
+                            "cpx_classement_administratif": numero and "Autoroute",
+                        },
+                        "distance": km,
+                        "duration": minutes,
+                    }
+                    for nature, numero, km, minutes in etapes
+                ]
+            }
+        ],
+    }
+
+
+# Le trajet continue sur l'autoroute : seul compte le moment où il s'y engage
+def test_motorway_entrance_is_where_the_route_joins_it() -> None:
+    corps = trajet(
+        ("Route à 1 chaussée", None, 2.0, 4.0),
+        ("Bretelle", None, 0.5, 1.0),
+        ("Type autoroutier", "A46", 9.0, 5.0),
+    )
+
+    assert lire_entree(corps) == ("A46", 2.5, 5.0)
+    assert lire_entree(trajet(("Route à 1 chaussée", None, 2.0, 4.0))) is None
+    assert lire_entree({"portions": [{"steps": [{}]}]}) is None
+
+
+def test_fastest_entrance_wins_over_the_nearest_motorway(
+    httpx_mock: HTTPXMock, reglages: Settings
+) -> None:
+    httpx_mock.add_response(
+        url=re.compile("^" + re.escape(WFS_URL)),
+        # Le troisième tronçon touche le premier : une seule entrée à chercher pour les deux
+        json=collection(troncon("A7", 0.01), troncon("A46", 0.05), troncon("A7", 0.011)),
+    )
+    for numero, minutes in (("A7", 9.0), ("A46", 6.0)):
+        httpx_mock.add_response(
+            url=re.compile("^" + re.escape(ITINERAIRE_URL)),
+            json=trajet(("Bretelle", None, 3.0, minutes), ("Type autoroutier", numero, 1.0, 1.0)),
+        )
+
+    [acces] = lire_acces(latitude=LAT, longitude=LON, poles=[], settings=reglages)
+
+    assert (acces.nom, acces.distance_route_km, acces.duree_min) == ("A46", 3.0, 6.0)
+    assert acces.distance_vol_km == pytest.approx(0.78, abs=0.02)
+    params = httpx_mock.get_requests()[1].url.params
+    assert params["getSteps"] == "true" and "nature" in params["waysAttributes"]
 
 
 def test_motorway_distance_and_car_times_to_the_given_poles(
@@ -75,7 +134,9 @@ def test_motorway_distance_and_car_times_to_the_given_poles(
         url=re.compile("^" + re.escape(WFS_URL)), json=collection(troncon("A46", 0.01))
     )
     httpx_mock.add_response(
-        url=re.compile("^" + re.escape(ITINERAIRE_URL)), json={"distance": 12.4, "duration": 17.6}
+        url=re.compile("^" + re.escape(ITINERAIRE_URL)),
+        json={"distance": 12.4, "duration": 17.6},
+        is_reusable=True,
     )
 
     acces = lire_acces(
@@ -88,7 +149,7 @@ def test_motorway_distance_and_car_times_to_the_given_poles(
     assert [a.type_acces for a in acces] == ["autoroute", "aeroport"]
     assert acces[0].duree_min is None
     assert (acces[1].distance_route_km, acces[1].duree_min) == (12.4, 17.6)
-    params = httpx_mock.get_requests()[1].url.params
+    params = httpx_mock.get_requests()[-1].url.params
     assert params["profile"] == "car" and params["resource"] == "bdtopo-pgr"
     assert params["end"] == "5.08,45.72"
     cql = httpx_mock.get_requests()[0].url.params["cql_filter"]
@@ -141,7 +202,7 @@ def test_failure_never_breaks_the_diagnosis(
 def test_diagnosis_reads_times_and_flags_a_missing_motorway(medallion_db: Path) -> None:
     base = lire_diagnostic(territoire("69123", "Lyon"), database=medallion_db)
     acces = [
-        Acces("autoroute", "A46", 1.4, None, None),
+        Acces("autoroute", "A46", 1.4, 3.2, 6.4),
         Acces("aeroport", "Lyon-Saint-Exupéry", 25.0, 31.2, 28.6),
         Acces("port", "Marseille", 280.0, None, None),
     ]
@@ -149,7 +210,7 @@ def test_diagnosis_reads_times_and_flags_a_missing_motorway(medallion_db: Path) 
 
     texte = formater_diagnostic(avec)
     assert (
-        "Accès routier (voiture, pas de profil poids lourd) : autoroute A46 à 1 km à vol" in texte
+        "Accès routier (voiture, pas de profil poids lourd) : autoroute A46 à 6 min (3 km)" in texte
     )
     assert "aéroport Lyon-Saint-Exupéry à 29 min (31 km)" in texte
     assert "port Marseille à 280 km à vol d'oiseau (trajet non calculé)" in texte

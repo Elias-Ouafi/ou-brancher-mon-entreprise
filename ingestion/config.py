@@ -142,6 +142,11 @@ class Settings(BaseSettings):
         "https://www.francetravail.org/files/live/sites/peorg/files/documents/"
         "Statistiques-et-analyses/Open-data/BMO/Base-open-data-BMO-2026.xlsx"
     )
+    # Établissements et effectifs (Insee, Flores) et composition des zones d'emploi 2020 : idem
+    flores_url: str = "https://api.insee.fr/melodi/file/DS_FLORES_A17/DS_FLORES_A17_2024_CSV_FR"
+    zones_emploi_url: str = (
+        "https://www.insee.fr/fr/statistiques/fichier/4652957/ZE2020_au_01-01-2026.zip"
+    )
     isochrone_url: str = "https://data.geopf.fr/navigation/isochrone"
     isochrone_ressource: str = "bdtopo-valhalla"
 

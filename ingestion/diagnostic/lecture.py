@@ -38,8 +38,11 @@ from ingestion.diagnostic.modeles import (
     PrixLocaux,
     Recharge,
     ReseauChaleur,
+    SecteurTissu,
     Seuil,
     SiteCleEnMain,
+    Tissu,
+    TissuEconomique,
     Trafic,
     ZoneRepartition,
     ZoneRte,
@@ -74,6 +77,7 @@ from ingestion.diagnostic.requetes import (
     SEUIL_SQL,
     SEUILS_HAUTS_SQL,
     SITE_SQL,
+    TISSU_SQL,
     TRAFIC_SQL,
     ZONES_SQL,
     ZRE_SQL,
@@ -296,6 +300,7 @@ def lire_diagnostic(
                 if "recrutements_bmo" in chargements
                 else None
             )
+            tissu = _tissu(connection, commune) if "tissu_economique" in chargements else None
             poles_proches = connection.execute(
                 POLES_PROCHES_SQL,
                 {
@@ -407,6 +412,7 @@ def lire_diagnostic(
         friches=(friches_proches or [])[:NB_FRICHES_AFFICHEES],
         reseaux_chaleur=reseaux_chaleur,
         zones_repartition=zones_repartition,
+        tissu=tissu,
         recrutements=None if recrutements is None else Recrutements(**recrutements),
         **ligne,
     )
@@ -441,6 +447,24 @@ def _seuil(
         connection, SEUIL_SQL, {"puissance": puissance_mw, "departement": departement}
     )
     return None if ligne is None else Seuil(puissance_mw=puissance_mw, **ligne)
+
+
+def _tissu(connection: duckdb.DuckDBPyConnection, commune: str) -> TissuEconomique | None:
+    lignes = connection.execute(TISSU_SQL, {"commune": commune}).fetchall()
+
+    def maille(nom: str) -> Tissu | None:
+        siennes = [ligne[3:] for ligne in lignes if ligne[0] == nom]
+        total = next((ligne for ligne in siennes if ligne[0] == "_T"), None)
+        if total is None:
+            return None
+        secteurs = [SecteurTissu(*ligne[1:]) for ligne in siennes if ligne[0] != "_T"]
+        return Tissu(total[3], total[4], secteurs)
+
+    zone = maille("zone_emploi")
+    if zone is None:
+        return None
+    _, libelle, millesime, *_ = lignes[0]
+    return TissuEconomique(libelle, millesime, zone, maille("commune"))
 
 
 def _delais(connection: duckdb.DuckDBPyConnection, seuil: Seuil | None) -> list[Delai]:

@@ -131,6 +131,16 @@ class CoutRetard:
     ecart: str
 
 
+# Poste du coût complet d'un site ; sans montant, `detail` dit pourquoi
+@dataclass(frozen=True, slots=True)
+class PosteCout:
+    libelle: str
+    montant_eur: float | None
+    # Coût annuel, ou dépense unique
+    est_annuel: bool
+    detail: str
+
+
 # Une année de la montée en charge (`--montee`)
 @dataclass(frozen=True, slots=True)
 class Palier:
@@ -147,6 +157,35 @@ class Franchissement:
     apres: Seuil
     acheminement_avant: Acheminement | None
     acheminement_apres: Acheminement | None
+
+
+@dataclass(frozen=True, slots=True)
+class SecteurTissu:
+    libelle: str
+    # Activité de projet (`ACTIVITES`) qui relève du secteur
+    activite: str | None
+    nb_etablissements: int
+    nb_salaries: int
+    part_salaries: float | None
+    part_salaries_france: float | None
+
+
+# Établissements employeurs et salariés d'une commune ou d'une zone d'emploi ; `secteurs` par
+# effectif décroissant, vide si le secret statistique les regroupe
+@dataclass(frozen=True, slots=True)
+class Tissu:
+    nb_etablissements: int
+    nb_salaries: int
+    secteurs: list[SecteurTissu]
+
+
+@dataclass(frozen=True, slots=True)
+class TissuEconomique:
+    zone_emploi: str
+    millesime: str
+    zone: Tissu
+    # `None` : aucun établissement employeur dans la commune
+    commune: Tissu | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -562,6 +601,8 @@ class Diagnostic:
     # Métiers techniques du département (BMO) ; diplômés à moins de 45 min, calculés à la
     # demande par `completer_main_oeuvre`
     recrutements: Recrutements | None = None
+    # `None` si Flores n'est pas chargé ou si la commune n'a pas de zone d'emploi
+    tissu: TissuEconomique | None = None
     main_oeuvre: MainOeuvre | None = None
     main_oeuvre_erreur: str | None = None
     # Marge attendue du site par mois d'activité, avec `--marge-mensuelle`
@@ -577,6 +618,42 @@ class Diagnostic:
             CoutRetard(d.libelle, mois, mois * self.marge_mensuelle_eur, d.ecart or "")
             for d in self.delais
             if d.mois_attendus is not None and (mois := d.mois_max - d.mois_attendus) > 0
+        ]
+
+    # Vide sans `--conso` ni `--surface` : aucun poste ne serait chiffré
+    @property
+    def couts_site(self) -> list[PosteCout]:
+        if self.conso_mwh is None and self.surface_m2 is None:
+            return []
+        p, locaux = self.prix, self.prix_locaux
+        if self.conso_mwh is None:
+            energie = PosteCout("énergie", None, True, "préciser --conso")
+        elif p is None or p.conso_mwh is None:
+            energie = PosteCout("énergie", None, True, "prix non publié pour cette consommation")
+        else:
+            facture = p.facture_eur(p.prix_reference_eur_kwh)
+            energie = PosteCout(
+                "énergie", facture, True, "acheminement compris, prix moyen national"
+            )
+        if self.surface_m2 is None:
+            achat = PosteCout("achat des locaux", None, False, "préciser --surface")
+        elif locaux is None:
+            achat = PosteCout("achat des locaux", None, False, "trop peu de ventes publiées")
+        else:
+            maille = "la commune" if locaux.niveau == "commune" else "le département"
+            achat = PosteCout(
+                "achat des locaux",
+                locaux.prix_m2_median * self.surface_m2,
+                False,
+                f"médiane des ventes dans {maille}",
+            )
+        return [
+            energie,
+            achat,
+            PosteCout("raccordement", None, False, "connu à l'étude du gestionnaire"),
+            PosteCout("transport", None, True, "dépend des flux du projet"),
+            PosteCout("fiscalité locale", None, True, "aucune source chargée"),
+            PosteCout("salaires", None, True, "aucune source chargée"),
         ]
 
     @property

@@ -464,6 +464,31 @@ models:
         data_tests: [unique, not_null]
       - name: latitude
         data_tests: [not_null]
+  - name: zone_emploi_commune
+    description: Zone d'emploi 2020 de chaque commune (Insee).
+    columns:
+      - name: code_insee_commune
+        data_tests: [unique, not_null]
+      - name: code_zone_emploi
+        data_tests: [not_null]
+  - name: fct_tissu_economique
+    description: >
+      Établissements employeurs, salariés et part des salariés par secteur, pour chaque commune,
+      zone d'emploi et la France (`maille`), avec la part du même secteur en France. `_T` :
+      ensemble des secteurs. Les 17 secteurs figurent dans chaque zone d'emploi ; une ligne absente
+      d'une commune vaut zéro.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [maille, code_zone, code_secteur]
+    columns:
+      - name: maille
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [commune, zone_emploi, france]
+      - name: libelle_secteur
+        data_tests: [not_null]
   - name: fct_recrutements_techniques_departement
     description: >
       Projets de recrutement et part jugée difficile pour les métiers techniques du seed

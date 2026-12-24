@@ -299,6 +299,20 @@ from etoile.fct_etoile_recrutements_techniques
 where code_departement = $departement
 """
 
+# Tissu économique de la commune et de sa zone d'emploi, secteurs par effectif décroissant
+TISSU_SQL = """
+select
+    tissu.maille, zone.libelle_zone_emploi, tissu.millesime, tissu.code_secteur,
+    tissu.libelle_secteur, tissu.activite, tissu.nb_etablissements, tissu.nb_salaries,
+    tissu.part_salaries, tissu.part_salaries_france
+from gold.zone_emploi_commune as zone
+inner join gold.fct_tissu_economique as tissu
+    on (tissu.maille = 'commune' and tissu.code_zone = zone.code_insee_commune)
+    or (tissu.maille = 'zone_emploi' and tissu.code_zone = zone.code_zone_emploi)
+where zone.code_insee_commune = $commune
+order by tissu.nb_salaries desc, tissu.code_secteur
+"""
+
 # Communes dans l'emprise de l'isochrone, placées par la dimension commune ; le test point dans
 # polygone se fait en Python
 # Diplômés du bassin d'emploi, pour recruter autour du site
