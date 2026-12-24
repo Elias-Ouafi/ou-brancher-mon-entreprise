@@ -39,12 +39,12 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 | Demande de recharge | Points de charge ouverts au public à 10 km, trafic de la section du réseau national la plus proche (`diagnose`) | `ingestion/extract_mobilite.py` |
 | Recherche de sites | `sites` : friches et sites clés en main d'un département compatibles avec le projet, sans classement | `ingestion/sites.py` |
 | Eau et main-d'œuvre | Arrêtés VigiEau, zones de répartition des eaux ; diplômés dans l'isochrone de 45 min, recrutements techniques | `ingestion/eau.py`, `main_oeuvre.py` |
-| Consommation par commune | Industrie et tertiaire raccordés à Enedis, par commune, secteur et année depuis 2011 ; chargée, pas encore affichée | `fct_conso_activite_commune` |
+| Consommation par commune | Industrie et tertiaire raccordés à Enedis, par commune, secteur et année depuis 2011 ; sert au modèle d'implantation, aucune sortie ne l'affiche | `fct_conso_activite_commune` |
 | Entreprises voisines | Consommation Enedis par commune et à l'adresse, profils de charge réels (> 250 kVA) | `fct_conso_entreprises_*`, `profils_charge_reels` |
 | Permis d'activité | Permis d'industrie et d'entrepôt depuis 2013 (Sitadel), par commune en vigueur et par année ; `diagnose` compte ceux de 5 000 m² ou plus des cinq dernières années complètes, dans la commune et à 15 km | `ingestion/extract_sitadel.py`, `fct_permis_activite_commune` |
 | Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence, logistique et arbres boostés évalués ; conditions d'arrêt non tenues, donc rien d'affiché ; lien avec la consommation électrique mesuré | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py`, `lien_electricite.py` |
 | Données | Médaillon bronze Parquet + `MERGE`, silver et gold dbt, étoile (5 dimensions `dim_*`, 9 faits `fct_etoile_*`) ; `refresh` charge tout | `ingestion/`, `dbt/` |
-| Carte 3D | Deux vues (Raccorder, Territoire), monde en tuiles, relief continu et massifs, curseur horaire des îles, comparaison épinglée, 60 images/s, son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
+| Carte 3D | Deux vues (Raccorder, Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, curseur horaire des îles, comparaison épinglée, 60 images/s, son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
 | Application | Fenêtre d'accueil (type de projet, jauge de puissance), une ou deux adresses, courbe de charge, parcours des cinq critères, rapport PDF, comparaison en CSV | `reporting/app.py` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
@@ -53,20 +53,25 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 
 ### À surveiller
 
-- **Zonage d'urbanisme** : retiré après une panne de l'API Carto de l'IGN. Elle répond de nouveau (un essai à
-  Dunkerque, 22 décembre 2026) : à rebrancher si elle reste stable ; le critère foncier ne le lit pas.
+- **Zonage d'urbanisme** : le critère foncier ne le lit pas. L'API Carto de l'IGN, instable, répond à Dunkerque
+  (essais des 22 et 24 décembre 2026) : à brancher si elle le reste.
 - **PVGIS** : service fermé par le JRC jusqu'au 4 janvier 2027. Le solaire est dit « non évalué » d'ici là, y compris
   dans `docs/exemples/implantation_dunkerque.pdf`, à régénérer à la réouverture.
 - **Géorisques** : le rapport à l'adresse est instable ; repli sur GASPAR et le zonage WFS.
 - **Fourchette de prix à 3 ans** : indicative tant que moins de 20 périodes sont contrôlées (8 aujourd'hui).
 - **EDF SEI** : données jusqu'à 2024, sans Mayotte ; facteurs ADEME de décembre 2020.
-- **DVF 2026** : pas encore publié.
+- **DVF 2026** : le premier semestre est publié en fichier brut (DGFiP, 12 octobre 2026), pas dans la version
+  géolocalisée que lit le projet (dernière mise à jour en mai 2026) : les ventes s'arrêtent au 31 décembre 2025.
 - **Solarisation** : toiture des bâtiments existants (2028) en attente de décret ; Mayotte sans seuil de parking.
 - **Procédures de raccordement** : listes de pièces relevées dans Enedis-NMO-RAC_005E v2 (3 septembre 2026) et la
   délibération CRE 2026-32 ; la CRE attend de RTE une évolution sur la maturité des projets, à reporter dès son
   approbation. La procédure d'EDF SEI (SEI REF 16) n'est pas reprise : son site refuse la lecture automatisée.
 - **Zones RTE** : seed saisi à la main depuis le SDDR 2025 (février 2025), à reprendre à chaque nouvelle édition.
-- **Application Windows** : le `.zip` ne suit pas le code ; à reconstruire après tout changement de `diagnose` ou un `refresh`.
+- **Application Windows** : le `.zip` ne suit pas le code ; à reconstruire après tout changement de `diagnose`, de la carte ou un
+  `refresh`. Celui de `dist/` précède la carte à deux vues.
+- **Images d'exemple** : `carte_demo.gif`, `carte_france.png`, `rapport.png` et `implantation_dunkerque.pdf`
+  (`docs/exemples/`) précèdent les maquettes actuelles ; la première montre aussi des étiquettes P1 à P3 absentes
+  de la carte. À refaire.
 - **Rendu 3D** : vérifié à la main (skill `essai-carte`), pas par les tests.
 
 ## Prochaines étapes
@@ -84,7 +89,7 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 2. **1er février 2027** : tarif normal d'accise (20,04 €/MWh, hors majoration ZNI) et majoration
    fixée par arrêté, à confirmer sur Légifrance puis à ajouter au seed `accise_electricite`.
 3. **1er août 2027** : nouvelle grille TURPE 7, à reporter dans les seeds `turpe_*` (les sorties le signalent).
-4. **Avril et octobre** : actualisation de DVF, puis `refresh`.
+4. **Avril et octobre** : actualisation de DVF ; `refresh` une fois la version géolocalisée mise à jour.
 5. **Chaque printemps** : nouveaux millésimes Diplômes-Formation (Insee) et BMO (France Travail),
    et mouvements de communes (Insee, COG) dans `ingestion/config.py`.
 6. **Chaque mois** : `ecowatt`, pour garder l'historique du signal, qui n'est pas rejouable.
@@ -165,7 +170,7 @@ Limites de la cible, à afficher avec toute sortie :
   industriels. Une commune sans permis n'est pas un mauvais endroit, peut-être un endroit jamais demandé.
 - 5 000 m² ne disent rien des MW : un entrepôt peut consommer peu, un data center compact beaucoup.
   Sitadel n'a pas de destination propre aux data centers, ni aux hubs de recharge.
-- Le permis est autorisé, pas toujours construit (136 des 359 grands permis de 2025 sont commencés) :
+- Le permis est autorisé, pas toujours construit (135 des 345 grands permis de 2025 sont commencés) :
   retenir les chantiers ouverts fausserait les années récentes.
 
 **Cible écartée : l'apparition d'un gros consommateur (Enedis, à l'adresse).** Plus proche de l'électricité,
@@ -287,10 +292,10 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 
 **À étudier** (skill `nouvelle-source`)
 
-| Priorité | Source | Apport | Vérifié |
-|---|---|---|---|
-| 4 | Zonage d'urbanisme (Géoportail de l'urbanisme, IGN) | Terrain constructible pour l'activité | L'API répond à Dunkerque ; zonage actuel, sans historique : en information |
-| 5 | Zones d'activité (BD TOPO, IGN) | Surface d'activité par commune | Lue aujourd'hui autour d'une adresse ; extraction nationale à étudier |
+| Source | Apport | Vérifié |
+|---|---|---|
+| Zonage d'urbanisme (Géoportail de l'urbanisme, IGN) | Terrain constructible pour l'activité | L'API répond à Dunkerque ; zonage actuel, sans historique : en information |
+| Zones d'activité (BD TOPO, IGN) | Surface d'activité par commune | Lue aujourd'hui autour d'une adresse ; extraction nationale à étudier |
 
 **Manquantes, sans substitut ouvert trouvé**
 
@@ -376,6 +381,11 @@ projet en 3 ans » (valeur d'illustration), suivie de la limite de la cible.
 
 **Carte, application et PDF**
 - Carte : page HTML autonome, three.js embarqué, grille hexagonale maison, fausses couleurs réservées à « Raccorder ».
+- Maquettes : un maillage par variante, partagé ; chacune se pose sur le point le plus haut du sol qu'elle couvre, son assise
+  descend au plus bas. Architecture futuriste commune (coques blanches, verre, liserés lumineux), sauf les friches.
+  Parcelles, arbres, détail des bâtiments et mouvements sont un décor, et la légende le dit.
+- Animations : chaque pièce mobile suit une fonction du temps, sans état ; l'eau coule dans la matière. Seules les maquettes
+  proches du regard s'animent, sans ombre portée, et rien ne bouge si le système demande moins d'animations.
 - Charte unique dans `reporting/charte.py` ; ni Marianne ni identité de l'État.
 - Application : `http.server` standard sur 127.0.0.1, deux adresses au plus. Le PDF et la comparaison reprennent l'analyse affichée
   (une heure au plus), sans relire les sources. Markdown et JSON restent en ligne de commande.

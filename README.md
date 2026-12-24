@@ -130,6 +130,9 @@ Toutes s'écrivent `.\.venv\Scripts\python.exe -m ingestion.cli <commande>` ; `-
 | `europe` | Prix et carbone du pays, dans l'UE |
 | `tempo`, `ecowatt`, `report` | Rapport mensuel carbone et créneaux Tempo (comptes RTE requis) |
 
+Les autres commandes de `--help` (`extract`, `ingest`, `load`, `consolidate`, `prix`, `freshness`, `coverage`,
+`geocode`) jouent ou contrôlent une étape isolée du chargement.
+
 Options de projet communes à `essentiel`, `diagnose` et `compare` : `--puissance` (MW), `--conso`
 (MWh par an), `--montee 2027:5,2028:12` (MW par année, à la place de `--puissance`),
 `--activite data-center|irve|industrie|logistique`, `--surface` (m²), `--ca` et `--va`
@@ -146,7 +149,7 @@ Les identifiants RTE (`tempo`, `ecowatt` seulement) se mettent dans `identifiant
 
 Une carte 3D hors ligne, générée en une page HTML (three.js embarqué). Deux vues, aux touches 1
 et 2 : **Raccorder** (cases notées du rouge au vert, zones RTE, sites clés en main, centrales) et
-**Territoire** (relief, massifs et forêts, prix moyen, carbone, friches, zones d'activité, Seveso et fret
+**Territoire** (relief, massifs, forêts et parcelles de décor, prix moyen, carbone, friches, zones d'activité, Seveso et fret
 autour de l'adresse). Un clic sur une case ouvre sa fiche et joue un son bref, celui de son attrait principal
 (centrale, port, gare, montagne…) ; le bouton « Son » le coupe. Un curseur horaire suit le carbone des îles.
 Touche 0 : le monde en tuiles.
