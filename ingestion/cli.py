@@ -116,6 +116,13 @@ _parse_conso = _positif("consommation", "MWh/an")
 _parse_euros = _positif("montant", "€")
 
 
+def _parse_postes(value: str) -> int:
+    nombre = _positif("postes", "nombre entier")(value)
+    if not nombre.is_integer():
+        raise argparse.ArgumentTypeError("postes : nombre entier attendu")
+    return int(nombre)
+
+
 def _parse_montee(value: str) -> list[tuple[int, float]]:
     try:
         return lire_montee(value)
@@ -161,6 +168,15 @@ def _add_projet_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
+# Absente d'`essentiel`, qui ne calcule pas la zone à 45 min
+def _add_postes_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--postes",
+        type=_parse_postes,
+        help="postes à pourvoir : diplômés à 45 min rapportés à ce nombre (réseau requis)",
+    )
+
+
 def _add_solaire_option(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--solaire-kwc",
@@ -190,6 +206,7 @@ def _diagnostiquer(adresse: str, args: argparse.Namespace, settings: Settings) -
         ca_eur=args.ca,
         va_eur=args.va,
         surface_m2=args.surface,
+        postes=getattr(args, "postes", None),
         activite=args.activite,
         courbe=courbe,
         montee=args.montee,
@@ -333,6 +350,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     diagnose.add_argument("--adresse", required=True, help="adresse à diagnostiquer")
     _add_projet_options(diagnose)
+    _add_postes_option(diagnose)
     _add_solaire_option(diagnose)
     diagnose.add_argument(
         "--format",
@@ -363,6 +381,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="adresse à comparer (répéter l'option : 2 à 6 adresses)",
     )
     _add_projet_options(compare)
+    _add_postes_option(compare)
     _add_solaire_option(compare)
     compare.add_argument(
         "--format",

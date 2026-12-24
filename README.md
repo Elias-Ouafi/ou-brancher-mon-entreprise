@@ -143,6 +143,10 @@ HTB, l'outil donne la puissance à souscrire par classe temporelle et l'économi
 aussi la batterie nécessaire pour réduire la pointe, sans les pertes), `--solaire-kwc` (avec
 `--courbe` : la production PVGIS de 2023 déduite heure par heure ; réseau requis).
 
+`diagnose` et `compare` acceptent aussi `--postes` (postes à pourvoir) : les diplômés à 45 min en voiture sont
+rapportés à ce nombre. Ce sont des habitants, retraités compris, pas des candidats : le rapport sert à comparer
+des adresses (réseau requis).
+
 Les identifiants RTE (`tempo`, `ecowatt` seulement) se mettent dans `identifiants.local.txt`
 (modèle : `identifiants.exemple.txt`), ignoré par git.
 
@@ -219,7 +223,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (869 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (875 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

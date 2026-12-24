@@ -35,6 +35,7 @@ from ingestion.georisques import (
 )
 from ingestion.image_site import ImageSite
 from ingestion.main_oeuvre import (
+    DiplomesParPoste,
     MainOeuvre,
     Recrutements,
 )
@@ -168,6 +169,19 @@ def ligne_main_oeuvre(m: MainOeuvre) -> str:
         f" {nombre_fr(round(m.nb_cap_bep_bac, -2))} titulaires d'un CAP-BEP ou d'un bac, parmi"
         f" {nombre_fr(round(m.nb_15_ans_plus, -2))} habitants de 15 ans ou plus ({communes} à"
         f" moins de {m.minutes} min en voiture, recensement {m.millesime})"
+    )
+
+
+def ligne_diplomes_par_poste(r: DiplomesParPoste | None, postes: int) -> str:
+    if r is None:
+        return "non disponible, faute de diplômés comptés autour de l'adresse"
+    superieur, cap_bep_bac = (
+        nombre_fr(v, 1 if v < 10 else 0) for v in (r.superieur, r.cap_bep_bac)
+    )
+    pluriel = "s" if postes > 1 else ""
+    return (
+        f"{superieur} du supérieur, {cap_bep_bac} CAP-BEP ou bac, pour {nombre_fr(postes)}"
+        f" poste{pluriel}"
     )
 
 

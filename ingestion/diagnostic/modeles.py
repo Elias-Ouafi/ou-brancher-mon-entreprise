@@ -16,6 +16,7 @@ from ingestion.georisques import (
 )
 from ingestion.image_site import ImageSite
 from ingestion.main_oeuvre import (
+    DiplomesParPoste,
     MainOeuvre,
     Recrutements,
 )
@@ -537,6 +538,15 @@ class Diagnostic:
     recrutements: Recrutements | None = None
     main_oeuvre: MainOeuvre | None = None
     main_oeuvre_erreur: str | None = None
+    # Postes à pourvoir du projet, avec `--postes`
+    postes: int | None = None
+
+    @property
+    def diplomes_par_poste(self) -> DiplomesParPoste | None:
+        m = self.main_oeuvre
+        if not self.postes or m is None or not m.nb_communes:
+            return None
+        return DiplomesParPoste(m.nb_superieur / self.postes, m.nb_cap_bep_bac / self.postes)
 
     @property
     def commune_a_des_sites(self) -> bool:
