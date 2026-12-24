@@ -33,7 +33,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 
 | Rang | KPI | Mesure | Ce que l'outil en dit |
 |---|---|---|---|
-| 1 | Vivier de compétences | Personnes formées à 45 min ÷ postes à pourvoir | Les diplômés à 45 min, sans les rapporter aux postes |
+| 1 | Vivier de compétences | Personnes formées à 45 min ÷ postes à pourvoir | Les diplômés à 45 min, rapportés aux postes avec `--postes` |
 | 2 | Délai de mise en service | Mois, en fourchette : la plus longue des chaînes raccordement, autorisations et terrain, puis travaux | 2 à 7 ans en HTB ; rien sur la HTA ni les autorisations |
 | 3 | Coût complet propre au site | €/an : terrain, raccordement, transport, fiscalité locale, salaires, énergie | Énergie, acheminement et prix des locaux |
 | 4 | Accès au marché et aux axes | Minutes | Port, aéroport et rail par la route ; autoroute à vol d'oiseau |
@@ -70,7 +70,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Foncier et site | Friches, zones d'activité, réseaux de chaleur, prix des locaux (DVF), bâtiment et solaire, obligations de solarisation, vue aérienne datée, accès routier | `ingestion/zones_activite.py`, `solaire.py`, `image_site.py`, `acces_routier.py`, `extract_*.py` |
 | Demande de recharge | Points de charge ouverts au public à 10 km, trafic de la section du réseau national la plus proche (`diagnose`) | `ingestion/extract_mobilite.py` |
 | Recherche de sites | `sites` : friches et sites clés en main d'un département compatibles avec le projet, sans classement | `ingestion/sites.py` |
-| Eau et main-d'œuvre | Arrêtés VigiEau, zones de répartition des eaux ; diplômés dans l'isochrone de 45 min, recrutements techniques | `ingestion/eau.py`, `main_oeuvre.py` |
+| Eau et main-d'œuvre | Arrêtés VigiEau, zones de répartition des eaux ; diplômés dans l'isochrone de 45 min, rapportés aux postes du projet avec `--postes` (`diagnose`, `compare`), recrutements techniques | `ingestion/eau.py`, `main_oeuvre.py` |
 | Consommation par commune | Industrie et tertiaire raccordés à Enedis, par commune, secteur et année depuis 2011 ; sert au modèle d'implantation, aucune sortie ne l'affiche | `fct_conso_activite_commune` |
 | Entreprises voisines | Consommation Enedis par commune et à l'adresse, profils de charge réels (> 250 kVA) | `fct_conso_entreprises_*`, `profils_charge_reels` |
 | Permis d'activité | Permis d'industrie et d'entrepôt depuis 2013 (Sitadel), par commune en vigueur et par année ; `diagnose` compte ceux de 5 000 m² ou plus des cinq dernières années complètes, dans la commune et à 15 km | `ingestion/extract_sitadel.py`, `fct_permis_activite_commune` |
@@ -81,7 +81,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
-| Qualité | 869 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 875 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ### À surveiller
 
@@ -136,22 +136,19 @@ Hors de l'application, à dessein : `europe`, `refresh` (un seul writer DuckDB),
 Par ordre de priorité, d'après « Critères d'implantation ». Chaque étape reste une information, hors verdict, sans
 note ni classement.
 
-1. **Diplômés par poste à pourvoir** : option `--postes` ; `diagnose` et `compare` divisent les diplômés à 45 min
-   (supérieur, CAP-BEP et bac) par les postes du projet. Aucune source à ajouter. Limite à répéter : ce sont des
-   habitants, retraités compris, pas des candidats.
-2. **Délai de mise en service** : afficher côte à côte les délais connus, en fourchette, dans un seed daté.
+1. **Délai de mise en service** : afficher côte à côte les délais connus, en fourchette, dans un seed daté.
    Raccordement HTA : 296 jours en moyenne en 2025 pour un objectif de 250 (CRE, délibération 2026-105, p. 35). HTB : 2 à 7 ans.
    Autorisations : 17 mois en moyenne pour une implantation industrielle en autorisation, 9 mois pour une implantation
    logistique en enregistrement ([rapport Guillot 2022](https://www.vie-publique.fr/sites/default/files/rapport/pdf/284945.pdf),
    dossiers de 2017 à 2019). Ce sont des moyennes nationales, jamais une prévision pour l'adresse. Chercher des délais
    d'autorisation plus récents.
-3. **Coût du retard** : option de marge mensuelle, fournie par l'utilisateur ; mois de retard × marge. Dépend de l'étape 2.
-4. **Tissu économique** : établissements et salariés par secteur dans la commune et la zone d'emploi (skill `nouvelle-source`).
+2. **Coût du retard** : option de marge mensuelle, fournie par l'utilisateur ; mois de retard × marge. Dépend de l'étape 1.
+3. **Tissu économique** : établissements et salariés par secteur dans la commune et la zone d'emploi (skill `nouvelle-source`).
    Source : Insee, [Flores en 17 secteurs](https://www.data.gouv.fr/datasets/nombre-detablissements-et-effectifs-salaries-en-17-grands-secteurs),
    licence ouverte. 17 secteurs ne décrivent pas une filière précise.
-5. **Accès à l'autoroute en minutes** : remplacer la distance à vol d'oiseau par un trajet jusqu'à l'échangeur, si la
+4. **Accès à l'autoroute en minutes** : remplacer la distance à vol d'oiseau par un trajet jusqu'à l'échangeur, si la
    BD TOPO permet de le situer ; sinon la limite reste.
-6. **Coût complet propre au site** : réunir les postes déjà chiffrés et dire lesquels manquent, sans total tant que le
+5. **Coût complet propre au site** : réunir les postes déjà chiffrés et dire lesquels manquent, sans total tant que le
    raccordement ne l'est pas (« Coût de raccordement et quote-part » ci-dessous).
 
 ### Évolutions possibles

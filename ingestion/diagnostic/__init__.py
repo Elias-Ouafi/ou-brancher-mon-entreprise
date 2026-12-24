@@ -28,6 +28,7 @@ from ingestion.diagnostic.lignes_facture import calendrier_zone, ligne_accise, l
 from ingestion.diagnostic.lignes_site import (
     LIBELLES_ACCES,
     libelle_prise_de_vue,
+    ligne_diplomes_par_poste,
     lignes_obligations_solaires,
     liste_plans,
     liste_risques,
@@ -108,6 +109,7 @@ __all__ = [
     "ligne_accise",
     "ligne_activite",
     "ligne_chargements",
+    "ligne_diplomes_par_poste",
     "lignes_obligations_solaires",
     "lire_chargements",
     "lire_diagnostic",

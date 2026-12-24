@@ -17,6 +17,7 @@ from ingestion.diagnostic import (
     euros_arrondis,
     gwh_fr,
     ligne_chargements,
+    ligne_diplomes_par_poste,
     lignes_obligations_solaires,
     liste_risques,
     nombre_court,
@@ -257,6 +258,10 @@ def _main_oeuvre(d: Diagnostic) -> str:
     )
 
 
+def _diplomes_par_poste(d: Diagnostic) -> str:
+    return ligne_diplomes_par_poste(d.diplomes_par_poste, d.postes) if d.postes else "—"
+
+
 def _recrutements(d: Diagnostic) -> str:
     if (r := d.recrutements) is None:
         return "—"
@@ -311,6 +316,8 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
         resultat.append(ligne("Accès routier (voiture)", _acces, "acces_routier"))
     if consultee("main_oeuvre", "main_oeuvre_erreur"):
         resultat.append(ligne("Main-d'œuvre à 45 min", _main_oeuvre, "main_oeuvre"))
+    if consultee("postes"):
+        resultat.append(ligne("Diplômés par poste", _diplomes_par_poste, "main_oeuvre"))
     if consultee("recrutements"):
         resultat.append(
             ligne("Recrutements techniques (BMO)", _recrutements, "recrutements_techniques")

@@ -38,6 +38,7 @@ from ingestion.diagnostic.lignes_facture import (
 )
 from ingestion.diagnostic.lignes_site import (
     ligne_acces,
+    ligne_diplomes_par_poste,
     ligne_eau,
     ligne_friches,
     ligne_image_site,
@@ -515,6 +516,9 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
         limite(s, "main_oeuvre")
     elif d.main_oeuvre_erreur is not None:
         texte(s, f"Main-d'œuvre non évaluée : {d.main_oeuvre_erreur}")
+    if d.postes:
+        ratio = ligne_diplomes_par_poste(d.diplomes_par_poste, d.postes)
+        texte(s, f"Diplômés par poste à pourvoir : {ratio}")
     if d.recrutements is not None:
         texte(s, f"Recrutements : {ligne_recrutements(d.recrutements)}")
         limite(s, "recrutements_techniques")
@@ -582,6 +586,8 @@ def diagnostic_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
     contenu["part_chiffre_affaires"] = None if part is None else asdict(part)
     va = diagnostic.part_valeur_ajoutee
     contenu["part_valeur_ajoutee"] = None if va is None else asdict(va)
+    ratio = diagnostic.diplomes_par_poste
+    contenu["diplomes_par_poste"] = None if ratio is None else asdict(ratio)
     r = diagnostic.accise_reduite
     contenu["accise_reduite"] = None if r is None else {**asdict(r), "economie_eur": r.economie_eur}
     criteres = verdict(diagnostic)

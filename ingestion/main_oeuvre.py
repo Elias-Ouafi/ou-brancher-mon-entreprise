@@ -32,6 +32,12 @@ class MainOeuvre:
 
 
 @dataclass(frozen=True, slots=True)
+class DiplomesParPoste:
+    superieur: float
+    cap_bep_bac: float
+
+
+@dataclass(frozen=True, slots=True)
 class Recrutements:
     code_departement: str
     annee: str

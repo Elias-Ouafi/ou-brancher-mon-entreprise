@@ -10,6 +10,7 @@ import openpyxl
 import pytest
 from pytest_httpx import HTTPXMock
 
+from ingestion.cli import main
 from ingestion.comparaison import lignes
 from ingestion.config import Settings
 from ingestion.diagnostic import (
@@ -236,6 +237,33 @@ def test_diplomes_sommes_dans_l_isochrone_et_recrutements_du_departement(
 
 
 @avec_dbt
+def test_diplomes_rapportes_aux_postes_du_projet(httpx_mock: HTTPXMock, reglages: Settings) -> None:
+    httpx_mock.add_response(
+        url=re.compile("^" + re.escape(ISOCHRONE_URL)),
+        json={"geometry": {"type": "Polygon", "coordinates": [AUTOUR_DE_LYON]}},
+    )
+    lu = lire_diagnostic(LYON, postes=20_000, settings=reglages)
+    diagnostic = completer_main_oeuvre(lu, settings=reglages)
+
+    attendu = "13 du supérieur, 5,1 CAP-BEP ou bac, pour 20 000 postes"
+    assert f"Diplômés par poste à pourvoir : {attendu}" in formater_diagnostic(diagnostic)
+    tableau = {ligne.indicateur: ligne.valeurs for ligne in lignes([diagnostic, lu])}
+    assert tableau["Diplômés par poste"][0] == attendu
+    # Zone à 45 min non consultée : le dire plutôt que taire l'option
+    assert tableau["Diplômés par poste"][1].startswith("non disponible")
+    ratio = diagnostic_en_dict(diagnostic)["diplomes_par_poste"]
+    assert ratio == {"superieur": 12.535, "cap_bep_bac": 5.055}
+
+
+@avec_dbt
+def test_sans_postes_aucun_ratio(reglages: Settings) -> None:
+    diagnostic = lire_diagnostic(LYON, settings=reglages)
+
+    assert "par poste" not in formater_diagnostic(diagnostic)
+    assert "Diplômés par poste" not in [li.indicateur for li in lignes([diagnostic, diagnostic])]
+
+
+@avec_dbt
 def test_aucune_commune_recensee_dans_l_isochrone_est_dite_non_disponible(
     httpx_mock: HTTPXMock, reglages: Settings
 ) -> None:
@@ -249,6 +277,7 @@ def test_aucune_commune_recensee_dans_l_isochrone_est_dite_non_disponible(
         diagnostic
     )
     assert lignes([diagnostic, diagnostic])[-1].indicateur == "Brancher ici ?"
+    assert replace(diagnostic, postes=80).diplomes_par_poste is None
 
 
 @avec_dbt
@@ -257,3 +286,10 @@ def test_sans_diplomes_charges_l_isochrone_n_est_pas_demandee(reglages: Settings
     sans = replace(diagnostic, chargements={})
 
     assert completer_main_oeuvre(sans, settings=reglages) is sans
+
+
+@pytest.mark.parametrize("postes", ["0", "-5", "2,5", "beaucoup"])
+def test_postes_invalides_refuses(postes: str, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(["diagnose", "--adresse", "Lyon", f"--postes={postes}"])
+    assert "postes" in capsys.readouterr().err
