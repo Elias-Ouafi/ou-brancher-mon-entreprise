@@ -29,6 +29,7 @@ from ingestion.diagnostic.lignes_facture import (
     ligne_flexible,
     ligne_locaux,
     ligne_souscription,
+    lignes_delais,
     lignes_ecretage,
     lignes_franchissements,
     lignes_montee,
@@ -205,6 +206,10 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
         if (flexible := ligne_flexible(d)) is not None:
             texte(s, f"Raccordement flexible : {flexible}")
             limite(s, "raccordement_flexible")
+        if d.delais:
+            for ligne in lignes_delais(d):
+                texte(s, ligne)
+            limite(s, "delais_mise_en_service")
         for ligne in lignes_ecretage(d):
             texte(s, f"Écrêtage : {ligne}")
         if d.ecretage:

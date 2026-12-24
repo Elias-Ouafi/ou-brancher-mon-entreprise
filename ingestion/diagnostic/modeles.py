@@ -107,6 +107,18 @@ class Seuil:
     est_zni: bool = False
 
 
+# Moyenne ou ordre de grandeur national ; bornes égales quand la source ne donne qu'une valeur
+@dataclass(frozen=True, slots=True)
+class Delai:
+    chaine: str
+    libelle: str
+    mois_min: float
+    mois_max: float
+    detail: str
+    source: str
+    millesime: str
+
+
 # Une année de la montée en charge (`--montee`)
 @dataclass(frozen=True, slots=True)
 class Palier:
@@ -485,6 +497,8 @@ class Diagnostic:
     entreprises_adresse: EntreprisesAdresse | None = None
     # Part acheminement (TURPE HTA-BT ou HTB), avec `--puissance` et `--conso` au-delà de 36 kVA
     acheminement: Acheminement | None = None
+    # Délais nationaux connus, en HTA et HTB seulement
+    delais: list[Delai] = field(default_factory=list)
     # Qualité de fourniture du département ; `None` hors Enedis ou si la source n'est pas chargée
     continuite: Continuite | None = None
     # Prix de vente des locaux d'activité (DVF) et surface cherchée avec `--surface`

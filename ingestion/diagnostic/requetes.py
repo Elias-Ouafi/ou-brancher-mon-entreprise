@@ -45,6 +45,14 @@ where puissance_min_mw >= 1
 order by puissance_min_mw
 """
 
+# Une autorisation ne dépend pas de la tension ; un raccordement, si
+DELAIS_SQL = """
+select chaine, libelle, mois_min, mois_max, detail, source, millesime
+from gold.delais_mise_en_service
+where domaine_turpe is null or list_contains($domaines, domaine_turpe)
+order by ordre
+"""
+
 # Journée type de consommation : l'acheminement (TURPE) dépend des heures de pointe et creuses
 PROFIL_CHARGE_SQL = """
 select type_jour, heure_debut, puissance_kw

@@ -23,6 +23,7 @@ from ingestion.diagnostic.modeles import (
     Continuite,
     ContrainteOuvrage,
     CoutProfil,
+    Delai,
     Diagnostic,
     DiagnosticIndisponibleError,
     DonneesAbsentesError,
@@ -53,6 +54,7 @@ from ingestion.diagnostic.requetes import (
     CONTINUITE_SQL,
     CONTRAINTES_SQL,
     COUT_SQL,
+    DELAIS_SQL,
     DIAGNOSTIC_SQL,
     ENTREPRISES_ADRESSE_SQL,
     ENTREPRISES_COMMUNE_SQL,
@@ -82,7 +84,7 @@ from ingestion.geocode import Territoire, adresse_normalisee, code_commune_paren
 from ingestion.main_oeuvre import (
     Recrutements,
 )
-from ingestion.turpe import Acheminement, lire_acheminement, lire_souscription
+from ingestion.turpe import DOMAINES_PAR_CLASSE, Acheminement, lire_acheminement, lire_souscription
 from ingestion.zones_activite import _distance_segment, _plan
 
 
@@ -139,6 +141,7 @@ def lire_diagnostic(
             seuil = (
                 _seuil(connection, puissance_mw, departement) if puissance_mw is not None else None
             )
+            delais = _delais(connection, seuil)
             profil_charge = ACTIVITES[activite].profil_charge if activite else None
             journee_type = (
                 {
@@ -384,6 +387,7 @@ def lire_diagnostic(
         if entreprises_adresse is None
         else EntreprisesAdresse(**entreprises_adresse),
         acheminement=acheminement,
+        delais=delais,
         montee=paliers,
         franchissements=franchissements,
         souscription=souscription,
@@ -435,6 +439,20 @@ def _seuil(
         connection, SEUIL_SQL, {"puissance": puissance_mw, "departement": departement}
     )
     return None if ligne is None else Seuil(puissance_mw=puissance_mw, **ligne)
+
+
+def _delais(connection: duckdb.DuckDBPyConnection, seuil: Seuil | None) -> list[Delai]:
+    if seuil is None or seuil.domaine_turpe not in DOMAINES_PAR_CLASSE:
+        return []
+    # Les délais publiés sont ceux d'Enedis et de RTE, absents des réseaux insulaires ; en zone
+    # grise, l'un ou l'autre peut raccorder
+    domaines = [
+        domaine
+        for domaine, gestionnaire in (("hta", "Enedis"), ("htb1", "RTE"))
+        if gestionnaire in seuil.gestionnaire
+    ]
+    lignes = connection.execute(DELAIS_SQL, {"domaines": domaines}).fetchall()
+    return [Delai(*ligne) for ligne in lignes]
 
 
 def _prix(connection: duckdb.DuckDBPyConnection, conso_mwh: float) -> PrixEntreprise | None:

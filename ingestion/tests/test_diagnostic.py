@@ -285,6 +285,38 @@ def test_connection_file_checklist_follows_the_operator(
 
 
 # Au-delà de 5 MW demandés, l'étude de RTE est certaine ; à 5 MW, elle dépend du poste source
+# Le délai suit qui raccorde : Enedis en HTA, RTE en HTB, les deux en zone grise. En Corse, les
+# moyennes d'Enedis et de RTE ne valent pas ; les autorisations, nationales, restent
+@pytest.mark.parametrize(
+    ("commune", "puissance", "raccordement"),
+    [
+        ("69381", 0.2, None),
+        ("69381", 12, ["environ 10 mois"]),
+        ("69381", 30, ["environ 10 mois", "24 à 84 mois"]),
+        ("69381", 45, ["24 à 84 mois"]),
+        ("2A004", 12, ["non disponible"]),
+    ],
+)
+def test_commissioning_delays_follow_the_operator(
+    medallion_db: Path, commune: str, puissance: float, raccordement: list[str] | None
+) -> None:
+    diagnostic = lire_diagnostic(territoire(commune), puissance_mw=puissance, database=medallion_db)
+    lignes = [li.strip() for li in formater_diagnostic(diagnostic).splitlines()]
+    affiches = [li for li in lignes if li.startswith("Délai de raccordement")]
+
+    if raccordement is None:
+        assert not affiches
+        assert diagnostic.delais == []
+        return
+    assert len(affiches) == len(raccordement)
+    for ligne, duree in zip(affiches, raccordement, strict=True):
+        assert f": {duree}" in ligne
+    assert any("enregistrement : 5 à 7 mois" in li for li in lignes)
+    assert "jamais une prévision pour l'adresse" in " ".join(lignes)
+    chaines = [d["chaine"] for d in diagnostic_en_dict(diagnostic)["delais"]]
+    assert chaines.count("autorisation") == 4
+
+
 @pytest.mark.parametrize(("puissance", "certaine"), [(5, False), (5.1, True)])
 def test_enedis_checklist_announces_the_rte_study(
     medallion_db: Path, puissance: float, certaine: bool
@@ -417,7 +449,7 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
     limites = [
         limite for (limite,) in _rows(warehouse, "SELECT limite FROM gold.limites_methodologiques")
     ]
-    assert len(limites) == 41
+    assert len(limites) == 42
     for limite in limites:
         assert limite in texte
 

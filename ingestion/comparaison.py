@@ -350,7 +350,7 @@ def communs(diagnostics: list[Diagnostic]) -> list[str]:
     resultat += [
         contenu
         for nature, contenu in raccordement.elements
-        if nature == "texte" and (contenu.startswith("Puissance") or contenu.startswith("Préciser"))
+        if nature == "texte" and contenu.startswith(("Puissance", "Préciser", "Délai"))
     ]
     # La règle des toitures neuves est nationale ; parking et bâtiment existant sont au tableau
     neuf = lignes_obligations_solaires(
@@ -382,6 +382,8 @@ def limites(diagnostics: list[Diagnostic], tableau: list[Ligne]) -> list[tuple[s
             codes.append(ligne.limite)
     codes += [c for c in ("seuil_raccordement", "capacite_raccordement", "prix_entreprise",
                           "cout_profil") if c not in codes]  # fmt: skip
+    if any(d.delais for d in diagnostics):
+        codes.append("delais_mise_en_service")
     return [(code, references[code]) for code in codes if code in references]
 
 

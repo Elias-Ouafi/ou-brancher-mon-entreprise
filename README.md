@@ -33,13 +33,14 @@ ici ? » en cinq critères :
 `sites` fait la recherche inverse : les friches et sites clés en main d'un département compatibles
 avec le projet, sans classement ni preuve de capacité électrique.
 
-`diagnose` ajoute les pièces du dossier de raccordement à rassembler (Enedis en HTA, RTE en HTB),
+`diagnose` ajoute les délais nationaux connus (raccordement et autorisations, jamais une prévision pour l'adresse),
+les pièces du dossier de raccordement à rassembler (Enedis en HTA, RTE en HTB),
 l'eau, le solaire, la main-d'œuvre, les bornes de recharge et le trafic autour du site, les grands permis
 d'industrie et d'entrepôt des cinq dernières années, et une vue aérienne datée.
 
 **Ce que l'outil ne dit pas**, faute de source publique : la capacité réellement disponible au poste
 en consommation (Caparéseau ne publie que la production ; seule l'étude d'Enedis ou de RTE fait foi),
-le droit effectif à un tarif d'accise réduit, le loyer des locaux.
+le délai de raccordement propre à l'adresse, le droit effectif à un tarif d'accise réduit, le loyer des locaux.
 
 ## Bonnes pratiques de raccordement
 
@@ -223,7 +224,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (875 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (880 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

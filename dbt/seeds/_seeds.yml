@@ -150,6 +150,37 @@ seeds:
               arguments:
                 values: [bt_inf36, bt_sup36, hta, htb1]
 
+  - name: delais_mise_en_service
+    description: >
+      Délais nationaux connus avant la mise en service, par chaîne (raccordement ou
+      autorisation), en mois sur `[mois_min, mois_max]` (bornes égales pour une moyenne ;
+      296 jours font 9,7 mois). `domaine_turpe` n'est rempli que pour le raccordement.
+      Un nouveau millésime remplace la ligne.
+    config:
+      column_types:
+        ordre: integer
+        domaine_turpe: varchar
+        mois_min: double
+        mois_max: double
+        millesime: varchar
+    columns:
+      - name: ordre
+        data_tests: [unique, not_null]
+      - name: chaine
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [raccordement, autorisation]
+      - name: libelle
+        data_tests: [unique, not_null]
+      - name: mois_min
+        data_tests: [not_null]
+      - name: mois_max
+        data_tests: [not_null]
+      - name: source
+        data_tests: [not_null]
+
   - name: turpe_soutirage
     description: >
       Composante annuelle de soutirage du TURPE 7 (acheminement), validité `[date_debut,
