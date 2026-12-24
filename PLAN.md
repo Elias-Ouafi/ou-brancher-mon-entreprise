@@ -313,7 +313,7 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 
 | Source (table) | Variable | Utilisable pour apprendre ? |
 |---|---|---|
-| Diplômes, Insee (`fct_diplomes_commune`) | Population de 15 ans et plus, qualification | Population oui : recensements 2012, 2017 et 2023 chargés (`population_commune`). Qualification : seul 2023 est chargé |
+| Diplômes, Insee (`fct_diplomes_commune`) | Population de 15 ans et plus, qualification | Population oui : recensements 2012, 2017 et 2023 chargés (`population_commune`). Qualification : seul 2023 est chargé, mais le même fichier porte les trois |
 | Trafic routier, pôles de fret (`fct_trafic_routier`, `fct_poles_fret`) | Distances, trafic | Oui : évolue lentement |
 | Plans de prévention (`fct_plans_prevention_commune`) | Plan approuvé avant la fenêtre | Oui, grâce à la date d'approbation |
 | Permis d'activité, Sitadel (`fct_permis_activite_commune`) | Cible ; grands et petits permis passés, à la commune et autour | Oui : daté depuis 2013 |
@@ -344,12 +344,37 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 
 Si l'une des deux premières paraît, la cible change et le modèle est à reprendre.
 
+### Critères d'implantation et modèle
+
+Les « Critères d'implantation » ne changent pas le modèle : ils disent ce qu'un porteur de projet doit regarder, le
+modèle apprend où les permis sont accordés. Deux critères seulement donnent une variable nouvelle, à essayer à la reprise.
+
+| Critère | Variable par commune | Suite |
+|---|---|---|
+| Vivier de compétences | Part des diplômés parmi les 15 ans et plus, dans la commune et à 15 km (l'isochrone de 45 min se calcule à l'adresse) | **À essayer** : recensements 2012 et 2017, connus avant les fenêtres |
+| Tissu économique | Établissements et salariés, dont industrie et transports, de la commune et de sa zone d'emploi | **À essayer**, gain incertain : les établissements de Sirene n'apportaient rien une fois la consommation présente. [Flores](https://www.insee.fr/fr/statistiques/4990792) débute fin 2017 : rien pour la fenêtre 2017-2019 ; l'Insee ne garantit pas la comparaison entre millésimes |
+| Accès aux axes | Distance au réseau routier national et au pôle de fret | Déjà dans le modèle ; les minutes jusqu'à l'entrée d'autoroute se lisent à la demande, adresse par adresse |
+| Exposition aux risques | Plan de prévention approuvé avant la fenêtre | Déjà recensée ci-dessus, utilisable |
+| Délai, coût du retard | Aucune | Moyennes nationales et marge déclarée : rien ne distingue deux communes |
+| Coût du site | Aucune de plus | Énergie identique partout ; prix des locaux depuis 2021 seulement |
+| Carbone | Aucune | Identique sur tout le continent |
+
 ### Conditions de reprise
 
 Le modèle se reprend dans l'un de ces cas, pas avant :
 
 - une année 2026 complète dans Sitadel (les collectivités transmettent avec retard), pour juger un nouveau modèle ;
 - une source nouvelle sur le foncier disponible ou sur les demandes de raccordement (tableau ci-dessus).
+
+Un critère ajouté à l'outil n'est pas un cas de reprise. À la reprise, dans cet ordre :
+
+1. Charger la qualification des trois recensements et Flores depuis fin 2017 (skill `nouvelle-source`), avec le test
+   dbt contre les fuites du futur.
+2. Choisir les variables sur 2020-2022, sans regarder 2023-2025. Une variable absente de la fenêtre 2017-2019 n'a pas
+   de quoi apprendre avant 2020-2022 : l'essayer par départements mis de côté, à l'intérieur de cette fenêtre.
+3. Fixer par écrit la règle de jugement avant de lire 2026 : une seule année compte moins de communes positives que
+   trois. La référence est à recalculer sur un an, et les seuils de 65 % et 55 %, posés sur trois ans, à confirmer.
+4. Juger une seule fois sur 2026, puis afficher ou non selon les quatre conditions.
 
 La sortie (table de probabilités par commune, lue par `diagnose`) attend que les quatre conditions soient tenues.
 Sans modèle, `diagnose` donne le fait brut : les grands permis d'activité autour de l'adresse.
