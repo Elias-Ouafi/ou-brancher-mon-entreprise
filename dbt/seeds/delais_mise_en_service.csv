@@ -1,7 +1,7 @@
-ordre,chaine,libelle,domaine_turpe,mois_min,mois_max,detail,source,millesime
-1,raccordement,Délai de raccordement en HTA,hta,9.7,9.7,"296 jours en moyenne chez Enedis en 2025, pour un objectif de 250","CRE, délibération 2026-105, annexe 3, p. 35 et 40",2025
-2,raccordement,Délai de raccordement en HTB,htb1,24,84,"2 à 7 ans, ordre de grandeur sans publication officielle trouvée : seule l'étude de RTE fait foi",aucune source officielle trouvée,non daté
-3,autorisation,Délai d'instruction en autorisation environnementale,,9,9,"ordre de grandeur donné par l'inspection des installations classées, cas général","Bilan 2025 de l'inspection des installations classées, p. 34",2025
-4,autorisation,Délai d'instruction en enregistrement,,5,7,"5 en général, 7 si le dossier est complexe","Bilan 2025 de l'inspection des installations classées, p. 33",2025
-5,autorisation,Délai constaté d'une implantation industrielle en autorisation,,17,17,"moyenne des dossiers de 2017 à 2019, avant la loi industrie verte","Rapport Guillot 2022, p. 10",2017-2019
-6,autorisation,Délai constaté d'une implantation logistique en enregistrement,,9,9,"moyenne des dossiers de 2017 à 2019","Rapport Guillot 2022, p. 10",2017-2019
+ordre,chaine,libelle,domaine_turpe,mois_min,mois_max,detail,source,millesime,mois_attendus,ecart
+1,raccordement,Délai de raccordement en HTA,hta,9.7,9.7,"296 jours en moyenne chez Enedis en 2025, pour un objectif de 250","CRE, délibération 2026-105, annexe 3, p. 35 et 40",2025,8.2,écart entre la moyenne de 2025 et l'objectif d'Enedis
+2,raccordement,Délai de raccordement en HTB,htb1,24,84,"2 à 7 ans, ordre de grandeur sans publication officielle trouvée : seule l'étude de RTE fait foi",aucune source officielle trouvée,non daté,24,écart entre le bas et le haut d'une fourchette sans source officielle trouvée
+3,autorisation,Délai d'instruction en autorisation environnementale,,9,9,"ordre de grandeur donné par l'inspection des installations classées, cas général","Bilan 2025 de l'inspection des installations classées, p. 34",2025,,
+4,autorisation,Délai d'instruction en enregistrement,,5,7,"5 en général, 7 si le dossier est complexe","Bilan 2025 de l'inspection des installations classées, p. 33",2025,5,écart entre le cas général et un dossier complexe
+5,autorisation,Délai constaté d'une implantation industrielle en autorisation,,17,17,"moyenne des dossiers de 2017 à 2019, avant la loi industrie verte","Rapport Guillot 2022, p. 10",2017-2019,,
+6,autorisation,Délai constaté d'une implantation logistique en enregistrement,,9,9,moyenne des dossiers de 2017 à 2019,"Rapport Guillot 2022, p. 10",2017-2019,,

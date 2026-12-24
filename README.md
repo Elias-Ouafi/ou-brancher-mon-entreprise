@@ -148,6 +148,10 @@ aussi la batterie nécessaire pour réduire la pointe, sans les pertes), `--sola
 rapportés à ce nombre. Ce sont des habitants, retraités compris, pas des candidats : le rapport sert à comparer
 des adresses (réseau requis).
 
+`--marge-mensuelle` (€, `diagnose` et `compare`) chiffre un retard de mise en service : la marge non réalisée par
+mois, puis sur les écarts de délai connus au niveau national. Ce n'est pas le retard prévu à l'adresse ; en HTB,
+l'écart repose sur une fourchette sans source officielle trouvée.
+
 Les identifiants RTE (`tempo`, `ecowatt` seulement) se mettent dans `identifiants.local.txt`
 (modèle : `identifiants.exemple.txt`), ignoré par git.
 
@@ -224,7 +228,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (880 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (889 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

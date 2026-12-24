@@ -29,6 +29,7 @@ from ingestion.diagnostic.lignes_facture import (
     ligne_flexible,
     ligne_locaux,
     ligne_souscription,
+    lignes_cout_retard,
     lignes_delais,
     lignes_ecretage,
     lignes_franchissements,
@@ -220,6 +221,10 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
             texte(s, ligne)
     else:
         texte(s, "Préciser --puissance (en MW) pour connaître le domaine de tension.")
+    if couts := lignes_cout_retard(d):
+        for ligne in couts:
+            texte(s, ligne)
+        limite(s, "cout_retard")
     if (c := d.continuite) is not None:
         texte(s, ligne_continuite(c))
         limite(s, "continuite_alimentation")
@@ -593,6 +598,7 @@ def diagnostic_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
     contenu["part_valeur_ajoutee"] = None if va is None else asdict(va)
     ratio = diagnostic.diplomes_par_poste
     contenu["diplomes_par_poste"] = None if ratio is None else asdict(ratio)
+    contenu["couts_retard"] = [asdict(c) for c in diagnostic.couts_retard]
     r = diagnostic.accise_reduite
     contenu["accise_reduite"] = None if r is None else {**asdict(r), "economie_eur": r.economie_eur}
     criteres = verdict(diagnostic)

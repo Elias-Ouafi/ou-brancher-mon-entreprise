@@ -403,6 +403,20 @@ def lignes_delais(d: Diagnostic) -> list[str]:
     return lignes
 
 
+def lignes_cout_retard(d: Diagnostic) -> list[str]:
+    if d.marge_mensuelle_eur is None:
+        return []
+    return [
+        f"Coût du retard : {euros_arrondis(d.marge_mensuelle_eur)} de marge non réalisée par mois"
+        " (marge déclarée)",
+        *(
+            f"Coût du retard, {c.libelle[:1].lower()}{c.libelle[1:]} : environ"
+            f" {euros_arrondis(c.cout_eur)} pour {nombre_court(round(c.mois, 1))} mois ({c.ecart})"
+            for c in d.couts_retard
+        ),
+    ]
+
+
 # Pièces exigées par la procédure de RTE (CRE, délibération 2026-32 du 4 février 2026, § 2)
 def _pieces_rte(puissance_mw: float) -> list[str]:
     forfait = euros_arrondis(puissance_mw * 1000)

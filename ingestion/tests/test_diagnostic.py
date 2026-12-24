@@ -13,6 +13,7 @@ import pytest
 from pytest_httpx import HTTPXMock
 
 from ingestion import cli
+from ingestion.comparaison import communs
 from ingestion.config import Settings
 from ingestion.diagnostic import (
     Critere,
@@ -284,7 +285,6 @@ def test_connection_file_checklist_follows_the_operator(
     assert ("plan cadastral" in texte) is ("Enedis en HTA" in attendus)
 
 
-# Au-delà de 5 MW demandés, l'étude de RTE est certaine ; à 5 MW, elle dépend du poste source
 # Le délai suit qui raccorde : Enedis en HTA, RTE en HTB, les deux en zone grise. En Corse, les
 # moyennes d'Enedis et de RTE ne valent pas ; les autorisations, nationales, restent
 @pytest.mark.parametrize(
@@ -317,6 +317,58 @@ def test_commissioning_delays_follow_the_operator(
     assert chaines.count("autorisation") == 4
 
 
+# Sans délai connu pour le raccordement, il reste au moins la marge d'un mois
+@pytest.mark.parametrize(
+    ("commune", "puissance", "attendus"),
+    [
+        ("69381", None, []),
+        ("69381", 0.2, []),
+        ("69381", 12, [("raccordement en HTA", 1.5, 150_000), ("enregistrement", 2, 200_000)]),
+        ("69381", 45, [("raccordement en HTB", 60, 6_000_000), ("enregistrement", 2, 200_000)]),
+        ("2A004", 12, [("enregistrement", 2, 200_000)]),
+    ],
+)
+def test_delay_cost_multiplies_the_declared_margin(
+    medallion_db: Path,
+    commune: str,
+    puissance: float | None,
+    attendus: list[tuple[str, float, float]],
+) -> None:
+    diagnostic = lire_diagnostic(
+        territoire(commune),
+        puissance_mw=puissance,
+        marge_mensuelle_eur=100_000,
+        database=medallion_db,
+    )
+    texte = formater_diagnostic(diagnostic)
+    couts = diagnostic_en_dict(diagnostic)["couts_retard"]
+
+    assert "Coût du retard : 100 000 € de marge non réalisée par mois" in texte
+    assert len(couts) == len(attendus)
+    for cout, (nom, mois, euros) in zip(couts, attendus, strict=True):
+        assert cout["libelle"].endswith(nom)
+        assert cout["mois"] == pytest.approx(mois)
+        assert cout["cout_eur"] == pytest.approx(euros)
+    assert "fourchette sans source officielle" in texte
+    commun = communs([diagnostic, diagnostic])
+    assert sum(ligne.startswith("Coût du retard") for ligne in commun) == len(attendus) + 1
+
+
+def test_without_margin_no_delay_cost(medallion_db: Path) -> None:
+    diagnostic = lire_diagnostic(territoire("69381"), puissance_mw=12, database=medallion_db)
+
+    assert diagnostic.couts_retard == []
+    assert "Coût du retard" not in formater_diagnostic(diagnostic)
+
+
+@pytest.mark.parametrize("marge", ["0", "-5", "beaucoup"])
+def test_invalid_margin_is_refused(marge: str, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["compare", "--adresse", "Lyon", f"--marge-mensuelle={marge}"])
+    assert "marge-mensuelle" in capsys.readouterr().err
+
+
+# Au-delà de 5 MW demandés, l'étude de RTE est certaine ; à 5 MW, elle dépend du poste source
 @pytest.mark.parametrize(("puissance", "certaine"), [(5, False), (5.1, True)])
 def test_enedis_checklist_announces_the_rte_study(
     medallion_db: Path, puissance: float, certaine: bool
@@ -432,6 +484,7 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
             courbe=courbe_annuelle(12000, 12000),
             ca_eur=5_000_000,
             va_eur=1_000_000,
+            marge_mensuelle_eur=100_000,
             activite="industrie",
             database=medallion_db,
         ),
@@ -449,7 +502,7 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
     limites = [
         limite for (limite,) in _rows(warehouse, "SELECT limite FROM gold.limites_methodologiques")
     ]
-    assert len(limites) == 42
+    assert len(limites) == 43
     for limite in limites:
         assert limite in texte
 

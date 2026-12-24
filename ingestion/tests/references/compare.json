@@ -328,7 +328,8 @@
         "reseaux_chaleur": "Distance à vol d'oiseau au tracé, à 50 m près : ni la capacité du réseau à reprendre de la chaleur, ni la température acceptée, ni l'accord de l'exploitant ne sont connus. Un réseau sans tracé publié est placé au centre de sa commune ; les réseaux en construction et de froid ne sont pas retenus. La source ne recense aucun réseau en outre-mer et un seul en Corse (Haute-Corse). Pour un data center, l'accise réduite (L312-70) demande de valoriser la chaleur : à vérifier avec l'exploitant.",
         "image_site": "Image aérienne à 20 cm de la dernière campagne de l'IGN, jamais une vue du jour : un chantier, une démolition ou un bâtiment livré depuis la prise de vue n'y figure pas, et les ombres et le feuillage en masquent une partie. Les dates sont celles des vols du graphe de mosaïquage, qui peuvent différer de quelques jours selon la dalle. Ni la propriété, ni l'occupation, ni l'état du terrain ne s'en déduisent ; l'image se confronte à une visite. L'imagerie satellite ORTHO-SAT n'est pas utilisée : aucune date de prise de vue n'y est publiée par tuile.",
         "permis_activite": "Pour information, hors des cinq critères du verdict : ces permis montrent où des projets vont, pas où ils devraient aller, et une commune sans permis n'est pas un mauvais endroit. Un permis autorisé n'est pas toujours construit, les annulés sont écartés et les années récentes se complètent encore. Les m² ne disent rien de la puissance électrique, ni de la capacité du réseau à l'adresse. Sitadel n'a pas de destination propre aux data centers ni aux hubs de recharge.",
-        "delais_mise_en_service": "Moyennes et ordres de grandeur nationaux, jamais une prévision pour l'adresse. Aucune publication officielle trouvée ne donne le délai de raccordement en HTB : la fourchette de 2 à 7 ans est indicative. Les délais d'instruction sont des repères de l'administration ; les délais constatés datent d'avant la loi industrie verte. Le régime applicable (déclaration, enregistrement, autorisation ou aucun) dépend de l'installation, et l'outil ne le détermine pas. Ces délais ne s'additionnent pas : raccordement et autorisations peuvent avancer en parallèle. Ni la recherche du terrain, ni le permis de construire, ni les recours, ni les travaux du site ne sont comptés. En Corse et outre-mer, le délai de raccordement n'est pas disponible."
+        "delais_mise_en_service": "Moyennes et ordres de grandeur nationaux, jamais une prévision pour l'adresse. Aucune publication officielle trouvée ne donne le délai de raccordement en HTB : la fourchette de 2 à 7 ans est indicative. Les délais d'instruction sont des repères de l'administration ; les délais constatés datent d'avant la loi industrie verte. Le régime applicable (déclaration, enregistrement, autorisation ou aucun) dépend de l'installation, et l'outil ne le détermine pas. Ces délais ne s'additionnent pas : raccordement et autorisations peuvent avancer en parallèle. Ni la recherche du terrain, ni le permis de construire, ni les recours, ni les travaux du site ne sont comptés. En Corse et outre-mer, le délai de raccordement n'est pas disponible.",
+        "cout_retard": "Multiplication simple : mois de retard × marge déclarée. Les mois de retard sont des écarts nationaux, pas le retard prévu à l'adresse ; celui de la HTB repose sur une fourchette sans source officielle trouvée. Les coûts ne s'additionnent pas : raccordement et autorisations peuvent avancer en parallèle. Une marge retardée n'est pas toujours perdue ; ni pénalités, ni charges fixes, ni frais financiers, ni montée en charge progressive ne sont comptés."
       },
       "risques": null,
       "risques_erreur": null,
@@ -423,7 +424,9 @@
           "mois_max": 9.7,
           "detail": "296 jours en moyenne chez Enedis en 2025, pour un objectif de 250",
           "source": "CRE, délibération 2026-105, annexe 3, p. 35 et 40",
-          "millesime": "2025"
+          "millesime": "2025",
+          "mois_attendus": 8.2,
+          "ecart": "écart entre la moyenne de 2025 et l'objectif d'Enedis"
         },
         {
           "chaine": "autorisation",
@@ -432,7 +435,9 @@
           "mois_max": 9.0,
           "detail": "ordre de grandeur donné par l'inspection des installations classées, cas général",
           "source": "Bilan 2025 de l'inspection des installations classées, p. 34",
-          "millesime": "2025"
+          "millesime": "2025",
+          "mois_attendus": null,
+          "ecart": null
         },
         {
           "chaine": "autorisation",
@@ -441,7 +446,9 @@
           "mois_max": 7.0,
           "detail": "5 en général, 7 si le dossier est complexe",
           "source": "Bilan 2025 de l'inspection des installations classées, p. 33",
-          "millesime": "2025"
+          "millesime": "2025",
+          "mois_attendus": 5.0,
+          "ecart": "écart entre le cas général et un dossier complexe"
         },
         {
           "chaine": "autorisation",
@@ -450,7 +457,9 @@
           "mois_max": 17.0,
           "detail": "moyenne des dossiers de 2017 à 2019, avant la loi industrie verte",
           "source": "Rapport Guillot 2022, p. 10",
-          "millesime": "2017-2019"
+          "millesime": "2017-2019",
+          "mois_attendus": null,
+          "ecart": null
         },
         {
           "chaine": "autorisation",
@@ -459,7 +468,9 @@
           "mois_max": 9.0,
           "detail": "moyenne des dossiers de 2017 à 2019",
           "source": "Rapport Guillot 2022, p. 10",
-          "millesime": "2017-2019"
+          "millesime": "2017-2019",
+          "mois_attendus": null,
+          "ecart": null
         }
       ],
       "continuite": {
@@ -705,11 +716,13 @@
       },
       "main_oeuvre": null,
       "main_oeuvre_erreur": null,
+      "marge_mensuelle_eur": null,
       "postes": null,
       "commune_a_des_sites": true,
       "part_chiffre_affaires": null,
       "part_valeur_ajoutee": null,
       "diplomes_par_poste": null,
+      "couts_retard": [],
       "accise_reduite": null,
       "verdict": {
         "phrase": "À vérifier avant de s'engager : risques (non évalué : facture).",
@@ -973,7 +986,8 @@
         "reseaux_chaleur": "Distance à vol d'oiseau au tracé, à 50 m près : ni la capacité du réseau à reprendre de la chaleur, ni la température acceptée, ni l'accord de l'exploitant ne sont connus. Un réseau sans tracé publié est placé au centre de sa commune ; les réseaux en construction et de froid ne sont pas retenus. La source ne recense aucun réseau en outre-mer et un seul en Corse (Haute-Corse). Pour un data center, l'accise réduite (L312-70) demande de valoriser la chaleur : à vérifier avec l'exploitant.",
         "image_site": "Image aérienne à 20 cm de la dernière campagne de l'IGN, jamais une vue du jour : un chantier, une démolition ou un bâtiment livré depuis la prise de vue n'y figure pas, et les ombres et le feuillage en masquent une partie. Les dates sont celles des vols du graphe de mosaïquage, qui peuvent différer de quelques jours selon la dalle. Ni la propriété, ni l'occupation, ni l'état du terrain ne s'en déduisent ; l'image se confronte à une visite. L'imagerie satellite ORTHO-SAT n'est pas utilisée : aucune date de prise de vue n'y est publiée par tuile.",
         "permis_activite": "Pour information, hors des cinq critères du verdict : ces permis montrent où des projets vont, pas où ils devraient aller, et une commune sans permis n'est pas un mauvais endroit. Un permis autorisé n'est pas toujours construit, les annulés sont écartés et les années récentes se complètent encore. Les m² ne disent rien de la puissance électrique, ni de la capacité du réseau à l'adresse. Sitadel n'a pas de destination propre aux data centers ni aux hubs de recharge.",
-        "delais_mise_en_service": "Moyennes et ordres de grandeur nationaux, jamais une prévision pour l'adresse. Aucune publication officielle trouvée ne donne le délai de raccordement en HTB : la fourchette de 2 à 7 ans est indicative. Les délais d'instruction sont des repères de l'administration ; les délais constatés datent d'avant la loi industrie verte. Le régime applicable (déclaration, enregistrement, autorisation ou aucun) dépend de l'installation, et l'outil ne le détermine pas. Ces délais ne s'additionnent pas : raccordement et autorisations peuvent avancer en parallèle. Ni la recherche du terrain, ni le permis de construire, ni les recours, ni les travaux du site ne sont comptés. En Corse et outre-mer, le délai de raccordement n'est pas disponible."
+        "delais_mise_en_service": "Moyennes et ordres de grandeur nationaux, jamais une prévision pour l'adresse. Aucune publication officielle trouvée ne donne le délai de raccordement en HTB : la fourchette de 2 à 7 ans est indicative. Les délais d'instruction sont des repères de l'administration ; les délais constatés datent d'avant la loi industrie verte. Le régime applicable (déclaration, enregistrement, autorisation ou aucun) dépend de l'installation, et l'outil ne le détermine pas. Ces délais ne s'additionnent pas : raccordement et autorisations peuvent avancer en parallèle. Ni la recherche du terrain, ni le permis de construire, ni les recours, ni les travaux du site ne sont comptés. En Corse et outre-mer, le délai de raccordement n'est pas disponible.",
+        "cout_retard": "Multiplication simple : mois de retard × marge déclarée. Les mois de retard sont des écarts nationaux, pas le retard prévu à l'adresse ; celui de la HTB repose sur une fourchette sans source officielle trouvée. Les coûts ne s'additionnent pas : raccordement et autorisations peuvent avancer en parallèle. Une marge retardée n'est pas toujours perdue ; ni pénalités, ni charges fixes, ni frais financiers, ni montée en charge progressive ne sont comptés."
       },
       "risques": null,
       "risques_erreur": null,
@@ -1048,7 +1062,9 @@
           "mois_max": 9.0,
           "detail": "ordre de grandeur donné par l'inspection des installations classées, cas général",
           "source": "Bilan 2025 de l'inspection des installations classées, p. 34",
-          "millesime": "2025"
+          "millesime": "2025",
+          "mois_attendus": null,
+          "ecart": null
         },
         {
           "chaine": "autorisation",
@@ -1057,7 +1073,9 @@
           "mois_max": 7.0,
           "detail": "5 en général, 7 si le dossier est complexe",
           "source": "Bilan 2025 de l'inspection des installations classées, p. 33",
-          "millesime": "2025"
+          "millesime": "2025",
+          "mois_attendus": 5.0,
+          "ecart": "écart entre le cas général et un dossier complexe"
         },
         {
           "chaine": "autorisation",
@@ -1066,7 +1084,9 @@
           "mois_max": 17.0,
           "detail": "moyenne des dossiers de 2017 à 2019, avant la loi industrie verte",
           "source": "Rapport Guillot 2022, p. 10",
-          "millesime": "2017-2019"
+          "millesime": "2017-2019",
+          "mois_attendus": null,
+          "ecart": null
         },
         {
           "chaine": "autorisation",
@@ -1075,7 +1095,9 @@
           "mois_max": 9.0,
           "detail": "moyenne des dossiers de 2017 à 2019",
           "source": "Rapport Guillot 2022, p. 10",
-          "millesime": "2017-2019"
+          "millesime": "2017-2019",
+          "mois_attendus": null,
+          "ecart": null
         }
       ],
       "continuite": null,
@@ -1235,11 +1257,13 @@
       },
       "main_oeuvre": null,
       "main_oeuvre_erreur": null,
+      "marge_mensuelle_eur": null,
       "postes": null,
       "commune_a_des_sites": true,
       "part_chiffre_affaires": null,
       "part_valeur_ajoutee": null,
       "diplomes_par_poste": null,
+      "couts_retard": [],
       "accise_reduite": null,
       "verdict": {
         "phrase": "À vérifier avant de s'engager : risques, carbone (non évalué : facture).",

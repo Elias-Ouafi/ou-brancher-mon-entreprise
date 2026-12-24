@@ -47,7 +47,8 @@ order by puissance_min_mw
 
 # Une autorisation ne dépend pas de la tension ; un raccordement, si
 DELAIS_SQL = """
-select chaine, libelle, mois_min, mois_max, detail, source, millesime
+select
+    chaine, libelle, mois_min, mois_max, detail, source, millesime, mois_attendus, ecart
 from gold.delais_mise_en_service
 where domaine_turpe is null or list_contains($domaines, domaine_turpe)
 order by ordre
