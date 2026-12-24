@@ -3,7 +3,7 @@
 > **Un projet de 1 à 50 MW peut-il se brancher à cette adresse ? Qui le raccorde, dans quel délai,
 > à quel coût ? Réponse en une commande, à partir des seules données publiques.**
 
-![La carte 3D plonge du monde vers une adresse de Dunkerque, reverdit autour du site, puis lit un par un les cinq critères du verdict « Brancher ici ? »](docs/exemples/carte_demo.gif)
+![La carte 3D plonge du monde vers une adresse de Dunkerque, reverdit autour du site, lit un par un les cinq critères du verdict « Brancher ici ? », puis montre le port et les centrales animés en vue Territoire](docs/exemples/carte_demo.gif)
 
 *Exemple de référence : un data center de 12 MW et 70 000 MWh par an à Dunkerque (59).*
 

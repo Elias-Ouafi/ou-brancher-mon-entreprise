@@ -68,10 +68,8 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
   approbation. La procédure d'EDF SEI (SEI REF 16) n'est pas reprise : son site refuse la lecture automatisée.
 - **Zones RTE** : seed saisi à la main depuis le SDDR 2025 (février 2025), à reprendre à chaque nouvelle édition.
 - **Application Windows** : le `.zip` ne suit pas le code ; à reconstruire après tout changement de `diagnose`, de la carte ou un
-  `refresh`. Celui de `dist/` précède la carte à deux vues.
-- **Images d'exemple** : `carte_demo.gif`, `carte_france.png`, `rapport.png` et `implantation_dunkerque.pdf`
-  (`docs/exemples/`) précèdent les maquettes actuelles ; la première montre aussi des étiquettes P1 à P3 absentes
-  de la carte. À refaire.
+  `refresh`.
+- **Images d'exemple** (`docs/exemples/`) : elles ne suivent pas le code ; à refaire quand la carte ou le PDF change d'aspect.
 - **Rendu 3D** : vérifié à la main (skill `essai-carte`), pas par les tests.
 
 ## Prochaines étapes
