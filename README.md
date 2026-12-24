@@ -11,9 +11,10 @@
 
 Plus de 200 projets industriels, près de 33 GW, attendent un raccordement au réseau haute tension
 ([RTE, juillet 2026](https://www.rte-france.com/actualites/2026-07-03-reussir-electrification-france)).
-Pour un projet de 1 à 50 MW, l'électricité est le critère d'implantation : le prix est le même
+Pour un projet de 1 à 50 MW, l'électricité peut éliminer un site : le prix est le même
 partout (péréquation), mais **la puissance disponible, son délai et le gestionnaire qui raccorde**
-dépendent du site. L'outil rassemble ce que l'open data permet de dire, avec la source et la limite
+dépendent du lieu. Elle ne suffit pas à le choisir : dans les enquêtes auprès de décideurs, la main-d'œuvre
+est le critère le plus constant ([critères et sources](PLAN.md#critères-dimplantation)). L'outil rassemble ce que l'open data permet de dire, avec la source et la limite
 de chaque chiffre, et écrit « non disponible » plutôt que de deviner.
 
 ## Ce que l'outil répond

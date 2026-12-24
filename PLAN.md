@@ -7,7 +7,8 @@ Une étape terminée quitte « Prochaines étapes » et devient une ligne de « 
 ## Persona
 
 Le porteur d'un **projet de 1 à 50 MW** qui cherche où s'implanter : data center, hub de recharge,
-site industriel ou logistique. Pour lui, l'électricité est le critère d'implantation :
+site industriel ou logistique. Pour lui, l'électricité peut éliminer un site, sans suffire à le choisir
+(« Critères d'implantation ») :
 
 - **Puissance et délai** : jusqu'à 20 MW, Enedis en HTA ; de 20 à 40 MW, zone grise Enedis ou RTE
   selon la saturation du poste source ; au-delà de 40 MW, RTE en HTB, 2 à 7 ans de délai (seed
@@ -21,6 +22,37 @@ site industriel ou logistique. Pour lui, l'électricité est le critère d'impla
 
 Exemples de référence : 12 MW et 70 000 MWh à Dunkerque (HTA, environ 5,3 M€ HTVA par an
 dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'acheminement).
+
+## Critères d'implantation
+
+Ce que regarde un chef d'entreprise, d'après la littérature. Aucune étude ne donne de classement universel :
+l'ordre change avec le type de site, et celui du tableau est un jugement de synthèse.
+
+**Trois conditions éliminatoires**, avant toute comparaison : puissance raccordable à la date voulue, terrain
+compatible (surface avec stationnement, zonage), hors zone inconstructible d'un plan de prévention.
+
+| Rang | KPI | Mesure | Ce que l'outil en dit |
+|---|---|---|---|
+| 1 | Vivier de compétences | Personnes formées à 45 min ÷ postes à pourvoir | Les diplômés à 45 min, sans les rapporter aux postes |
+| 2 | Délai de mise en service | Mois, en fourchette : la plus longue des chaînes raccordement, autorisations et terrain, puis travaux | 2 à 7 ans en HTB ; rien sur la HTA ni les autorisations |
+| 3 | Coût complet propre au site | €/an : terrain, raccordement, transport, fiscalité locale, salaires, énergie | Énergie, acheminement et prix des locaux |
+| 4 | Accès au marché et aux axes | Minutes | Port, aéroport et rail par la route ; autoroute à vol d'oiseau |
+| 5 | Tissu économique | Établissements de la zone d'emploi, dont ceux du même secteur | Rien, hors consommation des entreprises voisines |
+| 6 | Exposition aux risques | €/an ; à défaut, zonages touchés | Zonages |
+| 7 | Carbone de l'électricité | tCO₂e/an | Facteur d'émission |
+
+- Le délai passe au rang 1 si la puissance ou une autorisation peut bloquer le projet : cas courant d'un data
+  center ou d'une industrie électro-intensive. Les rangs 2 à 4 sont trop proches pour que les enquêtes les départagent.
+- Pas de note globale : un mauvais délai ne se compense pas par un bon carbone.
+
+| Constat | Source | Limite |
+|---|---|---|
+| Industriels en France : foncier 55 %, compétences 50 %, infrastructures 49 %, marché 35 % | Bpifrance Le Lab 2024, édition Centre-Val de Loire, p. 25 | Déclaratif ; électricité absente de la liste publiée, sans que l'on sache si elle était proposée (édition nationale non lue) |
+| Main-d'œuvre première pour 54 % des dirigeants, énergie pour 17 % ; chez les consultants, main-d'œuvre 100 et puissance électrique 99 sur 100 | Area Development 2026 | États-Unis ; 50 dirigeants, 67 consultants |
+| Pour une usine, main-d'œuvre 3,65 sur 4, autoroute 3,54, rapidité des permis 3,42 et prévisibilité 3,35 | [Kimelberg et Williams 2013](https://doi.org/10.1111/grow.12003), p. 101 | États-Unis, 2005 ; 48 réponses ; aucune question sur l'électricité |
+| Autoroute : effet positif dans 14 résultats sur 25 pour l'industrie, jamais négatif | [Champagne et Dubé 2023](https://doi.org/10.1016/j.tranpol.2022.11.015), p. 144 | Donne le signe de l'effet, pas son ampleur |
+| Le tissu économique attire ; la densité générale semble peser plus que le même secteur | [Arauzo-Carod et al. 2010](https://doi.org/10.1111/j.1467-9787.2009.00625.x), p. 702-703 | Définitions variables selon les études |
+| Le prix de l'électricité pèse pour la métallurgie, peu pour l'industrie moyenne | [Kahn et Mansur 2013](https://doi.org/10.1016/j.jpubeco.2013.03.002), p. 112 et 114 | Comtés américains ; en France, le prix ne dépend pas de la ville |
 
 ## État
 
@@ -99,6 +131,29 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 Hors de l'application, à dessein : `europe`, `refresh` (un seul writer DuckDB), `tempo`, `ecowatt`,
 `report` (comptes RTE), `demo`.
 
+### Couvrir les KPI d'implantation
+
+Par ordre de priorité, d'après « Critères d'implantation ». Chaque étape reste une information, hors verdict, sans
+note ni classement.
+
+1. **Diplômés par poste à pourvoir** : option `--postes` ; `diagnose` et `compare` divisent les diplômés à 45 min
+   (supérieur, CAP-BEP et bac) par les postes du projet. Aucune source à ajouter. Limite à répéter : ce sont des
+   habitants, retraités compris, pas des candidats.
+2. **Délai de mise en service** : afficher côte à côte les délais connus, en fourchette, dans un seed daté.
+   Raccordement HTA : 296 jours en moyenne en 2025 pour un objectif de 250 (CRE, délibération 2026-105, p. 35). HTB : 2 à 7 ans.
+   Autorisations : 17 mois en moyenne pour une implantation industrielle en autorisation, 9 mois pour une implantation
+   logistique en enregistrement ([rapport Guillot 2022](https://www.vie-publique.fr/sites/default/files/rapport/pdf/284945.pdf),
+   dossiers de 2017 à 2019). Ce sont des moyennes nationales, jamais une prévision pour l'adresse. Chercher des délais
+   d'autorisation plus récents.
+3. **Coût du retard** : option de marge mensuelle, fournie par l'utilisateur ; mois de retard × marge. Dépend de l'étape 2.
+4. **Tissu économique** : établissements et salariés par secteur dans la commune et la zone d'emploi (skill `nouvelle-source`).
+   Source : Insee, [Flores en 17 secteurs](https://www.data.gouv.fr/datasets/nombre-detablissements-et-effectifs-salaries-en-17-grands-secteurs),
+   licence ouverte. 17 secteurs ne décrivent pas une filière précise.
+5. **Accès à l'autoroute en minutes** : remplacer la distance à vol d'oiseau par un trajet jusqu'à l'échangeur, si la
+   BD TOPO permet de le situer ; sinon la limite reste.
+6. **Coût complet propre au site** : réunir les postes déjà chiffrés et dire lesquels manquent, sans total tant que le
+   raccordement ne l'est pas (« Coût de raccordement et quote-part » ci-dessous).
+
 ### Évolutions possibles
 
 Pistes sans échéance, à ne retenir que si la source existe en open data officiel (règle « Nouvelle
@@ -115,7 +170,6 @@ source » : skill `nouvelle-source`). Aucune n'est commencée.
 | Règle « premier arrivé, premier servi » | Elle change l'ordre de traitement des demandes, pas le classement des sites : l'outil ne classe pas | Suivre la réforme ; en reporter le texte dans `seuils_raccordement` et la limite du critère Raccordement |
 | Simulation de réseau (PowSyBl) | Impact d'un nouveau site sur le réseau | Exige un modèle de réseau que l'open data ne publie pas ; à n'envisager que sur données synthétiques, en démonstration |
 | Plan de renforcement RTE | Signaler les zones qui se débloquent | Seulement si le plan est publié par poste ou par zone |
-| Délai HTA observé | Comparer le délai du projet au délai moyen de réalisation d'un soutirage en HTA (296 jours en 2025, objectif de 250) | Chiffre lu dans une reprise de la délibération CRE 2026-105 : le relire dans le texte de la CRE avant tout affichage |
 | Aires autoroutières | Dire si l'adresse est sur une aire du réseau national, où Enedis applique une procédure de raccordement accélérée (septembre 2026) | Texte de la procédure Enedis et liste des aires ; ne vaut pas pour un site logistique privé |
 | Part pilotable de la courbe | Estimer, avec la courbe de charge, la puissance qui pourrait être effacée (dispositif NEBCO de RTE dès 100 kW) | Règle de 10 % de la puissance souscrite citée par un prestataire, sans source officielle : à documenter auprès de RTE ; aucune rémunération chiffrée |
 | Stabilité de la courbe pour un PPA | Dire si la courbe est assez stable pour un contrat long terme | Aucun prix de PPA en open data : indicateur de stabilité seulement |
