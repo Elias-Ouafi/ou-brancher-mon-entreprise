@@ -57,6 +57,14 @@
 
 > **Limite.** Ce sont des obligations ou des cadres, pas une offre acquise : le gestionnaire décide des conditions au cas par cas et le raccordement de référence reste l'offre par défaut. Aucun délai gagné ni volume de limitation n'est publié. Une limitation de soutirage a un coût pour l'activité que le diagnostic ne chiffre pas. Les échéances et les procédures sont à vérifier auprès du gestionnaire.
 
+- Délai de raccordement en HTA : environ 10 mois (296 jours en moyenne chez Enedis en 2025, pour un objectif de 250)
+- Délai d'instruction en autorisation environnementale : environ 9 mois (ordre de grandeur donné par l'inspection des installations classées, cas général)
+- Délai d'instruction en enregistrement : 5 à 7 mois (5 en général, 7 si le dossier est complexe)
+- Délai constaté d'une implantation industrielle en autorisation : environ 17 mois (moyenne des dossiers de 2017 à 2019, avant la loi industrie verte)
+- Délai constaté d'une implantation logistique en enregistrement : environ 9 mois (moyenne des dossiers de 2017 à 2019)
+
+> **Limite.** Moyennes et ordres de grandeur nationaux, jamais une prévision pour l'adresse. Aucune publication officielle trouvée ne donne le délai de raccordement en HTB : la fourchette de 2 à 7 ans est indicative. Les délais d'instruction sont des repères de l'administration ; les délais constatés datent d'avant la loi industrie verte. Le régime applicable (déclaration, enregistrement, autorisation ou aucun) dépend de l'installation, et l'outil ne le détermine pas. Ces délais ne s'additionnent pas : raccordement et autorisations peuvent avancer en parallèle. Ni la recherche du terrain, ni le permis de construire, ni les recours, ni les travaux du site ne sont comptés. En Corse et outre-mer, le délai de raccordement n'est pas disponible.
+
 - Seuil indicatif de 20 MW — en dessous : HTA, Enedis (ou ELD), acheminement 2 280 000 € par an ; à partir de 20 MW : HTA – zone grise, Enedis ou RTE, acheminement 2 280 000 € par an
 - Seuil indicatif de 40 MW — en dessous : HTA – zone grise, Enedis ou RTE, acheminement 4 560 000 € par an ; à partir de 40 MW : HTB, RTE, acheminement 3 170 000 € par an
 - Acheminement calculé à la puissance du seuil, au même facteur de charge que le projet.

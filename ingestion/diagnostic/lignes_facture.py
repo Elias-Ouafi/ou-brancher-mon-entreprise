@@ -392,6 +392,17 @@ def prix_court(d: Diagnostic) -> str:
     )
 
 
+def lignes_delais(d: Diagnostic) -> list[str]:
+    lignes = []
+    if d.seuil is not None and d.seuil.est_zni:
+        lignes.append(f"Délai de raccordement par {d.seuil.gestionnaire} : non disponible")
+    for delai in d.delais:
+        bas, haut = nombre_fr(delai.mois_min), nombre_fr(delai.mois_max)
+        duree = f"environ {bas}" if bas == haut else f"{bas} à {haut}"
+        lignes.append(f"{delai.libelle} : {duree} mois ({delai.detail})")
+    return lignes
+
+
 # Pièces exigées par la procédure de RTE (CRE, délibération 2026-32 du 4 février 2026, § 2)
 def _pieces_rte(puissance_mw: float) -> list[str]:
     forfait = euros_arrondis(puissance_mw * 1000)

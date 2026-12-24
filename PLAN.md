@@ -11,7 +11,7 @@ site industriel ou logistique. Pour lui, l'électricité peut éliminer un site,
 (« Critères d'implantation ») :
 
 - **Puissance et délai** : jusqu'à 20 MW, Enedis en HTA ; de 20 à 40 MW, zone grise Enedis ou RTE
-  selon la saturation du poste source ; au-delà de 40 MW, RTE en HTB, 2 à 7 ans de délai (seed
+  selon la saturation du poste source ; au-delà de 40 MW, RTE en HTB, 2 à 7 ans de délai (ordre de grandeur, sans source officielle trouvée ; seed
   `seuils_raccordement`). En Corse et outre-mer, EDF SEI ou Électricité de Mayotte à toute
   puissance, jamais RTE. L'open data ne publie pas la capacité : d'où les zones prioritaires RTE.
 - **Foncier** : sites clés en main, friches, zones d'activité, prix des locaux.
@@ -34,7 +34,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Rang | KPI | Mesure | Ce que l'outil en dit |
 |---|---|---|---|
 | 1 | Vivier de compétences | Personnes formées à 45 min ÷ postes à pourvoir | Les diplômés à 45 min, rapportés aux postes avec `--postes` |
-| 2 | Délai de mise en service | Mois, en fourchette : la plus longue des chaînes raccordement, autorisations et terrain, puis travaux | 2 à 7 ans en HTB ; rien sur la HTA ni les autorisations |
+| 2 | Délai de mise en service | Mois, en fourchette : la plus longue des chaînes raccordement, autorisations et terrain, puis travaux | Délais nationaux côte à côte : raccordement HTA et HTB, instruction et délais constatés des autorisations ; rien sur le terrain, les recours ni les travaux |
 | 3 | Coût complet propre au site | €/an : terrain, raccordement, transport, fiscalité locale, salaires, énergie | Énergie, acheminement et prix des locaux |
 | 4 | Accès au marché et aux axes | Minutes | Port, aéroport et rail par la route ; autoroute à vol d'oiseau |
 | 5 | Tissu économique | Établissements de la zone d'emploi, dont ceux du même secteur | Rien, hors consommation des entreprises voisines |
@@ -66,6 +66,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Raccordement flexible | En HTA et HTB : l'offre qui peut être demandée (Enedis, RTE, EDF SEI) et son échéance, sans gain chiffré | `ingestion/diagnostic/lignes_facture.py` |
 | Carbone | Facteur ADEME par système électrique ; profil horaire des îles (EDF SEI) | `fct_carbone_territoire`, `fct_carbone_horaire_zni` |
 | Raccordement | Gestionnaire et domaine de tension selon la puissance, zones industrielles de RTE (3 aux travaux lancés dès les autorisations, 7 sous condition de projets, 3 simples exemples), qualité de fourniture du département ; pièces du dossier par gestionnaire (Enedis en HTA, RTE en HTB, les deux en zone grise) dans `diagnose` | seeds `seuils_raccordement`, `zones_raccordement_rte`, `gestionnaires_zni`, `fct_continuite_departement`, `ingestion/diagnostic/lignes_facture.py` |
+| Délai de mise en service | En HTA et HTB : raccordement (296 jours en moyenne chez Enedis ; 2 à 7 ans en HTB) et autorisations (repères de l'administration, délais constatés de 2017 à 2019), chacun avec sa source (`diagnose`, `compare`) ; raccordement non disponible en Corse et outre-mer | seed `delais_mise_en_service`, `ingestion/diagnostic/lignes_facture.py` |
 | Risques | GASPAR, plans de prévention, zonage sismique (WFS), voisinage Géorisques (argiles, cavités, Seveso, ICPE, sols pollués) | `fct_risques_commune`, `ingestion/georisques.py` |
 | Foncier et site | Friches, zones d'activité, réseaux de chaleur, prix des locaux (DVF), bâtiment et solaire, obligations de solarisation, vue aérienne datée, accès routier | `ingestion/zones_activite.py`, `solaire.py`, `image_site.py`, `acces_routier.py`, `extract_*.py` |
 | Demande de recharge | Points de charge ouverts au public à 10 km, trafic de la section du réseau national la plus proche (`diagnose`) | `ingestion/extract_mobilite.py` |
@@ -81,7 +82,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
-| Qualité | 875 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 880 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ### À surveiller
 
@@ -98,6 +99,9 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 - **Procédures de raccordement** : listes de pièces relevées dans Enedis-NMO-RAC_005E v2 (3 septembre 2026) et la
   délibération CRE 2026-32 ; la CRE attend de RTE une évolution sur la maturité des projets, à reporter dès son
   approbation. La procédure d'EDF SEI (SEI REF 16) n'est pas reprise : son site refuse la lecture automatisée.
+- **Délais de mise en service** : aucune publication officielle trouvée pour la HTB ; la fourchette de 2 à 7 ans reste à sourcer.
+  Chaque année, reprendre le délai HTA (CRE, bilan de la qualité de service d'Enedis, en mai) et les repères
+  d'instruction (bilan de l'inspection des installations classées). Aucune moyenne constatée postérieure à la loi industrie verte.
 - **Zones RTE** : seed saisi à la main depuis le SDDR 2025 (février 2025), à reprendre à chaque nouvelle édition.
 - **Application Windows** : le `.zip` ne suit pas le code ; à reconstruire après tout changement de `diagnose`, de la carte ou un
   `refresh`.
@@ -136,19 +140,13 @@ Hors de l'application, à dessein : `europe`, `refresh` (un seul writer DuckDB),
 Par ordre de priorité, d'après « Critères d'implantation ». Chaque étape reste une information, hors verdict, sans
 note ni classement.
 
-1. **Délai de mise en service** : afficher côte à côte les délais connus, en fourchette, dans un seed daté.
-   Raccordement HTA : 296 jours en moyenne en 2025 pour un objectif de 250 (CRE, délibération 2026-105, p. 35). HTB : 2 à 7 ans.
-   Autorisations : 17 mois en moyenne pour une implantation industrielle en autorisation, 9 mois pour une implantation
-   logistique en enregistrement ([rapport Guillot 2022](https://www.vie-publique.fr/sites/default/files/rapport/pdf/284945.pdf),
-   dossiers de 2017 à 2019). Ce sont des moyennes nationales, jamais une prévision pour l'adresse. Chercher des délais
-   d'autorisation plus récents.
-2. **Coût du retard** : option de marge mensuelle, fournie par l'utilisateur ; mois de retard × marge. Dépend de l'étape 1.
-3. **Tissu économique** : établissements et salariés par secteur dans la commune et la zone d'emploi (skill `nouvelle-source`).
+1. **Coût du retard** : option de marge mensuelle, fournie par l'utilisateur ; mois de retard × marge. S'appuie sur le seed `delais_mise_en_service`.
+2. **Tissu économique** : établissements et salariés par secteur dans la commune et la zone d'emploi (skill `nouvelle-source`).
    Source : Insee, [Flores en 17 secteurs](https://www.data.gouv.fr/datasets/nombre-detablissements-et-effectifs-salaries-en-17-grands-secteurs),
    licence ouverte. 17 secteurs ne décrivent pas une filière précise.
-4. **Accès à l'autoroute en minutes** : remplacer la distance à vol d'oiseau par un trajet jusqu'à l'échangeur, si la
+3. **Accès à l'autoroute en minutes** : remplacer la distance à vol d'oiseau par un trajet jusqu'à l'échangeur, si la
    BD TOPO permet de le situer ; sinon la limite reste.
-5. **Coût complet propre au site** : réunir les postes déjà chiffrés et dire lesquels manquent, sans total tant que le
+4. **Coût complet propre au site** : réunir les postes déjà chiffrés et dire lesquels manquent, sans total tant que le
    raccordement ne l'est pas (« Coût de raccordement et quote-part » ci-dessous).
 
 ### Évolutions possibles
@@ -418,6 +416,8 @@ projet en 3 ans » (valeur d'illustration), suivie de la limite de la cible.
 - UE-27 : moyennes nationales seulement ; hors UE refusé.
 - Écrêtage : capacité minimale, sans pertes ni dimensionnement de batterie ; aucun rendement ni coût, faute de source.
 - Raccordement flexible : l'offre et son échéance seulement ; ni délai gagné ni volume de limitation, non publiés.
+- Délais de mise en service : moyennes et repères nationaux affichés côte à côte, hors verdict, jamais additionnés ni
+  présentés comme une prévision ; le régime d'autorisation du projet n'est pas déterminé.
 - Trafic : autoroutes concédées au dernier millésime, reste du réseau national au dernier millésime complet (2019).
 - Site « compatible » : au moins 1 ha (ou `--surface`), non reconverti, hors zone A ou N, sans reconversion en
   logements ou renaturation ; rien sur la capacité au poste.
