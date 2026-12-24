@@ -168,12 +168,17 @@ def _add_projet_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
-# Absente d'`essentiel`, qui ne calcule pas la zone à 45 min
-def _add_postes_option(parser: argparse.ArgumentParser) -> None:
+# Absentes d'`essentiel`, qui ne donne ni la zone à 45 min ni les délais
+def _add_implantation_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--postes",
         type=_parse_postes,
         help="postes à pourvoir : diplômés à 45 min rapportés à ce nombre (réseau requis)",
+    )
+    parser.add_argument(
+        "--marge-mensuelle",
+        type=_parse_euros,
+        help="marge attendue du site par mois, en euros : coût d'un retard de mise en service",
     )
 
 
@@ -207,6 +212,7 @@ def _diagnostiquer(adresse: str, args: argparse.Namespace, settings: Settings) -
         va_eur=args.va,
         surface_m2=args.surface,
         postes=getattr(args, "postes", None),
+        marge_mensuelle_eur=getattr(args, "marge_mensuelle", None),
         activite=args.activite,
         courbe=courbe,
         montee=args.montee,
@@ -350,7 +356,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     diagnose.add_argument("--adresse", required=True, help="adresse à diagnostiquer")
     _add_projet_options(diagnose)
-    _add_postes_option(diagnose)
+    _add_implantation_options(diagnose)
     _add_solaire_option(diagnose)
     diagnose.add_argument(
         "--format",
@@ -381,7 +387,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="adresse à comparer (répéter l'option : 2 à 6 adresses)",
     )
     _add_projet_options(compare)
-    _add_postes_option(compare)
+    _add_implantation_options(compare)
     _add_solaire_option(compare)
     compare.add_argument(
         "--format",

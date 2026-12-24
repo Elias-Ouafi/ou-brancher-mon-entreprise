@@ -117,6 +117,18 @@ class Delai:
     detail: str
     source: str
     millesime: str
+    # Durée visée ou courante, et ce que mesure l'écart avec `mois_max` ; `None` sans repère
+    mois_attendus: float | None
+    ecart: str | None
+
+
+# Marge non réalisée pendant l'écart entre un délai national et sa durée attendue
+@dataclass(frozen=True, slots=True)
+class CoutRetard:
+    libelle: str
+    mois: float
+    cout_eur: float
+    ecart: str
 
 
 # Une année de la montée en charge (`--montee`)
@@ -552,8 +564,20 @@ class Diagnostic:
     recrutements: Recrutements | None = None
     main_oeuvre: MainOeuvre | None = None
     main_oeuvre_erreur: str | None = None
+    # Marge attendue du site par mois d'activité, avec `--marge-mensuelle`
+    marge_mensuelle_eur: float | None = None
     # Postes à pourvoir du projet, avec `--postes`
     postes: int | None = None
+
+    @property
+    def couts_retard(self) -> list[CoutRetard]:
+        if self.marge_mensuelle_eur is None:
+            return []
+        return [
+            CoutRetard(d.libelle, mois, mois * self.marge_mensuelle_eur, d.ecart or "")
+            for d in self.delais
+            if d.mois_attendus is not None and (mois := d.mois_max - d.mois_attendus) > 0
+        ]
 
     @property
     def diplomes_par_poste(self) -> DiplomesParPoste | None:

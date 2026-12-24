@@ -67,6 +67,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Carbone | Facteur ADEME par système électrique ; profil horaire des îles (EDF SEI) | `fct_carbone_territoire`, `fct_carbone_horaire_zni` |
 | Raccordement | Gestionnaire et domaine de tension selon la puissance, zones industrielles de RTE (3 aux travaux lancés dès les autorisations, 7 sous condition de projets, 3 simples exemples), qualité de fourniture du département ; pièces du dossier par gestionnaire (Enedis en HTA, RTE en HTB, les deux en zone grise) dans `diagnose` | seeds `seuils_raccordement`, `zones_raccordement_rte`, `gestionnaires_zni`, `fct_continuite_departement`, `ingestion/diagnostic/lignes_facture.py` |
 | Délai de mise en service | En HTA et HTB : raccordement (296 jours en moyenne chez Enedis ; 2 à 7 ans en HTB) et autorisations (repères de l'administration, délais constatés de 2017 à 2019), chacun avec sa source (`diagnose`, `compare`) ; raccordement non disponible en Corse et outre-mer | seed `delais_mise_en_service`, `ingestion/diagnostic/lignes_facture.py` |
+| Coût du retard | Avec `--marge-mensuelle` : marge non réalisée par mois, et sur l'écart entre délai attendu et délai long (HTA, HTB, enregistrement) (`diagnose`, `compare`) | seed `delais_mise_en_service`, `ingestion/diagnostic/lignes_facture.py` |
 | Risques | GASPAR, plans de prévention, zonage sismique (WFS), voisinage Géorisques (argiles, cavités, Seveso, ICPE, sols pollués) | `fct_risques_commune`, `ingestion/georisques.py` |
 | Foncier et site | Friches, zones d'activité, réseaux de chaleur, prix des locaux (DVF), bâtiment et solaire, obligations de solarisation, vue aérienne datée, accès routier | `ingestion/zones_activite.py`, `solaire.py`, `image_site.py`, `acces_routier.py`, `extract_*.py` |
 | Demande de recharge | Points de charge ouverts au public à 10 km, trafic de la section du réseau national la plus proche (`diagnose`) | `ingestion/extract_mobilite.py` |
@@ -82,7 +83,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
-| Qualité | 880 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 889 tests sans réseau, couverture 94 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ### À surveiller
 
@@ -140,13 +141,12 @@ Hors de l'application, à dessein : `europe`, `refresh` (un seul writer DuckDB),
 Par ordre de priorité, d'après « Critères d'implantation ». Chaque étape reste une information, hors verdict, sans
 note ni classement.
 
-1. **Coût du retard** : option de marge mensuelle, fournie par l'utilisateur ; mois de retard × marge. S'appuie sur le seed `delais_mise_en_service`.
-2. **Tissu économique** : établissements et salariés par secteur dans la commune et la zone d'emploi (skill `nouvelle-source`).
+1. **Tissu économique** : établissements et salariés par secteur dans la commune et la zone d'emploi (skill `nouvelle-source`).
    Source : Insee, [Flores en 17 secteurs](https://www.data.gouv.fr/datasets/nombre-detablissements-et-effectifs-salaries-en-17-grands-secteurs),
    licence ouverte. 17 secteurs ne décrivent pas une filière précise.
-3. **Accès à l'autoroute en minutes** : remplacer la distance à vol d'oiseau par un trajet jusqu'à l'échangeur, si la
+2. **Accès à l'autoroute en minutes** : remplacer la distance à vol d'oiseau par un trajet jusqu'à l'échangeur, si la
    BD TOPO permet de le situer ; sinon la limite reste.
-4. **Coût complet propre au site** : réunir les postes déjà chiffrés et dire lesquels manquent, sans total tant que le
+3. **Coût complet propre au site** : réunir les postes déjà chiffrés et dire lesquels manquent, sans total tant que le
    raccordement ne l'est pas (« Coût de raccordement et quote-part » ci-dessous).
 
 ### Évolutions possibles
@@ -418,6 +418,7 @@ projet en 3 ans » (valeur d'illustration), suivie de la limite de la cible.
 - Raccordement flexible : l'offre et son échéance seulement ; ni délai gagné ni volume de limitation, non publiés.
 - Délais de mise en service : moyennes et repères nationaux affichés côte à côte, hors verdict, jamais additionnés ni
   présentés comme une prévision ; le régime d'autorisation du projet n'est pas déterminé.
+- Coût du retard : mois de retard × marge déclarée, sans total ni prévision ; aucun montant sur un délai sans durée attendue.
 - Trafic : autoroutes concédées au dernier millésime, reste du réseau national au dernier millésime complet (2019).
 - Site « compatible » : au moins 1 ha (ou `--surface`), non reconverti, hors zone A ou N, sans reconversion en
   logements ou renaturation ; rien sur la capacité au poste.

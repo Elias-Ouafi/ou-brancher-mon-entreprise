@@ -341,6 +341,10 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
     return resultat
 
 
+# Lignes du raccordement qui dépendent du projet, pas de l'adresse
+PREFIXES_COMMUNS = ("Puissance", "Préciser", "Délai", "Coût du retard")
+
+
 def communs(diagnostics: list[Diagnostic]) -> list[str]:
     reference = next((d for d in diagnostics if not d.est_zni), diagnostics[0])
     blocs = sections(reference)
@@ -350,7 +354,7 @@ def communs(diagnostics: list[Diagnostic]) -> list[str]:
     resultat += [
         contenu
         for nature, contenu in raccordement.elements
-        if nature == "texte" and contenu.startswith(("Puissance", "Préciser", "Délai"))
+        if nature == "texte" and contenu.startswith(PREFIXES_COMMUNS)
     ]
     # La règle des toitures neuves est nationale ; parking et bâtiment existant sont au tableau
     neuf = lignes_obligations_solaires(
@@ -384,6 +388,8 @@ def limites(diagnostics: list[Diagnostic], tableau: list[Ligne]) -> list[tuple[s
                           "cout_profil") if c not in codes]  # fmt: skip
     if any(d.delais for d in diagnostics):
         codes.append("delais_mise_en_service")
+    if any(d.marge_mensuelle_eur for d in diagnostics):
+        codes.append("cout_retard")
     return [(code, references[code]) for code in codes if code in references]
 
 

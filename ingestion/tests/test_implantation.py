@@ -64,6 +64,7 @@ def _lyon(medallion_db: Path) -> Diagnostic:
         conso_mwh=350,
         ca_eur=5_000_000,
         va_eur=1_000_000,
+        marge_mensuelle_eur=100_000,
         courbe=courbe_annuelle(12000, 12000),
         activite="industrie",
         database=medallion_db,
