@@ -34,6 +34,7 @@ SOURCES_CHARGEES: dict[str, str] = {
     "zones_repartition_eaux": "zones de répartition des eaux",
     "diplomes_commune": "diplômes Insee",
     "recrutements_bmo": "recrutements BMO",
+    "tissu_economique": "tissu économique Insee",
 }
 # Au-delà, une source n'a pas été rechargée depuis plus d'un cycle mensuel de `refresh`
 AGE_MAX_JOURS = 45

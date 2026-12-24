@@ -34,9 +34,11 @@ from ingestion.datasets import (
     RTE_ECOWATT,
     RTE_TEMPO,
     SITES_PRODUCTION,
+    TISSU_ECONOMIQUE,
     TRAFIC_ROUTIER,
     VENTES_LOCAUX,
     ZONAGE_SISMIQUE,
+    ZONES_EMPLOI,
     ZONES_REPARTITION_EAUX,
     DatasetSpec,
 )
@@ -65,6 +67,7 @@ from ingestion.extract_reseaux_chaleur import telecharger_reseaux_chaleur
 from ingestion.extract_rte import DayRange, RteEcowattClient, RteTempoClient
 from ingestion.extract_sismique import telecharger_zonage
 from ingestion.extract_sitadel import telecharger_mouvements, telecharger_permis
+from ingestion.extract_tissu import telecharger_tissu, telecharger_zones_emploi
 from ingestion.extract_zre import telecharger_zones
 from ingestion.transform import PARIS_TZ, records_to_table, write_parquet
 from ingestion.warehouse import LoadResult, build_loader
@@ -624,6 +627,21 @@ def run_main_oeuvre_ingestion(
     )
     return _charger_fichier(
         telecharger_recrutements(settings=settings), RECRUTEMENTS_BMO, settings, run_id, now
+    )
+
+
+def run_tissu_ingestion(
+    *,
+    settings: Settings | None = None,
+    run_id: str = "manual",
+    now: datetime | None = None,
+) -> tuple[ExtractionOutcome, LoadResult]:
+    settings = settings or get_settings()
+    _charger_fichier(
+        telecharger_zones_emploi(settings=settings), ZONES_EMPLOI, settings, run_id, now
+    )
+    return _charger_fichier(
+        telecharger_tissu(settings=settings), TISSU_ECONOMIQUE, settings, run_id, now
     )
 
 

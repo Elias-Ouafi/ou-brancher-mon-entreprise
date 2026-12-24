@@ -13,6 +13,9 @@ from ingestion.diagnostic.modeles import (
     PlanPrevention,
     Recharge,
     ReseauChaleur,
+    SecteurTissu,
+    Tissu,
+    TissuEconomique,
     Trafic,
     ZoneRepartition,
 )
@@ -185,6 +188,72 @@ def ligne_diplomes_par_poste(r: DiplomesParPoste | None, postes: int) -> str:
     )
 
 
+# Zone d'emploi, commune, puis les secteurs qui y pèsent le plus
+NB_SECTEURS_CITES = 3
+
+
+def ligne_tissu(t: TissuEconomique) -> str:
+    commune = (
+        "aucun établissement employeur dans la commune"
+        if t.commune is None
+        else f"dont {_effectifs(t.commune)} dans la commune"
+    )
+    secteurs = ", ".join(
+        f"{s.libelle} ({pourcentage(s.part_salaries)})"
+        for s in t.zone.secteurs[:NB_SECTEURS_CITES]
+        if s.part_salaries
+    )
+    return (
+        f"zone d'emploi {t.zone_emploi}, {_effectifs(t.zone)} fin {t.millesime}, {commune} ;"
+        f" premiers secteurs de la zone : {secteurs}"
+    )
+
+
+def _effectifs(t: Tissu | SecteurTissu) -> str:
+    if not t.nb_etablissements:
+        return "aucun établissement"
+    return (
+        f"{nombre_fr(t.nb_etablissements)} établissement{'s' if t.nb_etablissements > 1 else ''}"
+        f" et {nombre_fr(t.nb_salaries)} salarié{'s' if t.nb_salaries > 1 else ''}"
+    )
+
+
+# Les 17 secteurs sont larges : la ligne nomme celui auquel l'activité est rapprochée
+def ligne_meme_secteur(t: TissuEconomique, activite: str) -> str:
+    if activite not in SECTEURS_ACTIVITE:
+        return "aucun des 17 secteurs de l'Insee n'isole cette activité"
+    zone = _cumul(t.zone, activite)
+    morceaux = [f"{SECTEURS_ACTIVITE[activite]}, {_effectifs(zone)} dans la zone d'emploi"]
+    if zone.part_salaries is not None and zone.part_salaries_france is not None:
+        morceaux.append(
+            f"soit {pourcentage(zone.part_salaries)} de ses salariés"
+            f" ({pourcentage(zone.part_salaries_france)} en France)"
+        )
+    if t.commune is not None and t.commune.secteurs:
+        morceaux.append(f"dont {_effectifs(_cumul(t.commune, activite))} dans la commune")
+    return ", ".join(morceaux)
+
+
+SECTEURS_ACTIVITE = {
+    "data-center": "information et communication",
+    "industrie": "industrie manufacturière",
+    "logistique": "transports et entreposage",
+}
+
+
+# L'industrie couvre cinq des 17 secteurs
+def _cumul(t: Tissu, activite: str) -> SecteurTissu:
+    siens = [s for s in t.secteurs if s.activite == activite]
+    return SecteurTissu(
+        SECTEURS_ACTIVITE[activite],
+        activite,
+        sum(s.nb_etablissements for s in siens),
+        sum(s.nb_salaries for s in siens),
+        sum(s.part_salaries or 0 for s in siens) if siens else None,
+        sum(s.part_salaries_france or 0 for s in siens) if siens else None,
+    )
+
+
 def ligne_recrutements(r: Recrutements) -> str:
     if not r.projets:
         ligne = (
@@ -232,15 +301,17 @@ def ligne_eau(eau: SituationEau) -> str:
     return phrase
 
 
-LIBELLES_ACCES = {"port": "port", "aeroport": "aéroport", "rail": "rail-route"}
+LIBELLES_ACCES = {
+    "autoroute": "autoroute",
+    "port": "port",
+    "aeroport": "aéroport",
+    "rail": "rail-route",
+}
 
 
 def ligne_acces(acces: list[Acces]) -> str:
     morceaux = []
     for a in acces:
-        if a.type_acces == "autoroute":
-            morceaux.append(f"autoroute {a.nom} {distance_fr(a.distance_vol_km)} à vol d'oiseau")
-            continue
         nom = f"{LIBELLES_ACCES[a.type_acces]} {a.nom}"
         if a.duree_min is None or a.distance_route_km is None:
             morceaux.append(

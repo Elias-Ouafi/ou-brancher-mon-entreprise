@@ -24,6 +24,7 @@ from ingestion.diagnostic.lignes_facture import (
     ligne_activite,
     ligne_continuite,
     ligne_courbe,
+    ligne_cout_site,
     ligne_entreprises_adresse,
     ligne_entreprises_commune,
     ligne_flexible,
@@ -45,11 +46,13 @@ from ingestion.diagnostic.lignes_site import (
     ligne_friches,
     ligne_image_site,
     ligne_main_oeuvre,
+    ligne_meme_secteur,
     ligne_permis_activite,
     ligne_recharge,
     ligne_recrutements,
     ligne_reseaux_chaleur,
     ligne_solaire,
+    ligne_tissu,
     ligne_zones_activite,
     ligne_zones_repartition,
     lignes_obligations_solaires,
@@ -532,6 +535,13 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
     if d.recrutements is not None:
         texte(s, f"Recrutements : {ligne_recrutements(d.recrutements)}")
         limite(s, "recrutements_techniques")
+    if d.tissu is not None:
+        texte(s, f"Tissu économique : {ligne_tissu(d.tissu)}")
+        if d.activite is not None:
+            texte(s, f"Même secteur que le projet : {ligne_meme_secteur(d.tissu, d.activite)}")
+        limite(s, "tissu_economique")
+    elif "tissu_economique" in d.chargements:
+        texte(s, "Tissu économique : non disponible pour cette commune.")
     if d.nb_zones_activite is not None:
         texte(
             s, f"Zones d'activité : {ligne_zones_activite(d.nb_zones_activite, d.zones_activite)}"
@@ -559,6 +569,10 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
         texte(s, "Aucune vente de local d'activité recensée dans la commune ni son département.")
     else:
         texte(s, "Non chargé : lancer refresh pour récupérer les ventes DVF.")
+    if d.couts_site:
+        texte(s, f"Coût du site : {ligne_cout_site(d.couts_site)}.")
+        limite(s, "cout_site")
+
     s = bloc("8. Brancher ici ? Les cinq critères")
     criteres = verdict(d)
     for c in criteres:
@@ -598,6 +612,7 @@ def diagnostic_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
     contenu["part_valeur_ajoutee"] = None if va is None else asdict(va)
     ratio = diagnostic.diplomes_par_poste
     contenu["diplomes_par_poste"] = None if ratio is None else asdict(ratio)
+    contenu["couts_site"] = [asdict(p) for p in diagnostic.couts_site]
     contenu["couts_retard"] = [asdict(c) for c in diagnostic.couts_retard]
     r = diagnostic.accise_reduite
     contenu["accise_reduite"] = None if r is None else {**asdict(r), "economie_eur": r.economie_eur}

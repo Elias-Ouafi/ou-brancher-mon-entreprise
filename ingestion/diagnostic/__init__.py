@@ -24,11 +24,18 @@ from ingestion.diagnostic.formats import (
     pourcentage,
 )
 from ingestion.diagnostic.lecture import incoherence_projet, lire_diagnostic, lire_montee
-from ingestion.diagnostic.lignes_facture import calendrier_zone, ligne_accise, ligne_activite
+from ingestion.diagnostic.lignes_facture import (
+    calendrier_zone,
+    ligne_accise,
+    ligne_activite,
+    ligne_cout_site,
+)
 from ingestion.diagnostic.lignes_site import (
     LIBELLES_ACCES,
     libelle_prise_de_vue,
     ligne_diplomes_par_poste,
+    ligne_meme_secteur,
+    ligne_tissu,
     lignes_obligations_solaires,
     liste_plans,
     liste_risques,
@@ -109,7 +116,10 @@ __all__ = [
     "ligne_accise",
     "ligne_activite",
     "ligne_chargements",
+    "ligne_cout_site",
     "ligne_diplomes_par_poste",
+    "ligne_meme_secteur",
+    "ligne_tissu",
     "lignes_obligations_solaires",
     "lire_chargements",
     "lire_diagnostic",

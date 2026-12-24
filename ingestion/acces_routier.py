@@ -16,7 +16,10 @@ logger = logging.getLogger(__name__)
 COUCHE_TRONCONS = "BDTOPO_V3:troncon_de_route"
 RAYON_AUTOROUTE_KM = 10
 KM_PAR_DEGRE = 111.32
-TAILLE_MAX = 500
+TAILLE_MAX = 5000
+# L'entrée la plus rapide n'est pas toujours celle du tronçon le plus proche : on en vise plusieurs
+NB_TRONCONS_VISES = 3
+ECART_TRONCONS_KM = 0.7
 
 
 class AccesRoutierError(ExtractionError):
@@ -25,13 +28,22 @@ class AccesRoutierError(ExtractionError):
 
 @dataclass(frozen=True, slots=True)
 class Acces:
-    # `autoroute` (à vol d'oiseau seulement), `port`, `aeroport` ou `rail`
+    # `autoroute` (trajet jusqu'à l'entrée sur l'autoroute), `port`, `aeroport` ou `rail`
     type_acces: str
     nom: str
+    # Pour l'autoroute, celle du tronçon le plus proche, qui n'est pas toujours le lieu d'entrée
     distance_vol_km: float
-    # Itinéraire voiture ; `None` si le calcul n'a pas abouti ou n'a pas de sens
+    # Itinéraire voiture ; `None` si le calcul n'a pas abouti
     distance_route_km: float | None
     duree_min: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class Troncon:
+    nom: str
+    distance_km: float
+    # Sommet au milieu du tronçon : ses extrémités touchent les bretelles
+    milieu: tuple[float, float]
 
 
 def _distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -49,12 +61,10 @@ def _distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     )
 
 
-def lire_autoroute(
-    payload: dict[str, Any], *, latitude: float, longitude: float
-) -> tuple[str, float] | None:
+def lire_troncons(payload: dict[str, Any], *, latitude: float, longitude: float) -> list[Troncon]:
     if not isinstance(payload, dict) or payload.get("type") != "FeatureCollection":
         raise AccesRoutierError("reponse WFS de la BD TOPO inattendue")
-    meilleur = None
+    troncons = []
     for feature in payload.get("features") or []:
         geometrie = feature.get("geometry") or {}
         if geometrie.get("type") == "MultiLineString":
@@ -65,16 +75,27 @@ def lire_autoroute(
             continue
         nom = (feature.get("properties") or {}).get("cpx_numero") or "autoroute"
         for ligne in lignes:
-            for x, y, *_ in ligne:
-                distance = _distance_km(latitude, longitude, y, x)
-                if meilleur is None or distance < meilleur[1]:
-                    meilleur = (nom, distance)
-    return meilleur
+            if not ligne:
+                continue
+            distance = min(_distance_km(latitude, longitude, y, x) for x, y, *_ in ligne)
+            x, y, *_ = ligne[len(ligne) // 2]
+            troncons.append(Troncon(nom, distance, (y, x)))
+    return sorted(troncons, key=lambda t: t.distance_km)
 
 
-def chercher_autoroute(
+def _espaces(troncons: list[Troncon]) -> list[Troncon]:
+    retenus: list[Troncon] = []
+    for t in troncons:
+        if all(_distance_km(*t.milieu, *r.milieu) >= ECART_TRONCONS_KM for r in retenus):
+            retenus.append(t)
+        if len(retenus) == NB_TRONCONS_VISES:
+            break
+    return retenus
+
+
+def chercher_troncons(
     http: httpx.Client, reglages: Settings, *, latitude: float, longitude: float
-) -> tuple[str, float] | None:
+) -> list[Troncon]:
     demi_lat = RAYON_AUTOROUTE_KM / KM_PAR_DEGRE
     demi_lon = demi_lat / math.cos(math.radians(latitude))
     boite = (
@@ -97,19 +118,20 @@ def chercher_autoroute(
         reponse = _retrying(reglages)(
             lambda: _verifier(http.get(reglages.geoplateforme_wfs_url, params=params))
         )
-        trouve = lire_autoroute(reponse.json(), latitude=latitude, longitude=longitude)
+        troncons = lire_troncons(reponse.json(), latitude=latitude, longitude=longitude)
     except (httpx.HTTPError, RetryableStatusError, ValueError) as error:
         raise AccesRoutierError(f"WFS BD TOPO : {type(error).__name__} {error}") from error
-    return trouve if trouve and trouve[1] <= RAYON_AUTOROUTE_KM else None
+    return [t for t in troncons if t.distance_km <= RAYON_AUTOROUTE_KM]
 
 
-# (kilomètres, minutes) en voiture, ou `None` : pas de profil poids lourd à la Géoplateforme
-def itineraire(
+# En voiture : pas de profil poids lourd à la Géoplateforme
+def _calculer(
     http: httpx.Client,
     reglages: Settings,
     origine: tuple[float, float],
     destination: tuple[float, float],
-) -> tuple[float, float] | None:
+    **options: str,
+) -> dict[str, Any] | None:
     params = {
         "resource": reglages.itineraire_ressource,
         "start": f"{origine[1]},{origine[0]}",
@@ -119,16 +141,74 @@ def itineraire(
         "getSteps": "false",
         "distanceUnit": "kilometer",
         "timeUnit": "minute",
+        **options,
     }
     try:
         reponse = _retrying(reglages)(
             lambda: _verifier(http.get(reglages.itineraire_url, params=params))
         )
-        corps = reponse.json()
-        return float(corps["distance"]), float(corps["duration"])
-    except (httpx.HTTPError, RetryableStatusError, ValueError, KeyError, TypeError) as error:
+        return reponse.json()
+    except (httpx.HTTPError, RetryableStatusError, ValueError) as error:
         logger.warning("itineraire non calcule : %s", error)
         return None
+
+
+# (kilomètres, minutes), ou `None` si le calcul n'aboutit pas
+def itineraire(
+    http: httpx.Client,
+    reglages: Settings,
+    origine: tuple[float, float],
+    destination: tuple[float, float],
+) -> tuple[float, float] | None:
+    corps = _calculer(http, reglages, origine, destination)
+    try:
+        return None if corps is None else (float(corps["distance"]), float(corps["duration"]))
+    except (KeyError, TypeError, ValueError) as error:
+        logger.warning("itineraire illisible : %s", error)
+        return None
+
+
+# La BD TOPO ne recense pas tous les échangeurs : on lit, dans le trajet vers un point de
+# l'autoroute, où il s'engage sur le premier tronçon autoroutier. (nom, kilomètres, minutes)
+def lire_entree(corps: dict[str, Any]) -> tuple[str, float, float] | None:
+    km = minutes = 0.0
+    try:
+        for portion in corps["portions"]:
+            for etape in portion["steps"]:
+                route = etape["attributes"]
+                classement = route.get("cpx_classement_administratif") or ""
+                if route.get("nature") == "Type autoroutier" and classement.startswith("Autoroute"):
+                    return route.get("cpx_numero") or "autoroute", km, minutes
+                km += float(etape["distance"])
+                minutes += float(etape["duration"])
+    except (KeyError, TypeError, ValueError, AttributeError) as error:
+        logger.warning("etapes de l'itineraire illisibles : %s", error)
+    return None
+
+
+def acces_autoroute(
+    http: httpx.Client, reglages: Settings, *, latitude: float, longitude: float
+) -> Acces | None:
+    troncons = chercher_troncons(http, reglages, latitude=latitude, longitude=longitude)
+    if not troncons:
+        return None
+    entrees = []
+    for troncon in _espaces(troncons):
+        corps = _calculer(
+            http,
+            reglages,
+            (latitude, longitude),
+            troncon.milieu,
+            getSteps="true",
+            waysAttributes="nature|cpx_numero|cpx_classement_administratif",
+        )
+        if corps is not None and (entree := lire_entree(corps)) is not None:
+            entrees.append(entree)
+    proche = troncons[0]
+    if not entrees:
+        return Acces("autoroute", proche.nom, proche.distance_km, None, None)
+    nom, km, minutes = min(entrees, key=lambda e: e[2])
+    return Acces("autoroute", nom, proche.distance_km, km, minutes)
 
 
 def lire_acces(
@@ -148,8 +228,8 @@ def lire_acces(
     )
     acces = []
     try:
-        if autoroute := chercher_autoroute(http, reglages, latitude=latitude, longitude=longitude):
-            acces.append(Acces("autoroute", autoroute[0], autoroute[1], None, None))
+        if autoroute := acces_autoroute(http, reglages, latitude=latitude, longitude=longitude):
+            acces.append(autoroute)
         for type_acces, nom, lat, lon in poles:
             trajet = itineraire(http, reglages, (latitude, longitude), (lat, lon))
             acces.append(

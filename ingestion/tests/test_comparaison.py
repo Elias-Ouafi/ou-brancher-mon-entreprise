@@ -80,6 +80,7 @@ def test_rows_depend_on_the_address_only(medallion_db: Path) -> None:
         "Friches (Cartofriches)",
         "Réseau de chaleur (France Chaleur Urbaine)",
         "Recrutements techniques (BMO)",
+        "Tissu économique (Flores)",
         "Parking à solariser (APER)",
         "Brancher ici ?",
     ]
@@ -162,7 +163,7 @@ def test_on_demand_sources_get_one_short_row_each(medallion_db: Path) -> None:
         "—",
     ]
     assert _valeurs(tableau, "Accès routier (voiture)") == [
-        "autoroute A7 à 1 km ; port à 12 min",
+        "autoroute A7 à 1 km à vol d'oiseau ; port à 12 min",
         "—",
     ]
     assert _valeurs(tableau, "Bâtiment et solaire (PVGIS)") == [

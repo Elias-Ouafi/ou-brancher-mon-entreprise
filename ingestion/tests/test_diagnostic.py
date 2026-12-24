@@ -14,6 +14,7 @@ from pytest_httpx import HTTPXMock
 
 from ingestion import cli
 from ingestion.comparaison import communs
+from ingestion.comparaison import lignes as lignes_compare
 from ingestion.config import Settings
 from ingestion.diagnostic import (
     Critere,
@@ -472,6 +473,34 @@ def test_verdict_sentence_lists_what_to_check() -> None:
     assert phrase_verdict(criteres[2:]) == "Rien de bloquant dans les données publiques."
 
 
+def test_site_cost_lists_priced_and_missing_items_without_a_total(medallion_db: Path) -> None:
+    lyon = territoire("69123")
+    diagnostic = lire_diagnostic(lyon, conso_mwh=350, surface_m2=1000, database=medallion_db)
+
+    chiffres = {p.libelle: p.montant_eur for p in diagnostic.couts_site if p.montant_eur}
+    assert diagnostic.prix is not None and diagnostic.prix_locaux is not None
+    assert chiffres == {
+        "énergie": pytest.approx(350_000 * diagnostic.prix.prix_reference_eur_kwh),
+        "achat des locaux": pytest.approx(1000 * diagnostic.prix_locaux.prix_m2_median),
+    }
+    texte = formater_diagnostic(diagnostic)
+    assert "Non chiffrés, donc pas de total : raccordement (connu à l'étude" in texte
+    tableau = {li.indicateur: li.valeurs for li in lignes_compare([diagnostic])}
+    assert "énergie, environ" in tableau["Coût du site, sans total"][0]
+
+
+def test_site_cost_says_which_option_or_source_is_missing(medallion_db: Path) -> None:
+    lyon = territoire("69123")
+    assert lire_diagnostic(lyon, database=medallion_db).couts_site == []
+
+    surface = lire_diagnostic(lyon, surface_m2=1000, database=medallion_db)
+    assert surface.couts_site[0].detail == "préciser --conso"
+    conso = lire_diagnostic(lyon, conso_mwh=350, database=medallion_db)
+    assert conso.couts_site[1].detail == "préciser --surface"
+    sans_source = replace(surface, conso_mwh=350, prix=None, prix_locaux=None)
+    assert "Coût du site : aucun poste chiffré" in formater_diagnostic(sans_source)
+
+
 def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -> None:
     rapport = json.loads(
         (FIXTURES_DIR / "georisques_rapport_lyon.json").read_text(encoding="utf-8")
@@ -502,7 +531,7 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
     limites = [
         limite for (limite,) in _rows(warehouse, "SELECT limite FROM gold.limites_methodologiques")
     ]
-    assert len(limites) == 43
+    assert len(limites) == 45
     for limite in limites:
         assert limite in texte
 

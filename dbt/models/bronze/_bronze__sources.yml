@@ -298,6 +298,23 @@ sources:
         columns:
           - name: code_commune
             data_tests: [unique, not_null]
+      - name: tissu_economique
+        description: >
+          Établissements employeurs de l'année et salariés présents la dernière semaine de
+          décembre, en 17 secteurs, par commune, zone d'emploi 2020 et France (Insee, Flores,
+          Licence Ouverte 2.0), hors défense et particuliers employeurs. `_T` : tous secteurs.
+          Une ligne absente vaut zéro, sauf dans les communes où le secret statistique regroupe
+          des secteurs : seul leur total est gardé.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [maille, code_zone, code_secteur]
+      - name: zones_emploi
+        description: >
+          Zone d'emploi 2020 de chaque commune au 1er janvier 2026 (Insee, Licence Ouverte 2.0).
+        columns:
+          - name: code_commune
+            data_tests: [unique, not_null]
       - name: enedis_conso_secteurs_commune
         description: >
           Consommation annuelle des entreprises raccordées à Enedis, par commune et secteur, depuis

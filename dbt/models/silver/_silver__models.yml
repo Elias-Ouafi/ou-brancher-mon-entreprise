@@ -75,6 +75,17 @@ models:
     columns:
       - name: code_insee_commune
         data_tests: [unique, not_null]
+  - name: tissu_economique
+    description: Établissements et salariés par secteur, communes au code en vigueur (Insee, Flores).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [maille, code_zone, code_secteur]
+  - name: zones_emploi
+    description: Zone d'emploi 2020 de chaque commune (Insee).
+    columns:
+      - name: code_insee_commune
+        data_tests: [unique, not_null]
   - name: recrutements_departement
     description: Projets de recrutement par département et métier BMO (France Travail).
     columns:

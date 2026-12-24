@@ -23,6 +23,7 @@ from ingestion.diagnostic.modeles import (
     EntreprisesCommune,
     PartChiffreAffaires,
     PartValeurAjoutee,
+    PosteCout,
     PrixLocaux,
     Seuil,
     ZoneRte,
@@ -415,6 +416,21 @@ def lignes_cout_retard(d: Diagnostic) -> list[str]:
             for c in d.couts_retard
         ),
     ]
+
+
+# Jamais de total : un coût annuel et un achat ne s'additionnent pas, et des postes manquent
+def ligne_cout_site(postes: list[PosteCout]) -> str:
+    chiffres = [
+        f"{p.libelle}, environ {euros_arrondis(p.montant_eur)}"
+        f" {'par an' if p.est_annuel else 'une fois'} ({p.detail})"
+        for p in postes
+        if p.montant_eur is not None
+    ]
+    manquants = [f"{p.libelle} ({p.detail})" for p in postes if p.montant_eur is None]
+    return (
+        f"{' ; '.join(chiffres) or 'aucun poste chiffré'}. Non chiffrés, donc pas de total :"
+        f" {', '.join(manquants)}"
+    )
 
 
 # Pièces exigées par la procédure de RTE (CRE, délibération 2026-32 du 4 février 2026, § 2)

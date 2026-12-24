@@ -277,6 +277,16 @@ seeds:
       - name: limite
         data_tests: [not_null]
 
+  - name: dim_secteur_a17
+    description: >
+      Les 17 secteurs de la nomenclature agrégée A17 (Insee), en libellés courts, et l'activité de
+      projet (`--activite`) qui en relève. Aucun secteur n'isole la recharge de véhicules.
+    columns:
+      - name: code_secteur
+        data_tests: [unique, not_null]
+      - name: libelle_secteur
+        data_tests: [unique, not_null]
+
   - name: dim_naf2
     description: >
       Les 88 divisions de la nomenclature d'activités française NAF rév. 2 (niveau 2),

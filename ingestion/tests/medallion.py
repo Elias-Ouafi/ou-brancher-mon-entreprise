@@ -44,9 +44,11 @@ from ingestion.datasets import (
     RTE_ECOWATT,
     RTE_TEMPO,
     SITES_PRODUCTION,
+    TISSU_ECONOMIQUE,
     TRAFIC_ROUTIER,
     VENTES_LOCAUX,
     ZONAGE_SISMIQUE,
+    ZONES_EMPLOI,
     ZONES_REPARTITION_EAUX,
     DatasetSpec,
 )
@@ -987,6 +989,52 @@ def recrutements_bmo() -> list[dict[str, Any]]:
     ]
 
 
+# Zone de Lyon sans raffinage (C2), présent en France ; Saint-Priest : secteurs regroupés par le
+# secret statistique, total seul ; Colombier-Saugnieu : aucun établissement employeur
+def tissu_economique() -> list[dict[str, Any]]:
+    return [
+        {
+            "maille": maille,
+            "code_zone": zone,
+            "code_secteur": secteur,
+            "millesime": "2024",
+            "nb_etablissements": etablissements,
+            "nb_salaries": salaries,
+        }
+        for maille, zone, secteurs in [
+            (
+                "france",
+                "F",
+                {"_T": (2_000.0, 20_000.0), "C1": (100.0, 1_000.0), "C2": (10.0, 1_000.0),
+                 "GZ": (900.0, 8_000.0), "JZ": (90.0, 1_000.0), "HZ": (900.0, 9_000.0)},
+            ),
+            (
+                "zone_emploi",
+                "8421",
+                {"_T": (400.0, 4_000.0), "C1": (40.0, 800.0), "GZ": (200.0, 1_600.0),
+                 "JZ": (60.0, 1_200.0), "HZ": (100.0, 400.0)},
+            ),
+            ("commune", "69123", {"_T": (90.0, 1_000.0), "GZ": (60.0, 600.0), "JZ": (30.0, 400.0)}),
+            ("commune", "69290", {"_T": (5.0, 50.0)}),
+            ("zone_emploi", "9401", {"_T": (50.0, 500.0), "GZ": (50.0, 500.0)}),
+            ("commune", "2A004", {"_T": (1.0, 5.0), "GZ": (1.0, 5.0)}),
+        ]
+        for secteur, (etablissements, salaries) in secteurs.items()
+    ]  # fmt: skip
+
+
+def zones_emploi() -> list[dict[str, Any]]:
+    return [
+        {"code_commune": commune, "code_zone_emploi": code, "libelle_zone_emploi": libelle}
+        for commune, code, libelle in [
+            ("69123", "8421", "Lyon"),
+            ("69290", "8421", "Lyon"),
+            ("69299", "8421", "Lyon"),
+            ("2A004", "9401", "Ajaccio"),
+        ]
+    ]
+
+
 def load_bronze(
     database: Path,
     tmp_path: Path,
@@ -1071,6 +1119,8 @@ def build_warehouse(tmp_path: Path, *, with_tempo: bool = True) -> Path:
     load_bronze(database, tmp_path, DIPLOMES_COMMUNE, diplomes_commune())
     load_bronze(database, tmp_path, POPULATION_COMMUNE, population_commune())
     load_bronze(database, tmp_path, RECRUTEMENTS_BMO, recrutements_bmo())
+    load_bronze(database, tmp_path, TISSU_ECONOMIQUE, tissu_economique())
+    load_bronze(database, tmp_path, ZONES_EMPLOI, zones_emploi())
     ensure_bronze_tables(settings=Settings(_env_file=None, duckdb_path=database))
     dbt_build(database, tmp_path)
     return database

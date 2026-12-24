@@ -648,6 +648,23 @@ RECRUTEMENTS_BMO = DatasetSpec(
     description="Projets de recrutement par département et métier (BMO, France Travail)",
 )
 
+# Établissements employeurs et salariés par secteur, commune, zone d'emploi et France (Insee)
+TISSU_ECONOMIQUE = DatasetSpec(
+    dataset_id="tissu-economique",
+    keys=(code("maille"), code("code_zone"), code("code_secteur")),
+    attributes=(period("millesime"),),
+    measures=measures("nb_etablissements", "nb_salaries"),
+    description="Établissements et salariés en 17 secteurs (Insee, Flores)",
+)
+
+ZONES_EMPLOI = DatasetSpec(
+    dataset_id="zones-emploi",
+    keys=(code("code_commune"),),
+    attributes=(code("code_zone_emploi"), label("libelle_zone_emploi")),
+    measures=(),
+    description="Zone d'emploi 2020 de chaque commune (Insee)",
+)
+
 # Réseaux de chaleur recensés par France Chaleur Urbaine, un point tous les 100 m de tracé
 RESEAUX_CHALEUR = DatasetSpec(
     dataset_id="reseaux_chaleur",
@@ -721,6 +738,8 @@ BRONZE_SPECS: tuple[DatasetSpec, ...] = (
     DIPLOMES_COMMUNE,
     POPULATION_COMMUNE,
     RECRUTEMENTS_BMO,
+    TISSU_ECONOMIQUE,
+    ZONES_EMPLOI,
     *TERRITORIAL_SPECS,
 )
 

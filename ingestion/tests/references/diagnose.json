@@ -148,7 +148,7 @@
     "friches": "Inventaire déclaratif et incomplet : une friche non référencée n'y figure pas et une friche listée peut être déjà occupée ou en cours de projet (statut donné). Seules les friches de 1 ha ou plus non reconverties sont retenues, d'après la surface d'unité foncière quand elle est renseignée (les sites sans surface sont écartés). Ni la propriété, ni le prix, ni la constructibilité ne sont garantis : à confirmer auprès de la collectivité, de l'établissement public foncier et au règlement de la zone. Les zones d'activité ne sont pas dans cette source.",
     "restrictions_eau": "Donne le niveau (vigilance, alerte, alerte renforcée, crise) des arrêtés en vigueur aujourd'hui, par type de ressource : c'est la situation du jour, pas la fréquence des sécheresses ni la disponibilité future de l'eau. Un data center refroidi à l'eau ou une industrie à procédés humides dépend du point de prélèvement réel et du réseau d'eau potable choisi, que cette source ne donne pas ; les volumes prélevés (BNPE) ne mesurent pas la tension sur la ressource et ne sont pas affichés. Le détail des usages encadrés se lit dans l'arrêté.",
     "zones_activite": "Les zones d'activité, industrielles et artisanales sont celles que l'IGN a saisies : couverture et mise à jour variables, sans garantie qu'une parcelle y soit libre, viabilisée ni raccordable. Être dans une zone d'activité ne vaut pas constructibilité pour un projet précis : le règlement de la zone d'urbanisme et le gestionnaire de la zone font foi. Le décompte s'arrête à 500 objets dans la boîte de recherche.",
-    "acces_routier": "Les temps sont ceux d'une voiture, jamais d'un poids lourd : la Géoplateforme n'a pas de profil poids lourd, et les restrictions de gabarit, de poids ou de matières dangereuses ne sont pas appliquées. Les ports et les aéroports sont placés au centre de leur commune (pas à leur entrée) et le chantier rail-route à sa position publiée : le temps est un ordre de grandeur. L'échangeur autoroutier n'est pas identifié dans les données ouvertes : seule la distance à vol d'oiseau jusqu'au tronçon autoroutier le plus proche est donnée, ce qui ne dit pas où l'on y entre.",
+    "acces_routier": "Les temps sont ceux d'une voiture, jamais d'un poids lourd : la Géoplateforme n'a pas de profil poids lourd, et les restrictions de gabarit, de poids ou de matières dangereuses ne sont pas appliquées. Les ports et les aéroports sont placés au centre de leur commune (pas à leur entrée) et le chantier rail-route à sa position publiée : le temps est un ordre de grandeur. L'entrée d'autoroute est lue dans le trajet vers trois points de l'autoroute, à 10 km au plus : la plus rapide des trois est retenue, quel que soit le sens de circulation, et une entrée plus rapide peut leur échapper. Sans trajet calculé, seule la distance à vol d'oiseau du tronçon le plus proche est donnée.",
     "solaire": "Le productible est celui d'un kWc de panneaux fixes à l'inclinaison et à l'orientation optimales avec 14 % de pertes : un ordre de grandeur annuel, ni une étude d'ombrage ni le productible d'une toiture réelle (pente, orientation et structure à relever). L'emprise est celle du bâtiment le plus proche de l'adresse géocodée, qui peut ne pas être celui du projet ; la BD TOPO ne dit rien de la toiture ni de la structure. PVGIS limite les appels à 30 par seconde et par adresse IP.",
     "voisinage_site": "Les rayons sont un choix de l'outil, aucun texte n'en fixe : un établissement Seveso proche ne dit pas si l'adresse est dans le périmètre de son plan de prévention technologique, que donnent les plans de prévention de la commune. Les distances des installations sont à vol d'oiseau depuis le point déclaré par l'inspection ; les sols pollués et les cavités sont comptés dans le rayon que filtre l'API, sans distance. Seules les installations sous autorisation ou enregistrement en exploitation sont retenues (la déclaration n'est pas recensée). Un ancien site CASIAS n'est pas un sol pollué avéré. Là où l'API ne renvoie aucune exposition aux argiles (outre-mer, et Ajaccio lors de l'essai du 29 octobre), le territoire est dit non couvert. Une installation dont le code postal et le code commune ne sont pas dans le même département est écartée : sa position n'est pas fiable (une fiche de Rouen placée au centre de Paris, constat du 29 octobre 2026), au prix des rares communes dont le code postal relève du département voisin. Ce n'est ni l'état des risques réglementaire ni une étude de sol.",
     "obligations_solaires": "Rappel de la règle, pas un avis juridique. La surface du parking n'est pas connue de l'outil : l'obligation est donnée par seuil. Un data center n'est pas cité en tant que tel parmi les usages : à qualifier avec le service instructeur. Le texte prévoit des exonérations motivées (contraintes techniques, de sécurité, architecturales ou patrimoniales, coût économiquement inacceptable, parking ombragé par des arbres) et un arrêté peut écarter ou adapter l'obligation pour une installation classée. La part de toiture des bâtiments existants est fixée par décret, non chiffrée ici. La capacité portante de la toiture n'est pas publique : la BDNB (CSTB, Licence Ouverte 2.0) donne au mieux le matériau de toiture, pas la structure.",
@@ -159,7 +159,9 @@
     "image_site": "Image aérienne à 20 cm de la dernière campagne de l'IGN, jamais une vue du jour : un chantier, une démolition ou un bâtiment livré depuis la prise de vue n'y figure pas, et les ombres et le feuillage en masquent une partie. Les dates sont celles des vols du graphe de mosaïquage, qui peuvent différer de quelques jours selon la dalle. Ni la propriété, ni l'occupation, ni l'état du terrain ne s'en déduisent ; l'image se confronte à une visite. L'imagerie satellite ORTHO-SAT n'est pas utilisée : aucune date de prise de vue n'y est publiée par tuile.",
     "permis_activite": "Pour information, hors des cinq critères du verdict : ces permis montrent où des projets vont, pas où ils devraient aller, et une commune sans permis n'est pas un mauvais endroit. Un permis autorisé n'est pas toujours construit, les annulés sont écartés et les années récentes se complètent encore. Les m² ne disent rien de la puissance électrique, ni de la capacité du réseau à l'adresse. Sitadel n'a pas de destination propre aux data centers ni aux hubs de recharge.",
     "delais_mise_en_service": "Moyennes et ordres de grandeur nationaux, jamais une prévision pour l'adresse. Aucune publication officielle trouvée ne donne le délai de raccordement en HTB : la fourchette de 2 à 7 ans est indicative. Les délais d'instruction sont des repères de l'administration ; les délais constatés datent d'avant la loi industrie verte. Le régime applicable (déclaration, enregistrement, autorisation ou aucun) dépend de l'installation, et l'outil ne le détermine pas. Ces délais ne s'additionnent pas : raccordement et autorisations peuvent avancer en parallèle. Ni la recherche du terrain, ni le permis de construire, ni les recours, ni les travaux du site ne sont comptés. En Corse et outre-mer, le délai de raccordement n'est pas disponible.",
-    "cout_retard": "Multiplication simple : mois de retard × marge déclarée. Les mois de retard sont des écarts nationaux, pas le retard prévu à l'adresse ; celui de la HTB repose sur une fourchette sans source officielle trouvée. Les coûts ne s'additionnent pas : raccordement et autorisations peuvent avancer en parallèle. Une marge retardée n'est pas toujours perdue ; ni pénalités, ni charges fixes, ni frais financiers, ni montée en charge progressive ne sont comptés."
+    "cout_retard": "Multiplication simple : mois de retard × marge déclarée. Les mois de retard sont des écarts nationaux, pas le retard prévu à l'adresse ; celui de la HTB repose sur une fourchette sans source officielle trouvée. Les coûts ne s'additionnent pas : raccordement et autorisations peuvent avancer en parallèle. Une marge retardée n'est pas toujours perdue ; ni pénalités, ni charges fixes, ni frais financiers, ni montée en charge progressive ne sont comptés.",
+    "tissu_economique": "Pour information, hors des cinq critères du verdict. 17 secteurs ne décrivent pas une filière précise : un data center est rapproché de toute l'information et communication, un entrepôt de tous les transports, et aucun secteur n'isole la recharge de véhicules. Établissements employeurs seulement, hors défense et particuliers employeurs. Dans quelques petites communes, le secret statistique regroupe des secteurs : seul le total est donné. Un secteur bien représenté apporte des compétences et des fournisseurs, mais aussi des concurrents pour recruter ; l'outil ne tranche pas.",
+    "cout_site": "Rassemble les postes déjà chiffrés, sans total : il serait trompeur tant que le raccordement, le transport, la fiscalité locale et les salaires manquent. L'énergie est un coût annuel au prix moyen national, le même partout : elle ne départage pas deux sites. Les locaux sont un achat unique, à la médiane des ventes, pas un loyer ni un coût annuel ; le prix d'un terrain nu et la construction ne sont pas connus."
   },
   "risques": null,
   "risques_erreur": null,
@@ -186,7 +188,8 @@
     "trafic_routier": "2026-07-01",
     "zones_repartition_eaux": "2026-07-01",
     "diplomes_commune": "2026-07-01",
-    "recrutements_bmo": "2026-07-01"
+    "recrutements_bmo": "2026-07-01",
+    "tissu_economique": "2026-07-01"
   },
   "courbe": null,
   "plans_prevention": [
@@ -544,6 +547,174 @@
     "nb_lignes_secretes": 1.0,
     "nb_lignes": 4.0
   },
+  "tissu": {
+    "zone_emploi": "Lyon",
+    "millesime": "2024",
+    "zone": {
+      "nb_etablissements": 400,
+      "nb_salaries": 4000,
+      "secteurs": [
+        {
+          "libelle": "commerce",
+          "activite": null,
+          "nb_etablissements": 200,
+          "nb_salaries": 1600,
+          "part_salaries": 0.4,
+          "part_salaries_france": 0.4
+        },
+        {
+          "libelle": "information et communication",
+          "activite": "data-center",
+          "nb_etablissements": 60,
+          "nb_salaries": 1200,
+          "part_salaries": 0.3,
+          "part_salaries_france": 0.05
+        },
+        {
+          "libelle": "industrie agroalimentaire",
+          "activite": "industrie",
+          "nb_etablissements": 40,
+          "nb_salaries": 800,
+          "part_salaries": 0.2,
+          "part_salaries_france": 0.05
+        },
+        {
+          "libelle": "transports et entreposage",
+          "activite": "logistique",
+          "nb_etablissements": 100,
+          "nb_salaries": 400,
+          "part_salaries": 0.1,
+          "part_salaries_france": 0.45
+        },
+        {
+          "libelle": "agriculture",
+          "activite": null,
+          "nb_etablissements": 0,
+          "nb_salaries": 0,
+          "part_salaries": 0.0,
+          "part_salaries_france": null
+        },
+        {
+          "libelle": "raffinage",
+          "activite": "industrie",
+          "nb_etablissements": 0,
+          "nb_salaries": 0,
+          "part_salaries": 0.0,
+          "part_salaries_france": 0.05
+        },
+        {
+          "libelle": "équipements électriques, électroniques et machines",
+          "activite": "industrie",
+          "nb_etablissements": 0,
+          "nb_salaries": 0,
+          "part_salaries": 0.0,
+          "part_salaries_france": null
+        },
+        {
+          "libelle": "matériels de transport",
+          "activite": "industrie",
+          "nb_etablissements": 0,
+          "nb_salaries": 0,
+          "part_salaries": 0.0,
+          "part_salaries_france": null
+        },
+        {
+          "libelle": "autres produits industriels",
+          "activite": "industrie",
+          "nb_etablissements": 0,
+          "nb_salaries": 0,
+          "part_salaries": 0.0,
+          "part_salaries_france": null
+        },
+        {
+          "libelle": "énergie, eau, déchets et extraction",
+          "activite": null,
+          "nb_etablissements": 0,
+          "nb_salaries": 0,
+          "part_salaries": 0.0,
+          "part_salaries_france": null
+        },
+        {
+          "libelle": "construction",
+          "activite": null,
+          "nb_etablissements": 0,
+          "nb_salaries": 0,
+          "part_salaries": 0.0,
+          "part_salaries_france": null
+        },
+        {
+          "libelle": "hébergement et restauration",
+          "activite": null,
+          "nb_etablissements": 0,
+          "nb_salaries": 0,
+          "part_salaries": 0.0,
+          "part_salaries_france": null
+        },
+        {
+          "libelle": "finance et assurance",
+          "activite": null,
+          "nb_etablissements": 0,
+          "nb_salaries": 0,
+          "part_salaries": 0.0,
+          "part_salaries_france": null
+        },
+        {
+          "libelle": "immobilier",
+          "activite": null,
+          "nb_etablissements": 0,
+          "nb_salaries": 0,
+          "part_salaries": 0.0,
+          "part_salaries_france": null
+        },
+        {
+          "libelle": "services aux entreprises",
+          "activite": null,
+          "nb_etablissements": 0,
+          "nb_salaries": 0,
+          "part_salaries": 0.0,
+          "part_salaries_france": null
+        },
+        {
+          "libelle": "administration, enseignement, santé et action sociale",
+          "activite": null,
+          "nb_etablissements": 0,
+          "nb_salaries": 0,
+          "part_salaries": 0.0,
+          "part_salaries_france": null
+        },
+        {
+          "libelle": "autres services",
+          "activite": null,
+          "nb_etablissements": 0,
+          "nb_salaries": 0,
+          "part_salaries": 0.0,
+          "part_salaries_france": null
+        }
+      ]
+    },
+    "commune": {
+      "nb_etablissements": 90,
+      "nb_salaries": 1000,
+      "secteurs": [
+        {
+          "libelle": "commerce",
+          "activite": null,
+          "nb_etablissements": 60,
+          "nb_salaries": 600,
+          "part_salaries": 0.6,
+          "part_salaries_france": 0.4
+        },
+        {
+          "libelle": "information et communication",
+          "activite": "data-center",
+          "nb_etablissements": 30,
+          "nb_salaries": 400,
+          "part_salaries": 0.4,
+          "part_salaries_france": 0.05
+        }
+      ]
+    }
+  },
   "main_oeuvre": null,
   "main_oeuvre_erreur": null,
   "marge_mensuelle_eur": null,
@@ -552,6 +723,44 @@
   "part_chiffre_affaires": null,
   "part_valeur_ajoutee": null,
   "diplomes_par_poste": null,
+  "couts_site": [
+    {
+      "libelle": "énergie",
+      "montant_eur": null,
+      "est_annuel": true,
+      "detail": "prix non publié pour cette consommation"
+    },
+    {
+      "libelle": "achat des locaux",
+      "montant_eur": null,
+      "est_annuel": false,
+      "detail": "préciser --surface"
+    },
+    {
+      "libelle": "raccordement",
+      "montant_eur": null,
+      "est_annuel": false,
+      "detail": "connu à l'étude du gestionnaire"
+    },
+    {
+      "libelle": "transport",
+      "montant_eur": null,
+      "est_annuel": true,
+      "detail": "dépend des flux du projet"
+    },
+    {
+      "libelle": "fiscalité locale",
+      "montant_eur": null,
+      "est_annuel": true,
+      "detail": "aucune source chargée"
+    },
+    {
+      "libelle": "salaires",
+      "montant_eur": null,
+      "est_annuel": true,
+      "detail": "aucune source chargée"
+    }
+  ],
   "couts_retard": [],
   "accise_reduite": null,
   "verdict": {
