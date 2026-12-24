@@ -679,7 +679,9 @@ const adresseTile = DATA.adresse ? DATA.adresse.tile : null;
 ADRESSES.forEach((a, k) => { a.rangDansCase = ADRESSES.slice(0, k).filter(b => b.tile === a.tile).length; });
 const tuilesAdresses = ADRESSES.filter(a => a.tile && !a.rangDansCase).map(a => a.tile);
 // Arc lumineux de l'adresse vers la zone RTE utile et vers le site clé en main le plus proche
-const lienVers = (t, couleur, dh = 1.3, A = ADRESSES[0], groupe = markers.liens) => { const dep = A && A.tile; if (!dep || !t) return; const a = A.batiment ? A.batiment.position : dep, ha = dep.baseH + 1.1 * PS + hautBatiment, hb = t.baseH + dh * PS;
+// Soulèvement de la case lue : au-delà, ses talus deviennent des falaises
+const LEVEE = .15 * PS;
+const lienVers = (t, couleur, dh = 1.3, A = ADRESSES[0], groupe = markers.liens) => { const dep = A && A.tile; if (!dep || !t) return; const a = A.batiment ? A.batiment.position : dep, ha = dep.baseH + LEVEE + hautBatiment, hb = t.baseH + dh * PS;
   const haut = Math.max(ha, hb) + 1.5 * PS + Math.hypot(t.x - a.x, t.z - a.z) * .25;
   const courbe = new THREE.QuadraticBezierCurve3(new THREE.Vector3(a.x, ha, a.z), new THREE.Vector3((a.x + t.x) / 2, haut, (a.z + t.z) / 2), new THREE.Vector3(t.x, hb, t.z));
   groupe.add(new THREE.Mesh(new THREE.TubeGeometry(courbe, 48, .09 * PS, 6), new THREE.MeshBasicMaterial({ color: col(couleur) }))); };
@@ -977,7 +979,7 @@ function poserEntreprise(t, teinte) { const or = col(teinte), { d: e, x, z } = p
   const onde = anneauAuSol(R * .95, R * 1.05, new THREE.MeshBasicMaterial({ color: or, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false }));
   onde.position.set(t.x, 0, t.z); onde.userData = { i: t.i, dy: .05, ring: true, anneau: true }; scene.add(onde); followers.push(onde);
   const pollen = nuagePollen(70, R * 1.5, R * 2.1, .17); pollen.position.set(t.x, 0, t.z); pollen.userData = { i: t.i, pollen: true }; scene.add(pollen); followers.push(pollen);
-  return { g, haut: sommet * e, lisere: ringOf([t], .2 * PS, or) }; }
+  return { g, haut: sommet * e, lisere: ringOf([t], .1 * PS, or) }; }
 // La seconde adresse a le même bâtiment, au liseré vert : on distingue les deux sans légende
 { const poses = ADRESSES.map((a, k) => [a, TEINTE_RANG[k]]).filter(([a]) => a.tile && a.tile.land && !a.rangDansCase).map(([a, n]) => [a.tile, poserEntreprise(a.tile, CHARTE(n))]);
   for (const [t, b] of poses) { ADRESSES.find(a => a.tile === t).batiment = b.g; if (t === adresseTile) { batimentAdresse = b.g; hautBatiment = b.haut; } }
@@ -1161,7 +1163,7 @@ function majHeure() { const panneau = document.getElementById("heure"), regions 
   document.getElementById("heureSortie").textContent = g === null ? "Glissez pour suivre la journée" : `${heure} h : ${fmt(g)} g CO₂e/kWh`;
   document.getElementById("heureRaz").hidden = heure === null; if (heure !== null) document.getElementById("heureCurseur").value = heure; }
 function poserTuiles() { const L = LENS[lens];
-  land.forEach((t, i) => { const [c0, h0] = L.tile(t), c = teinteHeure(t, c0), h = t === tuileLevee ? h0 + 1.1 * PS : h0; c.toArray(tgtC, i * 3); tgtH[i] = h; if (REDUCED) { curH[i] = h; c.toArray(curC, i * 3); } });
+  land.forEach((t, i) => { const [c0, h0] = L.tile(t), c = teinteHeure(t, c0), h = t === tuileLevee ? h0 + LEVEE : h0; c.toArray(tgtC, i * 3); tgtH[i] = h; if (REDUCED) { curH[i] = h; c.toArray(curC, i * 3); } });
   animating = relief = true; }
 function setLens(name) { lens = name; PEINT.value = name === "territoire" ? 1 : .15; filet.material.opacity = name === "territoire" ? .09 : .2; const L = LENS[name]; poserTuiles();
   mountains.visible = L.show.includes("mountains");
