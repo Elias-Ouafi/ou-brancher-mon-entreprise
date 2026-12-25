@@ -6,7 +6,7 @@ from pathlib import Path
 
 import duckdb
 import numpy as np
-from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.ensemble import ExtraTreesClassifier, HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, brier_score_loss
 from sklearn.model_selection import GroupKFold
@@ -66,7 +66,7 @@ class Mesures:
 @dataclass(frozen=True)
 class Resultat:
     methodes: dict[str, Mesures]
-    # Écart arbres moins référence, intervalle à 95 %
+    # Écart combinaison moins référence, intervalle à 95 %
     gain_precision: tuple[float, float]
     gain_rappel: tuple[float, float]
     gain_decouverte: tuple[float, float]
@@ -183,6 +183,37 @@ def arbres() -> HistGradientBoostingClassifier:
     )
 
 
+def foret() -> Pipeline:
+    return make_pipeline(
+        # Consommation inconnue : une valeur à part, hors du domaine des autres
+        FunctionTransformer(lambda x: np.nan_to_num(x, nan=-1)),
+        # Sur un seul cœur : en parallèle, l'ordre des additions change le dernier chiffre
+        ExtraTreesClassifier(
+            n_estimators=300, min_samples_leaf=20, max_features=0.5, random_state=GRAINE
+        ),
+    )
+
+
+# Le modèle retenu : la moyenne classe aussi bien que la forêt, la meilleure des trois, et reste
+# mieux calibrée. Moyenne des logits : sur des probabilités si basses, celle des probabilités
+# suivrait surtout le modèle le plus confiant
+class Combinaison:
+    def __init__(self) -> None:
+        self.modeles = (logistique(), arbres(), foret())
+
+    def fit(self, variables: np.ndarray, positive: np.ndarray) -> Combinaison:
+        for modele in self.modeles:
+            modele.fit(variables, positive)
+        return self
+
+    def predict_proba(self, variables: np.ndarray) -> np.ndarray:
+        # Une feuille de la forêt peut ne contenir aucune positive : logit infini sans la borne
+        notes = [np.clip(m.predict_proba(variables)[:, 1], 1e-6, 1 - 1e-6) for m in self.modeles]
+        logit = np.mean([np.log(p / (1 - p)) for p in notes], axis=0)
+        positive = 1 / (1 + np.exp(-logit))
+        return np.column_stack([1 - positive, positive])
+
+
 def probabilites(modele, apprentissage: list[Fenetre], jugee: Fenetre) -> np.ndarray:
     modele.fit(
         np.concatenate([f.variables for f in apprentissage]),
@@ -200,7 +231,7 @@ def probabilites_departements_mis_de_cote(
         departements = np.unique(jugee.departement[exclues])
         gardees = [_filtrer(f, ~np.isin(f.departement, departements)) for f in apprentissage]
         masque = np.isin(np.arange(len(notes)), exclues)
-        notes[exclues] = probabilites(arbres(), gardees, _filtrer(jugee, masque))
+        notes[exclues] = probabilites(Combinaison(), gardees, _filtrer(jugee, masque))
     return notes
 
 
@@ -210,7 +241,7 @@ def _filtrer(fenetre: Fenetre, masque: np.ndarray) -> Fenetre:
 
 def evaluer(apprentissage: list[Fenetre], jugee: Fenetre, tirages: int = TIRAGES) -> Resultat:
     reference = score_reference(jugee)
-    notes = probabilites(arbres(), apprentissage, jugee)
+    notes = probabilites(Combinaison(), apprentissage, jugee)
     return Resultat(
         {
             "population": mesurer(jugee, jugee.population),
@@ -218,8 +249,12 @@ def evaluer(apprentissage: list[Fenetre], jugee: Fenetre, tirages: int = TIRAGES
             "logistique": mesurer(
                 jugee, probabilites(logistique(), apprentissage, jugee), probabilite=True
             ),
-            "arbres": mesurer(jugee, notes, probabilite=True),
-            "arbres, départements non vus": mesurer(
+            "arbres": mesurer(
+                jugee, probabilites(arbres(), apprentissage, jugee), probabilite=True
+            ),
+            "forêt": mesurer(jugee, probabilites(foret(), apprentissage, jugee), probabilite=True),
+            "combinaison": mesurer(jugee, notes, probabilite=True),
+            "combinaison, dép. non vus": mesurer(
                 jugee,
                 probabilites_departements_mis_de_cote(apprentissage, jugee),
                 probabilite=True,
@@ -231,7 +266,7 @@ def evaluer(apprentissage: list[Fenetre], jugee: Fenetre, tirages: int = TIRAGES
 
 # Les conditions d'arrêt de PLAN, sur le modèle retenu
 def conditions(resultat: Resultat) -> dict[str, bool]:
-    modele = resultat.methodes["arbres"]
+    modele = resultat.methodes["combinaison"]
     bas, haut = CALIBRATION
     return {
         "gain sur la référence établi": resultat.gain_precision[0] > 0
@@ -262,7 +297,7 @@ def formater(annee_debut: int, jugee: Fenetre, resultat: Resultat) -> str:
     (p_bas, p_haut), (r_bas, r_haut) = resultat.gain_precision, resultat.gain_rappel
     d_bas, d_haut = resultat.gain_decouverte
     lignes.append(
-        f"Gain des arbres sur la référence, à 95 % : précision {p_bas:+.3f} à {p_haut:+.3f},"
+        f"Gain de la combinaison sur la référence, à 95 % : précision {p_bas:+.3f} à {p_haut:+.3f},"
         f" rappel {100 * r_bas:+.1f} à {100 * r_haut:+.1f} points,"
         f" découverte {100 * d_bas:+.1f} à {100 * d_haut:+.1f} points"
     )
