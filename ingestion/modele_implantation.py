@@ -19,7 +19,7 @@ GRAINE = 0
 TIRAGES = 500
 PART_LISTE = 0.05
 # (fenêtres d'apprentissage, fenêtre jugée). 2023-2025 a déjà servi à juger : la relire à chaque
-# variable reviendrait à choisir dessus. Le jugement final attend 2026
+# variable reviendrait à choisir dessus. Le jugement final attend 2026 et 2027
 ESSAIS = (((2017,), 2020),)
 # Permis sur 4 ans : le seul recul que leur liste, ouverte en 2013, permette pour la fenêtre 2017 ;
 # surfaces sur 15 ans : celui de la série communale, ouverte en 2002

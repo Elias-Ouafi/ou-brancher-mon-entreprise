@@ -220,7 +220,7 @@ Elle sert de contrôle, pas de cible.
 
 Reproductible par `python -m ingestion.modele_implantation` (moins d'une minute, warehouse requis). Jugement sur
 2020-2022, apprentissage sur 2017-2019. Cette fenêtre a aussi servi à choisir les variables : les chiffres sont
-indicatifs, plutôt flatteurs, et seul 2026 peut conclure. « Rappel à 5 % » : part des communes positives retrouvées
+indicatifs, plutôt flatteurs, et seules des années postérieures à 2025 peuvent conclure. « Rappel à 5 % » : part des communes positives retrouvées
 dans les 5 % de communes les mieux notées.
 
 | Méthode | Précision moyenne | Rappel à 5 %, toutes | Rappel à 5 %, sans grand permis passé | Observé / annoncé, quatre derniers vingtièmes |
@@ -261,6 +261,17 @@ dans les 5 % de communes les mieux notées.
   La référence fait aussi bien ou un peu mieux dans chaque tranche.
 - Non mesuré : rappel par région.
 
+**Une seule année ne tranche pas.** Les mêmes scores, jugés année par année :
+
+| Année jugée | Communes positives | Gain de précision sur la référence | Gain de découverte (points) |
+|---|---|---|---|
+| 2020 | 265 | - 0,034 à + 0,011 | - 4,8 à + 9,8 |
+| 2021 | 308 | - 0,001 à + 0,046 | - 0,7 à + 14,7 |
+| 2022 | 380 | - 0,032 à + 0,016 | - 3,0 à + 10,3 |
+
+Aucun intervalle n'exclut zéro, et l'écart de précision change de signe d'une année à l'autre. 2026 seule, de taille
+comparable (327 grands permis de janvier à octobre), ne conclurait sans doute pas mieux. Calcul fait hors du dépôt.
+
 ### Variables essayées sans gain
 
 Arbres et réglages identiques, une famille de variables ajoutée à la fois, jugement sur 2020-2022 seulement. Deux
@@ -284,6 +295,10 @@ Essais faits hors du dépôt : aucune commande ne les rejoue.
 
 - **Règle** : une variable n'est gardée que si l'intervalle exclut zéro dans les deux validations, sans baisse de la
   découverte. Seules les surfaces depuis 2002 la remplissent, aucune de ce tableau ; avec autant d'essais, un gain dans une seule validation peut être dû au hasard.
+- Étudiants inscrits par commune (ministère chargé de l'Enseignement supérieur, rentrées 2015 et 2018, commune et 15 km) :
+  essayés avec les 12 variables actuelles, sans gain. Précision - 0,005 à + 0,004 dans le temps, - 0,004 à + 0,003 par
+  départements mis de côté. Quatre autres formes échouent aussi : ajout du rayon de 40 km, distance au pôle de 3 000
+  étudiants, lycées seuls, étudiants par habitant.
 - Les autres formes du foncier (sans la part de l'activité, 6 ans, sans la dernière année) et de la qualification (par
   niveau, en écart à la moyenne nationale, en nombre) échouent aussi.
 - Le foncier du Cerema est consommé, pas disponible, et sa série est
@@ -371,7 +386,7 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 | Zonage d'urbanisme (Géoportail de l'urbanisme, IGN) | Terrain constructible pour l'activité | L'API répond à Dunkerque ; zonage actuel, sans historique : en information |
 | Zones d'activité (BD TOPO, IGN) | Surface d'activité par commune | Lue aujourd'hui autour d'une adresse ; extraction nationale à étudier |
 | Surface industrielle existante ([CORINE Land Cover](https://www.statistiques.developpement-durable.gouv.fr/corine-land-cover-0), SDES) | Zones industrielles et commerciales de la commune en 2012 et 2018 | Licence à vérifier ; maille grossière pour les petites communes |
-| Fonciers à usage d'activités ([FUSAC](https://www.data.gouv.fr/datasets/fusac-base-nationale-des-fonciers-a-usage-dactivites), Cerema) | Contours des terrains d'activité | Licence Ouverte 2.0 ; aucun historique trouvé, donc en information |
+| Fonciers à usage d'activités ([FUSAC](https://www.data.gouv.fr/datasets/fusac-base-nationale-des-fonciers-a-usage-dactivites), Cerema) | Contours des terrains d'activité | Licence Ouverte 2.0 ; éditions 2023 à 2025 seulement. Le champ `site_creation_date` (année de création du site) permettrait de reconstituer le passé : **à vérifier**, son remplissage et son calcul ne sont pas documentés. Vacance annoncée absente |
 | Communes desservies par une entreprise locale de distribution | Distinguer consommation inconnue et absence d'entreprise | Liste officielle à trouver |
 
 **Manquantes, sans substitut ouvert trouvé**
@@ -379,7 +394,7 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 | Donnée | Ce qu'elle permettrait | Suite |
 |---|---|---|
 | Capacité en soutirage par poste | Répondre vraiment à « puis-je me brancher ici ? » | Caparéseau et cartographie RTE (échéance 1) |
-| Demandes de raccordement en consommation : lieu, MW, issue | La bonne cible | Absentes des catalogues ODRÉ et Enedis, qui ne détaillent que les projets de production ; à demander à RTE, Enedis ou la CRE |
+| Demandes de raccordement en consommation : lieu, MW, issue | La bonne cible | Absentes des catalogues ODRÉ, Enedis et data.gouv.fr par commune ou par poste. [Toprac](https://analysesetdonnees.rte-france.com/regions/toprac) (RTE) donne la puissance allouée aux projets de consommation, mais pour 12 régions et depuis fin 2024 : trop grossier et trop récent pour apprendre. Le détail est à demander à RTE, Enedis ou la CRE |
 | Délai et coût réels par raccordement | Prédire un délai plutôt qu'une présence | Moyennes nationales seulement |
 | Projets abandonnés faute de puissance | Vrais cas négatifs | Aucune source |
 
@@ -404,7 +419,8 @@ modèle apprend où les permis sont accordés. Un seul critère donne une variab
 
 Le modèle se reprend dans l'un de ces cas, pas avant :
 
-- une année 2026 complète dans Sitadel (les collectivités transmettent avec retard), pour juger un nouveau modèle ;
+- au moins 2026 et 2027 complètes dans Sitadel (les collectivités transmettent avec retard), pour juger un nouveau modèle :
+  une seule année compte trop peu de communes positives ;
 - une source nouvelle sur le foncier disponible ou sur les demandes de raccordement (tableau ci-dessus). Les demandes,
   avec lieu, MW et issue, sont la piste principale : elles changeraient la cible.
 
@@ -414,9 +430,9 @@ Ni un critère ajouté à l'outil, ni une variable déjà essayée ne sont des c
    fuites du futur, que si elle remplit la règle de « Variables essayées sans gain ».
 2. Choisir les variables sur 2020-2022, sans regarder 2023-2025. Une variable absente de la fenêtre 2017-2019 n'a pas
    de quoi apprendre avant 2020-2022 : l'essayer par départements mis de côté, à l'intérieur de cette fenêtre.
-3. Fixer par écrit la règle de jugement avant de lire 2026 : une seule année compte moins de communes positives que
-   trois. La référence est à recalculer sur un an, et les seuils de 65 % et 55 %, posés sur trois ans, à confirmer.
-4. Juger une seule fois sur 2026, puis afficher ou non selon les quatre conditions. Si le modèle ne bat toujours pas la
+3. Fixer par écrit la règle de jugement avant de lire ces années. La référence est à recalculer sur la même durée, et les
+   seuils de 65 % et 55 %, posés sur trois ans, à confirmer.
+4. Juger une seule fois sur l'ensemble de ces années, puis afficher ou non selon les quatre conditions. Si le modèle ne bat toujours pas la
    référence, le tri suffit : pas d'apprentissage automatique à afficher.
 
 La sortie (table de probabilités par commune, lue par `diagnose`) attend que les quatre conditions soient tenues.
