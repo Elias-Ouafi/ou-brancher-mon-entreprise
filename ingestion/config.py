@@ -148,6 +148,11 @@ class Settings(BaseSettings):
         "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets/"
         "fr-esr-atlas_regional-effectifs-d-etudiants-inscrits-detail_etablissements/exports/csv"
     )
+    # Salariés du privé par commune et activité, une colonne par année depuis 2006
+    salaries_url: str = (
+        "https://open.urssaf.fr/api/explore/v2.1/catalog/datasets/"
+        "etablissements-et-effectifs-salaries-au-niveau-commune-x-ape-last"
+    )
     bmo_url: str = (
         "https://www.francetravail.org/files/live/sites/peorg/files/documents/"
         "Statistiques-et-analyses/Open-data/BMO/Base-open-data-BMO-2026.xlsx"

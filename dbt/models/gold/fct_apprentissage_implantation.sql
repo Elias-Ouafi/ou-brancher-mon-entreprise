@@ -93,6 +93,28 @@ surfaces_voisins as (
     group by voisinage.code_insee_commune, surfaces.annee_debut
 ),
 
+-- Au 31 décembre de l'année précédente
+salaries as (
+    select
+        s.code_insee_commune,
+        f.annee_debut,
+        s.salaries_industrie,
+        s.salaries_logistique
+    from {{ ref('salaries_activite_commune') }} as s
+    inner join fenetres as f on s.annee = f.annee_debut - 1
+),
+
+salaries_voisins as (
+    select
+        voisinage.code_insee_commune,
+        salaries.annee_debut,
+        sum(salaries.salaries_industrie) as salaries_industrie,
+        sum(salaries.salaries_logistique) as salaries_logistique
+    from voisinage
+    inner join salaries on salaries.code_insee_commune = voisinage.code_voisine
+    group by voisinage.code_insee_commune, salaries.annee_debut
+),
+
 cible as (
     select
         permis.code_insee_commune,
@@ -152,6 +174,10 @@ select
     coalesce(surfaces.surface_m2, 0) as surface_15_ans_m2,
     coalesce(surfaces.nb_grandes_annees, 0) as grandes_annees_15_ans,
     coalesce(surfaces_voisins.surface_m2, 0) as surface_15_ans_m2_15_km,
+    coalesce(salaries.salaries_industrie, 0) as salaries_industrie,
+    coalesce(salaries.salaries_logistique, 0) as salaries_logistique,
+    coalesce(salaries_voisins.salaries_industrie, 0) as salaries_industrie_15_km,
+    coalesce(salaries_voisins.salaries_logistique, 0) as salaries_logistique_15_km,
     population.millesime_population,
     population.population_15_ans_plus,
     -- Sans ligne : commune hors réseau Enedis (Strasbourg, Grenoble) ou sans entreprise, donc inconnu
@@ -172,6 +198,11 @@ left join surfaces
 left join surfaces_voisins
     on surfaces_voisins.code_insee_commune = c.code_insee_commune
     and surfaces_voisins.annee_debut = f.annee_debut
+left join salaries
+    on salaries.code_insee_commune = c.code_insee_commune and salaries.annee_debut = f.annee_debut
+left join salaries_voisins
+    on salaries_voisins.code_insee_commune = c.code_insee_commune
+    and salaries_voisins.annee_debut = f.annee_debut
 left join cible
     on cible.code_insee_commune = c.code_insee_commune and cible.annee_debut = f.annee_debut
 left join {{ ref('fct_conso_activite_commune') }} as conso

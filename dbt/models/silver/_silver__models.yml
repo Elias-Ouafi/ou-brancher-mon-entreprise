@@ -41,6 +41,20 @@ models:
     columns:
       - name: surface_activite_m2
         data_tests: [not_null]
+  - name: salaries_activite_commune
+    description: >
+      Salariés du privé de l'industrie et de la logistique au 31 décembre, par commune en vigueur
+      et par année (Urssaf). Sert au modèle d'implantation seulement ; la source change de mode de
+      calcul à partir de 2015 (déclaration sociale nominative).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, annee]
+    columns:
+      - name: salaries_industrie
+        data_tests: [not_null]
+      - name: salaries_logistique
+        data_tests: [not_null]
   - name: friches
     description: >
       Friches de plus de `friches_surface_min_m2` (défaut 1 ha) qui ne sont pas déjà

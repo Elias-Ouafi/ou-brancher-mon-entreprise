@@ -509,6 +509,17 @@ sources:
           - unique_combination:
               arguments:
                 columns: [code_commune, rentree]
+      - name: salaries_activite_commune
+        description: >
+          Salariés du privé au 31 décembre, par commune et année depuis 2006 (Urssaf, ODbL) :
+          `salaries_industrie` pour les divisions 10 à 33, `salaries_logistique` pour le transport
+          routier de fret, l'entreposage, la manutention, l'organisation du fret et la messagerie
+          (codes APE 49.41, 52.10, 52.24, 52.29, 53.20). Régime général seulement. Une commune sans
+          salarié dans ces activités n'a pas de ligne. Arrondissements réunis.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [code_commune, annee]
       - name: chantiers_rail_route
         description: >
           Chantiers de transport combiné rail-route du réseau ferré national (SNCF Réseau,

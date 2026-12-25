@@ -122,6 +122,11 @@ CHAINES = [
         ],
     ),
     (
+        "run_salaries_ingestion",
+        {"telecharger_salaries": medallion.salaries_activite_commune},
+        [(datasets.SALARIES_ACTIVITE_COMMUNE, medallion.salaries_activite_commune)],
+    ),
+    (
         "run_friches_ingestion",
         {"telecharger_friches": medallion.friches},
         [(datasets.FRICHES, medallion.friches)],

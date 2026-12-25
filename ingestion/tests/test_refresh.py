@@ -50,6 +50,7 @@ def appels(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(
         refresh, "run_main_oeuvre_ingestion", lambda **_: journal.append("main-oeuvre")
     )
+    monkeypatch.setattr(refresh, "run_salaries_ingestion", lambda **_: journal.append("salaries"))
     monkeypatch.setattr(refresh, "run_tissu_ingestion", lambda **_: journal.append("tissu"))
     monkeypatch.setattr(refresh, "run_europe_ingestion", lambda **_: journal.append("europe"))
     monkeypatch.setattr(
@@ -73,13 +74,13 @@ def test_toutes_les_sources_puis_dbt_malgre_une_panne(
 ) -> None:
     bilan = refresh.run_refresh(settings=settings, months=180)
 
-    attendus = len(TERRITORIAL_SPECS) + 24
+    attendus = len(TERRITORIAL_SPECS) + 25
     assert len(bilan) == attendus
     assert appels[0] == "eco2mix-national-cons-def:180"
     assert appels[1] == "eco2mix-national-tr"
-    assert appels[-20:] == [
+    assert appels[-21:] == [
         "gaspar", "sismique", "zre", "edf-sei", "production", "fret", "locaux", "permis",
-        "friches", "bornes", "trafic", "chaleur", "main-oeuvre", "tissu", "europe",
+        "friches", "bornes", "trafic", "chaleur", "main-oeuvre", "salaries", "tissu", "europe",
         "entreprises", "secteurs", "profils-charge", "continuite", "dbt",
     ]  # fmt: skip
     assert [e.nom for e in bilan if not e.reussie] == ["postes-electriques-rte"]
