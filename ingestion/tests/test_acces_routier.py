@@ -84,6 +84,7 @@ def trajet(*etapes: tuple[str, str | None, float, float]) -> dict[str, Any]:
                         },
                         "distance": km,
                         "duration": minutes,
+                        "geometry": {"coordinates": [[LON + km, LAT], [LON, LAT]]},
                     }
                     for nature, numero, km, minutes in etapes
                 ]
@@ -100,7 +101,10 @@ def test_motorway_entrance_is_where_the_route_joins_it() -> None:
         ("Type autoroutier", "A46", 9.0, 5.0),
     )
 
-    assert lire_entree(corps) == ("A46", 2.5, 5.0)
+    # Position : le premier point du tronçon autoroutier, en (lat, lon)
+    assert lire_entree(corps) == ("A46", 2.5, 5.0, (LAT, LON + 9.0))
+    del corps["portions"][0]["steps"][2]["geometry"]
+    assert lire_entree(corps) == ("A46", 2.5, 5.0, None)
     assert lire_entree(trajet(("Route à 1 chaussée", None, 2.0, 4.0))) is None
     assert lire_entree({"portions": [{"steps": [{}]}]}) is None
 
@@ -122,6 +126,7 @@ def test_fastest_entrance_wins_over_the_nearest_motorway(
     [acces] = lire_acces(latitude=LAT, longitude=LON, poles=[], settings=reglages)
 
     assert (acces.nom, acces.distance_route_km, acces.duree_min) == ("A46", 3.0, 6.0)
+    assert (acces.latitude, acces.longitude) == (LAT, LON + 1.0)
     assert acces.distance_vol_km == pytest.approx(0.78, abs=0.02)
     params = httpx_mock.get_requests()[1].url.params
     assert params["getSteps"] == "true" and "nature" in params["waysAttributes"]

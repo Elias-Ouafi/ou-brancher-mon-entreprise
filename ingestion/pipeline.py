@@ -18,6 +18,7 @@ from ingestion.datasets import (
     EMBER_INTENSITE_CARBONE,
     ENEDIS_CONSO_ENTREPRISES,
     ENEDIS_CONSO_SECTEURS,
+    ETUDIANTS_COMMUNE,
     EUROSTAT_PRIX_ENTREPRISES,
     EUROSTAT_PRIX_UE,
     FRICHES,
@@ -58,6 +59,7 @@ from ingestion.extract_friches import telecharger_friches
 from ingestion.extract_gaspar import lire_export, lire_plans, telecharger_archive
 from ingestion.extract_main_oeuvre import (
     telecharger_diplomes,
+    telecharger_etudiants,
     telecharger_population,
     telecharger_recrutements,
 )
@@ -631,6 +633,9 @@ def run_main_oeuvre_ingestion(
     )
     _charger_fichier(
         telecharger_population(settings=settings), POPULATION_COMMUNE, settings, run_id, now
+    )
+    _charger_fichier(
+        telecharger_etudiants(settings=settings), ETUDIANTS_COMMUNE, settings, run_id, now
     )
     return _charger_fichier(
         telecharger_recrutements(settings=settings), RECRUTEMENTS_BMO, settings, run_id, now

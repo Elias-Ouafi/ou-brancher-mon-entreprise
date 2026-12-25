@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -108,6 +109,11 @@ select mode as m, nom as n, code_departement as c, annee as a, volume_t as v,
     latitude as la, longitude as lo
 from gold.fct_poles_fret order by mode, volume_t desc nulls last, longueur_voies_m desc
 """
+_FORMATION_SQL = """
+select commune as n, code_departement as c, rentree as a, etudiants as e,
+    universites as u, ecoles as ec, lycees as ly, latitude as la, longitude as lo
+from gold.fct_poles_formation order by etudiants desc, commune
+"""
 _HORAIRE_SQL = """
 select code_insee_region as r, heure_locale as h, round(intensite_estimee_g_co2e_kwh) as g
 from gold.fct_carbone_horaire_zni order by code_insee_region, heure_locale
@@ -149,6 +155,11 @@ def lire_donnees_gold(database: Path) -> dict[str, Any]:
             gold["fret"] = _lignes(connection, _FRET_SQL)
         except duckdb.CatalogException:
             gold["fret"] = []
+        # De même pour les pôles de formation
+        try:
+            gold["formation"] = _lignes(connection, _FORMATION_SQL)
+        except duckdb.CatalogException:
+            gold["formation"] = []
         # Corse et outre-mer seulement ; absent d'un warehouse antérieur au curseur horaire
         try:
             gold["horaire"] = _lignes(connection, _HORAIRE_SQL)
@@ -158,13 +169,35 @@ def lire_donnees_gold(database: Path) -> dict[str, Any]:
         return gold
 
 
+def _indice_grille(grilles: list[Grille], departement: str | None) -> int:
+    return next((i for i, g in enumerate(grilles) if g.code and g.code == departement), 0)
+
+
 def reperer(
     grilles: list[Grille], lon: float, lat: float, departement: str | None = None
 ) -> list[int] | None:
-    indice = next((i for i, g in enumerate(grilles) if g.code and g.code == departement), 0)
+    indice = _indice_grille(grilles, departement)
     grille = grilles[indice]
     case = grille.case_terrestre(lon, lat, departement) or grille.case_terrestre(lon, lat)
     return [indice, case.c, case.r] if case else None
+
+
+# Une case fait une vingtaine de kilomètres : les communes d'une même agglomération s'y additionnent
+# sous le nom de la plus grande, la première lue
+def _formation_par_case(grilles: list[Grille], poles: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    par_case: dict[tuple[int, ...], dict[str, Any]] = {}
+    for p in poles:
+        case = reperer(grilles, p["lo"], p["la"], p["c"])
+        if case is None:
+            continue
+        pole = par_case.setdefault(
+            tuple(case),
+            {"n": p["n"], "a": p["a"], "nc": 0, "e": 0, "u": 0, "ec": 0, "ly": 0, "case": case},
+        )
+        pole["nc"] += 1
+        for cle in ("e", "u", "ec", "ly"):
+            pole[cle] += p[cle]
+    return list(par_case.values())
 
 
 def construire_donnees(
@@ -247,6 +280,7 @@ def construire_donnees(
             }
             for p in gold.get("fret", [])
         ],
+        "formation": _formation_par_case(grilles, gold.get("formation", [])),
         "prix": gold.get("prix", []),
         "horaire": _horaire_par_region(gold.get("horaire", [])),
         "seuils": gold.get("seuils", []),
@@ -350,7 +384,29 @@ def couches_carte(d: Diagnostic) -> dict[str, list[dict[str, Any]]]:
                 else {}
             )
             for mode, nom, lat, lon in d.poles_proches
+        ]
+        + [
+            {"t": "autoroute", "n": a.nom, "lat": a.latitude, "lon": a.longitude}
+            | {"min": a.duree_min, "route": a.distance_route_km}
+            for a in d.acces_routier or []
+            if a.type_acces == "autoroute" and a.latitude is not None and a.longitude is not None
         ],
+    }
+
+
+# Zone à 45 min et ceux qui y vivent ; absente sans diagnostic complet, ou si l'IGN n'a pas répondu
+def bassin_carte(d: Diagnostic) -> dict[str, Any] | None:
+    m = d.main_oeuvre
+    if m is None or not m.nb_communes or d.zone_trajet is None:
+        return None
+    return {
+        "min": m.minutes,
+        "sup": round(m.nb_superieur, -2),
+        "cap": round(m.nb_cap_bep_bac, -2),
+        "hab": round(m.nb_15_ans_plus, -2),
+        "an": m.millesime,
+        # Le contour extérieur seulement : les enclaves mal desservies chargeraient le dessin
+        "contour": [polygone[0] for polygone in d.zone_trajet],
     }
 
 
@@ -378,7 +434,27 @@ def verdict_carte(diagnostic: Diagnostic) -> dict[str, Any]:
         "zone": zone.zone if zone and zone.distance_km <= DISTANCE_ZONE_UTILE_KM else None,
         "site": site.id_site if site else None,
         "couches": couches_carte(diagnostic),
+        "bassin": bassin_carte(diagnostic),
     }
+
+
+# Contour en coordonnées de scène, allégé : un point par kilomètre suffit à cette échelle
+PAS_CONTOUR_KM = 1.0
+
+
+def _contour_scene(grille: Grille, anneau: list[list[float]]) -> list[list[float]]:
+    points: list[tuple[float, float]] = []
+    for lon, lat in anneau:
+        x, z = grille.projection.km(lon, lat)
+        if not points or math.dist((x, z), points[-1]) >= PAS_CONTOUR_KM:
+            points.append((x, z))
+    return [
+        [
+            round(grille.scene_x0 + (x - grille.x0_km) * grille.echelle, 3),
+            round(grille.scene_z0 + (z - grille.z0_km) * grille.echelle, 3),
+        ]
+        for x, z in points
+    ]
 
 
 # Les couches du verdict passent de coordonnées à des cases de la carte ; hors carte, elles tombent
@@ -396,7 +472,12 @@ def _verdict_sur_cases(
                 couches[genre].append(
                     {k: v for k, v in e.items() if k not in ("lat", "lon")} | {"case": case}
                 )
-    return {**verdict_adresse, "couches": couches}
+    resultat = {**verdict_adresse, "couches": couches}
+    if bassin := verdict_adresse.get("bassin"):
+        grille = grilles[_indice_grille(grilles, departement)]
+        contours = [_contour_scene(grille, anneau) for anneau in bassin["contour"]]
+        resultat["bassin"] = {**bassin, "contour": [c for c in contours if len(c) > 2]}
+    return resultat
 
 
 # Les adresses suivantes (deux au plus dans l'application, six avec `compare`) voyagent dans la

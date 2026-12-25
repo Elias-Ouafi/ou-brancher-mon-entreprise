@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date
 from typing import Any
 
@@ -604,7 +604,9 @@ def diagnostic_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
             return [convertir(v) for v in valeur]
         return valeur
 
-    contenu = asdict(diagnostic)
+    # Des milliers de points de contour : ils ne servent qu'à la carte
+    contenu = asdict(replace(diagnostic, zone_trajet=None))
+    del contenu["zone_trajet"]
     contenu["commune_a_des_sites"] = diagnostic.commune_a_des_sites
     part = diagnostic.part_chiffre_affaires
     contenu["part_chiffre_affaires"] = None if part is None else asdict(part)

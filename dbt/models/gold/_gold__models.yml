@@ -703,6 +703,22 @@ models:
       - name: longitude
         data_tests: [not_null]
 
+  - name: fct_poles_formation
+    description: >
+      Pôles de formation de la carte, une ligne par commune : étudiants inscrits à la dernière
+      rentrée publiée, d'au moins 3 000 sur le continent et 1 000 en Corse et outre-mer. Compte
+      les étudiants du lieu de l'établissement, pas les actifs disponibles. Placé au centre de
+      la commune. Seuils réglables par les variables dbt `formation_seuil_*`.
+    columns:
+      - name: code_insee_commune
+        data_tests: [not_null, unique]
+      - name: code_departement
+        data_tests: [not_null]
+      - name: latitude
+        data_tests: [not_null]
+      - name: longitude
+        data_tests: [not_null]
+
   - name: fct_sites_production
     description: >
       Principaux pôles de production d'électricité : puissance en service d'une filière dans

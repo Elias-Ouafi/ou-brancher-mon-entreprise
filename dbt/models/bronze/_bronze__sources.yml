@@ -498,6 +498,17 @@ sources:
           - unique_combination:
               arguments:
                 columns: [code_oaci, annee]
+      - name: etudiants_commune
+        description: >
+          Étudiants inscrits dans l'enseignement supérieur par commune de l'établissement et par
+          rentrée, hors doubles inscriptions université et classe préparatoire (ministère chargé
+          de l'Enseignement supérieur, licence ouverte 2.0). `lycees` regroupe BTS et classes
+          préparatoires, `ecoles` tout ce qui n'est ni université ni lycée. Arrondissements de
+          Paris, Lyon et Marseille réunis ; campus à l'étranger écartés.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [code_commune, rentree]
       - name: chantiers_rail_route
         description: >
           Chantiers de transport combiné rail-route du réseau ferré national (SNCF Réseau,

@@ -216,6 +216,7 @@ def completer_main_oeuvre(
     dedans = [c for c in candidates if contient(zone, c[0], c[1])]
     return replace(
         diagnostic,
+        zone_trajet=zone,
         main_oeuvre=MainOeuvre(
             minutes=MINUTES_TRAJET,
             nb_communes=len(dedans),

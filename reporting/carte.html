@@ -602,7 +602,7 @@ const solEn = (t, x, z) => { for (let pas = 0; pas < 4; pas++) { let mieux = t, 
 function anneauAuSol(r0, r1, matiere) { const N = 16, pos = [], idx = []; matiere.polygonOffset = true; matiere.polygonOffsetFactor = matiere.polygonOffsetUnits = -2;
   for (let k = 0; k <= 6 * N; k++) { const c = Math.floor(k / N) % 6, v = (k % N) / N, a = c * Math.PI / 3, b = a + Math.PI / 3, x = Math.sin(a) * (1 - v) + Math.sin(b) * v, z = Math.cos(a) * (1 - v) + Math.cos(b) * v; pos.push(x * r0, 0, z * r0, x * r1, 0, z * r1); if (k) { const q = k * 2; idx.push(q - 2, q - 1, q, q - 1, q + 1, q); } }
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); const m = new THREE.Mesh(geo, matiere); m.frustumCulled = false; m.renderOrder = 2; return m; }
-function draper(m) { const p = m.geometry.attributes.position, t = land[m.userData.i]; for (let k = 0; k < p.count; k++) p.setY(k, solEn(t, m.position.x + p.getX(k) * m.scale.x, m.position.z + p.getZ(k) * m.scale.z)); p.needsUpdate = true; m.userData.y = 0; }
+function draper(m) { const p = m.geometry.attributes.position, { i, cases } = m.userData; for (let k = 0; k < p.count; k++) p.setY(k, solEn(land[cases ? cases[k] : i], m.position.x + p.getX(k) * m.scale.x, m.position.z + p.getZ(k) * m.scale.z)); p.needsUpdate = true; m.userData.y = 0; }
 // `pied` : rayon au sol. L'objet se pose sur le point le plus haut de son pied, son assise descend jusqu'au plus bas
 function poserAuSol(g) { const u = g.userData; if (u.anneau) return draper(g); if (!u.pied) { u.y = curH[u.i]; return; }
   let haut = solEn(land[u.i], g.position.x, g.position.z), bas = haut; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, h = solEn(land[u.i], g.position.x + Math.sin(a) * u.pied, g.position.z + Math.cos(a) * u.pied); haut = Math.max(haut, h); bas = Math.min(bas, h); }
@@ -700,7 +700,7 @@ const mat = (c, extra) => new THREE.MeshStandardMaterial({ color: col(c), roughn
 const piece = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; return o; };
 // Les maquettes d'un calque en un appel de dessin : chaque groupe reste hors de la scène et ne sert qu'à poser ses maillages
 // dans le lot
-const maquettes = { production: [], fret: [], sites: [] }, plates = new Map();
+const maquettes = { production: [], fret: [], formation: [], sites: [] }, plates = new Map();
 // Les arrondis gardent leurs normales lisses ; seules les formes taillées (roche, feuillage) montrent leurs facettes
 const TAILLEES = new Set(), plate = geo => { if (!plates.has(geo)) { const g = geo.index ? geo.toNonIndexed() : geo; if (TAILLEES.has(geo)) g.computeVertexNormals(); plates.set(geo, g); } return plates.get(geo); };
 const poser = g => { g.updateMatrixWorld(true); g.traverse(o => { if (o.lot) o.lot.setMatrixAt(o.idLot, o.matrixWorld); }); };
@@ -861,7 +861,7 @@ const MAQUETTES = {
 const autre = g => { quartier(g, "#8aa850", (x, z, h) => h < .7 && choix(PAVES, h)); halle(g, 0, 0, .34, .1, .2, 0, "#b3a88f", "#567184"); cuve(g, -.24, .1, .1, .09); cuve(g, -.25, -.06, .08, .1); cheminee(g, .24, -.08, .28, .04); fumees(g, .24, .29, -.08, .04, "#eef1f2"); poste(g, .12, .26); semer(g, 14, (x, z) => !dansHexa(x, z, .34)); };
 const D_MAX = .76 * HW;
 const MAX_MW = {}, nCase = {}; for (const p of DATA.production) { const t = caseDe(p.case); if (!t) continue; MAX_MW[t.g] = Math.max(MAX_MW[t.g] || 0, p.mw); if (t.land) nCase[t.i] = (nCase[t.i] || 0) + 1; }
-for (const s of [...DATA.sites, ...(DATA.fret || [])]) { const t = caseDe(s.case); if (t && t.land) nCase[t.i] = (nCase[t.i] || 0) + 1; }
+for (const s of [...DATA.sites, ...(DATA.fret || []), ...(DATA.formation || [])]) { const t = caseDe(s.case); if (t && t.land) nCase[t.i] = (nCase[t.i] || 0) + 1; }
 // Le bâtiment de chaque adresse prend sa place sur sa case, à côté de ce qu'elle porte déjà
 for (const t of tuilesAdresses) if (t.land) nCase[t.i] = (nCase[t.i] || 0) + 1;
 // Pôles, pôles de fret et sites clés en main d'une case se partagent les trois quarts, côte à côte sur un cercle.
@@ -925,6 +925,23 @@ for (const p of DATA.fret || []) { const t = caseDe(p.case); if (!t || !t.land) 
   g.position.set(x, 0, z); g.rotation.y = hash(t.r, t.c) * .8 - .4;
   Object.assign(g.userData, { i: t.i, ph: hash(t.r, t.c) * 6, pied: s * .5 }); g.traverse(o => o.userData.fret = p); maquettes.fret.push(g); followers.push(g); fretObjs.push({ p, t }); }
 enLot("fret", "fret");
+
+// Pôles de formation : amphithéâtre sous dôme, bibliothèque, laboratoires, résidence, mail planté. Taille selon le nombre d'étudiants
+const FORMATION = "#1fa79a"; markers.formation = new THREE.Group(); scene.add(markers.formation);
+const campus = g => { quartier(g, "#8fae5f", (x, z, h) => Math.abs(z - .08) < .07 || Math.abs(x) < .05 ? choix(PAVES, h) : h < .35 && choix(HERBE, h * 2.8));
+  pose(g, cyl, COQUE, 0, 0, -.17, .27, .06, .27); pose(g, cyl, LUEUR, 0, .058, -.17, .276, .005, .276); pose(g, dome, VERRE, 0, .062, -.17, .26, .2, .26); for (let k = 0; k < 8; k++) pose(g, fut, COQUE, Math.sin(k * .785) * .15, 0, -.17 + Math.cos(k * .785) * .15, .014, .075, .014);
+  for (const [i, l] of [.3, .24, .18, .12].entries()) pose(g, boite, i % 2 ? "#d4dbdc" : COQUE, .25, i * .036, .22, l * .62, .034, l * .6, i * .12); pose(g, boite, LUEUR, .25, .146, .22, .06, .005, .06);
+  halle(g, -.24, -.12, .2, .06, .1, 1.2, FORMATION, "", "dents"); immeuble(g, -.27, .2, .09, 5, .07, .3); immeuble(g, -.14, .25, .08, 3, .06, -.2); immeuble(g, .28, -.1, .08, 4, .07, .5);
+  pose(g, cyl, "~bassin", 0, 0, .08, .1, .006, .1); pose(g, fut, COQUE, .12, 0, .08, .016, .22, .016); pose(g, boite, FORMATION, .155, .165, .08, .07, .045, .005);
+  for (let k = 0; k < 22; k++) { const x = -.34 + hash(k, 7) * .68, z = .03 + hash(k, 8) * .1; if (Math.hypot(x, z - .08) > .07) { pose(g, cyl, choix(["#e8843a", "#2f8fb8", FORMATION, "#f0b23c"], hash(k, 9)), x, 0, z, .009, .018, .009); pose(g, sphere, "#d9b48f", x, .018, z, .009, .009, .009); } }
+  semer(g, 15, (x, z) => (Math.abs(z - .08) > .09 && Math.abs(x) > .19 && Math.hypot(x - .25, z - .22) > .13 && Math.hypot(x + .2, z - .22) > .14 && Math.hypot(x + .24, z + .12) > .13 && Math.hypot(x - .28, z + .1) > .08) || z > .33); };
+const formationObjs = [], MAX_FORMATION = {};
+for (const p of DATA.formation || []) MAX_FORMATION[p.case[0]] = Math.max(MAX_FORMATION[p.case[0]] || 0, p.e);
+for (const p of DATA.formation || []) { const t = caseDe(p.case); if (!t || !t.land) continue; const { d, x, z } = place(t), s = d * (.45 + .55 * Math.sqrt(p.e / MAX_FORMATION[t.g])), g = installer("formation", FORMATION, campus); g.scale.set(s, s, s);
+  g.position.set(x, 0, z); g.rotation.y = hash(t.r, t.c) * .8 - .4;
+  Object.assign(g.userData, { i: t.i, pied: s * .5 }); maquettes.formation.push(g); g.traverse(o => o.userData.formation = p); followers.push(g); formationObjs.push({ p, t }); }
+enLot("formation", "formation");
+const nomFormation = p => esc(p.n) + (p.nc > 1 ? ` et ${p.nc - 1} commune${p.nc > 2 ? "s" : ""} voisine${p.nc > 2 ? "s" : ""}` : "");
 
 // Site clé en main : halle solaire, bureaux, cour de livraison, lots viabilisés encore libres, mât au drapeau doré
 const siteClesEnMain = g => { quartier(g, "#8aa850", (x, z, h) => z > .06 && x < .1 ? choix(PAVES, h) : z <= .06 && x < .2 ? choix(BETON, h) : h < .3 && choix(HERBE, h * 3));
@@ -1061,6 +1078,11 @@ const FORMES = {
   seveso: g => { quartier(g, "#8d897f", (x, z, h) => choix(BETON, h)); for (const [x, z] of [[-.24, .1], [-.1, .15], [-.23, .25]]) { pose(g, sphere, COQUE, x, .075, z, .12, .12, .12); pose(g, cyl, AMBRE, x, .072, z, .123, .005, .123); for (let k = 0; k < 6; k++) pose(g, boite, "#7e858a", x + Math.sin(k * 1.047) * .05, 0, z + Math.cos(k * 1.047) * .05, .006, .07, .006); }
     for (const [x, z, d, h] of [[-.02, -.17, .045, .32], [.06, -.2, .035, .26], [.12, -.15, .05, .22], [-.09, -.2, .035, .2]]) { pose(g, cyl, COQUE, x, 0, z, d, h, d); pose(g, dome, COQUE, x, h, z, d, d * .5, d); for (let y = .06; y < h; y += .06) pose(g, cyl, "#c2571a", x, y, z, d * 1.35, .005, d * 1.35); } for (const y of [.05, .075]) for (const z of [-.05, -.03, -.01]) pose(g, boite, y > .06 ? "#c2571a" : "#9fa8ab", .0, y, z, .6, .009, .009); for (let k = -4; k <= 4; k++) for (const z of [-.06, 0]) pose(g, boite, "#6d6a62", k * .07, 0, z, .007, .085, .007);
     cuve(g, .17, .12, .15, .08); cuve(g, .1, .27, .12, .07); cuve(g, .28, .2, .1, .06); cuve(g, -.26, -.14, .13, .08, "#cdbb9a"); cheminee(g, .27, -.12, .38, .035); { const o = mobile(g, .27, SOL + .38, -.12, (o, t) => { const w = Math.sin(t * 9) * .5 + Math.sin(t * 14.3) * .5; o.scale.set(1 - .12 * w, 1 + .25 * w, 1 - .12 * w); o.rotation.y = t; }); o.add(piece(sapinGeo, peint("*#ff8a24"), 0, 0, 0, .035, .07, .035), piece(sapinGeo, peint("*#ffd257"), 0, 0, 0, .02, .045, .02)); } semer(g, 10, (x, z) => z < -.29 || !dansHexa(x, z, .4)); } };
+// Entrée d'autoroute : deux chaussées, bretelle, barrière de péage lumineuse
+const MAQUETTES_ACCES = { ...MAQUETTES_FRET, autoroute: g => { quartier(g, "#8fae5f", (x, z, h) => h < .3 && choix(HERBE, h * 3)); for (const z of [-.1, 0]) { route(g, 0, z, .78, .07); navette(g, z, -.34, .34, 7 + z * 9, .2 - z * 4, z ? "#e06a3a" : "#2f8fb8"); navette(g, z, -.34, .34, 9 + z * 9, .7, "#f0b23c"); }
+  pose(g, boite, "#d4dbdc", 0, .006, -.05, .76, .014, .008); route(g, -.17, .13, .32, .05, .75); route(g, .13, .24, .42, .05); for (const x of [0, .07, .14, .21]) { pose(g, boite, COQUE, x, 0, .24, .012, .07, .09); pose(g, boite, AMBRE, x, .05, .2, .014, .008, .006); } pose(g, voute, COQUE, .105, .07, .24, .29, .03, .13); pose(g, boite, LUEUR, .105, .07, .24, .29, .005, .134);
+  for (const x of [-.28, .28]) for (const z of [-.17, .07]) pose(g, fut, COQUE, x, 0, z, .012, .15, .012); for (const x of [-.28, .28]) pose(g, boite, "#2f6fa8", x, .12, -.05, .008, .045, .2); semer(g, 14, (x, z) => z < -.2 || (z > .32) || (z > .08 && x < -.33)); } };
+const COULEUR_ACCES = { ...FRET, autoroute: "#4d6f94" };
 const terrainObjs = [], pris = new Map(), etages = new Map();
 for (const A of ADRESSES) { const couches = (A.verdict && A.verdict.couches) || {};
   for (const [genre, elements] of Object.entries(couches)) elements.forEach((e, n) => { const t = caseDe(e.case); if (!t || !t.land || !TERRAIN[genre]) return;
@@ -1068,13 +1090,30 @@ for (const A of ADRESSES) { const couches = (A.verdict && A.verdict.couches) || 
     const rang = (pris.get(t.i) || 0) + (nCase[t.i] ? 1 : 0); pris.set(t.i, (pris.get(t.i) || 0) + 1);
     const a = rang * 2.4, d = rang ? R * (nCase[t.i] ? .64 : .5) : 0, m = R * (.5 + (genre === "friches" || genre === "zones" ? .35 * Math.min(1, e.ha / 10) : 0));
     // Un pôle de fret déjà en maquette n'est pas dessiné deux fois : il ne reste que son arc et sa bannière
-    const vide = genre === "acces" && (!MAQUETTES_FRET[e.t] || fretObjs.some(o => o.t === t)), g = vide ? new THREE.Group() : genre === "acces" ? installer(e.t, FRET[e.t], MAQUETTES_FRET[e.t]) : installer(genre, TERRAIN[genre].couleur, FORMES[genre]); g.scale.set(m, m, m); g.position.set(t.x + d * Math.sin(a), 0, t.z + d * Math.cos(a)); Object.assign(g.userData, { i: t.i, pied: m * .5, calque: markers.terrain }); markers.terrain.add(g); followers.push(g);
+    const vide = genre === "acces" && (!MAQUETTES_ACCES[e.t] || (e.t !== "autoroute" && fretObjs.some(o => o.t === t))), g = vide ? new THREE.Group() : genre === "acces" ? installer(e.t, COULEUR_ACCES[e.t], MAQUETTES_ACCES[e.t]) : installer(genre, TERRAIN[genre].couleur, FORMES[genre]); g.scale.set(m, m, m); g.position.set(t.x + d * Math.sin(a), 0, t.z + d * Math.cos(a)); Object.assign(g.userData, { i: t.i, pied: m * .5, calque: markers.terrain }); markers.terrain.add(g); followers.push(g);
     terrainObjs.push({ genre, e, t });
     if (genre === "acces" && t !== A.tile) lienVers(t, TERRAIN.acces.couleur, .6, A, markers.terrain);
     // Une bannière par couche (toutes pour la desserte, un mode chacune), étagées au-dessus de la case : une case fait des kilomètres, tout s'y empile
-    if (genre === "acces" || n === 0) { const etage = etages.get(t.i) || 0; etages.set(t.i, etage + 1); addLabel(`<span>${TERRAIN[genre].nom} · ${esc(e.n.length > 36 ? e.n.slice(0, 35) + "…" : e.n)}</span><span class="by">${[TERRAIN[genre].mot(e), e.km == null ? "" : fmt(e.km, e.km < 10 ? 1 : 0) + " km"].filter(Boolean).join(" · ")}</span>`, "banner prod", { g: t.g, i: t.i, x: g.position.x, z: g.position.z, y: (5 + 1.3 * etage) * PS, pres: true }, ["territoire"]); } }); }
+    if (genre === "acces" || n === 0) { const etage = etages.get(t.i) || 0; etages.set(t.i, etage + 1); addLabel(`<span>${e.t === "autoroute" ? "Entrée d'autoroute" : TERRAIN[genre].nom} · ${esc(e.n.length > 36 ? e.n.slice(0, 35) + "…" : e.n)}</span><span class="by">${[TERRAIN[genre].mot(e), e.km == null ? "" : fmt(e.km, e.km < 10 ? 1 : 0) + " km"].filter(Boolean).join(" · ")}</span>`, "banner prod", { g: t.g, i: t.i, x: g.position.x, z: g.position.z, y: (5 + 1.3 * etage) * PS, pres: true }, ["territoire"]); } }); }
+// Zone à 45 min de chaque adresse : un ruban de la couleur de l'adresse, posé sur le relief. Chaque sommet garde sa case,
+// que `draper` relit quand le sol bouge
+const procheTerre = (x, z) => { let mieux = land[0], d = Infinity; for (const t of land) { const e = (t.x - x) ** 2 + (t.z - z) ** 2; if (e < d) { d = e; mieux = t; } } return mieux.i; };
+function rubanAuSol(points, demi, dy, matiere) { const pos = [], idx = [], cases = [], n = points.length; matiere.polygonOffset = true; matiere.polygonOffsetFactor = matiere.polygonOffsetUnits = -2;
+  points.forEach(([x, z], k) => { const [ax, az] = points[(k + n - 1) % n], [bx, bz] = points[(k + 1) % n], l = Math.hypot(bx - ax, bz - az) || 1, nx = (bz - az) / l * demi, nz = -(bx - ax) / l * demi, i = procheTerre(x, z), a = k * 2, b = (k + 1) % n * 2;
+    pos.push(x - nx, 0, z - nz, x + nx, 0, z + nz); cases.push(i, i); idx.push(a, a + 1, b, a + 1, b + 1, b); });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); const m = new THREE.Mesh(geo, matiere); m.frustumCulled = false; m.renderOrder = 2; m.userData = { i: cases[0], cases, dy, anneau: true }; return m; }
+ADRESSES.forEach((A, k) => { const B = A.verdict && A.verdict.bassin; if (!B || !B.contour.length || !A.tile) return;
+  // Liseré sombre dessous : le doré seul se perdrait dans les champs
+  for (const c of B.contour) for (const [demi, dy, teinte] of [[.075 * PS, .05, "encre"], [.045 * PS, .07, TEINTE_RANG[k]]]) { const m = rubanAuSol(c, demi, dy, new THREE.MeshBasicMaterial({ color: col(CHARTE(teinte)), side: THREE.DoubleSide })); m.renderOrder = teinte === "encre" ? 2 : 3; markers.terrain.add(m); followers.push(m); }
+  const [x, z] = B.contour.flat().reduce((s, p) => p[1] > s[1] ? p : s), i = procheTerre(x, z);
+  addLabel(`${ADRESSES.length > 1 ? rang(k) : ""}<span>À ${B.min} min en voiture</span><span class="by">${fmt(B.sup)} diplômés du supérieur · ${fmt(B.hab)} hab. de 15 ans et plus</span>`, "banner prod", { g: A.tile.g, i, x, z, y: .5 * PS, pres: true }, ["territoire"]); });
+function legendeBassin() { const zones = ADRESSES.map((A, k) => [A, k, A.verdict && A.verdict.bassin]).filter(([A, , B]) => B && A.tile && A.tile.g === carte);
+  if (!ADRESSES.length) return ""; if (!zones.length) return `<h3>Zone à 45 min</h3><p>Non tracée : elle demande le diagnostic complet, qui interroge l'IGN en ligne.</p>`;
+  return `<h3>Zone à ${zones[0][2].min} min</h3>${zones.map(([, k, B]) => `<div class="filieres"><span><i style="background:${CHARTE(TEINTE_RANG[k])}"></i>Diplômés du supérieur</span><span>${fmt(B.sup)}</span><span>CAP-BEP ou bac</span><span>${fmt(B.cap)}</span><span>Habitants de 15 ans ou plus</span><span>${fmt(B.hab)}</span></div>`).join("")}<p>D'où l'on rejoint l'adresse en ${zones[0][2].min} min en voiture, sans embouteillage (IGN), hors enclaves mal desservies ; le tracé s'arrête à la frontière. Habitants non scolarisés, retraités compris, des communes dont le centre est dans la zone (Insee, recensement ${esc(zones[0][2].an)}) : ni des actifs disponibles, ni une clientèle mesurée.</p>`; }
+function legendeFormation() { const ps = formationObjs.filter(o => o.t.g === carte).map(o => o.p), somme = c => ps.reduce((a, p) => a + p[c], 0);
+  return `<h3>Formation</h3>${ps.length ? `<div class="filieres"><span><i style="background:${FORMATION}"></i>Pôles de formation</span><span>${ps.length}</span><span>Universités</span><span>${fmt(somme("u"))}</span><span>Écoles</span><span>${fmt(somme("ec"))}</span><span>Lycées (BTS, prépas)</span><span>${fmt(somme("ly"))}</span></div>` : "<p>Aucun pôle de formation au-dessus du seuil sur cette carte.</p>"}<p>Étudiants inscrits${ps.length ? ` à la rentrée ${ps[0].a}` : ""} dans les communes d'au moins ${GR[carte].code ? "1 000" : "3 000"} étudiants${GR[carte].code ? "" : " (1 000 en Corse)"} (ministère chargé de l'Enseignement supérieur), additionnées par case. Dit où l'on forme, pas qui est disponible : les étudiants peuvent partir.</p>`; }
 function legendeAdresse() { const lignes = Object.entries(TERRAIN).map(([k, T]) => `<span><i style="background:${T.couleur}"></i>${T.nom}</span><span>${terrainObjs.filter(o => o.genre === k && o.t.g === carte).length}</span>`).join("");
-  return !ADRESSES.length ? "" : `<h3>Autour de l'adresse</h3><div class="filieres">${lignes}</div><p>Les plus proches de chaque couche : friches de 1 ha ou plus à moins de 10 km (Cartofriches, Cerema), zones d'activité de la BD TOPO à moins de 5 km, sites Seveso en exploitation à moins de 5 km (Géorisques), pôle de fret le plus proche de chaque mode avec son temps de trajet en voiture quand il a été calculé. Une couche vide : rien trouvé, ou source non consultée (diagnostic lancé avec --sans-risques) ; le diagnostic le dit. Chaque objet est posé sur sa case (quelques km), pas à son adresse exacte : la distance et le détail se lisent dans le diagnostic.</p>`; }
+  return !ADRESSES.length ? "" : `<h3>Autour de l'adresse</h3><div class="filieres">${lignes}</div><p>Les plus proches de chaque couche : friches de 1 ha ou plus à moins de 10 km (Cartofriches, Cerema), zones d'activité de la BD TOPO à moins de 5 km, sites Seveso en exploitation à moins de 5 km (Géorisques), pôle de fret le plus proche de chaque mode avec son temps de trajet en voiture quand il a été calculé, entrée d'autoroute la plus rapide à rejoindre (autoroute à moins de 10 km, IGN). Une couche vide : rien trouvé, ou source non consultée (diagnostic lancé avec --sans-risques) ; le diagnostic le dit. Chaque objet est posé sur sa case (quelques km), pas à son adresse exacte : la distance et le détail se lisent dans le diagnostic.</p>`; }
 // « Raccorder » selon la puissance : un anneau par domaine de tension autour de l'adresse, celui du projet teinté selon le
 // critère Raccordement et nommé avec son gestionnaire. Ce ne sont pas des distances : la légende le dit
 markers.tension = new THREE.Group(); scene.add(markers.tension);
@@ -1114,8 +1153,8 @@ const LENS = {
   raccordement: { tile: t => [ramp(NOTE, (t.note + 1) / 2), t.baseH], show: ["sites", "zones", "liens", "production", "fret", "tension"],
     legend: `<h3>Note des cases</h3><div class="bar" style="background:linear-gradient(90deg,${NOTE.join(",")})"></div><div class="ticks"><span>défavorable</span><span>neutre</span><span>favorable</span></div><div class="teintes" style="margin-top:6px"><span><i style="background:${CHARTE("soleil")}"></i>votre site</span><span><i style="background:${CHARTE("encre")}"></i>zone RTE</span><span><i style="background:#f1c75b"></i>site clé en main</span></div><p>Vert : zone de raccordement prioritaire RTE ou site clé en main à proximité, poste 400 kV dans le département. Rouge : contraintes RTE prévues, relief, électricité carbonée, région importatrice. Indicatif : seule une étude Enedis ou RTE fait foi.</p><p>Anneaux autour de votre site : les domaines de tension (HTA, zone grise, HTB), celui de votre puissance en couleur avec son gestionnaire ; ce ne sont pas des distances.</p><p>Anneau et bannière : zone prioritaire RTE (SDDR 2025), avec l'année de la capacité visée, sous réserve des autorisations et souvent des projets industriels ; sans année, simple exemple cité par RTE. Hangar au drapeau doré : site clé en main France 2030. Maquettes : centrales d'au moins 200 MW (20 MW en Corse et outre-mer) ; ports (socle bleu), aéroports (socle gris-bleu) et chantiers rail-route (socle violet) au-delà d'un seuil de fret, détaillés dans la vue Territoire. Bâtiment au liseré doré : votre adresse, reliée à la zone RTE utile et au site le plus proche.</p>` },
   // Paysage réel : couleurs naturelles et relief IGN, sans note ; l'électricité du territoire passe par l'encart
-  territoire: { tile: t => [t.biome, t.baseH], show: ["mountains", "vegetation", "production", "fret", "terrain"],
-    legend: () => `<h3>Territoire</h3><div class="teintes">${TEINTES.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div><p>Couleurs naturelles, hauteur selon l'altitude moyenne, sommets selon l'altitude maximale (IGN). Parcelles, arbres, détail des bâtiments et mouvements sont un décor, pas des données.</p>${legendeAdresse()}${legendeElectricite()}${legendeProduction()}${legendeFret()}` },
+  territoire: { tile: t => [t.biome, t.baseH], show: ["mountains", "vegetation", "production", "fret", "formation", "terrain"],
+    legend: () => `<h3>Territoire</h3><div class="teintes">${TEINTES.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div><p>Couleurs naturelles, hauteur selon l'altitude moyenne, sommets selon l'altitude maximale (IGN). Parcelles, arbres, détail des bâtiments et mouvements sont un décor, pas des données.</p>${legendeAdresse()}${legendeBassin()}${legendeElectricite()}${legendeProduction()}${legendeFret()}${legendeFormation()}` },
 };
 // Carbone et prix moyen de la carte affichée : le prix est le même partout, seule la consommation le fait varier
 const PRIX = DATA.prix || [];
@@ -1206,6 +1245,7 @@ const ficheVide = () => { selBand.set([]); cityEl.style.removeProperty("--rc"); 
 const contenuCase = t => { const l = [
   ...prodObjs.filter(o => o.t === t).map(o => `<b>${esc(nomFiliere(o.p.f))}</b> · ${esc(o.p.n)}, ${fmt(o.p.mw)} MW`),
   ...fretObjs.filter(o => o.t === t).map(o => `<b>${esc(NOM_FRET[o.p.m])}</b> · ${esc(o.p.n)}`),
+  ...formationObjs.filter(o => o.t === t).map(o => `<b>Formation</b> · ${nomFormation(o.p)}, ${fmt(o.p.e)} étudiants`),
   ...DATA.sites.filter(s => caseDe(s.case) === t).map(s => `<b>Site clé en main</b> · ${esc(s.n)}`),
   ...zoneObjs.filter(o => o.t === t).map(o => `<b>Zone prioritaire RTE</b> · ${esc(o.z.n)}`) ];
   const relief = l.length ? "" : t.altMax >= 1000 ? `jusqu'à ${fmt(t.altMax)} m` : `${fmt(t.alt)} m d'altitude`;
@@ -1303,14 +1343,16 @@ const pickMonde = () => { const h = MONDE.length && ray.intersectObject(mondeMes
 const lensLine = (t, d) => lens === "raccordement" ? `Raccordement ${avis(t.note)}${t.raisons.length ? " : " + t.raisons.join(", ") : ""}` : !d ? "" : `Électricité ${d.co2 == null ? "n.d." : (d.co2 <= 100 ? "décarbonée" : "carbonée") + " (" + fmt(d.co2) + " g/kWh)"} · couverture régionale ${d.tc == null ? "n.d." : fmt(d.tc * 100) + " %"} · ${fmt(d.gwh)} GWh industriels`;
 function pick(e) { const b = renderer.domElement.getBoundingClientRect(); mouse.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1); ray.setFromCamera(mouse, camera); const h = ray.intersectObject(landMesh)[0]; return h ? Math.floor(h.faceIndex / 18) : -1; }
 const pickLot = calque => { if (!markers[calque].visible) return null; const h = ray.intersectObject(markers[calque], true)[0]; return h ? h.object.sujets[h.batchId] : null; };
-const pickHub = () => pickLot("production"), pickFret = () => pickLot("fret"), pickSite = () => pickLot("sites");
+const pickHub = () => pickLot("production"), pickFret = () => pickLot("fret"), pickSite = () => pickLot("sites"), pickFormation = () => pickLot("formation");
 // Volume d'un pôle de fret : tonnage de l'année pour un port ou un aéroport, voies de manutention pour un chantier
 const detailFret = p => p.m === "port" ? `${fmt(p.v / 1e6, 1)} Mt de marchandises en ${p.a}${p.evp ? " · " + fmt(p.evp) + " EVP" : ""}`
   : p.m === "aeroport" ? `${fmt(p.v)} t de fret et de poste en ${p.a}${p.vc ? " · " + fmt(p.vc) + " vols cargo" : ""}`
   : `${fmt(p.ml / 1000, 1)} km de voies de manutention${p.eng ? " · " + esc(p.eng) : ""}</div><div>Capacité, pas un tonnage : aucun n'est publié`;
 renderer.domElement.addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; const i = pick(e);
   if (i !== hovered) { hovered = i; hoverBand.set(i < 0 ? [] : ringOf([land[i]], .16 * PS, col(CHARTE("discret")))); renderer.domElement.style.cursor = i < 0 ? "" : "pointer"; }
-  const hub = pickHub(), fret = !hub && pickFret(), site = !hub && !fret && pickSite();
+  const hub = pickHub(), fret = !hub && pickFret(), site = !hub && !fret && pickSite(), formation = !hub && !fret && !site && pickFormation();
+  if (formation) { tip.innerHTML = `<b>${nomFormation(formation)}</b><div>Pôle de formation · ${fmt(formation.e)} étudiants, rentrée ${formation.a}</div><div>Universités ${fmt(formation.u)} · écoles ${fmt(formation.ec)} · lycées ${fmt(formation.ly)}</div>`; tip.hidden = false;
+    tip.style.left = Math.min(innerWidth - 270, e.clientX + 16) + "px"; tip.style.top = (e.clientY + 18) + "px"; return; }
   if (fret) { tip.innerHTML = `<b>${esc(fret.n)}</b><div>${esc(NOM_FRET[fret.m])}</div><div>${detailFret(fret)}</div>`; tip.hidden = false;
     tip.style.left = Math.min(innerWidth - 270, e.clientX + 16) + "px"; tip.style.top = (e.clientY + 18) + "px"; return; }
   if (site) { tip.innerHTML = `<b>${esc(site.n)}</b><div>Site clé en main France 2030</div>`; tip.hidden = false;

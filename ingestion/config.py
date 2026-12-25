@@ -143,6 +143,11 @@ class Settings(BaseSettings):
     diplomes_url: str = (
         "https://www.insee.fr/fr/statistiques/fichier/9006527/DS_RP_DIPLOMES_PRINC_2023_CSV_FR.zip"
     )
+    # Étudiants inscrits, agrégés par commune, rentrée et catégorie d'établissement par l'API
+    etudiants_url: str = (
+        "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets/"
+        "fr-esr-atlas_regional-effectifs-d-etudiants-inscrits-detail_etablissements/exports/csv"
+    )
     bmo_url: str = (
         "https://www.francetravail.org/files/live/sites/peorg/files/documents/"
         "Statistiques-et-analyses/Open-data/BMO/Base-open-data-BMO-2026.xlsx"

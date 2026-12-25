@@ -639,6 +639,15 @@ DIPLOMES_COMMUNE = DatasetSpec(
     description="Diplôme le plus élevé des 15 ans ou plus par commune (Insee, recensement)",
 )
 
+# Étudiants inscrits dans le supérieur par commune de l'établissement, dernière rentrée publiée
+ETUDIANTS_COMMUNE = DatasetSpec(
+    dataset_id="etudiants-commune",
+    keys=(code("code_commune"), period("rentree")),
+    attributes=(),
+    measures=measures("universites", "ecoles", "lycees"),
+    description="Étudiants inscrits par commune et type d'établissement (ministère du Supérieur)",
+)
+
 # Même fichier de l'Insee, tous les millésimes
 POPULATION_COMMUNE = DatasetSpec(
     dataset_id="population-commune",
@@ -746,6 +755,7 @@ BRONZE_SPECS: tuple[DatasetSpec, ...] = (
     BORNES_RECHARGE,
     TRAFIC_ROUTIER,
     DIPLOMES_COMMUNE,
+    ETUDIANTS_COMMUNE,
     POPULATION_COMMUNE,
     RECRUTEMENTS_BMO,
     TISSU_ECONOMIQUE,
