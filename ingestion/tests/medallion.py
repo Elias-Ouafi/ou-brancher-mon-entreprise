@@ -44,6 +44,7 @@ from ingestion.datasets import (
     RESEAUX_CHALEUR,
     RTE_ECOWATT,
     RTE_TEMPO,
+    SALARIES_ACTIVITE_COMMUNE,
     SITES_PRODUCTION,
     SURFACES_ACTIVITE_COMMUNE,
     TISSU_ECONOMIQUE,
@@ -1003,6 +1004,27 @@ def population_commune() -> list[dict[str, Any]]:
     ]
 
 
+# 2020 dans la fenêtre qui commence cette année-là : seule la suivante peut le lire ; la commune
+# disparue revient à 01001
+def salaries_activite_commune() -> list[dict[str, Any]]:
+    return [
+        {
+            "code_commune": commune,
+            "annee": annee,
+            "salaries_industrie": industrie,
+            "salaries_logistique": logistique,
+        }
+        for commune, annee, industrie, logistique in [
+            ("69123", "2016", 900.0, 300.0),
+            ("69123", "2019", 1_000.0, 400.0),
+            ("69123", "2020", 5_000.0, 5_000.0),
+            ("69290", "2019", 200.0, 700.0),
+            ("01990", "2016", 30.0, 0.0),
+            ("01001", "2016", 10.0, 5.0),
+        ]
+    ]
+
+
 # Rhône : deux métiers techniques du seed (l'un avec un bassin sous secret) et un métier hors seed
 def recrutements_bmo() -> list[dict[str, Any]]:
     def ligne(departement, metier, projets, difficiles, bassins=1.0, secrets=0.0):
@@ -1156,6 +1178,7 @@ def build_warehouse(tmp_path: Path, *, with_tempo: bool = True) -> Path:
     load_bronze(database, tmp_path, DIPLOMES_COMMUNE, diplomes_commune())
     load_bronze(database, tmp_path, ETUDIANTS_COMMUNE, etudiants_commune())
     load_bronze(database, tmp_path, POPULATION_COMMUNE, population_commune())
+    load_bronze(database, tmp_path, SALARIES_ACTIVITE_COMMUNE, salaries_activite_commune())
     load_bronze(database, tmp_path, RECRUTEMENTS_BMO, recrutements_bmo())
     load_bronze(database, tmp_path, TISSU_ECONOMIQUE, tissu_economique())
     load_bronze(database, tmp_path, ZONES_EMPLOI, zones_emploi())

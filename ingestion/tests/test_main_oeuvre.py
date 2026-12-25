@@ -24,8 +24,10 @@ from ingestion.extract_main_oeuvre import (
     lire_etudiants,
     lire_population,
     lire_recrutements,
+    lire_salaries,
     telecharger_diplomes,
     telecharger_etudiants,
+    telecharger_salaries,
 )
 from ingestion.main_oeuvre import MainOeuvreError, lire_isochrone, lire_zone_trajet
 from ingestion.tests.medallion import DBT_BIN
@@ -207,6 +209,46 @@ def test_etudiants_sans_colonne_ou_sans_commune_refuses() -> None:
         lire_etudiants(b"com_code;rentree\n")
     with pytest.raises(MainOeuvreError, match="aucune commune"):
         lire_etudiants(b"com_code;rentree;categorie_etablissement;etudiants\n")
+
+
+def test_salaries_par_commune_annee_et_secteur(httpx_mock: HTTPXMock, settings: Settings) -> None:
+    url = "https://urssaf.test/salaries"
+    colonnes = ["code_commune", "effectifs_salaries_2018", "effectifs_salaries_2019"]
+    httpx_mock.add_response(url=url, json={"fields": [{"name": c} for c in colonnes]})
+    httpx_mock.add_response(
+        url=re.compile("^" + re.escape(f"{url}/exports/csv")),
+        content=(
+            "\ufeffcode_commune;code_ape;effectifs_salaries_2018;effectifs_salaries_2019\n"
+            "69381;2511Z;10;12\n"
+            "69387;1071C;;3\n"
+            "69387;5210B;;40\n"
+            # Transport de voyageurs : ni industrie ni logistique
+            "69387;4939A;500;500\n"
+            "01001;3320A;0;\n"
+        ).encode(),
+    )
+
+    lignes_lues = telecharger_salaries(settings=settings.model_copy(update={"salaries_url": url}))
+
+    assert lignes_lues == [
+        {
+            "code_commune": "69123",
+            "annee": annee,
+            "salaries_industrie": industrie,
+            "salaries_logistique": logistique,
+        }
+        for annee, industrie, logistique in [("2018", 10.0, 0.0), ("2019", 15.0, 40.0)]
+    ]
+    demande = httpx_mock.get_requests()[-1].url.params
+    assert demande["select"].endswith("effectifs_salaries_2018,effectifs_salaries_2019")
+    assert 'startswith(code_ape,"5210")' in demande["where"]
+
+
+def test_salaries_sans_annee_ou_sans_logistique_refuses() -> None:
+    with pytest.raises(MainOeuvreError, match="colonnes absentes"):
+        lire_salaries(b"code_commune;code_ape\n")
+    with pytest.raises(MainOeuvreError, match="salaries_logistique"):
+        lire_salaries(b"code_commune;code_ape;effectifs_salaries_2019\n01001;2511Z;4\n")
 
 
 def test_isochrone_lue_en_polygones_a_deux_coordonnees() -> None:

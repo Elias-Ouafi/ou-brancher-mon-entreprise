@@ -40,6 +40,7 @@ def base(tmp_path: Path) -> Path:
                         6_000.0 * passe,
                         passe,
                         0.0,
+                        *(population / 10, 0.0, 0.0, 0.0),
                         population,
                         route,
                         50.0,
@@ -202,6 +203,24 @@ def test_surfaces_des_15_annees_d_avant(medallion_db: Path) -> None:
         ("69123", 2017, 10_500.0, 2, 0.0),
         ("69123", 2020, 5_500.0, 1, 8_000.0),
         ("69123", 2023, 14_500.0, 2, 8_000.0),
+    ]
+
+
+@avec_dbt
+def test_salaries_du_31_decembre_precedent(medallion_db: Path) -> None:
+    with duckdb.connect(str(medallion_db), read_only=True) as connection:
+        lignes = connection.execute(
+            "select code_insee_commune, annee_debut, salaries_industrie, salaries_logistique,"
+            " salaries_industrie_15_km, salaries_logistique_15_km"
+            " from gold.fct_apprentissage_implantation"
+            " where code_insee_commune in ('69123', '01001') and annee_debut < 2023 order by 1, 2"
+        ).fetchall()
+
+    assert lignes == [
+        ("01001", 2017, 40.0, 5.0, 0.0, 0.0),
+        ("01001", 2020, 0.0, 0.0, 0.0, 0.0),
+        ("69123", 2017, 900.0, 300.0, 0.0, 0.0),
+        ("69123", 2020, 1_000.0, 400.0, 200.0, 700.0),
     ]
 
 

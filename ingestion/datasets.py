@@ -657,6 +657,15 @@ POPULATION_COMMUNE = DatasetSpec(
     description="Population de 15 ans ou plus par commune et recensement (Insee)",
 )
 
+# Salariés du privé au 31 décembre ; une commune sans salarié dans ces activités n'a pas de ligne
+SALARIES_ACTIVITE_COMMUNE = DatasetSpec(
+    dataset_id="salaries-activite-commune",
+    keys=(code("code_commune"), period("annee")),
+    attributes=(),
+    measures=measures("salaries_industrie", "salaries_logistique"),
+    description="Salariés de l'industrie et de la logistique par commune et année (Urssaf)",
+)
+
 # Projets de recrutement par département et métier (BMO, France Travail), bassins sommés
 RECRUTEMENTS_BMO = DatasetSpec(
     dataset_id="recrutements-bmo",
@@ -757,6 +766,7 @@ BRONZE_SPECS: tuple[DatasetSpec, ...] = (
     DIPLOMES_COMMUNE,
     ETUDIANTS_COMMUNE,
     POPULATION_COMMUNE,
+    SALARIES_ACTIVITE_COMMUNE,
     RECRUTEMENTS_BMO,
     TISSU_ECONOMIQUE,
     ZONES_EMPLOI,

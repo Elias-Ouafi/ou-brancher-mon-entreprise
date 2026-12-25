@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import logging
 import zipfile
 from collections import defaultdict
@@ -35,6 +36,10 @@ FAMILLES_ETUDIANTS = {
     "Écoles normales supérieures": "universites",
     "Lycées": "lycees",
 }
+# Transport routier de fret, entreposage, manutention, organisation du fret, messagerie
+# (l'industrie est la section C, divisions 10 à 33)
+APE_LOGISTIQUE = ("4941", "5210", "5224", "5229", "5320")
+_PREFIXE_SALARIES = "effectifs_salaries_"
 # Secret statistique de l'enquête BMO
 SECRET = "*"
 
@@ -141,6 +146,38 @@ def lire_etudiants(contenu: bytes) -> list[dict[str, Any]]:
     return list(cumuls.values())
 
 
+def lire_salaries(contenu: bytes) -> list[dict[str, Any]]:
+    lecteur = csv.DictReader(io.StringIO(contenu.decode("utf-8-sig")), delimiter=";")
+    annees = [c for c in lecteur.fieldnames or () if c.startswith(_PREFIXE_SALARIES)]
+    if not annees or not {"code_commune", "code_ape"} <= set(lecteur.fieldnames or ()):
+        raise MainOeuvreError("salaries Urssaf : colonnes absentes")
+    cumuls: dict[tuple[str, str], dict[str, float]] = {}
+    for ligne in lecteur:
+        ape = ligne["code_ape"]
+        if ape.startswith(APE_LOGISTIQUE):
+            secteur = "salaries_logistique"
+        elif "10" <= ape[:2] <= "33":
+            secteur = "salaries_industrie"
+        else:
+            continue
+        commune = _commune_entiere(ligne["code_commune"])
+        for colonne in annees:
+            if effectif := float(ligne[colonne] or 0):
+                cumul = cumuls.setdefault(
+                    (commune, colonne.removeprefix(_PREFIXE_SALARIES)),
+                    {"salaries_industrie": 0.0, "salaries_logistique": 0.0},
+                )
+                cumul[secteur] += effectif
+    # Un changement de nomenclature d'activités viderait un secteur sans autre signe
+    for secteur in ("salaries_industrie", "salaries_logistique"):
+        if not any(cumul[secteur] for cumul in cumuls.values()):
+            raise MainOeuvreError(f"salaries Urssaf : aucun effectif pour {secteur}")
+    return [
+        {"code_commune": commune, "annee": annee} | cumul
+        for (commune, annee), cumul in cumuls.items()
+    ]
+
+
 def _effectif(valeur: Any) -> float | None:
     return None if valeur in (None, "", SECRET) else float(valeur)
 
@@ -223,6 +260,25 @@ def telecharger_etudiants(
     contenu = _telecharger(f"{settings.etudiants_url}?{requete}", settings, client)
     lignes = lire_etudiants(contenu)
     logger.info("etudiants communes=%d", len(lignes))
+    return lignes
+
+
+# La fiche du jeu donne les années publiées ; le filtre évite un million de lignes hors sujet
+def telecharger_salaries(
+    *, settings: Settings | None = None, client: httpx.Client | None = None
+) -> list[dict[str, Any]]:
+    settings = settings or get_settings()
+    fiche = json.loads(_telecharger(settings.salaries_url, settings, client))
+    annees = [c["name"] for c in fiche.get("fields", []) if c["name"].startswith(_PREFIXE_SALARIES)]
+    logistique = [f'startswith(code_ape,"{ape}")' for ape in APE_LOGISTIQUE]
+    requete = httpx.QueryParams(
+        select=",".join(["code_commune", "code_ape", *annees]),
+        where=" or ".join(['startswith(secteur_na17,"C")', *logistique]),
+        delimiter=";",
+    )
+    contenu = _telecharger(f"{settings.salaries_url}/exports/csv?{requete}", settings, client)
+    lignes = lire_salaries(contenu)
+    logger.info("salaries Urssaf communes x annees=%d", len(lignes))
     return lignes
 
 

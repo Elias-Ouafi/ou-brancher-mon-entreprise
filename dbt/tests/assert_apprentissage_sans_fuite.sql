@@ -60,7 +60,9 @@ attendu_voisins as (
         sum(v.petits_permis_4_ans) as petits_4,
         sum(v.grands_permis_7_ans) as grands_7,
         sum(v.petits_permis_7_ans) as petits_7,
-        sum(v.surface_15_ans_m2) as surface_m2
+        sum(v.surface_15_ans_m2) as surface_m2,
+        sum(v.salaries_industrie) as industrie,
+        sum(v.salaries_logistique) as logistique
     from communes as a
     inner join communes as b
         on b.latitude between a.latitude - 0.14 and a.latitude + 0.14
@@ -75,11 +77,17 @@ from table_apprentissage as t
 left join attendu_commune as c using (code_insee_commune, annee_debut)
 left join attendu_voisins as v using (code_insee_commune, annee_debut)
 left join attendu_surfaces as s using (code_insee_commune, annee_debut)
+left join {{ ref('salaries_activite_commune') }} as e
+    on e.code_insee_commune = t.code_insee_commune and e.annee = t.annee_debut - 1
 where t.millesime_population + 2 >= t.annee_debut
     or t.annee_consommation >= t.annee_debut
     or abs(t.surface_15_ans_m2 - coalesce(s.surface_m2, 0)) > 1
     or t.grandes_annees_15_ans <> coalesce(s.grandes_annees, 0)
     or abs(t.surface_15_ans_m2_15_km - coalesce(v.surface_m2, 0)) > 1
+    {%- for secteur in ['industrie', 'logistique'] %}
+    or t.salaries_{{ secteur }} <> coalesce(e.salaries_{{ secteur }}, 0)
+    or t.salaries_{{ secteur }}_15_km <> coalesce(v.{{ secteur }}, 0)
+    {%- endfor %}
     {%- for taille in ['grands', 'petits'] %}
     or t.{{ taille }}_permis_4_ans <> coalesce(c.{{ taille }}_4, 0)
     or t.{{ taille }}_permis_7_ans <> coalesce(c.{{ taille }}_7, 0)

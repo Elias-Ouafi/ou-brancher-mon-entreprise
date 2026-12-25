@@ -229,7 +229,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (921 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (925 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et
@@ -244,6 +244,7 @@ Toutes les sources sont officielles et en licence ouverte : [ODRÉ](https://odre
 [Ember](https://ember-energy.org), [DVF](https://www.data.gouv.fr/en/datasets/dvf),
 [Cartofriches](https://cartofriches.cerema.fr), [France Chaleur Urbaine](https://www.data.gouv.fr/datasets/64f05d3568e4d575eb454ffe),
 [Insee](https://www.insee.fr), [France Travail](https://www.data.gouv.fr/datasets/561fa564c751df4f2acdbb48),
+[Urssaf](https://www.data.gouv.fr/datasets/5efd242c72595ba1a48628f2) (salariés par commune et activité, ODbL),
 ministère chargé de l'Enseignement supérieur ([étudiants inscrits par établissement](https://data.enseignementsup-recherche.gouv.fr/explore/dataset/fr-esr-atlas_regional-effectifs-d-etudiants-inscrits-detail_etablissements/)),
 [IGN](https://geoservices.ign.fr) (BD TOPO, BD ORTHO, altimétrie),
 [VigiEau](https://vigieau.gouv.fr), [Sandre](https://www.sandre.eaufrance.fr),

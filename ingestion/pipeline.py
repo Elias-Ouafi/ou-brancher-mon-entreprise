@@ -34,6 +34,7 @@ from ingestion.datasets import (
     RESEAUX_CHALEUR,
     RTE_ECOWATT,
     RTE_TEMPO,
+    SALARIES_ACTIVITE_COMMUNE,
     SITES_PRODUCTION,
     SURFACES_ACTIVITE_COMMUNE,
     TISSU_ECONOMIQUE,
@@ -62,6 +63,7 @@ from ingestion.extract_main_oeuvre import (
     telecharger_etudiants,
     telecharger_population,
     telecharger_recrutements,
+    telecharger_salaries,
 )
 from ingestion.extract_mobilite import telecharger_bornes, telecharger_trafic
 from ingestion.extract_odre import ExtractionWindow, OdreClient
@@ -640,6 +642,17 @@ def run_main_oeuvre_ingestion(
     return _charger_fichier(
         telecharger_recrutements(settings=settings), RECRUTEMENTS_BMO, settings, run_id, now
     )
+
+
+def run_salaries_ingestion(
+    *,
+    settings: Settings | None = None,
+    run_id: str = "manual",
+    now: datetime | None = None,
+) -> tuple[ExtractionOutcome, LoadResult]:
+    settings = settings or get_settings()
+    lignes = telecharger_salaries(settings=settings)
+    return _charger_fichier(lignes, SALARIES_ACTIVITE_COMMUNE, settings, run_id, now)
 
 
 def run_tissu_ingestion(
