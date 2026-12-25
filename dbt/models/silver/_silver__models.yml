@@ -29,6 +29,18 @@ models:
                 length: 5
       - name: date_autorisation
         data_tests: [not_null]
+  - name: surfaces_activite_commune
+    description: >
+      Surfaces d'industrie et d'entrepôt par commune en vigueur et par année depuis 2002, total de
+      la commune et non permis par permis. Approche les permis délivrés : sur 2013-2019, 95 % des
+      communes qui y totalisent 5 000 m² ou plus les retrouvent ici.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, annee]
+    columns:
+      - name: surface_activite_m2
+        data_tests: [not_null]
   - name: friches
     description: >
       Friches de plus de `friches_surface_min_m2` (défaut 1 ha) qui ne sont pas déjà

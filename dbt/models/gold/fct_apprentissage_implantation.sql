@@ -1,6 +1,7 @@
 -- Une ligne par commune continentale et par fenêtre de 3 ans : la cible, et ce qui était connu avant
 {%- set premiere_annee_sitadel = 2013 %}
 {%- set rayon_km = 15 %}
+{%- set recul_surfaces = 15 %}
 
 with fenetres as (
     select unnest([2017, 2020, 2023])::integer as annee_debut
@@ -67,6 +68,31 @@ permis_voisins as (
 ),
 
 {% endfor -%}
+-- Total de la commune : deux permis moyens la même année y pèsent autant qu'un grand
+surfaces as (
+    select
+        s.code_insee_commune,
+        f.annee_debut,
+        sum(s.surface_activite_m2) as surface_m2,
+        count(*) filter (
+            where s.surface_activite_m2 >= {{ var('permis_grand_m2', 5000) }}
+        )::integer as nb_grandes_annees
+    from {{ ref('surfaces_activite_commune') }} as s
+    inner join fenetres as f
+        on s.annee between f.annee_debut - {{ recul_surfaces }} and f.annee_debut - 1
+    group by s.code_insee_commune, f.annee_debut
+),
+
+surfaces_voisins as (
+    select
+        voisinage.code_insee_commune,
+        surfaces.annee_debut,
+        sum(surfaces.surface_m2) as surface_m2
+    from voisinage
+    inner join surfaces on surfaces.code_insee_commune = voisinage.code_voisine
+    group by voisinage.code_insee_commune, surfaces.annee_debut
+),
+
 cible as (
     select
         permis.code_insee_commune,
@@ -123,6 +149,9 @@ select
     case when f.annee_debut - 7 >= {{ premiere_annee_sitadel }}
         then coalesce({{ table }}.petits_permis_7_ans{{ suffixe }}, 0) end as petits_permis_7_ans{{ suffixe }},
     {%- endfor %}
+    coalesce(surfaces.surface_m2, 0) as surface_15_ans_m2,
+    coalesce(surfaces.nb_grandes_annees, 0) as grandes_annees_15_ans,
+    coalesce(surfaces_voisins.surface_m2, 0) as surface_15_ans_m2_15_km,
     population.millesime_population,
     population.population_15_ans_plus,
     -- Sans ligne : commune hors réseau Enedis (Strasbourg, Grenoble) ou sans entreprise, donc inconnu
@@ -138,6 +167,11 @@ left join historique_commune as hc
     on hc.code_insee_commune = c.code_insee_commune and hc.annee_debut = f.annee_debut
 left join historique_voisins as hv
     on hv.code_insee_commune = c.code_insee_commune and hv.annee_debut = f.annee_debut
+left join surfaces
+    on surfaces.code_insee_commune = c.code_insee_commune and surfaces.annee_debut = f.annee_debut
+left join surfaces_voisins
+    on surfaces_voisins.code_insee_commune = c.code_insee_commune
+    and surfaces_voisins.annee_debut = f.annee_debut
 left join cible
     on cible.code_insee_commune = c.code_insee_commune and cible.annee_debut = f.annee_debut
 left join {{ ref('fct_conso_activite_commune') }} as conso

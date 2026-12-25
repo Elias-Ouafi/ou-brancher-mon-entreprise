@@ -515,6 +515,15 @@ PERMIS_ACTIVITE = DatasetSpec(
     description="Permis de locaux d'industrie et d'entrepôt (Sitadel, SDES)",
 )
 
+# Mêmes autorisations, agrégées par la source : le seul historique d'avant 2013
+SURFACES_ACTIVITE_COMMUNE = DatasetSpec(
+    dataset_id="surfaces-activite-commune",
+    keys=(code("code_commune"), period("annee")),
+    attributes=(),
+    measures=measures("surface_non_commencee_m2", "surface_commencee_m2"),
+    description="Surfaces d'industrie et d'entrepôt par commune et année (Sitadel, SDES)",
+)
+
 MOUVEMENTS_COMMUNES = DatasetSpec(
     dataset_id="mouvements-communes",
     keys=(
@@ -730,6 +739,7 @@ BRONZE_SPECS: tuple[DatasetSpec, ...] = (
     CONTINUITE_ALIMENTATION,
     VENTES_LOCAUX,
     PERMIS_ACTIVITE,
+    SURFACES_ACTIVITE_COMMUNE,
     MOUVEMENTS_COMMUNES,
     FRICHES,
     RESEAUX_CHALEUR,

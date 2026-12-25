@@ -77,7 +77,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Tissu économique | Établissements et salariés (Insee, Flores 2024) de la commune et de sa zone d'emploi, premiers secteurs, et secteur du projet avec `--activite`, face à la France (`diagnose`, `compare`) | `ingestion/extract_tissu.py`, `fct_tissu_economique`, `zone_emploi_commune`, seed `dim_secteur_a17` |
 | Consommation par commune | Industrie et tertiaire raccordés à Enedis, par commune, secteur et année depuis 2011 ; sert au modèle d'implantation, aucune sortie ne l'affiche | `fct_conso_activite_commune` |
 | Entreprises voisines | Consommation Enedis par commune et à l'adresse, profils de charge réels (> 250 kVA) | `fct_conso_entreprises_*`, `profils_charge_reels` |
-| Permis d'activité | Permis d'industrie et d'entrepôt depuis 2013 (Sitadel), par commune en vigueur et par année ; `diagnose` compte ceux de 5 000 m² ou plus des cinq dernières années complètes, dans la commune et à 15 km | `ingestion/extract_sitadel.py`, `fct_permis_activite_commune` |
+| Permis d'activité | Permis d'industrie et d'entrepôt depuis 2013 (Sitadel), par commune en vigueur et par année ; surfaces par commune et année depuis 2002, pour le modèle d'implantation seulement ; `diagnose` compte ceux de 5 000 m² ou plus des cinq dernières années complètes, dans la commune et à 15 km | `ingestion/extract_sitadel.py`, `fct_permis_activite_commune`, `surfaces_activite_commune` |
 | Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence, logistique et arbres boostés évalués ; conditions d'arrêt non tenues, donc rien d'affiché ; lien avec la consommation électrique mesuré | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py`, `lien_electricite.py` |
 | Données | Médaillon bronze Parquet + `MERGE`, silver et gold dbt, étoile (5 dimensions `dim_*`, 9 faits `fct_etoile_*`) ; `refresh` charge tout | `ingestion/`, `dbt/` |
 | Carte 3D | Deux vues (Raccorder, Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, curseur horaire des îles, comparaison épinglée, 60 images/s, son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
@@ -85,7 +85,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
-| Qualité | 910 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 916 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ### À surveiller
 
@@ -178,10 +178,10 @@ les deux séries ne se mélangent pas sans date ni périmètre. Le seed `seuils_
 tarif d'accise des secteurs exposés à la concurrence internationale ; échangeur autoroutier et
 profil poids lourd ; structure des toitures et surface des parkings ; niveau de nappe face à un étiage.
 
-## Modèle prédictif d'implantation (conditions non tenues)
+## Modèle prédictif d'implantation (gain non établi)
 
-Le modèle est bien calibré, mais il ne tient pas trois des quatre conditions fixées : aucune sortie n'affiche
-de probabilité. Cette section garde la cible, les mesures, les sources et les conditions de reprise.
+Avec quinze ans d'historique, le modèle tient trois des quatre conditions fixées, mais un simple tri des communes sur ce
+même historique fait presque aussi bien : aucune sortie n'affiche de probabilité. Cette section garde la cible, les mesures, les sources et les conditions de reprise.
 
 ### Ce que le modèle peut prédire
 
@@ -215,51 +215,57 @@ ressemblent à un renommage (même commune, consommation à ± 30 %) ; il en res
 d'adresses d'au moins 1 000 MWh passe en outre de 6 951 à 22 115 entre 2021 et 2022 : la série est rompue.
 Elle sert de contrôle, pas de cible.
 
-### Résultat : probabilités justes, gain trop faible
+### Résultat : probabilités justes, gain non établi sur un simple tri
 
-Reproductible par `python -m ingestion.modele_implantation` (moins d'une minute, warehouse requis). Contrôle
-sur 2023-2025, apprentissage sur les fenêtres 2017-2019 et 2020-2022. Variables et réglages arrêtés sur
-2020-2022, avant de lire ce contrôle. « Rappel à 5 % » : part des communes positives retrouvées dans les 5 %
-de communes les mieux notées.
+Reproductible par `python -m ingestion.modele_implantation` (moins d'une minute, warehouse requis). Jugement sur
+2020-2022, apprentissage sur 2017-2019. Cette fenêtre a aussi servi à choisir les variables : les chiffres sont
+indicatifs, plutôt flatteurs, et seul 2026 peut conclure. « Rappel à 5 % » : part des communes positives retrouvées
+dans les 5 % de communes les mieux notées.
 
 | Méthode | Précision moyenne | Rappel à 5 %, toutes | Rappel à 5 %, sans grand permis passé | Observé / annoncé, quatre derniers vingtièmes |
 |---|---|---|---|---|
 | Hasard | 0,02 | 5 % | 5 % | |
-| Population de 15 ans et plus | 0,21 | 41 % | 36 % | |
-| Grands permis passés, puis population (**référence**) | 0,37 | 58 % | 36 % | |
-| Régression logistique, 9 variables | 0,38 | 59 % | 51 % | 0,85 à 1,24 |
-| **Arbres boostés, 9 variables (retenus)** | 0,38 | 60 % | 53 % | 0,92 à 1,04 |
-| Arbres, départements jamais vus | 0,38 | 60 % | 51 % | 0,97 à 1,15 |
+| Population de 15 ans et plus | 0,19 | 43 % | 41 % | |
+| Années à 5 000 m² ou plus sur 15 ans, puis surface, puis population (**référence**) | 0,42 | 67 % | 57 % | |
+| Régression logistique, 12 variables | 0,42 | 66 % | 62 % | 0,89 à 1,29 |
+| **Arbres boostés, 12 variables (retenus)** | 0,42 | 66 % | 62 % | 1,10 à 1,17 |
+| Arbres, départements jamais vus | 0,41 | 63 % | 60 % | 1,09 à 1,31 |
 
 | Condition | Résultat | Tenue |
 |---|---|---|
-| Gain sur la référence, intervalle à 95 % sans zéro | Précision - 0,005 à + 0,031 ; rappel + 0,3 à + 6,6 points | Non : précision non établie |
-| Rappel d'au moins 65 % | 60 % | Non |
-| Découverte d'au moins 55 % | 53 % | Non |
-| Observé / annoncé entre 0,8 et 1,25 | 0,92 à 1,04 | Oui |
+| Gain sur la référence, intervalle à 95 % sans zéro | Précision - 0,009 à + 0,022 ; rappel - 3,9 à + 2,0 points | Non |
+| Rappel d'au moins 65 % | 66 % ; 63 % dans des départements jamais vus | Oui, de peu |
+| Découverte d'au moins 55 % | 62 % | Oui |
+| Observé / annoncé entre 0,8 et 1,25 | 1,10 à 1,17 | Oui |
 
-- L'historique des permis fait l'essentiel du travail. La valeur est dans les 33 063 communes **sans grand
-  permis passé** (398 positives), où la référence ne sait que suivre la population.
-- Variables : grands et petits permis des 4 années précédentes, dans la commune et les autres communes à 15 km ;
+- L'historique des permis fait l'essentiel du travail, et sa longueur compte : passer de 4 à 15 ans porte la précision de
+  0,38 à 0,42 (+ 0,024 à + 0,060 ; + 0,032 à + 0,061 par départements mis de côté) et la découverte de 55 à 62 %.
+  L'historique arrêté cinq ans avant la fenêtre donne presque le même gain : il ne tient pas à une fuite du futur.
+- La valeur propre au modèle serait dans les 33 234 communes **sans grand permis passé** (400 positives) : + 5 points
+  de découverte face à la référence, mais l'intervalle (- 0,2 à + 8,9) touche zéro.
+- La référence est le meilleur de trois tris essayés sur cette même fenêtre, ce qui la favorise un peu.
+- Variables : grands et petits permis des 4 années précédentes, dans la commune et les autres communes à 15 km ; surface
+  d'activité des 15 années précédentes, dans la commune et à 15 km, et nombre de ces années à 5 000 m² ou plus ;
   population du dernier recensement collecté avant la fenêtre ; consommation d'électricité de l'industrie et du
   tertiaire l'année précédente ; distances au réseau routier national et au pôle de fret.
-- La consommation est l'apport le plus net sur 2020-2022 : à arbres identiques, le rappel passe de 59 à 62 %.
-  Deux sources essayées et non chargées : les permis d'aménager (aucun apport) et les établissements employeurs
-  de Sirene (aucun apport une fois la consommation présente, pour 0,8 Go à lire).
-- Une logistique plus simple (7 variables, historique de 7 ans, apprentissage sur 2020-2022 seul) atteint 0,39,
-  62 % et 53 % sur 2023-2025, mais manque aussi les seuils de rappel et la calibration. La retenir parce qu'elle
-  fait mieux ici serait choisir le modèle sur la fenêtre qui doit le juger.
+- Deux sources essayées et non chargées : les permis d'aménager (aucun apport) et les établissements employeurs de
+  Sirene (aucun apport une fois la consommation présente, pour 0,8 Go à lire).
+- Surfaces depuis 2002 : la source ne donne que des totaux par commune et par an, séparés entre projets sans chantier
+  (année du permis) et chantiers ouverts (année du chantier). Seule leur somme approche nos permis : sur 2013-2019, elle
+  retrouve 95 % des communes à 5 000 m² ou plus, et 93 % de celles qu'elle désigne sont justes.
 - Fuites restantes : routes et pôles de fret à leur état actuel, faute d'historique ; un permis annulé depuis est
   retiré du passé, la date d'annulation n'étant pas publiée.
-- Sur 2020-2022, le modèle retrouve 24 % des communes positives de moins de 1 000 habitants de 15 ans et plus, 56 % de
-  1 000 à 5 000, 86 % ou plus au-delà ; 33 % là où la consommation est inconnue (un tiers des communes, 52 positives).
+- Le modèle retrouve 37 % des communes positives de moins de 1 000 habitants de 15 ans et plus, 63 % de 1 000 à 5 000,
+  78 % de 5 000 à 20 000, 97 % au-delà ; 54 % là où la consommation est inconnue (un tiers des communes, 52 positives).
+  La référence fait aussi bien ou un peu mieux dans chaque tranche.
 - Non mesuré : rappel par région.
 
 ### Variables essayées sans gain
 
 Arbres et réglages identiques, une famille de variables ajoutée à la fois, jugement sur 2020-2022 seulement. Deux
 validations : dans le temps (apprentissage sur 2017-2019) et par départements mis de côté, à l'intérieur de 2020-2022.
-Écart de précision moyenne avec les 9 variables (0,377 dans les deux cas), intervalle à 95 % par département.
+Écart de précision moyenne avec le modèle sans les surfaces depuis 2002 (9 variables, 0,377 dans les deux cas),
+intervalle à 95 % par département : ces familles n'ont pas été réessayées avec l'historique long.
 Essais faits hors du dépôt : aucune commande ne les rejoue.
 
 | Variables ajoutées | Dans le temps | Départements mis de côté |
@@ -276,7 +282,7 @@ Essais faits hors du dépôt : aucune commande ne les rejoue.
 | Part de diplômés, commune et 15 km (Insee, recensements 2012 et 2017) | - 0,000 à + 0,008 | - 0,009 à + 0,001 |
 
 - **Règle** : une variable n'est gardée que si l'intervalle exclut zéro dans les deux validations, sans baisse de la
-  découverte. Aucune ne la remplit ; avec autant d'essais, un gain dans une seule validation peut être dû au hasard.
+  découverte. Seules les surfaces depuis 2002 la remplissent, aucune de ce tableau ; avec autant d'essais, un gain dans une seule validation peut être dû au hasard.
 - Les autres formes du foncier (sans la part de l'activité, 6 ans, sans la dernière année) et de la qualification (par
   niveau, en écart à la moyenne nationale, en nombre) échouent aussi.
 - Le foncier du Cerema est consommé, pas disponible, et sa série est
@@ -312,9 +318,9 @@ consommation sans grand permis ; communes d'au moins 1 000 MWh, intervalle à 95
 
 | KPI | Définition | Seuil |
 |---|---|---|
-| Communes utiles retrouvées | Rappel à 5 %, toutes communes | ≥ 65 % (référence 58 %, modèle 60 %) |
-| Découverte | Rappel à 5 %, communes sans grand permis passé | ≥ 55 % (référence 36 %, modèle 53 %) |
-| Fiabilité du chiffre affiché | Observé / annoncé, par vingtième du haut de la liste | entre 0,8 et 1,25 dans les quatre derniers (modèle : 0,92 à 1,04) |
+| Communes utiles retrouvées | Rappel à 5 %, toutes communes | ≥ 65 % (référence 67 %, modèle 66 %) |
+| Découverte | Rappel à 5 %, communes sans grand permis passé | ≥ 55 % (référence 57 %, modèle 62 %) |
+| Fiabilité du chiffre affiché | Observé / annoncé, par vingtième du haut de la liste | entre 0,8 et 1,25 dans les quatre derniers (modèle : 1,10 à 1,17) |
 | Couverture | Communes continentales notées, sinon « non évalué » avec la raison | ≥ 99 % |
 | Réponse | Temps ajouté à `essentiel` | ≤ 0,1 s (lecture d'une table, aucun calcul) |
 
@@ -347,6 +353,7 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 | Trafic routier, pôles de fret (`fct_trafic_routier`, `fct_poles_fret`) | Distances, trafic | Oui : évolue lentement |
 | Plans de prévention (`fct_plans_prevention_commune`) | Plan approuvé avant la fenêtre | Oui, grâce à la date d'approbation ; essayé sans gain |
 | Permis d'activité, Sitadel (`fct_permis_activite_commune`) | Cible ; grands et petits permis passés, à la commune et autour | Oui : daté depuis 2013 |
+| [Surfaces par commune et par an](https://www.statistiques.developpement-durable.gouv.fr/catalogue?page=datafile&datafileRid=7ec53671-ce6e-4179-b77d-a2fb5e07faa8), Sitadel (`surfaces_activite_commune`) | Surface d'activité des 15 années précédentes, à la commune et autour | Oui : depuis 2002, totaux sans détail des permis |
 | Sismicité, zones de répartition des eaux | Contrainte du site | Oui : évolue lentement |
 | Prix des locaux, DVF (`ventes_locaux`) | Prix au m², nombre de ventes | En partie : débute en 2021, 5 215 communes au prix fiable |
 | [Consommation par commune et secteur](https://opendata.enedis.fr/datasets/j75xc8cglfk5cp800y9uwqx9), Enedis (`fct_conso_activite_commune`) | Industrie et tertiaire de la commune avant la fenêtre | Oui : 2011-2025, aucune valeur d'entreprise masquée, pas de rupture en 2021-2022 à cette maille |
@@ -398,7 +405,7 @@ Le modèle se reprend dans l'un de ces cas, pas avant :
 
 - une année 2026 complète dans Sitadel (les collectivités transmettent avec retard), pour juger un nouveau modèle ;
 - une source nouvelle sur le foncier disponible ou sur les demandes de raccordement (tableau ci-dessus). Les demandes,
-  avec lieu, MW et issue, sont la piste principale : elles changeraient la cible, là où une variable de plus ne suffit pas.
+  avec lieu, MW et issue, sont la piste principale : elles changeraient la cible.
 
 Ni un critère ajouté à l'outil, ni une variable déjà essayée ne sont des cas de reprise. À la reprise, dans cet ordre :
 
@@ -408,7 +415,8 @@ Ni un critère ajouté à l'outil, ni une variable déjà essayée ne sont des c
    de quoi apprendre avant 2020-2022 : l'essayer par départements mis de côté, à l'intérieur de cette fenêtre.
 3. Fixer par écrit la règle de jugement avant de lire 2026 : une seule année compte moins de communes positives que
    trois. La référence est à recalculer sur un an, et les seuils de 65 % et 55 %, posés sur trois ans, à confirmer.
-4. Juger une seule fois sur 2026, puis afficher ou non selon les quatre conditions.
+4. Juger une seule fois sur 2026, puis afficher ou non selon les quatre conditions. Si le modèle ne bat toujours pas la
+   référence, le tri suffit : pas d'apprentissage automatique à afficher.
 
 La sortie (table de probabilités par commune, lue par `diagnose`) attend que les quatre conditions soient tenues.
 Sans modèle, `diagnose` donne le fait brut : les grands permis d'activité autour de l'adresse.
@@ -439,6 +447,9 @@ projet en 3 ans » (valeur d'illustration), suivie de la limite de la cible.
 - Chaque sortie donne la date de chargement de ses sources ; au-delà de 45 jours, elle demande un `refresh`.
 - Modèle d'implantation : aucune probabilité affichée tant que les quatre conditions ne sont pas tenues ; jamais de réglage
   sur la fenêtre de contrôle.
+- Modèle d'implantation : la référence à battre dispose du même historique que le modèle ; la commande d'évaluation ne lit plus
+  2023-2025, qui a déjà servi à juger.
+- Sitadel : quand le SDES annonce un millésime sans le servir encore, le chargement reprend le précédent.
 - Modèle d'implantation : variables arrêtées avant la fenêtre prédite, contrôlées par un test dbt depuis les permis datés.
 - Consommation par commune : entreprises seulement, le périmètre des petits professionnels changeant en 2018 ; communes
   fusionnées sommées.

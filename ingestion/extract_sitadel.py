@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import logging
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
@@ -26,6 +28,14 @@ _COLONNES_PERMIS = {
     "SURF_ENT_CREEE": "surface_entrepot_m2",
 }
 _SURFACES = ("SURF_IND_CREEE", "SURF_ENT_CREEE")
+
+_COLONNES_SURFACES = {"ANNEE", "COMM", "SDP_AUT", "SDP_COM"}
+_DESTINATIONS = "Autres activites - industrie,Autres activites - entrepot"
+_FORMAT_CSV = {
+    "withColumnName": "true",
+    "withColumnDescription": "false",
+    "withColumnUnit": "false",
+}
 
 _COLONNES_MOUVEMENTS = {
     "MOD": "type_mouvement",
@@ -73,6 +83,26 @@ def _telecharger(
             http.close()
 
 
+# Quelques jours par mois, le SDES annonce un millésime sans le servir encore (erreur 400) : la
+# fiche du fichier nomme alors le précédent, toujours public
+def _telecharger_sitadel(
+    settings: Settings, client: httpx.Client | None, url: str, params: dict[str, str]
+) -> bytes:
+    params = _FORMAT_CSV | params
+    try:
+        return _telecharger(settings, client, url, params)
+    except httpx.HTTPStatusError as error:
+        if error.response.status_code != 400:
+            raise
+        fiche = json.loads(_telecharger(settings, client, url.removesuffix("/csv")))
+        lien = urlsplit(fiche.get("next_millesime_href") or "")
+        precedent = parse_qs(lien.query).get("datafileMillesime")
+        if precedent is None:
+            raise
+        logger.warning("Sitadel : millesime courant non publie, repli sur %s", precedent[0])
+        return _telecharger(settings, client, url, params | {"millesime": precedent[0]})
+
+
 # L'API ne sait pas dire « industrie ou entrepôt » : une requête par surface, et un permis qui
 # crée les deux n'est gardé qu'une fois
 def telecharger_permis(
@@ -81,17 +111,11 @@ def telecharger_permis(
     settings = settings or get_settings()
     permis: dict[tuple[str, str], dict[str, Any]] = {}
     for surface in _SURFACES:
-        contenu = _telecharger(
+        contenu = _telecharger_sitadel(
             settings,
             client,
             settings.sitadel_locaux_url,
-            {
-                "withColumnName": "true",
-                "withColumnDescription": "false",
-                "withColumnUnit": "false",
-                "columns": ",".join(_COLONNES_PERMIS),
-                surface: "gt:0",
-            },
+            {"columns": ",".join(_COLONNES_PERMIS), surface: "gt:0"},
         )
         for ligne in _lignes(contenu, set(_COLONNES_PERMIS), ";", "Sitadel"):
             permis[(ligne["TYPE_DAU"], ligne["NUM_DAU"])] = {
@@ -102,6 +126,43 @@ def telecharger_permis(
         raise SitadelError("Sitadel : aucun permis d'activité lu")
     logger.info("permis d'industrie et d'entrepot=%d", len(permis))
     return list(permis.values())
+
+
+# « SDP_AUT » ne compte que les projets autorisés mais pas commencés, à la date du permis ;
+# « SDP_COM » les chantiers, à la date d'ouverture. Seule leur somme approche les permis délivrés
+def telecharger_surfaces(
+    *, settings: Settings | None = None, client: httpx.Client | None = None
+) -> list[dict[str, Any]]:
+    settings = settings or get_settings()
+    contenu = _telecharger_sitadel(
+        settings,
+        client,
+        settings.sitadel_surfaces_url,
+        {
+            "columns": "ANNEE,COMM,DESTINATION,SDP_AUT,SDP_COM",
+            "DESTINATION": f"in:{_DESTINATIONS}",
+        },
+    )
+    surfaces: dict[tuple[str, str], list[float]] = {}
+    for ligne in _lignes(contenu, _COLONNES_SURFACES, ";", "surfaces Sitadel"):
+        # Une surface manquante est un chantier pas encore déclaré, dans l'année la plus récente
+        non_commencee, commencee = _nombre(ligne["SDP_AUT"] or ""), _nombre(ligne["SDP_COM"] or "")
+        if non_commencee or commencee:
+            cumul = surfaces.setdefault((ligne["COMM"], ligne["ANNEE"]), [0.0, 0.0])
+            cumul[0] += non_commencee
+            cumul[1] += commencee
+    if not surfaces:
+        raise SitadelError("surfaces Sitadel : aucune commune lue")
+    logger.info("surfaces d'activite communes x annees=%d", len(surfaces))
+    return [
+        {
+            "code_commune": commune,
+            "annee": annee,
+            "surface_non_commencee_m2": non_commencee,
+            "surface_commencee_m2": commencee,
+        }
+        for (commune, annee), (non_commencee, commencee) in surfaces.items()
+    ]
 
 
 # Sitadel garde le code de la commune au jour du permis : les mouvements de l'Insee mènent

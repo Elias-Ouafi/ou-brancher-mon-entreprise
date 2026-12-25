@@ -34,6 +34,7 @@ from ingestion.datasets import (
     RTE_ECOWATT,
     RTE_TEMPO,
     SITES_PRODUCTION,
+    SURFACES_ACTIVITE_COMMUNE,
     TISSU_ECONOMIQUE,
     TRAFIC_ROUTIER,
     VENTES_LOCAUX,
@@ -66,7 +67,11 @@ from ingestion.extract_production import telecharger_centres, telecharger_sites
 from ingestion.extract_reseaux_chaleur import telecharger_reseaux_chaleur
 from ingestion.extract_rte import DayRange, RteEcowattClient, RteTempoClient
 from ingestion.extract_sismique import telecharger_zonage
-from ingestion.extract_sitadel import telecharger_mouvements, telecharger_permis
+from ingestion.extract_sitadel import (
+    telecharger_mouvements,
+    telecharger_permis,
+    telecharger_surfaces,
+)
 from ingestion.extract_tissu import telecharger_tissu, telecharger_zones_emploi
 from ingestion.extract_zre import telecharger_zones
 from ingestion.transform import PARIS_TZ, records_to_table, write_parquet
@@ -563,6 +568,8 @@ def run_permis_ingestion(
     settings = settings or get_settings()
     mouvements = telecharger_mouvements(settings=settings)
     _charger_fichier(mouvements, MOUVEMENTS_COMMUNES, settings, run_id, now)
+    surfaces = telecharger_surfaces(settings=settings)
+    _charger_fichier(surfaces, SURFACES_ACTIVITE_COMMUNE, settings, run_id, now)
     lignes = telecharger_permis(settings=settings)
     return _charger_fichier(lignes, PERMIS_ACTIVITE, settings, run_id, now)
 

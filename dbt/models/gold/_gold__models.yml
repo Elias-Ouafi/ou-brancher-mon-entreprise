@@ -570,7 +570,9 @@ models:
       fenêtre de 3 ans (`annee_debut` : 2017, 2020, 2023). Cible : au moins un grand permis
       d'industrie ou d'entrepôt non annulé dans la fenêtre. Variables arrêtées avant la fenêtre :
       grands et petits permis des 4 et 7 années précédentes, dans la commune et dans les autres
-      communes à 15 km de centre à centre (7 ans absents en 2017, Sitadel débutant en 2013) ;
+      communes à 15 km de centre à centre (7 ans absents en 2017, la liste des permis débutant en 2013) ;
+      surfaces d'activité des 15 années précédentes, de la commune et à 15 km, et nombre de ces
+      années à 5 000 m² ou plus (série communale depuis 2002) ;
       population du dernier recensement entièrement collecté avant ; consommation des entreprises
       (Enedis) de l'année précédente, vide hors réseau Enedis ou sans entreprise. Limites : routes et pôles de
       fret à leur état actuel, faute d'historique ; un permis annulé depuis est retiré du passé,
@@ -583,6 +585,8 @@ models:
       - name: est_positive
         data_tests: [not_null]
       - name: grands_permis_4_ans
+        data_tests: [not_null]
+      - name: surface_15_ans_m2
         data_tests: [not_null]
       - name: distance_route_km
         data_tests: [not_null]

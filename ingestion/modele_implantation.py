@@ -18,14 +18,19 @@ from ingestion.config import get_settings
 GRAINE = 0
 TIRAGES = 500
 PART_LISTE = 0.05
-# (fenêtres d'apprentissage, fenêtre jugée) : réglage, puis contrôle final
-ESSAIS = (((2017,), 2020), ((2017, 2020), 2023))
-# Historique de 4 ans : le seul que Sitadel, ouvert en 2013, permette pour la fenêtre 2017
+# (fenêtres d'apprentissage, fenêtre jugée). 2023-2025 a déjà servi à juger : la relire à chaque
+# variable reviendrait à choisir dessus. Le jugement final attend 2026
+ESSAIS = (((2017,), 2020),)
+# Permis sur 4 ans : le seul recul que leur liste, ouverte en 2013, permette pour la fenêtre 2017 ;
+# surfaces sur 15 ans : celui de la série communale, ouverte en 2002
 VARIABLES = (
     "grands_permis_4_ans",
     "petits_permis_4_ans",
     "grands_permis_4_ans_15_km",
     "petits_permis_4_ans_15_km",
+    "surface_15_ans_m2",
+    "grandes_annees_15_ans",
+    "surface_15_ans_m2_15_km",
     "population_15_ans_plus",
     "distance_route_km",
     "distance_fret_km",
@@ -40,8 +45,10 @@ CALIBRATION = (0.8, 1.25)
 class Fenetre:
     positive: np.ndarray
     departement: np.ndarray
-    # Sur 7 ans : la référence dispose de tout l'historique publié
+    # Sur 7 ans : une « découverte » est une commune sans grand permis connu
     grands_permis: np.ndarray
+    grandes_annees: np.ndarray
+    surface: np.ndarray
     population: np.ndarray
     variables: np.ndarray
 
@@ -62,6 +69,7 @@ class Resultat:
     # Écart arbres moins référence, intervalle à 95 %
     gain_precision: tuple[float, float]
     gain_rappel: tuple[float, float]
+    gain_decouverte: tuple[float, float]
 
 
 def lire_fenetre(base: Path, annee_debut: int) -> Fenetre:
@@ -81,15 +89,19 @@ def lire_fenetre(base: Path, annee_debut: int) -> Fenetre:
         positive=np.asarray(lignes["est_positive"], dtype=bool),
         departement=np.asarray(lignes["code_departement"], dtype=str),
         grands_permis=nombres("grands_permis_7_ans"),
+        grandes_annees=nombres("grandes_annees_15_ans"),
+        surface=nombres("surface_15_ans_m2"),
         population=nombres("population_15_ans_plus"),
         variables=np.column_stack([nombres(c) for c in VARIABLES]),
     )
 
 
-# Référence à battre : d'abord les communes qui ont déjà eu de grands permis, puis les plus peuplées
+# Référence à battre, avec le même historique que le modèle : le nombre d'années à 5 000 m² ou
+# plus, puis la surface, puis la population
 def score_reference(fenetre: Fenetre) -> np.ndarray:
     rangs = np.empty(len(fenetre.population))
-    rangs[np.lexsort((fenetre.population, fenetre.grands_permis))] = np.arange(len(rangs))
+    ordre = np.lexsort((fenetre.population, fenetre.surface, fenetre.grandes_annees))
+    rangs[ordre] = np.arange(len(rangs))
     return rangs
 
 
@@ -124,24 +136,29 @@ def mesurer(fenetre: Fenetre, score: np.ndarray, *, probabilite: bool = False) -
 # Par département entier : deux communes voisines ne sont pas deux observations indépendantes
 def intervalles_du_gain(
     fenetre: Fenetre, score: np.ndarray, reference: np.ndarray, tirages: int
-) -> tuple[tuple[float, float], tuple[float, float]]:
+) -> list[tuple[float, float]]:
     alea = np.random.default_rng(GRAINE)
     departement = np.unique(fenetre.departement, return_inverse=True)[1]
     nombre = departement.max() + 1
+    nouvelles = fenetre.grands_permis == 0
     gains = []
     for _ in range(tirages):
         tirage = np.bincount(alea.integers(nombre, size=nombre), minlength=nombre)
         poids = tirage[departement].astype(float)
-        if not poids[fenetre.positive].any():
+        if not poids[fenetre.positive & nouvelles].any():
             continue
         precision = [
             average_precision_score(fenetre.positive, s, sample_weight=poids)
             for s in (score, reference)
         ]
         rappel = [rappel_en_tete(fenetre.positive, s, poids) for s in (score, reference)]
-        gains.append((precision[0] - precision[1], rappel[0] - rappel[1]))
+        decouverte = [
+            rappel_en_tete(fenetre.positive[nouvelles], s[nouvelles], poids[nouvelles])
+            for s in (score, reference)
+        ]
+        gains.append([a - b for a, b in (precision, rappel, decouverte)])
     bas, haut = np.percentile(gains, [2.5, 97.5], axis=0)
-    return (float(bas[0]), float(haut[0])), (float(bas[1]), float(haut[1]))
+    return [(float(b), float(h)) for b, h in zip(bas, haut, strict=True)]
 
 
 def logistique() -> Pipeline:
@@ -243,9 +260,11 @@ def formater(annee_debut: int, jugee: Fenetre, resultat: Resultat) -> str:
             f"{brier:>9}  {rapports}".rstrip()
         )
     (p_bas, p_haut), (r_bas, r_haut) = resultat.gain_precision, resultat.gain_rappel
+    d_bas, d_haut = resultat.gain_decouverte
     lignes.append(
         f"Gain des arbres sur la référence, à 95 % : précision {p_bas:+.3f} à {p_haut:+.3f},"
-        f" rappel {100 * r_bas:+.1f} à {100 * r_haut:+.1f} points"
+        f" rappel {100 * r_bas:+.1f} à {100 * r_haut:+.1f} points,"
+        f" découverte {100 * d_bas:+.1f} à {100 * d_haut:+.1f} points"
     )
     lignes += [f"{'oui' if ok else 'NON'} : {c}" for c, ok in conditions(resultat).items()]
     return "\n".join(lignes)
