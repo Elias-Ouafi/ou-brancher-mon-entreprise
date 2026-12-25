@@ -26,6 +26,7 @@ from ingestion.datasets import (
     ENEDIS_CONSO_ENTREPRISES,
     ENEDIS_CONSO_SECTEURS,
     EQUILIBRE_REGIONAL,
+    ETUDIANTS_COMMUNE,
     EUROSTAT_PRIX_ENTREPRISES,
     EUROSTAT_PRIX_UE,
     FRICHES,
@@ -975,6 +976,20 @@ def diplomes_commune() -> list[dict[str, Any]]:
     ]
 
 
+# Lyon au-dessus du seuil, Saint-Priest dessous ; Ajaccio au-dessus du seuil insulaire seulement
+def etudiants_commune() -> list[dict[str, Any]]:
+    return [
+        {"code_commune": commune, "rentree": rentree}
+        | {"universites": universites, "ecoles": ecoles, "lycees": lycees}
+        for commune, rentree, universites, ecoles, lycees in [
+            ("69123", "2024", 90_000.0, 40_000.0, 9_000.0),
+            ("69123", "2025", 91_000.0, 41_000.0, 9_100.0),
+            ("69290", "2025", 0.0, 900.0, 300.0),
+            ("2A004", "2025", 700.0, 100.0, 250.0),
+        ]
+    ]
+
+
 # Un effectif par millésime : le modèle d'implantation doit prendre celui d'avant la fenêtre
 def population_commune() -> list[dict[str, Any]]:
     return [
@@ -1139,6 +1154,7 @@ def build_warehouse(tmp_path: Path, *, with_tempo: bool = True) -> Path:
     )
     load_bronze(database, tmp_path, RESEAUX_CHALEUR, reseaux_chaleur())
     load_bronze(database, tmp_path, DIPLOMES_COMMUNE, diplomes_commune())
+    load_bronze(database, tmp_path, ETUDIANTS_COMMUNE, etudiants_commune())
     load_bronze(database, tmp_path, POPULATION_COMMUNE, population_commune())
     load_bronze(database, tmp_path, RECRUTEMENTS_BMO, recrutements_bmo())
     load_bronze(database, tmp_path, TISSU_ECONOMIQUE, tissu_economique())

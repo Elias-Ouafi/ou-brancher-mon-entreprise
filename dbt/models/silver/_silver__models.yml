@@ -87,6 +87,11 @@ models:
     columns:
       - name: code_insee_commune
         data_tests: [unique, not_null]
+  - name: etudiants_commune
+    description: Étudiants inscrits par commune à la dernière rentrée chargée (ministère du Supérieur).
+    columns:
+      - name: code_insee_commune
+        data_tests: [unique, not_null]
   - name: tissu_economique
     description: Établissements et salariés par secteur, communes au code en vigueur (Insee, Flores).
     data_tests:

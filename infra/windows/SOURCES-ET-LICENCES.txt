@@ -17,6 +17,7 @@ LICENCE OUVERTE (Etalab), https://www.etalab.gouv.fr/licence-ouverte-open-licenc
   construire (Sitadel)
 - DGAC : trafic aérien
 - France Travail : enquête Besoins en main-d'œuvre
+- Ministère chargé de l'Enseignement supérieur : étudiants inscrits par établissement
 - Insee : diplômes, établissements et salariés par secteur (Flores), zones d'emploi, mouvements de communes ; IGN : altimétrie ; Sandre : zones de répartition des eaux
 
 CREATIVE COMMONS ATTRIBUTION 4.0, https://creativecommons.org/licenses/by/4.0/

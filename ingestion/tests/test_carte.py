@@ -35,6 +35,7 @@ from ingestion.hexagones import (
     lire_terres,
     points_terrestres,
 )
+from ingestion.main_oeuvre import MainOeuvre
 from ingestion.tests.test_diagnostic import territoire as _territoire
 from ingestion.zones_activite import ZoneActivite
 from reporting import carte
@@ -255,6 +256,11 @@ def test_donnees_de_la_carte(settings_carte: Settings, grilles: list) -> None:
     # Pôles de fret du gold : port, aéroport et chantier rail-route, chacun sur une case
     assert {p["m"] for p in donnees["fret"]} == {"port", "aeroport", "rail"}
     assert all(p["case"] for p in donnees["fret"])
+    # Pôles de formation : dernière rentrée, au-dessus du seuil, la plus grande commune d'abord
+    lyon = donnees["formation"][0]
+    assert "Saint-Priest" not in {p["n"] for p in donnees["formation"]}
+    assert (lyon["n"], lyon["nc"], lyon["a"], lyon["e"]) == ("Lyon", 1, 2025, 141_100)
+    assert (lyon["u"], lyon["ec"], lyon["ly"]) == (91_000, 41_000, 9_100) and lyon["case"]
     # Prix moyen par tranche pour l'encart de la vue Territoire, de la plus petite à la plus grosse
     assert donnees["prix"] and donnees["prix"][0]["mn"] == 0 and donnees["prix"][0]["e"] > 0
     # Un anneau par domaine de tension du persona : la basse tension reste hors de la carte
@@ -278,7 +284,12 @@ def test_couches_rangees_par_case(monkeypatch: pytest.MonkeyPatch) -> None:
         voisinage=SimpleNamespace(
             seveso=[Installation("Usine", "Lyon", "Autorisation", "seuil haut", 3.0, 45.3, 5.3)]
         ),
-        acces_routier=[Acces("port", "Port X", 10.0, 14.0, 20.0)],
+        acces_routier=[
+            Acces("autoroute", "A46", 1.4, 3.2, 6.4, 45.32, 5.32),
+            # Autoroute trouvée sans itinéraire : aucune entrée à placer
+            Acces("autoroute", "A7", 1.4, None, None),
+            Acces("port", "Port X", 10.0, 14.0, 20.0),
+        ],
         poles_proches=[("port", "Port X", 45.2, 5.2), ("rail", "Gare", 45.25, 5.25)],
     )
 
@@ -286,6 +297,7 @@ def test_couches_rangees_par_case(monkeypatch: pytest.MonkeyPatch) -> None:
     assert [f["n"] for f in couches["friches"]] == ["Friche A"]
     assert couches["friches"][0]["ha"] == 2.5
     assert couches["acces"][0]["min"] == 20.0 and "min" not in couches["acces"][1]
+    assert [(a["t"], a["n"], a["min"]) for a in couches["acces"][2:]] == [("autoroute", "A46", 6.4)]
 
     # Le port est hors des cases de la carte : il tombe ; le reste prend sa case
     monkeypatch.setattr(
@@ -295,8 +307,54 @@ def test_couches_rangees_par_case(monkeypatch: pytest.MonkeyPatch) -> None:
     assert verdict["phrase"] == "a"
     assert verdict["couches"]["friches"][0]["case"] == [0, 1, 2]
     assert "lat" not in verdict["couches"]["friches"][0]
-    assert [a["n"] for a in verdict["couches"]["acces"]] == ["Gare"]
+    assert [a["n"] for a in verdict["couches"]["acces"]] == ["Gare", "A46"]
+    assert "bassin" not in verdict
     assert carte._verdict_sur_cases([], None, "69") is None
+
+
+def test_communes_d_une_meme_case_additionnees(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        carte, "reperer", lambda g, lon, lat, dep: [0, int(lon), 0] if lon else None
+    )
+    pole = {"c": "59", "a": 2025, "la": 50.6}
+    poles = [
+        pole | {"n": "Lille", "lo": 3.1, "e": 60, "u": 40, "ec": 15, "ly": 5},
+        pole | {"n": "Villeneuve-d'Ascq", "lo": 3.2, "e": 39, "u": 39, "ec": 0, "ly": 0},
+        pole | {"n": "Dunkerque", "lo": 2.4, "e": 5, "u": 4, "ec": 0, "ly": 1},
+        pole | {"n": "Hors carte", "lo": 0, "e": 5, "u": 4, "ec": 0, "ly": 1},
+    ]
+    lille, dunkerque = carte._formation_par_case([], poles)
+    assert (lille["n"], lille["nc"], lille["e"], lille["u"], lille["ly"]) == ("Lille", 2, 99, 79, 5)
+    assert dunkerque["n"] == "Dunkerque" and dunkerque["case"] == [0, 2, 0]
+
+
+# Le contour suit la grille : un point au centre d'une case tombe au centre de cette case en scène
+def test_zone_de_recrutement_posee_en_coordonnees_de_scene(grilles: list) -> None:
+    metropole = grilles[0]
+    case = next(c for c in metropole.cases if c.departement == "69")
+    carre = [[case.lon, case.lat], [case.lon + 0.001, case.lat], [case.lon + 0.1, case.lat]]
+    carre += [[case.lon + 0.1, case.lat + 0.1], [case.lon, case.lat]]
+    diagnostic = SimpleNamespace(
+        main_oeuvre=MainOeuvre(45, 2, 250_749.0, 101_100.0, 452_500.0, "2023"),
+        zone_trajet=[[carre, [[0.0, 0.0]]], [[[case.lon, case.lat]]]],
+    )
+
+    bassin = carte.bassin_carte(diagnostic)
+    assert (bassin["sup"], bassin["min"], bassin["an"]) == (250_700, 45, "2023")
+    verdict = carte._verdict_sur_cases(grilles, {"couches": {}, "bassin": bassin}, "69")
+    # Enclave et éclat d'un seul point écartés, point à moins d'un kilomètre du précédent aussi
+    [contour] = verdict["bassin"]["contour"]
+    assert len(contour) == 4
+    x_km, z_km = metropole.centre_km(case.c, case.r)
+    assert contour[0] == pytest.approx(
+        [
+            metropole.scene_x0 + (x_km - metropole.x0_km) * metropole.echelle,
+            metropole.scene_z0 + (z_km - metropole.z0_km) * metropole.echelle,
+        ],
+        abs=0.01,
+    )
+    # Sans diagnostic complet, rien à tracer
+    assert carte.bassin_carte(SimpleNamespace(main_oeuvre=None, zone_trajet=None)) is None
 
 
 def test_page_autonome_et_echappee(settings_carte: Settings, grilles: list) -> None:

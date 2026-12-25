@@ -21,9 +21,11 @@ from ingestion.diagnostic import (
 )
 from ingestion.extract_main_oeuvre import (
     lire_diplomes,
+    lire_etudiants,
     lire_population,
     lire_recrutements,
     telecharger_diplomes,
+    telecharger_etudiants,
 )
 from ingestion.main_oeuvre import MainOeuvreError, lire_isochrone, lire_zone_trajet
 from ingestion.tests.medallion import DBT_BIN
@@ -167,6 +169,46 @@ def test_classeur_illisible_ou_sans_donnees_refuse() -> None:
         lire_recrutements(_classeur([]))
 
 
+def test_etudiants_de_la_derniere_rentree_par_famille_et_commune_entiere(
+    httpx_mock: HTTPXMock, settings: Settings
+) -> None:
+    url = "https://etudiants.test/csv"
+    httpx_mock.add_response(
+        url=re.compile("^" + re.escape(url)),
+        content=(
+            "\ufeffcom_code;rentree;categorie_etablissement;etudiants\n"
+            "69381;2025;Universités;100\n"
+            "69387;2025;Écoles d'ingénieurs;40\n"
+            "69387;2025;Lycées;\n"
+            "69387;2024;Universités;999\n"
+            "13201;2025;Lycées;7\n"
+            "75105;2025;Écoles normales supérieures;5\n"
+            # Campus à l'étranger et commune inconnue
+            "99216;2025;Universités;2100\n"
+            ";2025;Lycées;3\n"
+        ).encode(),
+    )
+
+    lignes_lues = telecharger_etudiants(settings=settings.model_copy(update={"etudiants_url": url}))
+
+    assert lignes_lues == [
+        {"code_commune": code, "rentree": "2025", "universites": u, "ecoles": e, "lycees": ly}
+        for code, u, e, ly in [
+            ("69123", 100.0, 40.0, 0.0),
+            ("13055", 0.0, 0.0, 7.0),
+            ("75056", 5.0, 0.0, 0.0),
+        ]
+    ]
+    assert "sum(effectifhdccpge)" in httpx_mock.get_request().url.params["select"]
+
+
+def test_etudiants_sans_colonne_ou_sans_commune_refuses() -> None:
+    with pytest.raises(MainOeuvreError, match="colonnes absentes"):
+        lire_etudiants(b"com_code;rentree\n")
+    with pytest.raises(MainOeuvreError, match="aucune commune"):
+        lire_etudiants(b"com_code;rentree;categorie_etablissement;etudiants\n")
+
+
 def test_isochrone_lue_en_polygones_a_deux_coordonnees() -> None:
     polygone = {"geometry": {"type": "Polygon", "coordinates": [[[1, 2, 30], [3, 4, 30]]]}}
     multi = {"geometry": {"type": "MultiPolygon", "coordinates": [[[[1, 2], [3, 4]]]]}}
@@ -230,7 +272,10 @@ def test_diplomes_sommes_dans_l_isochrone_et_recrutements_du_departement(
     assert "400 projets de recrutement en 2026" in texte
     assert "dont 75,0 % jugés difficiles" in texte
     assert "1 des 4 croisements bassin-métier sont sous secret statistique" in texte
-    assert diagnostic_en_dict(diagnostic)["main_oeuvre"]["nb_communes"] == 2
+    sortie = diagnostic_en_dict(diagnostic)
+    assert sortie["main_oeuvre"]["nb_communes"] == 2
+    # Le contour sert à la carte, pas à la sortie JSON
+    assert diagnostic.zone_trajet == [[AUTOUR_DE_LYON]] and "zone_trajet" not in sortie
     tableau = {ligne.indicateur: ligne.valeurs for ligne in lignes([diagnostic, diagnostic])}
     assert tableau["Main-d'œuvre à 45 min"][0] == "250 700 du supérieur, 101 100 CAP-BEP ou bac"
     assert tableau["Recrutements techniques (BMO)"][0] == "400 projets, 75,0 % difficiles"

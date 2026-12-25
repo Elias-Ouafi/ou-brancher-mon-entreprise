@@ -27,6 +27,14 @@ DIPLOMES = {
 }
 _COLONNES_DIPLOMES = {"GEO", "GEO_OBJECT", "AGE", "SEX", "EDUC", "TIME_PERIOD", "OBS_VALUE"}
 _COLONNES_BMO = {"annee", "Code métier BMO", "Nom métier BMO", "Dept", "met", "xmet"}
+_COLONNES_ETUDIANTS = {"com_code", "rentree", "categorie_etablissement", "etudiants"}
+# Lycées : BTS et classes préparatoires ; toute autre catégorie est une école
+FAMILLES_ETUDIANTS = {
+    "Universités": "universites",
+    "Autre établissements d'enseignement universitaire": "universites",
+    "Écoles normales supérieures": "universites",
+    "Lycées": "lycees",
+}
 # Secret statistique de l'enquête BMO
 SECRET = "*"
 
@@ -100,6 +108,39 @@ def lire_population(contenu: bytes) -> list[dict[str, Any]]:
     ]
 
 
+# Paris, Lyon et Marseille sont publiés par arrondissement, les centres de communes ne le sont pas
+def _commune_entiere(code: str) -> str:
+    if code.startswith("751"):
+        return "75056"
+    if code.startswith("6938"):
+        return "69123"
+    return "13055" if code.startswith("132") else code
+
+
+# Dernière rentrée seulement ; les codes 99 sont des campus à l'étranger
+def lire_etudiants(contenu: bytes) -> list[dict[str, Any]]:
+    lecteur = csv.DictReader(io.StringIO(contenu.decode("utf-8-sig")), delimiter=";")
+    if manquantes := _COLONNES_ETUDIANTS - set(lecteur.fieldnames or ()):
+        raise MainOeuvreError(f"etudiants : colonnes absentes {sorted(manquantes)}")
+    lignes = [li for li in lecteur if li["com_code"] and not li["com_code"].startswith("99")]
+    if not lignes:
+        raise MainOeuvreError("etudiants : aucune commune lue")
+    rentree = max(li["rentree"] for li in lignes)
+    cumuls: dict[str, dict[str, Any]] = {}
+    for ligne in lignes:
+        if ligne["rentree"] != rentree:
+            continue
+        commune = _commune_entiere(ligne["com_code"])
+        cumul = cumuls.setdefault(
+            commune,
+            {"code_commune": commune, "rentree": rentree}
+            | {"universites": 0.0, "ecoles": 0.0, "lycees": 0.0},
+        )
+        famille = FAMILLES_ETUDIANTS.get(ligne["categorie_etablissement"], "ecoles")
+        cumul[famille] += float(ligne["etudiants"] or 0)
+    return list(cumuls.values())
+
+
 def _effectif(valeur: Any) -> float | None:
     return None if valeur in (None, "", SECRET) else float(valeur)
 
@@ -167,6 +208,21 @@ def telecharger_population(
     settings = settings or get_settings()
     lignes = lire_population(_telecharger(settings.diplomes_url, settings, client))
     logger.info("population Insee communes x millesimes=%d", len(lignes))
+    return lignes
+
+
+def telecharger_etudiants(
+    *, settings: Settings | None = None, client: httpx.Client | None = None
+) -> list[dict[str, Any]]:
+    settings = settings or get_settings()
+    requete = httpx.QueryParams(
+        select="com_code,rentree,categorie_etablissement,sum(effectifhdccpge) as etudiants",
+        group_by="com_code,rentree,categorie_etablissement",
+        delimiter=";",
+    )
+    contenu = _telecharger(f"{settings.etudiants_url}?{requete}", settings, client)
+    lignes = lire_etudiants(contenu)
+    logger.info("etudiants communes=%d", len(lignes))
     return lignes
 
 

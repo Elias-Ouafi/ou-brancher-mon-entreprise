@@ -36,6 +36,9 @@ class Acces:
     # Itinéraire voiture ; `None` si le calcul n'a pas abouti
     distance_route_km: float | None
     duree_min: float | None
+    # Où le trajet s'engage sur l'autoroute, pour la carte ; les pôles ont déjà leur position
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,8 +172,11 @@ def itineraire(
 
 
 # La BD TOPO ne recense pas tous les échangeurs : on lit, dans le trajet vers un point de
-# l'autoroute, où il s'engage sur le premier tronçon autoroutier. (nom, kilomètres, minutes)
-def lire_entree(corps: dict[str, Any]) -> tuple[str, float, float] | None:
+# l'autoroute, où il s'engage sur le premier tronçon autoroutier.
+# (nom, kilomètres, minutes, position en (lat, lon) ou `None` si le tracé manque)
+def lire_entree(
+    corps: dict[str, Any],
+) -> tuple[str, float, float, tuple[float, float] | None] | None:
     km = minutes = 0.0
     try:
         for portion in corps["portions"]:
@@ -178,7 +184,9 @@ def lire_entree(corps: dict[str, Any]) -> tuple[str, float, float] | None:
                 route = etape["attributes"]
                 classement = route.get("cpx_classement_administratif") or ""
                 if route.get("nature") == "Type autoroutier" and classement.startswith("Autoroute"):
-                    return route.get("cpx_numero") or "autoroute", km, minutes
+                    trace = (etape.get("geometry") or {}).get("coordinates")
+                    position = (trace[0][1], trace[0][0]) if trace else None
+                    return route.get("cpx_numero") or "autoroute", km, minutes, position
                 km += float(etape["distance"])
                 minutes += float(etape["duration"])
     except (KeyError, TypeError, ValueError, AttributeError) as error:
@@ -207,8 +215,8 @@ def acces_autoroute(
     proche = troncons[0]
     if not entrees:
         return Acces("autoroute", proche.nom, proche.distance_km, None, None)
-    nom, km, minutes = min(entrees, key=lambda e: e[2])
-    return Acces("autoroute", nom, proche.distance_km, km, minutes)
+    nom, km, minutes, position = min(entrees, key=lambda e: e[2])
+    return Acces("autoroute", nom, proche.distance_km, km, minutes, *(position or (None, None)))
 
 
 def lire_acces(
@@ -239,6 +247,8 @@ def lire_acces(
                     distance_vol_km=_distance_km(latitude, longitude, lat, lon),
                     distance_route_km=None if trajet is None else trajet[0],
                     duree_min=None if trajet is None else trajet[1],
+                    latitude=lat,
+                    longitude=lon,
                 )
             )
     finally:

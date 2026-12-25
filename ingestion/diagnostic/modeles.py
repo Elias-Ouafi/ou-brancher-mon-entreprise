@@ -604,6 +604,8 @@ class Diagnostic:
     # `None` si Flores n'est pas chargé ou si la commune n'a pas de zone d'emploi
     tissu: TissuEconomique | None = None
     main_oeuvre: MainOeuvre | None = None
+    # Contour de la zone à 45 min ([polygone][anneau][lon, lat]), pour la carte seulement
+    zone_trajet: list[list[list[list[float]]]] | None = None
     main_oeuvre_erreur: str | None = None
     # Marge attendue du site par mois d'activité, avec `--marge-mensuelle`
     marge_mensuelle_eur: float | None = None

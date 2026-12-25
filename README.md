@@ -159,8 +159,9 @@ Les identifiants RTE (`tempo`, `ecowatt` seulement) se mettent dans `identifiant
 
 Une carte 3D hors ligne, générée en une page HTML (three.js embarqué). Deux vues, aux touches 1
 et 2 : **Raccorder** (cases notées du rouge au vert, zones RTE, sites clés en main, centrales) et
-**Territoire** (relief, massifs, forêts et parcelles de décor, prix moyen, carbone, friches, zones d'activité, Seveso et fret
-autour de l'adresse). Un clic sur une case ouvre sa fiche et joue un son bref, celui de son attrait principal
+**Territoire** (relief, massifs, forêts et parcelles de décor, prix moyen, carbone, friches, zones d'activité, Seveso,
+fret et pôles de formation). Après un diagnostic complet, elle trace la zone à 45 min en voiture de l'adresse, avec les
+diplômés et les habitants de 15 ans ou plus qu'elle compte, et place l'entrée d'autoroute la plus rapide à rejoindre. Un clic sur une case ouvre sa fiche et joue un son bref, celui de son attrait principal
 (centrale, port, gare, montagne…) ; le bouton « Son » le coupe. Un curseur horaire suit le carbone des îles.
 Touche 0 : le monde en tuiles.
 
@@ -228,7 +229,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (916 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (920 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et
@@ -243,6 +244,7 @@ Toutes les sources sont officielles et en licence ouverte : [ODRÉ](https://odre
 [Ember](https://ember-energy.org), [DVF](https://www.data.gouv.fr/en/datasets/dvf),
 [Cartofriches](https://cartofriches.cerema.fr), [France Chaleur Urbaine](https://www.data.gouv.fr/datasets/64f05d3568e4d575eb454ffe),
 [Insee](https://www.insee.fr), [France Travail](https://www.data.gouv.fr/datasets/561fa564c751df4f2acdbb48),
+ministère chargé de l'Enseignement supérieur ([étudiants inscrits par établissement](https://data.enseignementsup-recherche.gouv.fr/explore/dataset/fr-esr-atlas_regional-effectifs-d-etudiants-inscrits-detail_etablissements/)),
 [IGN](https://geoservices.ign.fr) (BD TOPO, BD ORTHO, altimétrie),
 [VigiEau](https://vigieau.gouv.fr), [Sandre](https://www.sandre.eaufrance.fr),
 [PVGIS](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis_en),
