@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import duckdb
+import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
@@ -12,6 +13,7 @@ from ingestion.extract_sitadel import (
     SitadelError,
     telecharger_mouvements,
     telecharger_permis,
+    telecharger_surfaces,
 )
 from ingestion.tests.medallion import DBT_BIN
 
@@ -53,6 +55,64 @@ def test_permis_illisibles_refuses(
     httpx_mock.add_response(text=contenu, is_reusable=True)
     with pytest.raises(SitadelError, match=message):
         telecharger_permis(settings=settings)
+
+
+EN_TETE_SURFACES = '"ANNEE";"COMM";"DESTINATION";"SDP_AUT";"SDP_COM"\n'
+SURFACES = (
+    '"2025";"59183";"Autres activites - industrie";894;\n'
+    '"2024";"59183";"Autres activites - industrie";7964;12466\n'
+    '"2024";"59183";"Autres activites - entrepot";925;2159\n'
+    '"2012";"59183";"Autres activites - entrepot";0;0\n'
+)
+
+
+def test_surfaces_somment_industrie_et_entrepot_sans_les_zeros(
+    httpx_mock: HTTPXMock, settings: Settings
+) -> None:
+    httpx_mock.add_response(text=EN_TETE_SURFACES + SURFACES)
+
+    recente, precedente = telecharger_surfaces(settings=settings)
+
+    # Chantiers de la dernière année pas encore publiés : colonne vide
+    assert (recente["annee"], recente["surface_commencee_m2"]) == ("2025", 0.0)
+    assert precedente == {
+        "code_commune": "59183",
+        "annee": "2024",
+        "surface_non_commencee_m2": 8_889.0,
+        "surface_commencee_m2": 14_625.0,
+    }
+
+
+def test_surfaces_vides_refusees(httpx_mock: HTTPXMock, settings: Settings) -> None:
+    httpx_mock.add_response(text=EN_TETE_SURFACES)
+    with pytest.raises(SitadelError, match="aucune commune"):
+        telecharger_surfaces(settings=settings)
+
+
+def test_millesime_annonce_mais_pas_encore_public_repli_sur_le_precedent(
+    httpx_mock: HTTPXMock, settings: Settings
+) -> None:
+    httpx_mock.add_response(status_code=400, json={"message": "pas disponible avant"})
+    httpx_mock.add_response(
+        json={"next_millesime_href": "https://sdes.test/catalogue?datafileMillesime=2026-11"}
+    )
+    httpx_mock.add_response(text=EN_TETE_SURFACES + SURFACES)
+
+    assert len(telecharger_surfaces(settings=settings)) == 2
+    courant, fiche, precedent = httpx_mock.get_requests()
+    assert "millesime" not in courant.url.params and not fiche.url.path.endswith("/csv")
+    assert precedent.url.params["millesime"] == "2026-11"
+
+
+@pytest.mark.parametrize("statut", [400, 404])
+def test_refus_sans_millesime_precedent_remonte(
+    httpx_mock: HTTPXMock, settings: Settings, statut: int
+) -> None:
+    httpx_mock.add_response(status_code=statut)
+    if statut == 400:
+        httpx_mock.add_response(json={"next_millesime_href": None})
+    with pytest.raises(httpx.HTTPStatusError):
+        telecharger_surfaces(settings=settings)
 
 
 def test_seules_les_fusions_et_changements_de_code_sont_gardes(

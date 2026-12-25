@@ -112,10 +112,12 @@ CHAINES = [
         "run_permis_ingestion",
         {
             "telecharger_mouvements": medallion.mouvements_communes,
+            "telecharger_surfaces": medallion.surfaces_activite_commune,
             "telecharger_permis": medallion.permis_activite,
         },
         [
             (datasets.MOUVEMENTS_COMMUNES, medallion.mouvements_communes),
+            (datasets.SURFACES_ACTIVITE_COMMUNE, medallion.surfaces_activite_commune),
             (datasets.PERMIS_ACTIVITE, medallion.permis_activite),
         ],
     ),

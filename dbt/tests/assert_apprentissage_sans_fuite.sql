@@ -37,6 +37,20 @@ attendu_commune as (
     group by t.code_insee_commune, t.annee_debut
 ),
 
+attendu_surfaces as (
+    select
+        t.code_insee_commune,
+        t.annee_debut,
+        sum(s.surface_activite_m2) as surface_m2,
+        count(*) filter (where s.surface_activite_m2 >= {{ var('permis_grand_m2', 5000) }}) as grandes_annees
+    from table_apprentissage as t
+    inner join {{ ref('surfaces_activite_commune') }} as s
+        on s.code_insee_commune = t.code_insee_commune
+        and s.annee < t.annee_debut
+        and s.annee >= t.annee_debut - 15
+    group by t.code_insee_commune, t.annee_debut
+),
+
 -- Le voisinage se vérifie à partir des colonnes de la commune, elles-mêmes contrôlées ci-dessous
 attendu_voisins as (
     select
@@ -45,7 +59,8 @@ attendu_voisins as (
         sum(v.grands_permis_4_ans) as grands_4,
         sum(v.petits_permis_4_ans) as petits_4,
         sum(v.grands_permis_7_ans) as grands_7,
-        sum(v.petits_permis_7_ans) as petits_7
+        sum(v.petits_permis_7_ans) as petits_7,
+        sum(v.surface_15_ans_m2) as surface_m2
     from communes as a
     inner join communes as b
         on b.latitude between a.latitude - 0.14 and a.latitude + 0.14
@@ -59,8 +74,12 @@ select t.code_insee_commune, t.annee_debut
 from table_apprentissage as t
 left join attendu_commune as c using (code_insee_commune, annee_debut)
 left join attendu_voisins as v using (code_insee_commune, annee_debut)
+left join attendu_surfaces as s using (code_insee_commune, annee_debut)
 where t.millesime_population + 2 >= t.annee_debut
     or t.annee_consommation >= t.annee_debut
+    or abs(t.surface_15_ans_m2 - coalesce(s.surface_m2, 0)) > 1
+    or t.grandes_annees_15_ans <> coalesce(s.grandes_annees, 0)
+    or abs(t.surface_15_ans_m2_15_km - coalesce(v.surface_m2, 0)) > 1
     {%- for taille in ['grands', 'petits'] %}
     or t.{{ taille }}_permis_4_ans <> coalesce(c.{{ taille }}_4, 0)
     or t.{{ taille }}_permis_7_ans <> coalesce(c.{{ taille }}_7, 0)

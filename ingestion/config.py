@@ -106,6 +106,11 @@ class Settings(BaseSettings):
         "https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datafiles/"
         "f8f0700f-806c-40a7-83b1-f21cf507e7c4/csv"
     )
+    # Surfaces par commune et par an depuis 2002, onze ans avant la liste des permis
+    sitadel_surfaces_url: str = (
+        "https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datafiles/"
+        "7ec53671-ce6e-4179-b77d-a2fb5e07faa8/csv"
+    )
     # Le millésime du COG est dans l'adresse, à changer chaque année
     mouvements_communes_url: str = (
         "https://www.insee.fr/fr/statistiques/fichier/8740222/v_mvt_commune_2026.csv"

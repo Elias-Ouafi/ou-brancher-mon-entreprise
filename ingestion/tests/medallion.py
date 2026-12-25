@@ -44,6 +44,7 @@ from ingestion.datasets import (
     RTE_ECOWATT,
     RTE_TEMPO,
     SITES_PRODUCTION,
+    SURFACES_ACTIVITE_COMMUNE,
     TISSU_ECONOMIQUE,
     TRAFIC_ROUTIER,
     VENTES_LOCAUX,
@@ -830,6 +831,26 @@ def permis_activite() -> list[dict[str, Any]]:
     ]
 
 
+# Série communale : 2002 n'est vue que par la fenêtre 2017, 2020 que par la fenêtre 2023 ; la
+# commune disparue revient à 01001
+def surfaces_activite_commune() -> list[dict[str, Any]]:
+    return [
+        {
+            "code_commune": commune,
+            "annee": annee,
+            "surface_non_commencee_m2": non_commencee,
+            "surface_commencee_m2": commencee,
+        }
+        for commune, annee, non_commencee, commencee in [
+            ("69123", "2002", 0.0, 5_000.0),
+            ("69123", "2010", 2_000.0, 3_500.0),
+            ("69123", "2020", 0.0, 9_000.0),
+            ("01990", "2015", 12_000.0, 0.0),
+            ("69290", "2019", 8_000.0, 0.0),
+        ]
+    ]
+
+
 # Autour de Lyon : deux emplacements à 1 et 3 km, un troisième hors rayon
 def bornes_recharge() -> list[dict[str, Any]]:
     def emplacement(identifiant, nord_km, points, rapides, puissance_kw):
@@ -1105,6 +1126,7 @@ def build_warehouse(tmp_path: Path, *, with_tempo: bool = True) -> Path:
     load_bronze(database, tmp_path, VENTES_LOCAUX, ventes_locaux())
     load_bronze(database, tmp_path, MOUVEMENTS_COMMUNES, mouvements_communes())
     load_bronze(database, tmp_path, PERMIS_ACTIVITE, permis_activite())
+    load_bronze(database, tmp_path, SURFACES_ACTIVITE_COMMUNE, surfaces_activite_commune())
     load_bronze(database, tmp_path, FRICHES, friches())
     load_bronze(database, tmp_path, BORNES_RECHARGE, bornes_recharge())
     load_bronze(database, tmp_path, TRAFIC_ROUTIER, trafic_routier())

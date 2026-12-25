@@ -31,7 +31,20 @@ def base(tmp_path: Path) -> Path:
             lignes.append(
                 (
                     *(f"{i:05d}", f"{i % 12:02d}", annee, bool(alea.random() < chance), passe),
-                    *(passe, 0, 0, 0, population, route, 50.0, conso, conso),
+                    *(
+                        passe,
+                        0,
+                        0,
+                        0,
+                        6_000.0 * passe,
+                        passe,
+                        0.0,
+                        population,
+                        route,
+                        50.0,
+                        conso,
+                        conso,
+                    ),
                 )
             )
     colonnes = ", ".join(f"{c} double" for c in ("grands_permis_7_ans", *modele.VARIABLES))
@@ -49,16 +62,18 @@ def base(tmp_path: Path) -> Path:
     return chemin
 
 
-def test_reference_classe_les_permis_passes_avant_la_population() -> None:
+def test_reference_classe_les_grandes_annees_puis_la_surface_puis_la_population() -> None:
     fenetre = modele.Fenetre(
-        positive=np.array([True, False, False]),
-        departement=np.array(["01", "01", "02"]),
-        grands_permis=np.array([0.0, 2.0, 0.0]),
-        population=np.array([900.0, 10.0, 5_000.0]),
-        variables=np.zeros((3, len(modele.VARIABLES))),
+        positive=np.array([True, False, False, False]),
+        departement=np.array(["01", "01", "02", "02"]),
+        grands_permis=np.zeros(4),
+        grandes_annees=np.array([0.0, 2.0, 0.0, 0.0]),
+        surface=np.array([0.0, 11_000.0, 0.0, 4_000.0]),
+        population=np.array([900.0, 10.0, 5_000.0, 20.0]),
+        variables=np.zeros((4, len(modele.VARIABLES))),
     )
 
-    assert list(np.argsort(-modele.score_reference(fenetre))) == [1, 2, 0]
+    assert list(np.argsort(-modele.score_reference(fenetre))) == [1, 3, 2, 0]
 
 
 def test_rappel_compte_les_positives_des_5_pour_cent_de_tete() -> None:
@@ -91,7 +106,9 @@ def test_evaluation_reproductible_sur_la_fenetre_suivante(
     monkeypatch.setattr(modele, "get_settings", lambda: type("S", (), {"duckdb_path": base}))
     modele.main()
     sortie = capsys.readouterr().out
-    assert "Fenêtre 2020-2022 : 600 communes" in sortie and "Fenêtre 2023-2025" in sortie
+    assert "Fenêtre 2020-2022 : 600 communes" in sortie
+    # Déjà lue pour juger : la relire à chaque variable serait choisir dessus
+    assert "2023-2025" not in sortie
 
 
 def test_departement_mis_de_cote_jamais_appris(base: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -120,7 +137,7 @@ def test_departement_mis_de_cote_jamais_appris(base: Path, monkeypatch: pytest.M
 )
 def test_conditions_d_arret(gain, rappel, decouverte, observe, attendu) -> None:
     mesures = modele.Mesures(0.4, rappel, decouverte, 0.02, ((0.10, observe),))
-    resultat = modele.Resultat({"arbres": mesures}, gain, (0.01, 0.05))
+    resultat = modele.Resultat({"arbres": mesures}, gain, (0.01, 0.05), (0.0, 0.1))
 
     assert list(modele.conditions(resultat).values()) == attendu
 
@@ -152,6 +169,25 @@ def test_table_d_apprentissage_ne_voit_que_le_passe(medallion_db: Path) -> None:
         ("69290", 2017, 1, 0, None, None, None, None, None),
         ("69290", 2020, 0, 1, 1, 0, 0, 0, None),
         ("69290", 2023, 0, 1, 1, 1, 0, 0, None),
+    ]
+
+
+@avec_dbt
+def test_surfaces_des_15_annees_d_avant(medallion_db: Path) -> None:
+    with duckdb.connect(str(medallion_db), read_only=True) as connection:
+        lignes = connection.execute(
+            "select code_insee_commune, annee_debut, surface_15_ans_m2, grandes_annees_15_ans,"
+            " surface_15_ans_m2_15_km from gold.fct_apprentissage_implantation"
+            " where code_insee_commune in ('69123', '01001') order by 1, 2"
+        ).fetchall()
+
+    assert lignes == [
+        ("01001", 2017, 12_000.0, 1, 0.0),
+        ("01001", 2020, 12_000.0, 1, 0.0),
+        ("01001", 2023, 12_000.0, 1, 0.0),
+        ("69123", 2017, 10_500.0, 2, 0.0),
+        ("69123", 2020, 5_500.0, 1, 8_000.0),
+        ("69123", 2023, 14_500.0, 2, 8_000.0),
     ]
 
 
