@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import duckdb
 import pytest
@@ -98,8 +99,8 @@ def test_evaluation_reproductible_sur_la_fenetre_suivante(
     passe = [modele.lire_fenetre(base, annee) for annee in (2017, 2020)]
     resultat = modele.evaluer(passe, jugee, tirages=20)
 
-    assert resultat.methodes["arbres"].precision_moyenne > jugee.positive.mean()
-    assert len(resultat.methodes["arbres"].calibration) == 4
+    assert resultat.methodes["combinaison"].precision_moyenne > jugee.positive.mean()
+    assert len(resultat.methodes["combinaison"].calibration) == 4
     assert resultat.gain_precision[0] <= resultat.gain_precision[1]
     assert resultat == modele.evaluer(passe, jugee, tirages=20)
 
@@ -109,6 +110,19 @@ def test_evaluation_reproductible_sur_la_fenetre_suivante(
     assert "Fenêtre 2020-2022 : 600 communes" in sortie
     # Déjà lue pour juger : la relire à chaque variable serait choisir dessus
     assert "2023-2025" not in sortie
+
+
+def test_combinaison_moyenne_les_logits_meme_a_probabilite_nulle() -> None:
+    def fige(p: float) -> SimpleNamespace:
+        return SimpleNamespace(predict_proba=lambda x: np.array([[1 - p, p]] * len(x)))
+
+    combinaison = modele.Combinaison()
+    combinaison.modeles = (fige(0.5), fige(0.2), fige(0.8))
+    assert combinaison.predict_proba(np.zeros((2, 1)))[:, 1] == pytest.approx([0.5, 0.5])
+
+    combinaison.modeles = (fige(0.0), fige(0.5))
+    [(negative, positive)] = combinaison.predict_proba(np.zeros((1, 1)))
+    assert positive == pytest.approx(0.001, abs=1e-4) and negative + positive == 1
 
 
 def test_departement_mis_de_cote_jamais_appris(base: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -137,7 +151,7 @@ def test_departement_mis_de_cote_jamais_appris(base: Path, monkeypatch: pytest.M
 )
 def test_conditions_d_arret(gain, rappel, decouverte, observe, attendu) -> None:
     mesures = modele.Mesures(0.4, rappel, decouverte, 0.02, ((0.10, observe),))
-    resultat = modele.Resultat({"arbres": mesures}, gain, (0.01, 0.05), (0.0, 0.1))
+    resultat = modele.Resultat({"combinaison": mesures}, gain, (0.01, 0.05), (0.0, 0.1))
 
     assert list(modele.conditions(resultat).values()) == attendu
 

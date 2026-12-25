@@ -79,14 +79,14 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Consommation par commune | Industrie et tertiaire raccordés à Enedis, par commune, secteur et année depuis 2011 ; sert au modèle d'implantation, aucune sortie ne l'affiche | `fct_conso_activite_commune` |
 | Entreprises voisines | Consommation Enedis par commune et à l'adresse, profils de charge réels (> 250 kVA) | `fct_conso_entreprises_*`, `profils_charge_reels` |
 | Permis d'activité | Permis d'industrie et d'entrepôt depuis 2013 (Sitadel), par commune en vigueur et par année ; surfaces par commune et année depuis 2002, pour le modèle d'implantation seulement ; `diagnose` compte ceux de 5 000 m² ou plus des cinq dernières années complètes, dans la commune et à 15 km | `ingestion/extract_sitadel.py`, `fct_permis_activite_commune`, `surfaces_activite_commune` |
-| Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence, logistique et arbres boostés évalués ; conditions d'arrêt non tenues, donc rien d'affiché ; lien avec la consommation électrique mesuré | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py`, `lien_electricite.py` |
+| Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence et moyenne de trois modèles (logistique, arbres boostés, forêt) évaluées ; conditions d'arrêt non tenues, donc rien d'affiché ; lien avec la consommation électrique mesuré | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py`, `lien_electricite.py` |
 | Données | Médaillon bronze Parquet + `MERGE`, silver et gold dbt, étoile (5 dimensions `dim_*`, 9 faits `fct_etoile_*`) ; `refresh` charge tout | `ingestion/`, `dbt/` |
 | Carte 3D | Deux vues (Raccorder, Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, pôles de formation, zone à 45 min et entrée d'autoroute de l'adresse, curseur horaire des îles, comparaison épinglée, 60 images/s, son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
 | Application | Fenêtre d'accueil (type de projet, jauge de puissance), une ou deux adresses, courbe de charge, parcours des cinq critères, rapport PDF, comparaison en CSV | `reporting/app.py` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
-| Qualité | 920 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 921 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ### À surveiller
 
@@ -229,21 +229,29 @@ dans les 5 % de communes les mieux notées.
 | Population de 15 ans et plus | 0,19 | 43 % | 41 % | |
 | Années à 5 000 m² ou plus sur 15 ans, puis surface, puis population (**référence**) | 0,42 | 67 % | 57 % | |
 | Régression logistique, 12 variables | 0,42 | 66 % | 62 % | 0,89 à 1,29 |
-| **Arbres boostés, 12 variables (retenus)** | 0,42 | 66 % | 62 % | 1,10 à 1,17 |
-| Arbres, départements jamais vus | 0,41 | 63 % | 60 % | 1,09 à 1,31 |
+| Arbres boostés, 12 variables | 0,42 | 66 % | 62 % | 1,10 à 1,17 |
+| Forêt aléatoire, 12 variables | 0,43 | 65 % | 60 % | 0,75 à 1,19 |
+| **Combinaison des trois (retenue)** | 0,43 | 66 % | 61 % | 0,89 à 1,23 |
+| Combinaison, départements jamais vus | 0,43 | 66 % | 61 % | 0,97 à 1,18 |
 
 | Condition | Résultat | Tenue |
 |---|---|---|
-| Gain sur la référence, intervalle à 95 % sans zéro | Précision - 0,009 à + 0,022 ; rappel - 3,9 à + 2,0 points | Non |
-| Rappel d'au moins 65 % | 66 % ; 63 % dans des départements jamais vus | Oui, de peu |
-| Découverte d'au moins 55 % | 62 % | Oui |
-| Observé / annoncé entre 0,8 et 1,25 | 1,10 à 1,17 | Oui |
+| Gain sur la référence, intervalle à 95 % sans zéro | Précision + 0,002 à + 0,028 ; rappel - 2,6 à + 2,7 points | Non : le rappel ne gagne pas |
+| Rappel d'au moins 65 % | 66 % ; 66 % dans des départements jamais vus | Oui, de peu |
+| Découverte d'au moins 55 % | 61 % | Oui |
+| Observé / annoncé entre 0,8 et 1,25 | 0,89 à 1,23 | Oui, de peu |
 
+- La combinaison est la moyenne des logits des trois modèles, sur les mêmes 12 variables. Face aux arbres seuls, elle
+  gagne + 0,001 à + 0,017 de précision ; ni le rappel ni la découverte ne bougent.
+- Son gain de précision sur la référence est mince : il touche zéro (- 0,002 à + 0,025) sur des départements jamais vus, et
+  elle a été choisie parmi six variantes sur cette même fenêtre. Seules des années nouvelles peuvent le confirmer.
+- Essayés sans gain, hors du dépôt : apprendre sur cinq fenêtres (2013 à 2017) au lieu d'une, pondérer l'historique par
+  l'ancienneté et la distance, des arbres plus lents. Le nombre de cas d'apprentissage n'est donc sans doute pas le frein.
 - L'historique des permis fait l'essentiel du travail, et sa longueur compte : passer de 4 à 15 ans porte la précision de
   0,38 à 0,42 (+ 0,024 à + 0,060 ; + 0,032 à + 0,061 par départements mis de côté) et la découverte de 55 à 62 %.
   L'historique arrêté cinq ans avant la fenêtre donne presque le même gain : il ne tient pas à une fuite du futur.
-- La valeur propre au modèle serait dans les 33 234 communes **sans grand permis passé** (400 positives) : + 5 points
-  de découverte face à la référence, mais l'intervalle (- 0,2 à + 8,9) touche zéro.
+- La valeur propre au modèle serait dans les 33 234 communes **sans grand permis passé** (400 positives) : + 4,5 points
+  de découverte face à la référence, intervalle de + 0,3 à + 9,2.
 - La référence est le meilleur de trois tris essayés sur cette même fenêtre, ce qui la favorise un peu.
 - Variables : grands et petits permis des 4 années précédentes, dans la commune et les autres communes à 15 km ; surface
   d'activité des 15 années précédentes, dans la commune et à 15 km, et nombre de ces années à 5 000 m² ou plus ;
@@ -256,12 +264,12 @@ dans les 5 % de communes les mieux notées.
   retrouve 95 % des communes à 5 000 m² ou plus, et 93 % de celles qu'elle désigne sont justes.
 - Fuites restantes : routes et pôles de fret à leur état actuel, faute d'historique ; un permis annulé depuis est
   retiré du passé, la date d'annulation n'étant pas publiée.
-- Le modèle retrouve 37 % des communes positives de moins de 1 000 habitants de 15 ans et plus, 63 % de 1 000 à 5 000,
-  78 % de 5 000 à 20 000, 97 % au-delà ; 54 % là où la consommation est inconnue (un tiers des communes, 52 positives).
-  La référence fait aussi bien ou un peu mieux dans chaque tranche.
+- Le modèle retrouve 34 % des communes positives de moins de 1 000 habitants de 15 ans et plus, 63 % de 1 000 à 5 000,
+  82 % de 5 000 à 20 000, 97 % au-delà ; 50 % là où la consommation est inconnue (un tiers des communes, 52 positives).
+  La référence fait mieux sous 1 000 habitants (39 %) et là où la consommation est inconnue (58 %), autant ailleurs.
 - Non mesuré : rappel par région.
 
-**Une seule année ne tranche pas.** Les mêmes scores, jugés année par année :
+**Une seule année ne tranche pas.** Les arbres boostés seuls, jugés année par année :
 
 | Année jugée | Communes positives | Gain de précision sur la référence | Gain de découverte (points) |
 |---|---|---|---|
@@ -274,7 +282,7 @@ comparable (327 grands permis de janvier à octobre), ne conclurait sans doute p
 
 ### Variables essayées sans gain
 
-Arbres et réglages identiques, une famille de variables ajoutée à la fois, jugement sur 2020-2022 seulement. Deux
+Arbres boostés seuls, réglages identiques, une famille de variables ajoutée à la fois, jugement sur 2020-2022 seulement. Deux
 validations : dans le temps (apprentissage sur 2017-2019) et par départements mis de côté, à l'intérieur de 2020-2022.
 Écart de précision moyenne avec le modèle sans les surfaces depuis 2002 (9 variables, 0,377 dans les deux cas),
 intervalle à 95 % par département : ces familles n'ont pas été réessayées avec l'historique long.
@@ -335,8 +343,8 @@ consommation sans grand permis ; communes d'au moins 1 000 MWh, intervalle à 95
 | KPI | Définition | Seuil |
 |---|---|---|
 | Communes utiles retrouvées | Rappel à 5 %, toutes communes | ≥ 65 % (référence 67 %, modèle 66 %) |
-| Découverte | Rappel à 5 %, communes sans grand permis passé | ≥ 55 % (référence 57 %, modèle 62 %) |
-| Fiabilité du chiffre affiché | Observé / annoncé, par vingtième du haut de la liste | entre 0,8 et 1,25 dans les quatre derniers (modèle : 1,10 à 1,17) |
+| Découverte | Rappel à 5 %, communes sans grand permis passé | ≥ 55 % (référence 57 %, modèle 61 %) |
+| Fiabilité du chiffre affiché | Observé / annoncé, par vingtième du haut de la liste | entre 0,8 et 1,25 dans les quatre derniers (modèle : 0,89 à 1,23) |
 | Couverture | Communes continentales notées, sinon « non évalué » avec la raison | ≥ 99 % |
 | Réponse | Temps ajouté à `essentiel` | ≤ 0,1 s (lecture d'une table, aucun calcul) |
 
