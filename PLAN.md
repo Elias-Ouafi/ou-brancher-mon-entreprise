@@ -251,7 +251,37 @@ de communes les mieux notées.
   fait mieux ici serait choisir le modèle sur la fenêtre qui doit le juger.
 - Fuites restantes : routes et pôles de fret à leur état actuel, faute d'historique ; un permis annulé depuis est
   retiré du passé, la date d'annulation n'étant pas publiée.
-- Non mesuré : rappel par région et par taille de commune.
+- Sur 2020-2022, le modèle retrouve 24 % des communes positives de moins de 1 000 habitants de 15 ans et plus, 56 % de
+  1 000 à 5 000, 86 % ou plus au-delà ; 33 % là où la consommation est inconnue (un tiers des communes, 52 positives).
+- Non mesuré : rappel par région.
+
+### Variables essayées sans gain
+
+Arbres et réglages identiques, une famille de variables ajoutée à la fois, jugement sur 2020-2022 seulement. Deux
+validations : dans le temps (apprentissage sur 2017-2019) et par départements mis de côté, à l'intérieur de 2020-2022.
+Écart de précision moyenne avec les 9 variables (0,377 dans les deux cas), intervalle à 95 % par département.
+Essais faits hors du dépôt : aucune commande ne les rejoue.
+
+| Variables ajoutées | Dans le temps | Départements mis de côté |
+|---|---|---|
+| Surfaces des permis passés | - 0,014 à + 0,006 | - 0,007 à + 0,013 |
+| Permis à 5 et 30 km, distance au plus proche | - 0,003 à + 0,008 | - 0,001 à + 0,009 |
+| Consommation des communes à 15 km | - 0,003 à + 0,006 | - 0,003 à + 0,005 |
+| Consommation par secteur fin, nombre de sites | + 0,001 à + 0,011 | - 0,009 à + 0,012 |
+| Évolution de la consommation sur 4 ans | - 0,007 à + 0,005 | - 0,007 à + 0,001 |
+| Population à 15 et 30 km | - 0,004 à + 0,009 | - 0,006 à + 0,001 |
+| Plans de prévention approuvés | - 0,001 à + 0,010 | - 0,005 à + 0,008 |
+| Permis, consommation et population de la zone d'emploi | - 0,001 à + 0,007 | - 0,004 à + 0,005 |
+| Foncier consommé pour l'activité, 4 ans, commune et 15 km ([Cerema](https://www.data.gouv.fr/datasets/6a01b9280dd2d45907e5fc61)) | - 0,023 à + 0,008 | - 0,006 à + 0,011 |
+| Part de diplômés, commune et 15 km (Insee, recensements 2012 et 2017) | - 0,000 à + 0,008 | - 0,009 à + 0,001 |
+
+- **Règle** : une variable n'est gardée que si l'intervalle exclut zéro dans les deux validations, sans baisse de la
+  découverte. Aucune ne la remplit ; avec autant d'essais, un gain dans une seule validation peut être dû au hasard.
+- Les autres formes du foncier (sans la part de l'activité, 6 ans, sans la dernière année) et de la qualification (par
+  niveau, en écart à la moyenne nationale, en nombre) échouent aussi.
+- Le foncier du Cerema est consommé, pas disponible, et sa série est
+  [recalculée à chaque édition](https://doc-datafoncier.cerema.fr/doc/guide/conso-enaf/guide-synthetique).
+- Limite : une seule fenêtre de jugement, 782 communes positives ; un gain plus petit que ces intervalles passe inaperçu.
 
 ### Lien avec l'électricité : réel, mais modeste
 
@@ -313,9 +343,9 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 
 | Source (table) | Variable | Utilisable pour apprendre ? |
 |---|---|---|
-| Diplômes, Insee (`fct_diplomes_commune`) | Population de 15 ans et plus, qualification | Population oui : recensements 2012, 2017 et 2023 chargés (`population_commune`). Qualification : seul 2023 est chargé, mais le même fichier porte les trois |
+| Diplômes, Insee (`fct_diplomes_commune`) | Population de 15 ans et plus, qualification | Population oui : recensements 2012, 2017 et 2023 chargés (`population_commune`). Qualification : essayée sans gain, seul 2023 est chargé |
 | Trafic routier, pôles de fret (`fct_trafic_routier`, `fct_poles_fret`) | Distances, trafic | Oui : évolue lentement |
-| Plans de prévention (`fct_plans_prevention_commune`) | Plan approuvé avant la fenêtre | Oui, grâce à la date d'approbation |
+| Plans de prévention (`fct_plans_prevention_commune`) | Plan approuvé avant la fenêtre | Oui, grâce à la date d'approbation ; essayé sans gain |
 | Permis d'activité, Sitadel (`fct_permis_activite_commune`) | Cible ; grands et petits permis passés, à la commune et autour | Oui : daté depuis 2013 |
 | Sismicité, zones de répartition des eaux | Contrainte du site | Oui : évolue lentement |
 | Prix des locaux, DVF (`ventes_locaux`) | Prix au m², nombre de ventes | En partie : débute en 2021, 5 215 communes au prix fiable |
@@ -332,6 +362,9 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 |---|---|---|
 | Zonage d'urbanisme (Géoportail de l'urbanisme, IGN) | Terrain constructible pour l'activité | L'API répond à Dunkerque ; zonage actuel, sans historique : en information |
 | Zones d'activité (BD TOPO, IGN) | Surface d'activité par commune | Lue aujourd'hui autour d'une adresse ; extraction nationale à étudier |
+| Surface industrielle existante ([CORINE Land Cover](https://www.statistiques.developpement-durable.gouv.fr/corine-land-cover-0), SDES) | Zones industrielles et commerciales de la commune en 2012 et 2018 | Licence à vérifier ; maille grossière pour les petites communes |
+| Fonciers à usage d'activités ([FUSAC](https://www.data.gouv.fr/datasets/fusac-base-nationale-des-fonciers-a-usage-dactivites), Cerema) | Contours des terrains d'activité | Licence Ouverte 2.0 ; aucun historique trouvé, donc en information |
+| Communes desservies par une entreprise locale de distribution | Distinguer consommation inconnue et absence d'entreprise | Liste officielle à trouver |
 
 **Manquantes, sans substitut ouvert trouvé**
 
@@ -347,14 +380,14 @@ Si l'une des deux premières paraît, la cible change et le modèle est à repre
 ### Critères d'implantation et modèle
 
 Les « Critères d'implantation » ne changent pas le modèle : ils disent ce qu'un porteur de projet doit regarder, le
-modèle apprend où les permis sont accordés. Deux critères seulement donnent une variable nouvelle, à essayer à la reprise.
+modèle apprend où les permis sont accordés. Un seul critère donne une variable nouvelle qui n'est pas encore essayée.
 
 | Critère | Variable par commune | Suite |
 |---|---|---|
-| Vivier de compétences | Part des diplômés parmi les 15 ans et plus, dans la commune et à 15 km (l'isochrone de 45 min se calcule à l'adresse) | **À essayer** : recensements 2012 et 2017, connus avant les fenêtres |
+| Vivier de compétences | Part des diplômés parmi les 15 ans et plus, dans la commune et à 15 km (l'isochrone de 45 min se calcule à l'adresse) | Essayée sans gain, avec les recensements 2012 et 2017 |
 | Tissu économique | Établissements et salariés, dont industrie et transports, de la commune et de sa zone d'emploi | **À essayer**, gain incertain : les établissements de Sirene n'apportaient rien une fois la consommation présente. [Flores](https://www.insee.fr/fr/statistiques/4990792) débute fin 2017 : rien pour la fenêtre 2017-2019 ; l'Insee ne garantit pas la comparaison entre millésimes |
 | Accès aux axes | Distance au réseau routier national et au pôle de fret | Déjà dans le modèle ; les minutes jusqu'à l'entrée d'autoroute se lisent à la demande, adresse par adresse |
-| Exposition aux risques | Plan de prévention approuvé avant la fenêtre | Déjà recensée ci-dessus, utilisable |
+| Exposition aux risques | Plan de prévention approuvé avant la fenêtre | Essayée sans gain |
 | Délai, coût du retard | Aucune | Moyennes nationales et marge déclarée : rien ne distingue deux communes |
 | Coût du site | Aucune de plus | Énergie identique partout ; prix des locaux depuis 2021 seulement |
 | Carbone | Aucune | Identique sur tout le continent |
@@ -364,12 +397,13 @@ modèle apprend où les permis sont accordés. Deux critères seulement donnent 
 Le modèle se reprend dans l'un de ces cas, pas avant :
 
 - une année 2026 complète dans Sitadel (les collectivités transmettent avec retard), pour juger un nouveau modèle ;
-- une source nouvelle sur le foncier disponible ou sur les demandes de raccordement (tableau ci-dessus).
+- une source nouvelle sur le foncier disponible ou sur les demandes de raccordement (tableau ci-dessus). Les demandes,
+  avec lieu, MW et issue, sont la piste principale : elles changeraient la cible, là où une variable de plus ne suffit pas.
 
-Un critère ajouté à l'outil n'est pas un cas de reprise. À la reprise, dans cet ordre :
+Ni un critère ajouté à l'outil, ni une variable déjà essayée ne sont des cas de reprise. À la reprise, dans cet ordre :
 
-1. Charger la qualification des trois recensements et Flores depuis fin 2017 (skill `nouvelle-source`), avec le test
-   dbt contre les fuites du futur.
+1. Essayer la source nouvelle hors du dépôt, et ne la charger (skill `nouvelle-source`), avec le test dbt contre les
+   fuites du futur, que si elle remplit la règle de « Variables essayées sans gain ».
 2. Choisir les variables sur 2020-2022, sans regarder 2023-2025. Une variable absente de la fenêtre 2017-2019 n'a pas
    de quoi apprendre avant 2020-2022 : l'essayer par départements mis de côté, à l'intérieur de cette fenêtre.
 3. Fixer par écrit la règle de jugement avant de lire 2026 : une seule année compte moins de communes positives que
