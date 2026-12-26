@@ -134,7 +134,7 @@ def test_diagnosis_lists_the_nearest_zones_and_the_address_inside_one(medallion_
     assert "2 zones d'activité ou industrielles à moins de 5 km" in texte
     assert "ZI du Centre (120 ha, l'adresse est dedans)" in texte
     assert "ZA Est (8,5 ha, à 2 km)" in texte
-    foncier = next(c for c in verdict(avec) if c.nom == "Foncier")
+    foncier = next(c for c in verdict(avec) if c.nom == "Terrain")
     assert "Adresse dans la zone d'activité ZI du Centre" in foncier.detail
     assert essentiel_en_dict(avec)["zones_activite"]["nb_dans_le_rayon"] == 2
 

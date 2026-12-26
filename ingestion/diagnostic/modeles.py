@@ -25,6 +25,7 @@ from ingestion.solaire import (
     Productible,
 )
 from ingestion.turpe import Acheminement, Souscription
+from ingestion.urbanisme import Urbanisme
 from ingestion.zones_activite import ZoneActivite
 
 PROFIL_DEFAUT = "bureau_36kva"
@@ -568,6 +569,9 @@ class Diagnostic:
     eau_erreur: str | None = None
     voisinage: Voisinage | None = None
     voisinage_erreur: str | None = None
+    # Zonage et périmètres des plans de prévention à l'adresse, lus à la demande
+    urbanisme: Urbanisme | None = None
+    urbanisme_erreur: str | None = None
     # Zones d'activité de la BD TOPO à moins de `RAYON_ZONES_ACTIVITE_KM` (nombre et plus proches)
     nb_zones_activite: int | None = None
     zones_activite: list[ZoneActivite] = field(default_factory=list)

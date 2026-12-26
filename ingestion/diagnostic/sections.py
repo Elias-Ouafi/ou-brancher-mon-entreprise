@@ -56,6 +56,7 @@ from ingestion.diagnostic.lignes_site import (
     ligne_zones_activite,
     ligne_zones_repartition,
     lignes_obligations_solaires,
+    lignes_urbanisme,
     lignes_voisinage,
     liste_plans,
     liste_risques,
@@ -68,7 +69,13 @@ from ingestion.diagnostic.modeles import (
     PrixEntreprise,
     Section,
 )
-from ingestion.diagnostic.verdict import ETATS_CRITERE, phrase_verdict, verdict
+from ingestion.diagnostic.verdict import (
+    ETATS_CRITERE,
+    GROUPES,
+    phrase_verdict,
+    prochaine_demarche,
+    verdict,
+)
 from ingestion.georisques import (
     Exposition,
 )
@@ -499,6 +506,12 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
         texte(s, f"Tension sur la ressource : {ligne_zones_repartition(d.zones_repartition)}")
         limite(s, "zones_repartition_eaux")
     s = bloc("7. Foncier, desserte, main-d'œuvre et prix des locaux d'activité (DVF)")
+    if d.urbanisme is not None:
+        for ligne in lignes_urbanisme(d.urbanisme):
+            texte(s, ligne)
+        limite(s, "urbanisme")
+    elif d.urbanisme_erreur is not None:
+        texte(s, f"Zonage d'urbanisme non consulté : {d.urbanisme_erreur}")
     if d.solaire_consulte and d.productible is not None:
         texte(s, f"Bâtiment et solaire : {ligne_solaire(d.batiment, d.productible)}")
         limite(s, "solaire")
@@ -573,11 +586,16 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
         texte(s, f"Coût du site : {ligne_cout_site(d.couts_site)}.")
         limite(s, "cout_site")
 
-    s = bloc("8. Brancher ici ? Les cinq critères")
+    s = bloc("8. Brancher ici ?")
     criteres = verdict(d)
-    for c in criteres:
-        texte(s, f"{c.nom} ({ETATS_CRITERE[c.etat]}) : {c.valeur}. {c.detail}")
     texte(s, phrase_verdict(criteres))
+    texte(s, f"Démarche suivante : {prochaine_demarche(criteres)}.")
+    for groupe, titre in GROUPES.items():
+        ordre = " (ordre de lecture : jugement de synthèse)" if groupe == "departage" else ""
+        texte(s, f"{titre}{ordre} :")
+        for c in criteres:
+            if c.groupe == groupe:
+                texte(s, f"- {c.nom} ({ETATS_CRITERE[c.etat]}) : {c.valeur}. {c.detail}")
     return resultat
 
 
@@ -621,6 +639,7 @@ def diagnostic_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
     criteres = verdict(diagnostic)
     contenu["verdict"] = {
         "phrase": phrase_verdict(criteres),
+        "demarche": prochaine_demarche(criteres),
         "criteres": [asdict(c) for c in criteres],
     }
     return convertir(contenu)

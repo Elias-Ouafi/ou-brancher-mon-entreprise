@@ -3,32 +3,35 @@
 > **Un projet de 1 à 50 MW peut-il se brancher à cette adresse ? Qui le raccorde, dans quel délai,
 > à quel coût ? Réponse en une commande, à partir des seules données publiques.**
 
-![La carte 3D plonge du monde vers une adresse de Dunkerque, reverdit autour du site, lit un par un les cinq critères du verdict « Brancher ici ? », puis montre le port et les centrales animés en vue Territoire](docs/exemples/carte_demo.gif)
+![La carte 3D plonge du monde vers une adresse de Dunkerque, reverdit autour du site, donne la conclusion « Brancher ici ? » et la démarche suivante, lit les critères un par un, puis montre le port et les centrales animés en vue Territoire](docs/exemples/carte_demo.gif)
 
 *Exemple de référence : un data center de 12 MW et 70 000 MWh par an à Dunkerque (59).*
 
 ## Pourquoi
 
-Plus de 200 projets industriels, près de 33 GW, attendent un raccordement au réseau haute tension
-([RTE, juillet 2026](https://www.rte-france.com/actualites/2026-07-03-reussir-electrification-france)).
-Pour un projet de 1 à 50 MW, l'électricité peut éliminer un site : le prix est le même
-partout (péréquation), mais **la puissance disponible, son délai et le gestionnaire qui raccorde**
-dépendent du lieu. Elle ne suffit pas à le choisir : dans les enquêtes auprès de décideurs, la main-d'œuvre
-est le critère le plus constant ([critères et sources](PLAN.md#critères-dimplantation)). L'outil rassemble ce que l'open data permet de dire, avec la source et la limite
-de chaque chiffre, et écrit « non disponible » plutôt que de deviner.
+Aider à la prise de décision si c'est une bonne idée de placer son entreprise à cette adresse.
 
 ## Ce que l'outil répond
 
-Une adresse (et, si on les connaît, la puissance et la consommation) donne un verdict « Brancher
-ici ? » en cinq critères :
+Une adresse (et, si on les connaît, le type de projet, la puissance et la consommation) donne une conclusion
+et la démarche suivante :
 
-| Critère | Ce qu'on regarde |
-|---|---|
-| Raccordement | Domaine de tension (HTA, HTB), gestionnaire (Enedis, RTE, EDF SEI en Corse et outre-mer), zone prioritaire RTE la plus proche |
-| Risques | Plans de prévention de la commune, sismicité, voisinage (Seveso, installations classées, sols pollués, argiles) |
-| Carbone | Facteur du système électrique face au seuil de 100 gCO₂e/kWh, heure par heure sur les îles |
-| Facture | Prix moyen par tranche de consommation, part acheminement (TURPE 7), accise réduite possible |
-| Foncier | Friches, zones d'activité, sites clés en main, prix des locaux, desserte |
+- **Obstacle relevé** : par exemple, un terrain en zone agricole ou naturelle.
+- **À lever d'abord** : un point peut bloquer, par exemple un plan de prévention des risques.
+- **Poursuivre l'étude** : rien de bloquant dans les données publiques, ce qui n'est pas un accord.
+
+Elle se lit en deux temps, puis à part ce qui ne change pas d'une adresse à l'autre :
+
+| Temps | Critère | Ce qu'on regarde |
+|---|---|---|
+| Conditions à remplir | Raccordement | Domaine de tension (HTA, HTB), gestionnaire (Enedis, RTE, EDF SEI en Corse et outre-mer), zone prioritaire RTE la plus proche |
+| | Terrain | Zone du plan local d'urbanisme au point de l'adresse ; friches, zones d'activité et sites clés en main autour |
+| | Risques | Périmètre des plans de prévention à l'adresse ou à moins de 250 m, sinon plans de la commune |
+| Ce qui départage | Compétences, prix des locaux, accès, tissu économique | Diplômés à 45 min, ventes de locaux, minutes jusqu'à l'autoroute, établissements ; trafic pour la recharge |
+| Identique partout | Délai, carbone, facture | Repères nationaux ; en Corse et outre-mer, le carbone départage |
+
+L'ordre de ce qui départage suit le type de projet : c'est un jugement de synthèse, pas une note. Le zonage est lu en un
+point : seul un certificat d'urbanisme engage la collectivité.
 
 `sites` fait la recherche inverse : les friches et sites clés en main d'un département compatibles
 avec le projet, sans classement ni preuve de capacité électrique.
@@ -37,10 +40,6 @@ avec le projet, sans classement ni preuve de capacité électrique.
 les pièces du dossier de raccordement à rassembler (Enedis en HTA, RTE en HTB),
 l'eau, le solaire, la main-d'œuvre, le tissu économique (commune et zone d'emploi), les bornes de recharge et le trafic autour du site, les grands permis
 d'industrie et d'entrepôt des cinq dernières années, et une vue aérienne datée.
-
-**Ce que l'outil ne dit pas**, faute de source publique : la capacité réellement disponible au poste
-en consommation (Caparéseau ne publie que la production ; seule l'étude d'Enedis ou de RTE fait foi),
-le délai de raccordement propre à l'adresse, le droit effectif à un tarif d'accise réduit, le loyer des locaux.
 
 ## Bonnes pratiques de raccordement
 
@@ -53,7 +52,7 @@ le délai de raccordement propre à l'adresse, le droit effectif à un tarif d'a
   de RTE tranche.
 - Comparer plusieurs adresses avant de déposer une demande (`compare`), sans y chercher un classement.
 
-![Dunkerque et Ajaccio côte à côte pour 12 MW : même facture, carbone, risques et gestionnaire différents](docs/exemples/comparaison.png)
+![Dunkerque et Ajaccio côte à côte pour 12 MW : la conclusion de chacune, puis ce qui les distingue](docs/exemples/comparaison.png)
 
 ## Démarrer
 
@@ -78,8 +77,8 @@ Copy-Item .env.example .env
 ```
 
 **Application** : le navigateur s'ouvre sur `http://127.0.0.1:8770/` ; on saisit une ou deux adresses,
-le type de projet et sa puissance si on les connaît, puis « Analyser ». Les cinq critères se lisent
-un par un sur une ligne électrique qui s'allume au fil de la lecture (elle compte les critères lus, elle
+le type de projet et sa puissance si on les connaît, puis « Analyser ». La conclusion s'affiche d'abord ; les critères se lisent
+ensuite un par un sur une ligne électrique qui s'allume au fil de la lecture (elle compte les critères lus, elle
 ne note pas le site) ; le rapport PDF s'ouvre dans le navigateur
 et s'enregistre sous `ou-brancher-son-entreprise.pdf`.
 
@@ -94,11 +93,14 @@ et s'enregistre sous `ou-brancher-son-entreprise.pdf`.
 ```
 
 ```
+Brancher ici ? À lever d'abord : risques.
+Démarche suivante : lire le règlement et la carte du plan de prévention, en mairie ou sur georisques.gouv.fr.
 Prix moyen : 0,0754 €/kWh HTVA, soit environ 5 280 000 € par an pour 70 000 MWh (tranche IF ; Eurostat)
 Acheminement : environ 1 370 000 € HTVA par an, déjà compris dans le prix moyen (TURPE 7 HTA)
 Électricité décarbonée : oui (France continentale), 51,9 gCO₂e/kWh, sous le seuil de 100
 Locaux d'activité : 976 €/m² à la vente à Dunkerque (médiane de 321 ventes ; DVF)
-Brancher ici ? À vérifier avant de s'engager : risques.
+Zonage d'urbanisme : zone urbaine (UA1ap)
+Périmètres de plans de prévention à moins de 250 m : PPRN Littoral Dunkerque Bray Dunes (à 240 m)
 ```
 
 ## Application Windows autonome
@@ -121,9 +123,9 @@ Toutes s'écrivent `.\.venv\Scripts\python.exe -m ingestion.cli <commande>` ; `-
 
 | Commande | Effet |
 |---|---|
-| `essentiel` | Réponse courte : prix, carbone, locaux d'activité, verdict |
+| `essentiel` | Réponse courte : conclusion et démarche suivante, puis prix, carbone et locaux d'activité |
 | `diagnose` | Diagnostic complet (texte, PDF, Markdown, JSON) |
-| `compare` | 2 à 6 adresses côte à côte, sans classement (texte, Markdown, CSV, JSON) |
+| `compare` | 2 à 6 adresses : les différences d'abord, sans classement (texte, Markdown, CSV, JSON) |
 | `sites` | `--departement 59 [--surface m²] [--puissance MW]` : friches et sites clés en main (texte, CSV, JSON) |
 | `app` | Application locale dans le navigateur |
 | `carte` | Carte 3D autonome (`data/reports/carte.html`) |
@@ -185,7 +187,7 @@ pas sur le poste. L'indication compte surtout pour un raccordement à RTE.
 Le diagnostic complet de l'exemple tient en trois pages :
 [implantation_dunkerque.pdf](docs/exemples/implantation_dunkerque.pdf).
 
-[![Haut du rapport de Dunkerque : le verdict en six lignes et la vue aérienne du site](docs/exemples/rapport.png)](docs/exemples/implantation_dunkerque.pdf)
+[![Haut du rapport de Dunkerque : la conclusion, la démarche suivante, sept critères et la vue aérienne du site](docs/exemples/rapport.png)](docs/exemples/implantation_dunkerque.pdf)
 
 ## Architecture
 
@@ -197,7 +199,7 @@ flowchart LR
     SEEDS[("Seeds<br>tarifs, barèmes, limites")] --> G
     G --> ETOILE["Étoile<br>dimensions et faits"]
     G --> OUT(["essentiel · diagnose · compare · carte · app"])
-    API[("À la demande<br>BAN · Géorisques · BD TOPO · VigiEau · PVGIS")] --> OUT
+    API[("À la demande<br>BAN · Géorisques · Urbanisme · BD TOPO · VigiEau · PVGIS")] --> OUT
 ```
 
 - **Bronze** : chaque lot est typé par PySpark, écrit en Parquet immuable
@@ -205,7 +207,7 @@ flowchart LR
 - **Silver et gold** : dbt-duckdb (`dbt/`), reconstruits à chaque `refresh`. Les barèmes datés
   (TURPE, accise, facteurs ADEME) sont des seeds ; `limites_methodologiques` porte la limite de chaque indicateur.
 - **Étoile** : `dbt/models/etoile/` (dimensions `dim_*`, faits `fct_etoile_*` tirés des `fct_*` de gold), pour l'analyse en SQL ou en outil de BI.
-- **À la demande** : ce qui dépend du point et change sans prévenir (eau, solaire, itinéraires)
+- **À la demande** : ce qui dépend du point et change sans prévenir (urbanisme, eau, solaire, itinéraires)
   est appelé au moment de la question, jamais stocké ; une source en panne est signalée dans sa section
   sans bloquer le reste.
 
@@ -214,7 +216,7 @@ flowchart LR
 | Dossier | Contenu |
 |---|---|
 | `ingestion/` | CLI (`cli.py`), un `extract_*.py` par source, chargement (`pipeline.py`, `warehouse.py`), calculs (`turpe.py`, `courbe.py`), évaluation du modèle d'implantation (`modele_implantation.py`, `lien_electricite.py`), clients à la demande |
-| `ingestion/diagnostic/` | `requetes` et `lecture` (warehouse), `modeles`, `lignes_*` (une ligne de sortie par indicateur), `verdict` (cinq critères), `essentiel`, `sections`, `completer` (sources à la demande) |
+| `ingestion/diagnostic/` | `requetes` et `lecture` (warehouse), `modeles`, `lignes_*` (une ligne de sortie par indicateur), `verdict` (critères et conclusion), `essentiel`, `sections`, `completer` (sources à la demande) |
 | `reporting/` | Carte 3D (`carte.py`, `carte.html`), application (`app.py` ; `lanceur.py` pour Windows), PDF, Markdown, charte graphique |
 | `infra/` | Construction de l'application Windows (`construire_windows.py`), notice et licences livrées avec elle |
 | `dbt/` | Modèles bronze, silver, gold, étoile ; seeds et leurs tests |
@@ -229,36 +231,11 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (925 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (958 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et
 `pytest` sous Ubuntu et Windows.
-
-## Sources et licence
-
-Toutes les sources sont officielles et en licence ouverte : [ODRÉ](https://odre.opendatasoft.com)
-(RTE), [Eurostat](https://ec.europa.eu/eurostat), [ADEME](https://data.ademe.fr),
-[BAN](https://adresse.data.gouv.fr), [Géorisques](https://www.georisques.gouv.fr),
-[Enedis](https://opendata.enedis.fr), [EDF SEI](https://opendata.edf.fr),
-[Ember](https://ember-energy.org), [DVF](https://www.data.gouv.fr/en/datasets/dvf),
-[Cartofriches](https://cartofriches.cerema.fr), [France Chaleur Urbaine](https://www.data.gouv.fr/datasets/64f05d3568e4d575eb454ffe),
-[Insee](https://www.insee.fr), [France Travail](https://www.data.gouv.fr/datasets/561fa564c751df4f2acdbb48),
-[Urssaf](https://www.data.gouv.fr/datasets/5efd242c72595ba1a48628f2) (salariés par commune et activité, ODbL),
-ministère chargé de l'Enseignement supérieur ([étudiants inscrits par établissement](https://data.enseignementsup-recherche.gouv.fr/explore/dataset/fr-esr-atlas_regional-effectifs-d-etudiants-inscrits-detail_etablissements/)),
-[IGN](https://geoservices.ign.fr) (BD TOPO, BD ORTHO, altimétrie),
-[VigiEau](https://vigieau.gouv.fr), [Sandre](https://www.sandre.eaufrance.fr),
-[PVGIS](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis_en),
-[transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/base-nationale-des-points-de-recharge-pour-vehicules-electriques-en-france-irve) (bornes de recharge),
-[trafic du réseau routier national](https://www.data.gouv.fr/datasets/trafic-moyen-journalier-annuel-sur-le-reseau-routier-national),
-SDES ([fret maritime](https://www.data.gouv.fr/datasets/maritime-transport-de-marchandises),
-[permis de construire Sitadel](https://www.data.gouv.fr/datasets/689c42fa521ccf80ce954f83/)),
-[DGAC](https://www.data.gouv.fr/datasets/64808a5811da153f1439914c),
-[SNCF Réseau](https://www.data.gouv.fr/datasets/chantiers-de-transport-combines),
-[Natural Earth](https://www.naturalearthdata.com), [Nominatim](https://nominatim.openstreetmap.org) (© OpenStreetMap),
-barèmes de la CRE (TURPE 7), schéma décennal de RTE (SDDR 2025), textes de [Légifrance](https://www.legifrance.gouv.fr) (accise, obligations de solarisation).
-La licence de chaque jeu livré avec l'application Windows est dans
-[SOURCES-ET-LICENCES.txt](infra/windows/SOURCES-ET-LICENCES.txt).
 
 Code sous [licence MIT](LICENSE). [three.js](https://threejs.org) r186 (`reporting/vendor/`, MIT) ;
 polices [Spectral](https://github.com/productiontype/Spectral) et [Inter](https://github.com/rsms/inter)

@@ -23,7 +23,7 @@ from ingestion.diagnostic.lignes_facture import (
     part_va,
     prix_court,
 )
-from ingestion.diagnostic.lignes_site import lignes_obligations_solaires
+from ingestion.diagnostic.lignes_site import lignes_obligations_solaires, lignes_urbanisme
 from ingestion.diagnostic.modeles import ACTIVITES, SEUIL_AUTORISATION_ZRE_M3H, Diagnostic, Section
 from ingestion.diagnostic.requetes import (
     RAYON_BORNES_KM,
@@ -31,7 +31,7 @@ from ingestion.diagnostic.requetes import (
     RAYON_PERMIS_KM,
     RAYON_RESEAUX_CHALEUR_KM,
 )
-from ingestion.diagnostic.verdict import phrase_verdict, verdict
+from ingestion.diagnostic.verdict import phrase_verdict, prochaine_demarche, verdict
 from ingestion.zones_activite import (
     RAYON_KM as RAYON_ZONES_ACTIVITE_KM,
 )
@@ -59,7 +59,10 @@ A_SAVOIR = (
 
 def essentiel(diagnostic: Diagnostic) -> Section:
     d = diagnostic
-    section = Section("L'essentiel : prix et carbone à cette adresse", [])
+    section = Section("L'essentiel à cette adresse", [])
+    criteres = verdict(d)
+    section.elements.append(("texte", f"Brancher ici ? {phrase_verdict(criteres)}"))
+    section.elements.append(("texte", f"Démarche suivante : {prochaine_demarche(criteres)}."))
     section.elements.append(("texte", f"Prix moyen : {prix_court(d)}"))
     if d.acheminement is not None:
         section.elements.append(("texte", f"Acheminement : {ligne_acheminement(d.acheminement)}"))
@@ -105,7 +108,9 @@ def essentiel(diagnostic: Diagnostic) -> Section:
         ligne = ligne_locaux(locaux, d.surface_m2, d.territoire.commune)
         section.elements.append(("texte", f"Locaux d'activité : {ligne}"))
     section.elements.append(("texte", f"À savoir : {A_SAVOIR}"))
-    section.elements.append(("texte", f"Brancher ici ? {phrase_verdict(verdict(d))}"))
+    if d.urbanisme is not None:
+        for ligne in lignes_urbanisme(d.urbanisme):
+            section.elements.append(("texte", ligne))
     return section
 
 
@@ -259,8 +264,12 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
         "plans_prevention": None
         if d.plans_prevention is None
         else [asdict(p) for p in d.plans_prevention],
+        "urbanisme": None
+        if d.urbanisme is None
+        else {**asdict(d.urbanisme), "source": "Géoportail de l'urbanisme (API Carto, IGN)"},
         "verdict": {
             "phrase": phrase_verdict(criteres := verdict(d)),
+            "demarche": prochaine_demarche(criteres),
             "criteres": [asdict(c) for c in criteres],
         },
         "limites": {
@@ -274,6 +283,7 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
                 ("accise_activite", d.activite is not None),
                 ("entreprises_enedis", d.entreprises_adresse is not None),
                 ("prix_locaux", d.prix_locaux is not None),
+                ("urbanisme", d.urbanisme is not None),
                 ("friches", d.nb_friches is not None),
                 ("permis_activite", d.permis_activite is not None),
                 ("raccordement_flexible", ligne_flexible(d) is not None),

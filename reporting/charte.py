@@ -15,6 +15,8 @@ MER = "#9DB0BC"
 VERT = "#2E7D5B"
 ORANGE = "#C2571A"
 GRIS = "#C9CCC8"
+# Un obstacle relevé à l'adresse : plus grave que l'orange de « à vérifier »
+OBSTACLE = "#A8321F"
 # Touches solarpunk (demandes du 31 octobre et du 1er novembre) : lumière dorée, feuillage et titres
 # verts, sur la carte et le PDF ; le contraste du texte reste au-dessus de 4,5 sur le papier
 TITRE_VERT = "#1F5B45"
@@ -86,6 +88,7 @@ def css() -> str:
         "vert": VERT,
         "orange": ORANGE,
         "gris": GRIS,
+        "obstacle": OBSTACLE,
         "titre-vert": TITRE_VERT,
         "soleil": SOLEIL,
         "feuille": FEUILLE,

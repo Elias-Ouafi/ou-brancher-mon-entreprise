@@ -74,6 +74,18 @@ def medallion_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return medallion.build_warehouse(tmp_path_factory.mktemp("medaillon"))
 
 
+# Le zonage se lit même dans la réponse courte : sans réseau, la lecture échoue proprement
+@pytest.fixture
+def urbanisme_injoignable(monkeypatch: pytest.MonkeyPatch) -> None:
+    from ingestion.diagnostic import completer
+    from ingestion.urbanisme import UrbanismeError
+
+    def en_panne(**_: Any) -> None:
+        raise UrbanismeError("coupure")
+
+    monkeypatch.setattr(completer, "lire_urbanisme", en_panne)
+
+
 # Garde-fou explicite : toute tentative de connexion réelle échoue bruyamment
 @pytest.fixture
 def no_network(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:

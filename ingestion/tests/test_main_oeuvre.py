@@ -363,7 +363,10 @@ def test_aucune_commune_recensee_dans_l_isochrone_est_dite_non_disponible(
     assert "Main-d'œuvre : non disponible : aucune commune recensée" in formater_diagnostic(
         diagnostic
     )
-    assert lignes([diagnostic, diagnostic])[-1].indicateur == "Brancher ici ?"
+    main_oeuvre = next(
+        x for x in lignes([diagnostic, diagnostic]) if x.indicateur == "Main-d'œuvre à 45 min"
+    )
+    assert main_oeuvre.valeurs[0] == "non disponible"
     assert replace(diagnostic, postes=80).diplomes_par_poste is None
 
 

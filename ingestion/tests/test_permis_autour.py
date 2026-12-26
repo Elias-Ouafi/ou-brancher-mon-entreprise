@@ -45,7 +45,7 @@ def test_sortie_avec_sa_limite_et_hors_du_verdict(reglages: Settings) -> None:
 
     texte = formater_diagnostic(d)
     assert "Grands permis d'activité : 1 permis d'industrie ou d'entrepôt" in texte
-    assert "hors des cinq critères du verdict" in texte
+    assert "hors du verdict : ces permis" in texte
     json = essentiel_en_dict(d)
     assert (json["permis_activite"]["rayon_km"], json["permis_activite"]["nb_commune"]) == (15, 1)
     assert "permis_activite" in json["limites"]

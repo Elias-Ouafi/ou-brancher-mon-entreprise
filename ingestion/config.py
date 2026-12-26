@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     pvgis_url: str = "https://re.jrc.ec.europa.eu/api/v5_3/PVcalc"
 
     vigieau_base_url: str = "https://api.vigieau.beta.gouv.fr/api/"
+    # Géoportail de l'urbanisme : zonage et servitudes à l'adresse
+    apicarto_gpu_base_url: str = "https://apicarto.ign.fr/api/gpu/"
 
     zonage_sismique_url: str = "https://www.georisques.gouv.fr/services"
 

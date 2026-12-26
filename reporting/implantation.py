@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 Format = Literal["md", "pdf", "json"]
 FORMATS: tuple[Format, ...] = ("md", "pdf", "json")
 
-NB_DEPARTEMENTS_AFFICHES = 15
+NB_DEPARTEMENTS_AFFICHES = 13
 
 SOURCES = [
     "Géocodage : Base Adresse Nationale, via la Géoplateforme de l'IGN (data.geopf.fr).",

@@ -22,11 +22,13 @@ from ingestion.diagnostic import (
     ligne_meme_secteur,
     ligne_tissu,
     lignes_obligations_solaires,
+    lignes_urbanisme,
     liste_risques,
     nombre_court,
     nombre_fr,
     phrase_verdict,
     pourcentage,
+    prochaine_demarche,
     sections,
     verdict,
 )
@@ -292,10 +294,49 @@ def _brancher_ici(d: Diagnostic) -> str:
     return phrase_verdict(verdict(d))
 
 
+def _demarche(d: Diagnostic) -> str:
+    return prochaine_demarche(verdict(d))
+
+
+def _zonage(d: Diagnostic) -> str:
+    if d.urbanisme is None:
+        return "non consulté"
+    return lignes_urbanisme(d.urbanisme)[0].split(" : ", 1)[1]
+
+
+def _trafic(d: Diagnostic) -> str:
+    return next((c.valeur for c in verdict(d) if c.nom == "Trafic"), "—")
+
+
+def _plans(d: Diagnostic) -> str:
+    return next(c.valeur for c in verdict(d) if c.nom == "Risques")
+
+
 def _non_evalues(d: Diagnostic) -> str:
     if d.risques is None or d.risques.maille == "commune":
         return "—"
     return liste_risques(d.risques.selon(Exposition.INCONNU)) or "aucun"
+
+
+CONCLUSION = "Brancher ici ?"
+
+
+EN_TETE = (
+    CONCLUSION,
+    "Démarche suivante",
+    "Territoire",
+    "Géocodage",
+    "Zonage d'urbanisme",
+    "Plans de prévention",
+)
+LIGNES_CRITERE = {
+    "Compétences": ("Main-d'œuvre à 45 min", "Diplômés par poste", "Recrutements techniques (BMO)"),
+    "Prix des locaux": ("Locaux d'activité (vente DVF)",),
+    "Accès": ("Accès routier (voiture)",),
+    "Tissu économique": ("Tissu économique (Flores)", "Même secteur que le projet"),
+    "Trafic": ("Trafic à proximité",),
+    "Carbone": ("Électricité décarbonée",),
+}
 
 
 def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
@@ -309,8 +350,12 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
         return any(getattr(d, a) is not None for d in diagnostics for a in attributs)
 
     resultat = [
+        ligne(CONCLUSION, _brancher_ici),
+        ligne("Démarche suivante", _demarche),
         ligne("Territoire", _territoire),
         ligne("Géocodage", _geocodage),
+        ligne("Zonage d'urbanisme", _zonage, "urbanisme"),
+        ligne("Plans de prévention", _plans, "plans_prevention"),
         ligne("Industrie : commune", _pression_commune, "pression_industrielle"),
         ligne("Industrie : département", _pression_departement, "pression_industrielle"),
         ligne("Région : couverture", _couverture, "equilibre_regional"),
@@ -346,6 +391,8 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
         resultat.append(ligne("Tissu économique (Flores)", _tissu, "tissu_economique"))
         if consultee("activite"):
             resultat.append(ligne("Même secteur que le projet", _meme_secteur, "tissu_economique"))
+    if any(d.activite == "irve" for d in diagnostics):
+        resultat.append(ligne("Trafic à proximité", _trafic, "trafic_routier"))
     if any(d.solaire_consulte for d in diagnostics) or consultee("solaire_erreur"):
         resultat.append(ligne("Bâtiment et solaire (PVGIS)", _solaire, "solaire"))
     resultat.append(ligne("Parking à solariser (APER)", _parking, "obligations_solaires"))
@@ -361,8 +408,21 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
             ligne("Risques technologiques", lambda d: _risques(d, "technologique"), "risques_site"),
             ligne("Non évalués à l'adresse", _non_evalues, "risques_site"),
         ]
-    resultat.append(ligne("Brancher ici ?", _brancher_ici))
-    return resultat
+    # Conclusion et conditions, puis ce qui départage dans l'ordre du projet, puis le reste
+    rangs = {nom: k for k, nom in enumerate(EN_TETE)}
+    for critere in verdict(diagnostics[0]):
+        for nom in LIGNES_CRITERE.get(critere.nom, ()):
+            rangs[nom] = len(rangs)
+    return sorted(resultat, key=lambda x: rangs.get(x.indicateur, len(rangs)))
+
+
+# Les lignes de même valeur ne départagent rien : elles sortent du tableau. La conclusion y reste
+def partager(tableau: list[Ligne]) -> tuple[list[Ligne], list[Ligne]]:
+    differentes, identiques = [], []
+    for ligne in tableau:
+        meme = len(ligne.valeurs) > 1 and len(set(ligne.valeurs)) == 1
+        (identiques if meme and ligne.indicateur != CONCLUSION else differentes).append(ligne)
+    return differentes, identiques
 
 
 # Lignes du raccordement qui dépendent du projet, pas de l'adresse
@@ -440,10 +500,12 @@ def formater_comparaison(diagnostics: list[Diagnostic], *, largeur: int = 120) -
     texte = [f"COMPARAISON DE {n} ADRESSES (sans classement)", ""]
     texte += rangee([f"{i}. {d.territoire.adresse}" for i, d in enumerate(diagnostics, 1)])
     texte.append(separateur)
-    for ligne in tableau:
+    differentes, identiques = partager(tableau)
+    for ligne in differentes:
         texte += rangee(ligne.valeurs, ligne.indicateur)
         texte.append(separateur)
-    texte += ["", "IDENTIQUE POUR TOUTES LES ADRESSES (péréquation tarifaire)"]
+    texte += ["", "IDENTIQUE POUR TOUTES LES ADRESSES"]
+    texte += [f"  {ligne.indicateur} : {ligne.valeurs[0]}" for ligne in identiques]
     texte += [f"  {c}" for c in communs(diagnostics)]
     texte += ["", "LIMITES"]
     texte += [f"  ↳ {limite}" for _, limite in limites(diagnostics, tableau)]
@@ -456,21 +518,23 @@ def _cellule_md(texte: str) -> str:
 
 def comparaison_en_markdown(diagnostics: list[Diagnostic]) -> str:
     tableau = lignes(diagnostics)
+    differentes, identiques = partager(tableau)
     entete = ["Indicateur", *(d.territoire.adresse for d in diagnostics)]
     texte = [
         f"# Comparaison de {len(diagnostics)} adresses",
         "",
-        "*Sans classement : chaque indicateur est donné tel quel, avec sa limite en fin de"
-        " document.*",
+        "*Sans classement : d'abord ce qui diffère d'une adresse à l'autre, puis ce qui est"
+        " identique ; les limites sont en fin de document.*",
         "",
         "| " + " | ".join(_cellule_md(c) for c in entete) + " |",
         "|" + "|".join("---" for _ in entete) + "|",
     ]
     texte += [
         "| " + " | ".join(_cellule_md(c) for c in [ligne.indicateur, *ligne.valeurs]) + " |"
-        for ligne in tableau
+        for ligne in differentes
     ]
     texte += ["", "## Identique pour toutes les adresses", ""]
+    texte += [f"- {ligne.indicateur} : {ligne.valeurs[0]}" for ligne in identiques]
     texte += [f"- {c.strip()}" for c in communs(diagnostics)]
     texte += ["", "## Limites", ""]
     texte += [f"- {limite}" for _, limite in limites(diagnostics, tableau)]
@@ -480,20 +544,31 @@ def comparaison_en_markdown(diagnostics: list[Diagnostic]) -> str:
 def comparaison_en_csv(diagnostics: list[Diagnostic]) -> str:
     sortie = io.StringIO()
     ecrivain = csv.writer(sortie, delimiter=";", lineterminator="\n")
-    ecrivain.writerow(["indicateur", *(d.territoire.adresse for d in diagnostics), "limite"])
-    for ligne in lignes(diagnostics):
-        limite = diagnostics[0].limites.get(ligne.limite or "", "")
-        ecrivain.writerow([ligne.indicateur, *ligne.valeurs, limite])
+    ecrivain.writerow(
+        ["indicateur", *(d.territoire.adresse for d in diagnostics), "identique", "limite"]
+    )
+    differentes, identiques = partager(lignes(diagnostics))
+    for groupe, identique in ((differentes, "non"), (identiques, "oui")):
+        for ligne in groupe:
+            limite = diagnostics[0].limites.get(ligne.limite or "", "")
+            ecrivain.writerow([ligne.indicateur, *ligne.valeurs, identique, limite])
     return sortie.getvalue()
 
 
 def comparaison_en_json(diagnostics: list[Diagnostic]) -> str:
     tableau = lignes(diagnostics)
+    differentes, identiques = partager(tableau)
     contenu = {
         "adresses": [d.territoire.adresse for d in diagnostics],
         "tableau": [
-            {"indicateur": ligne.indicateur, "valeurs": ligne.valeurs, "limite": ligne.limite}
-            for ligne in tableau
+            {
+                "indicateur": ligne.indicateur,
+                "valeurs": ligne.valeurs,
+                "limite": ligne.limite,
+                "identique": groupe is identiques,
+            }
+            for groupe in (differentes, identiques)
+            for ligne in groupe
         ],
         "communs": [c.strip() for c in communs(diagnostics)],
         "limites": dict(limites(diagnostics, tableau)),

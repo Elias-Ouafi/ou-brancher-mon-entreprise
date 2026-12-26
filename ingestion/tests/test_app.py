@@ -19,6 +19,8 @@ from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
 from reporting import app, carte
 
+pytestmark = pytest.mark.usefixtures("urbanisme_injoignable")
+
 LYON = territoire("69123", "Lyon", latitude=45.76, longitude=4.83)
 
 
@@ -374,7 +376,7 @@ def test_comparaison_rend_le_tableau_et_ses_fichiers(
     donnees = _json(reponse)
     tableau = donnees["comparaison"]
     assert len(tableau["adresses"]) == 2
-    assert tableau["tableau"][-1]["indicateur"] == "Brancher ici ?"
+    assert tableau["tableau"][0]["indicateur"] == "Brancher ici ?"
     assert donnees["csv"].startswith("indicateur;")
 
     corps["autres"] = ["nulle part"]

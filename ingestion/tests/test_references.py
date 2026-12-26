@@ -13,10 +13,11 @@ from pypdf import PdfReader
 
 from ingestion import cli, demo, turpe
 from ingestion.config import Settings
-from ingestion.diagnostic import chargements, lignes_site, modeles
+from ingestion.diagnostic import chargements, completer, lignes_site, modeles
 from ingestion.extract_geo import CONTOURS_JEU
 from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
+from ingestion.urbanisme import PerimetrePlan, Urbanisme, ZoneUrbanisme
 from reporting import charte, implantation, implantation_pdf
 
 pytestmark = pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé (uv sync --group dbt)")
@@ -128,6 +129,13 @@ def commande(
 ) -> Callable[..., str]:
     monkeypatch.setattr(cli, "get_settings", lambda: reglages)
     monkeypatch.setattr(cli, "geocode", lambda adresse, **_: ADRESSES[adresse])
+    # Hors réseau : une zone urbaine et un plan au loin, qui ne prouve pas l'absence des autres
+    urbanisme = Urbanisme(
+        [ZoneUrbanisme("UI", "U")],
+        [PerimetrePlan("PPRI du Rhône", "naturel", 1800.0)],
+        ("naturel",),
+    )
+    monkeypatch.setattr(completer, "lire_urbanisme", lambda **_: urbanisme)
     # Fraîcheur des données, barèmes à revérifier, échéances : tout ce qui dépend du jour
     for module in (chargements, lignes_site, modeles):
         monkeypatch.setattr(module, "date", _Jour)
@@ -208,7 +216,8 @@ def test_rapport_pdf_court_et_sans_caractere_remplace(
 
     # Le verdict, puis une fiche par critère avec la limite qui pèse sur la décision et son conseil
     compact = _sans_espaces(texte)
-    assert "Brancher ici ?" in texte and "Les cinq critères" in texte
+    assert "Brancher ici ?" in texte and "Conditions à remplir" in texte
+    assert _sans_espaces(implantation_pdf.CONSEIL_DEPARTAGE) in compact
     for critere, conseil in implantation_pdf.CONSEILS.items():
         assert critere in texte
         assert _sans_espaces(conseil) in compact, f"conseil absent du PDF : {critere}"

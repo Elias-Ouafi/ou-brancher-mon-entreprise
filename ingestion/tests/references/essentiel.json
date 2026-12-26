@@ -299,38 +299,108 @@
       "date_approbation": "2009-03-02"
     }
   ],
+  "urbanisme": {
+    "zones": [
+      {
+        "libelle": "UI",
+        "type_zone": "U"
+      }
+    ],
+    "perimetres": [
+      {
+        "nom": "PPRI du Rhône",
+        "famille": "naturel",
+        "distance_m": 1800.0
+      }
+    ],
+    "familles_lues": [
+      "naturel"
+    ],
+    "source": "Géoportail de l'urbanisme (API Carto, IGN)"
+  },
   "verdict": {
-    "phrase": "À vérifier avant de s'engager : risques (non évalué : facture).",
+    "phrase": "À lever d'abord : risques.",
+    "demarche": "lire le règlement et la carte du plan de prévention, en mairie ou sur georisques.gouv.fr",
     "criteres": [
       {
         "nom": "Raccordement",
         "etat": "ok",
         "valeur": "HTA, Enedis (ou ELD)",
-        "detail": "Raccordement courant au réseau de distribution ; délai et coût fixés par l'étude du gestionnaire."
+        "detail": "Raccordement courant au réseau de distribution ; délai et coût fixés par l'étude du gestionnaire.",
+        "groupe": "condition",
+        "demarche": "demander une étude de raccordement à Enedis (ou ELD), seule à dire la puissance disponible et le délai"
+      },
+      {
+        "nom": "Terrain",
+        "etat": "info",
+        "valeur": "zone urbaine (UI)",
+        "detail": "Constructible en principe ; le règlement de la zone dit si l'activité y est admise. Site clé en main le plus proche : Salaise-sur-Sanne, à 46 km, annoncé prêt en 2026 - 2027. 2 friche(s) de 1 ha ou plus à moins de 10 km.",
+        "groupe": "condition",
+        "demarche": "demander à la mairie de Lyon un certificat d'urbanisme opérationnel pour le projet"
       },
       {
         "nom": "Risques",
         "etat": "attention",
         "valeur": "2 plans de prévention dans la commune",
-        "detail": "Vallée de la chimie (risque industriel, approuvé en 2016), PPRI du Grand Lyon (inondation, approuvé en 2009). Le règlement du plan peut interdire ou conditionner la construction selon la zone : le consulter en mairie avant de s'engager."
+        "detail": "Vallée de la chimie (risque industriel, approuvé en 2016), PPRI du Grand Lyon (inondation, approuvé en 2009). Le règlement du plan peut interdire ou conditionner la construction selon la zone : le consulter en mairie avant de s'engager.",
+        "groupe": "condition",
+        "demarche": "lire le règlement et la carte du plan de prévention, en mairie ou sur georisques.gouv.fr"
+      },
+      {
+        "nom": "Prix des locaux",
+        "etat": "info",
+        "valeur": "3 250 €/m²",
+        "detail": "3 250 €/m² à la vente à Lyon (médiane de 6 ventes, quartiles 2 625 à 3 875 ; dernière vente en 07/2025 ; DVF).",
+        "groupe": "departage",
+        "demarche": ""
+      },
+      {
+        "nom": "Compétences",
+        "etat": "inconnu",
+        "valeur": "non évalué",
+        "detail": "Lu par le diagnostic complet (diagnose).",
+        "groupe": "departage",
+        "demarche": ""
+      },
+      {
+        "nom": "Tissu économique",
+        "etat": "info",
+        "valeur": "400 établissements dans la zone d'emploi",
+        "detail": "Zone d'emploi Lyon, 400 établissements et 4 000 salariés fin 2024, dont 90 établissements et 1 000 salariés dans la commune ; premiers secteurs de la zone : commerce (40,0 %), information et communication (30,0 %), industrie agroalimentaire (20,0 %). Même secteur que le projet : information et communication, 60 établissements et 1 200 salariés dans la zone d'emploi, soit 30,0 % de ses salariés (5,0 % en France), dont 30 établissements et 400 salariés dans la commune.",
+        "groupe": "departage",
+        "demarche": ""
+      },
+      {
+        "nom": "Accès",
+        "etat": "inconnu",
+        "valeur": "non évalué",
+        "detail": "Lu par le diagnostic complet (diagnose).",
+        "groupe": "departage",
+        "demarche": ""
+      },
+      {
+        "nom": "Délai",
+        "etat": "info",
+        "valeur": "raccordement : environ 10 mois",
+        "detail": "Repère national, jamais une prévision pour l'adresse : le délai dépend de la file d'attente et de la saturation du poste.",
+        "groupe": "commun",
+        "demarche": ""
       },
       {
         "nom": "Carbone",
         "etat": "ok",
         "valeur": "51,9 gCO₂e/kWh",
-        "detail": "France continentale : sous le seuil de 100 gCO₂e/kWh de la taxonomie européenne."
+        "detail": "France continentale : sous le seuil de 100 gCO₂e/kWh de la taxonomie européenne.",
+        "groupe": "commun",
+        "demarche": ""
       },
       {
         "nom": "Facture",
         "etat": "inconnu",
         "valeur": "prix non disponible",
-        "detail": "non publié par Eurostat pour 70 000 MWh/an"
-      },
-      {
-        "nom": "Foncier",
-        "etat": "info",
-        "valeur": "site clé en main à 46 km",
-        "detail": "Salaise-sur-Sanne, annoncé prêt en 2026 - 2027. 2 friche(s) de 1 ha ou plus à moins de 10 km."
+        "detail": "non publié par Eurostat pour 70 000 MWh/an",
+        "groupe": "commun",
+        "demarche": ""
       }
     ]
   },
@@ -340,8 +410,9 @@
     "acheminement_turpe": "Même grille dans toute la France (péréquation, Corse et outre-mer compris) : seul le domaine de tension et la puissance souscrite la font varier. Calcul indicatif : une seule puissance souscrite pour toutes les classes temporelles (1 kVA assimilé à 1 kW), heures creuses supposées de 22 h à 6 h et pointe de 9 h à 11 h et de 18 h à 20 h (fixées localement en réalité), jours fériés comptés comme ouvrés, énergie répartie sur les heures de l'année faute de courbe de charge ; version tarifaire retenue au moindre coût, sans la pointe mobile. Ne comptent ni les dépassements de puissance souscrite, ni l'énergie réactive, ni le raccordement lui-même (devis du gestionnaire). Au-delà de 40 MW, grille HTB 1 de RTE (la tension réelle, HTB 1, 2 ou 3, est fixée par RTE ; HTB 2 coûte moins en puissance souscrite), sur le calendrier HTB de la délibération n° 2025-77 : week-ends et jours fériés légaux entièrement creux ; jusqu'au 31 décembre 2026, heures creuses de 23 h à 7 h ; dès le 1er janvier 2027, de 22 h à 6 h en saison haute et de 2 h à 6 h puis de 12 h à 16 h en saison basse, sauf en Nouvelle-Aquitaine et en Occitanie (de 2 h à 4 h et de 10 h à 16 h, puis de 10 h à 18 h ; pointe de 7 h à 9 h et de 18 h à 20 h). Plages lues pour HTB 1 ; la journée type d'une activité reste celle d'un jour ouvré les jours fériés. Gestion et comptage du contrat d'accès au réseau, compteur détenu par RTE. Ne comptent ni la composante d'injection-soutirage (option réservée au stockage), ni les alimentations de secours (réservation de 3,78 €/kW/an en HTB 1 selon la délibération n° 2026-104, plus la partie dédiée, propre au site) ou complémentaires, ni les dépassements ponctuels.",
     "accise_activite": "Tarif réduit des centres de stockage de données : 10 €/MWh sur la fraction au-delà de 1 GWh par an (L312-64 et L312-70), sous huit conditions cumulatives propres à l'exploitant (dont l'électro-sensibilité à 2,25 %, la valorisation de la chaleur fatale et la limitation de l'eau de refroidissement) que l'outil ne vérifie pas, hormis l'électro-sensibilité quand --va est donné. Aucun tarif réduit d'accise ne vise la recharge de véhicules ni l'entrepôt ; la réfaction des bornes de recharge porte sur le coût du raccordement, pas sur l'accise, et n'est pas chiffrée. Les montants sont des ordres de grandeur (consommation déclarée × tarif), sans retrancher l'accise du prix moyen Eurostat. Sans courbe publiée pour les data centers, les bornes de recharge et la logistique, la consommation est supposée à puissance constante ; pour l'industrie, la journée type est celle des points de plus de 250 kVA, pas celle du site.",
     "prix_locaux": "Prix de vente au m² des locaux industriels, commerciaux ou assimilés : DVF ne distingue pas les bureaux des commerces et entrepôts, et ne contient ni loyers ni locaux loués. Médiane des ventes d'un seul local, sans logement ni autre disposition dans l'acte, entre 15 et 5 000 m² et de 100 à 15 000 €/m² ; la valeur foncière comprend le terrain. Les ventes les plus récentes manquent de quelques mois de publication. Alsace, Moselle et Mayotte ne sont pas publiées. Ordre de grandeur pour comparer des villes, pas l'estimation d'un local précis.",
+    "urbanisme": "Lecture au point géocodé, qui peut différer de la parcelle ; sans numéro, ce point est au milieu de la voie, et ni un obstacle ni une position hors périmètre n'est affirmé. Un site étendu déborde du point : un site de plusieurs hectares couvre parfois plusieurs zones. La zone ne dit pas quelles activités son règlement admet. Tous les documents ne sont pas publiés : une commune peut n'avoir aucun zonage, et des plans de prévention manquent. L'adresse n'est dite hors périmètre que si chaque plan de la commune est reconnu par son nom à plus de 250 m ; sinon, l'alerte reste à la commune. Ni un certificat d'urbanisme, ni l'état des risques réglementaire.",
     "friches": "Inventaire déclaratif et incomplet : une friche non référencée n'y figure pas et une friche listée peut être déjà occupée ou en cours de projet (statut donné). Seules les friches de 1 ha ou plus non reconverties sont retenues, d'après la surface d'unité foncière quand elle est renseignée (les sites sans surface sont écartés). Ni la propriété, ni le prix, ni la constructibilité ne sont garantis : à confirmer auprès de la collectivité, de l'établissement public foncier et au règlement de la zone. Les zones d'activité ne sont pas dans cette source.",
-    "permis_activite": "Pour information, hors des cinq critères du verdict : ces permis montrent où des projets vont, pas où ils devraient aller, et une commune sans permis n'est pas un mauvais endroit. Un permis autorisé n'est pas toujours construit, les annulés sont écartés et les années récentes se complètent encore. Les m² ne disent rien de la puissance électrique, ni de la capacité du réseau à l'adresse. Sitadel n'a pas de destination propre aux data centers ni aux hubs de recharge.",
+    "permis_activite": "Pour information, hors du verdict : ces permis montrent où des projets vont, pas où ils devraient aller, et une commune sans permis n'est pas un mauvais endroit. Un permis autorisé n'est pas toujours construit, les annulés sont écartés et les années récentes se complètent encore. Les m² ne disent rien de la puissance électrique, ni de la capacité du réseau à l'adresse. Sitadel n'a pas de destination propre aux data centers ni aux hubs de recharge.",
     "raccordement_flexible": "Ce sont des obligations ou des cadres, pas une offre acquise : le gestionnaire décide des conditions au cas par cas et le raccordement de référence reste l'offre par défaut. Aucun délai gagné ni volume de limitation n'est publié. Une limitation de soutirage a un coût pour l'activité que le diagnostic ne chiffre pas. Les échéances et les procédures sont à vérifier auprès du gestionnaire.",
     "bornes_recharge": "Bornes ouvertes au public déclarées par les opérateurs : les bornes privées (dépôts, entreprises) n'y sont pas et des déclarations manquent ou sont fausses. La puissance additionnée est celle des points de charge, pas la puissance souscrite au réseau, partagée entre eux. Ne dit rien de leur taux d'utilisation : beaucoup de bornes autour ne prouve ni la demande ni la saturation.",
     "trafic_routier": "Réseau national seulement : aucune route départementale ni communale. Des comptages manquent (dans le Nord, l'A16 et l'A25 n'en publient aucun en 2019) : « aucun comptage » ne veut pas dire « aucune route ». Hors autoroutes concédées, les comptages datent de 2019, avant la crise sanitaire. Moyenne annuelle tous sens : ne dit rien des pointes de vacances ni de l'accès à la section (un échangeur peut être loin).",

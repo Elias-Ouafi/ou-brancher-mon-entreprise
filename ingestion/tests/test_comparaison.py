@@ -21,6 +21,7 @@ from ingestion.comparaison import (
     formater_comparaison,
     lignes,
     limites,
+    partager,
 )
 from ingestion.config import Settings
 from ingestion.diagnostic import Diagnostic, lire_diagnostic
@@ -66,8 +67,16 @@ def test_rows_depend_on_the_address_only(medallion_db: Path) -> None:
     tableau = lignes(_diagnostics(medallion_db))
 
     assert [ligne.indicateur for ligne in tableau] == [
+        "Brancher ici ?",
+        "Démarche suivante",
         "Territoire",
         "Géocodage",
+        "Zonage d'urbanisme",
+        "Plans de prévention",
+        "Recrutements techniques (BMO)",
+        "Locaux d'activité (vente DVF)",
+        "Tissu économique (Flores)",
+        "Électricité décarbonée",
         "Industrie : commune",
         "Industrie : département",
         "Région : couverture",
@@ -75,17 +84,12 @@ def test_rows_depend_on_the_address_only(medallion_db: Path) -> None:
         "Postes RTE du département",
         "Zone prioritaire RTE",
         "Site clé en main (France 2030)",
-        "Électricité décarbonée",
-        "Locaux d'activité (vente DVF)",
         "Friches (Cartofriches)",
         "Réseau de chaleur (France Chaleur Urbaine)",
-        "Recrutements techniques (BMO)",
-        "Tissu économique (Flores)",
         "Parking à solariser (APER)",
-        "Brancher ici ?",
     ]
     lyon, corse = _valeurs(tableau, "Brancher ici ?")
-    assert lyon.startswith("Rien de bloquant") or lyon.startswith("À vérifier")
+    assert lyon.startswith("À lever d'abord")
     assert "carbone" in corse
     assert _valeurs(tableau, "Contraintes RTE (3-5 ans)") == [
         "3, dont 2 plus de 75 fois par an",
@@ -220,15 +224,25 @@ def test_text_table_wraps_into_columns(medallion_db: Path) -> None:
 def test_markdown_csv_and_json_carry_the_same_rows(medallion_db: Path) -> None:
     diagnostics = _diagnostics(medallion_db)
     nb_lignes = len(lignes(diagnostics))
+    differentes, identiques = partager(lignes(diagnostics))
+    assert len(differentes) + len(identiques) == nb_lignes
 
+    # Le tableau ne garde que ce qui départage ; l'identique est listé dessous, une fois
     markdown = comparaison_en_markdown(diagnostics)
-    assert markdown.count("\n| ") == nb_lignes + 1
+    assert markdown.count("\n| ") == len(differentes) + 1
+    for ligne in identiques:
+        assert f"\n- {ligne.indicateur} : {ligne.valeurs[0]}" in markdown
 
     lecteur = list(csv.reader(io.StringIO(comparaison_en_csv(diagnostics)), delimiter=";"))
-    assert lecteur[0] == ["indicateur", "1 rue de test, Lyon", "1 rue de test, Ajaccio", "limite"]
+    adresses = ["1 rue de test, Lyon", "1 rue de test, Ajaccio"]
+    assert lecteur[0] == ["indicateur", *adresses, "identique", "limite"]
     assert len(lecteur) == nb_lignes + 1
-    assert lecteur[1][3] == ""
-    assert lecteur[3][3].startswith("Ne compte que les sites raccordés")
+    par_nom = {rangee[0]: rangee[1:] for rangee in lecteur}
+    assert par_nom["Territoire"][2:] == ["non", ""]
+    assert par_nom["Industrie : commune"][3].startswith("Ne compte que les sites raccordés")
+    assert [rangee[3] for rangee in lecteur[1:]] == ["non"] * len(differentes) + ["oui"] * len(
+        identiques
+    )
 
     contenu = json.loads(comparaison_en_json(diagnostics))
     assert len(contenu["tableau"]) == nb_lignes
@@ -286,6 +300,7 @@ def reglages(settings: Settings, medallion_db: Path) -> Settings:
 
 
 @dbt_requis
+@pytest.mark.usefixtures("urbanisme_injoignable")
 def test_compare_command_writes_a_spreadsheet(
     httpx_mock: HTTPXMock, reglages: Settings, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -303,11 +318,33 @@ def test_compare_command_writes_a_spreadsheet(
     assert sortie.read_bytes().startswith(b"\xef\xbb\xbf")
     assert "Brancher ici ?" in sortie.read_text(encoding="utf-8-sig")
     entete = sortie.read_text(encoding="utf-8-sig").splitlines()[0]
-    assert entete == "indicateur;10 Rue A 69003 Lyon;1 Cours B 20000 Ajaccio;limite"
+    assert entete == "indicateur;10 Rue A 69003 Lyon;1 Cours B 20000 Ajaccio;identique;limite"
+
+
+# L'ordre des lignes suit le projet : une station de recharge regarde d'abord le trafic
+@dbt_requis
+def test_le_trafic_ouvre_la_comparaison_des_bornes(medallion_db: Path) -> None:
+    def suite(activite: str) -> list[str]:
+        noms = [x.indicateur for x in lignes(_diagnostics(medallion_db, activite=activite))]
+        return noms[noms.index("Plans de prévention") + 1 :]
+
+    assert suite("irve")[0] == "Trafic à proximité"
+    assert suite("data-center")[0] == "Locaux d'activité (vente DVF)"
+    assert "Trafic à proximité" not in suite("data-center")
+
+
+# Deux fois la même adresse : seule la conclusion reste dans le tableau
+@dbt_requis
+def test_seule_la_conclusion_reste_quand_tout_est_identique(medallion_db: Path) -> None:
+    lyon = _diagnostics(medallion_db)[0]
+    differentes, identiques = partager(lignes([lyon, lyon]))
+    assert [ligne.indicateur for ligne in differentes] == ["Brancher ici ?"]
+    assert "Territoire" in [ligne.indicateur for ligne in identiques]
 
 
 # La comparaison épingle toutes ses adresses sur la carte, sauf avec --sans-carte
 @dbt_requis
+@pytest.mark.usefixtures("urbanisme_injoignable")
 @pytest.mark.parametrize(("option", "epinglees"), [([], 2), (["--sans-carte"], 0)])
 def test_compare_pins_every_address_on_the_map(
     httpx_mock: HTTPXMock,
@@ -348,6 +385,7 @@ def test_compare_needs_two_to_six_addresses(nb: int) -> None:
 
 
 @dbt_requis
+@pytest.mark.usefixtures("urbanisme_injoignable")
 def test_compare_names_the_address_it_cannot_geocode(
     httpx_mock: HTTPXMock,
     reglages: Settings,

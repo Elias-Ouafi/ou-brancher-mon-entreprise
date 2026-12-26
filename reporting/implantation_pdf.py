@@ -27,6 +27,7 @@ from ingestion.config import Settings
 from ingestion.diagnostic import (
     ACTIVITES,
     ETATS_CRITERE,
+    GROUPES,
     LIBELLES_ACCISE,
     Critere,
     Diagnostic,
@@ -35,6 +36,7 @@ from ingestion.diagnostic import (
     euros_arrondis,
     libelle_prise_de_vue,
     phrase_verdict,
+    prochaine_demarche,
     verdict,
 )
 from ingestion.image_site import ImageSiteError, telecharger_image
@@ -62,6 +64,7 @@ logger = logging.getLogger(__name__)
 # Un rapport qui se regarde : le verdict, puis un dessin et trois phrases au plus par critère.
 # Les limites de chaque indicateur restent dans les sorties texte, Markdown et JSON
 TEINTES_ETAT = {
+    "obstacle": colors.HexColor(charte.OBSTACLE),
     "ok": ACCENT,
     "attention": ALERTE,
     "info": colors.HexColor(charte.SOLEIL),
@@ -78,18 +81,24 @@ NOTE_TUILE = (
 CONSEILS = {
     "Raccordement": "La capacité disponible n'est pas publique : demander tôt une étude au"
     " gestionnaire, elle seule fait foi.",
-    "Risques": "Un plan couvre une partie de la commune, pas forcément l'adresse : son zonage"
-    " se lit sur georisques.gouv.fr.",
+    "Terrain": "Le zonage est lu au point de l'adresse, pas sur toute la parcelle : seul un"
+    " certificat d'urbanisme engage la collectivité.",
+    "Risques": "Tous les plans ne sont pas publiés en ligne : leur carte officielle se lit en"
+    " mairie ou sur georisques.gouv.fr.",
+    "Délai": "C'est une moyenne nationale : seule l'étude du gestionnaire donne un délai pour ce"
+    " site.",
     "Carbone": "C'est la moyenne annuelle du réseau, pas celle d'un contrat : une offre à"
     " garanties d'origine se juge à part.",
     "Facture": "C'est le prix moyen national de la tranche : un contrat peut s'en écarter"
     " nettement, comparer plusieurs offres.",
-    "Foncier": "Distances à vol d'oiseau et inventaires déclaratifs : confirmer disponibilité"
-    " et constructibilité auprès de la collectivité.",
 }
+CONSEIL_DEPARTAGE = (
+    "Pour information, sans effet sur la conclusion. L'ordre est un jugement de synthèse selon le"
+    " type de projet, pas un classement."
+)
 NB_PHRASES_DETAIL = 2
 NB_PLANS_DESSINES = 4
-# Déjà dessinés ou dits plus haut dans le rapport
+# Déjà dessinés ou dits plus haut dans le rapport, ou identiques d'une adresse à l'autre
 REPERES_ECARTES = {
     "Territoire",
     "Géocodage",
@@ -99,10 +108,25 @@ REPERES_ECARTES = {
     "Locaux d'activité (vente DVF)",
     "Friches (Cartofriches)",
     "Brancher ici ?",
+    "Démarche suivante",
+    "Zonage d'urbanisme",
+    "Plans de prévention",
+    "Accès routier (voiture)",
+    "Main-d'œuvre à 45 min",
+    "Diplômés par poste",
+    "Tissu économique (Flores)",
+    "Même secteur que le projet",
+    "Coût du site, sans total",
+    "Parking à solariser (APER)",
+    # Repères du réseau de transport, sans effet sur la décision à cette adresse
+    "Contraintes RTE (3-5 ans)",
+    "Postes RTE du département",
+    "Industrie : département",
+    "Région : couverture",
 }
 SOURCES = (
     "Sources : RTE et ODRÉ, Enedis, Eurostat, ADEME, CRE, Géorisques, DGFiP (DVF), Cerema, IGN,"
-    " Base Adresse Nationale."
+    " Géoportail de l'urbanisme, Insee, Base Adresse Nationale."
 )
 STYLE_CRITERE = ParagraphStyle(
     "critere", parent=STYLES["texte"], fontName=TITRE_GRAS, fontSize=12.5, textColor=TITRES
@@ -130,7 +154,7 @@ def _trois_phrases(d: Diagnostic, critere: Critere) -> str:
     plans = (d.plans_prevention or [])[:NB_PLANS_DESSINES]
     if critere.nom == "Risques" and plans and phrases[0].startswith(plans[0].libelle_plan):
         phrases = phrases[1:]
-    return " ".join([*phrases[:NB_PHRASES_DETAIL], CONSEILS[critere.nom]])
+    return " ".join([*phrases[:NB_PHRASES_DETAIL], CONSEILS.get(critere.nom, "")])
 
 
 # La vue aérienne se récupère à la demande ; sans elle le rapport se fait sans image
@@ -157,6 +181,7 @@ def _carte_adresse(
     diagnostic: Diagnostic, tuile: Tuile | None, tuile_3d: bytes | None = None
 ) -> list:
     largeur_info = LARGEUR - (LARGEUR_TUILE if tuile else 0)
+    criteres = verdict(diagnostic)
     lignes = [
         [
             _pastille(ligne["etat"]),
@@ -164,6 +189,7 @@ def _carte_adresse(
             Paragraph(f"<b>{_pdf(ligne['valeur'])}</b>", STYLES["cellule_droite"]),
         ]
         for ligne in resume_adresse(diagnostic)
+        if ligne["groupe"] != "commun"
     ]
     tableau = Table(
         lignes, colWidths=[12, largeur_info * 0.34, largeur_info - 12 - largeur_info * 0.34 - 20]
@@ -182,7 +208,8 @@ def _carte_adresse(
     )
     info = [
         Paragraph("Brancher ici ?", STYLES["h1_serre"]),
-        Paragraph(_pdf(phrase_verdict(verdict(diagnostic))), STYLES["texte"]),
+        Paragraph(f"<b>{_pdf(phrase_verdict(criteres))}</b>", STYLES["texte"]),
+        Paragraph(_pdf(f"Démarche suivante : {prochaine_demarche(criteres)}."), STYLES["texte"]),
         tableau,
     ]
     if tuile is None:
@@ -347,29 +374,15 @@ def _visuel_foncier(d: Diagnostic, _: Comparaisons) -> list:
         friche = d.friches[0]
         nom = f"Friche de {_nombre(friche.surface_m2 / 10_000, 1)} ha la plus proche"
         distances.append((nom, friche.distance_km, TEINTES_ETAT["info"]))
-    dessins: list = []
-    if distances:
-        dessins.append(
-            visuels.barres(
-                [(nom, km, distance_fr(km)[2:], teinte) for nom, km, teinte in distances],
-                LARGEUR_VISUEL,
-                marge=230,
-            )
+    if not distances:
+        return []
+    return [
+        visuels.barres(
+            [(nom, km, distance_fr(km)[2:], teinte) for nom, km, teinte in distances],
+            LARGEUR_VISUEL,
+            marge=230,
         )
-    if (locaux := d.prix_locaux) is not None:
-        lieu = d.territoire.commune if locaux.niveau == "commune" else d.departement
-        dessins += [
-            Spacer(1, 4),
-            Paragraph(
-                f"Prix de vente des locaux d'activité à {_pdf(lieu)} ({locaux.nb_ventes} ventes,"
-                " DVF)",
-                STYLES["cellule_discrete"],
-            ),
-            visuels.fourchette(
-                locaux.prix_m2_q1, locaux.prix_m2_median, locaux.prix_m2_q3, LARGEUR_VISUEL, "€/m²"
-            ),
-        ]
-    return dessins
+    ]
 
 
 VISUELS = {
@@ -377,7 +390,7 @@ VISUELS = {
     "Risques": _visuel_risques,
     "Carbone": _visuel_carbone,
     "Facture": _visuel_facture,
-    "Foncier": _visuel_foncier,
+    "Terrain": _visuel_foncier,
 }
 
 
@@ -405,7 +418,8 @@ def _fiche(d: Diagnostic, critere: Critere, comparaisons: Comparaisons) -> Table
             ]
         )
     )
-    contenu = [tete, Spacer(1, 3), *VISUELS[critere.nom](d, comparaisons), Spacer(1, 8)]
+    visuel = VISUELS[critere.nom](d, comparaisons) if critere.nom in VISUELS else []
+    contenu = [tete, Spacer(1, 3), *visuel, Spacer(1, 8) if visuel else Spacer(1, 2)]
     contenu.append(Paragraph(_pdf(_trois_phrases(d, critere)), STYLE_COURT))
     fiche = Table([[contenu]], colWidths=[LARGEUR], hAlign="LEFT")
     fiche.setStyle(
@@ -420,6 +434,34 @@ def _fiche(d: Diagnostic, critere: Critere, comparaisons: Comparaisons) -> Table
         )
     )
     return fiche
+
+
+# Ces critères n'ont pas de dessin : un tableau suffit, une ligne chacun
+def _departage(criteres: list[Critere]) -> Table:
+    tableau = Table(
+        [
+            [
+                Paragraph(f"<b>{_pdf(c.nom)}</b>", STYLES["cellule"]),
+                Paragraph(f"<b>{_pdf(c.valeur)}</b>", STYLES["cellule"]),
+                Paragraph(_pdf(c.detail), STYLES["cellule_note"]),
+            ]
+            for c in criteres
+        ],
+        colWidths=[LARGEUR * 0.17, LARGEUR * 0.27, LARGEUR * 0.56],
+        hAlign="LEFT",
+    )
+    tableau.setStyle(
+        TableStyle(
+            [
+                ("LINEBELOW", (0, 0), (-1, -2), 0.35, FILET),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ]
+        )
+    )
+    return tableau
 
 
 def _reperes(d: Diagnostic) -> list:
@@ -531,7 +573,7 @@ def rendre(
         topMargin=16 * mm,
         bottomMargin=18 * mm,
         title=f"{titre} — {diagnostic.territoire.adresse}",
-        subject="Raccordement, risques, carbone, facture et foncier à l'adresse",
+        subject="Conditions à remplir et critères d'implantation à l'adresse",
         author="Où brancher mon entreprise",
     )
     blocs: list = [
@@ -543,16 +585,24 @@ def rendre(
     blocs += _vue_aerienne(diagnostic, settings)
     lieu = " · ".join(entete(diagnostic))
     blocs.append(Paragraph(_pdf(f"{_projet(diagnostic)} · {lieu}"), STYLES["note"]))
-    blocs.append(Paragraph("Les cinq critères", STYLES["h1"]))
-    for critere in verdict(diagnostic):
-        blocs += [KeepTogether([_fiche(diagnostic, critere, comparaisons)]), Spacer(1, 8)]
+    criteres = verdict(diagnostic)
+    for groupe, intitule in GROUPES.items():
+        blocs.append(Paragraph(intitule, STYLES["h1"]))
+        du_groupe = [c for c in criteres if c.groupe == groupe]
+        if groupe == "departage":
+            blocs += [_departage([c for c in du_groupe if c.nom not in VISUELS]), Spacer(1, 3)]
+            blocs += [Paragraph(_pdf(CONSEIL_DEPARTAGE), STYLES["note"]), Spacer(1, 6)]
+            # Le carbone d'une île garde son dessin heure par heure
+            du_groupe = [c for c in du_groupe if c.nom in VISUELS]
+        for critere in du_groupe:
+            blocs += [KeepTogether([_fiche(diagnostic, critere, comparaisons)]), Spacer(1, 8)]
     blocs += _reperes(diagnostic)
     blocs += _territoire(diagnostic, comparaisons)
     fin = [
         Spacer(1, 8),
         Paragraph(
             f"Établi le {now:%d/%m/%Y} à partir de données publiques. Ce rapport ne garde que la"
-            " limite qui pèse sur chacun des cinq critères ; toutes les limites méthodologiques"
+            " limite qui pèse sur chaque critère ; toutes les limites méthodologiques"
             " sont dans le diagnostic détaillé. " + SOURCES,
             STYLES["note"],
         ),

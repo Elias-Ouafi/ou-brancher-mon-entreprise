@@ -10,9 +10,10 @@ description: Clore une étape du plan : vérification complète (ruff, pytest, e
    demi-heure environ) plutôt que sauter l'essai. Ajouter un essai réel propre à l'étape, sur un
    projet de 1 à 50 MW (12 MW et 70 000 MWh à Dunkerque par défaut), et en citer la sortie.
 2. **PLAN.md** : ligne dans le tableau « État », étape retirée de « Prochaines étapes », règle (sans date) dans
-   « Décisions en vigueur » si un choix a été fait, « À surveiller » si une source a une limite
-   nouvelle. Ni date de jalon ni historique : le plan dit l'état présent.
-3. **README.md** : commandes, sources et licences. Si la suite de tests a changé, nombre de tests
+   « Décisions en vigueur » si un choix a été fait ; la limite nouvelle d'une source va dans le seed
+   `limites_methodologiques`. Ni date de jalon ni historique : le plan dit l'état présent.
+3. **README.md** : commandes et options ; sources et licences dans
+   `infra/windows/SOURCES-ET-LICENCES.txt`. Si la suite de tests a changé, nombre de tests
    dans README, PLAN et CLAUDE.md.
 4. **Git** : branche depuis `main` à jour, commit en français (titre court, corps qui dit l'étape
    et le pourquoi), push, PR vers `main`. Ne jamais pousser sur `main`.

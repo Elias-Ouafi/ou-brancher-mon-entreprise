@@ -56,6 +56,7 @@ from ingestion.solaire import (
     Productible,
     part_toiture,
 )
+from ingestion.urbanisme import MARGE_M, Urbanisme
 from ingestion.zones_activite import (
     RAYON_KM as RAYON_ZONES_ACTIVITE_KM,
 )
@@ -127,6 +128,25 @@ def risques_recenses(r: RisquesSite | None) -> str:
 
 
 # « PPRI de Paris (inondation, approuvé en 2007) », les premiers seulement si `limite`
+def lignes_urbanisme(u: Urbanisme) -> list[str]:
+    if u.zones is None:
+        zonage = "non lu"
+    else:
+        zonage = " et ".join(z.description for z in u.zones) or "aucun publié à cette adresse"
+    lignes = [f"Zonage d'urbanisme : {zonage}"]
+    if u.touches:
+        plans = ", ".join(
+            f"{p.nom} (à {nombre_fr(p.distance_m)} m)"
+            if p.distance_m
+            else f"{p.nom} (adresse dedans)"
+            for p in u.touches
+        )
+        lignes.append(f"Périmètres de plans de prévention à moins de {MARGE_M} m : {plans}")
+    elif u.familles_lues:
+        lignes.append(f"Périmètres de plans de prévention à moins de {MARGE_M} m : aucun publié")
+    return lignes
+
+
 def liste_plans(plans: list[PlanPrevention], limite: int | None = None) -> str:
     cites = plans if limite is None else plans[:limite]
     texte = ", ".join(_plan_court(p) for p in cites)
