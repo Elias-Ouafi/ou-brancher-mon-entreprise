@@ -150,6 +150,64 @@ seeds:
               arguments:
                 values: [bt_inf36, bt_sup36, hta, htb1]
 
+  - name: bareme_raccordement_hta
+    description: >
+      Extension du réseau HTA pour raccorder une entreprise, en euros hors taxes avant réfaction :
+      deux parts fixes et un prix au mètre, qui change au-delà de 400 m (vide : sur devis).
+      Barème d'Enedis version 8, approuvé par la CRE le 28 juillet 2026. Une ligne par zone
+      tarifaire ; `refaction` est la part prise en charge par le tarif d'acheminement.
+    config:
+      column_types:
+        fixe_hors_terrain_eur: double
+        fixe_terrain_eur: double
+        metre_400_eur: double
+        metre_au_dela_eur: double
+        refaction: double
+    columns:
+      - name: zone
+        data_tests:
+          - unique
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [ZFA, ZFB]
+      - name: fixe_hors_terrain_eur
+        data_tests: [not_null]
+      - name: fixe_terrain_eur
+        data_tests: [not_null]
+      - name: metre_400_eur
+        data_tests: [not_null]
+      - name: refaction
+        data_tests: [not_null]
+      - name: source
+        data_tests: [not_null]
+
+  - name: quotes_parts_rte
+    description: >
+      Quote-part des ouvrages mutualisés de RTE par zone, en euros par MW, réfaction de 30 %
+      déduite, fixée par délibération de la CRE : 63 ou 90 kV (`htb1_eur_mw`), 225 kV et plus
+      (`htb2_eur_mw`). Où la CRE ne fixe pas de plafond en 63 ou 90 kV, la même valeur est reprise.
+      `postes` cite les principaux postes qui définissent la zone.
+    config:
+      column_types:
+        htb1_eur_mw: double
+        htb2_eur_mw: double
+    columns:
+      - name: zone
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('zones_raccordement_rte')
+                field: zone
+      - name: htb1_eur_mw
+        data_tests: [not_null]
+      - name: htb2_eur_mw
+        data_tests: [not_null]
+      - name: source
+        data_tests: [not_null]
+
   - name: delais_mise_en_service
     description: >
       Délais nationaux connus avant la mise en service, par chaîne (raccordement ou

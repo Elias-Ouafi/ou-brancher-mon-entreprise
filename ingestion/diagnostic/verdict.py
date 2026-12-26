@@ -13,6 +13,7 @@ from ingestion.diagnostic.formats import (
 )
 from ingestion.diagnostic.lignes_facture import (
     duree_delai,
+    extension_courte,
     heures_carbone,
     ligne_locaux,
     prix_court,
@@ -28,11 +29,8 @@ from ingestion.diagnostic.lignes_site import (
     voisinage_court,
 )
 from ingestion.diagnostic.modeles import LIBELLES_ACCISE, Diagnostic
-from ingestion.diagnostic.requetes import RAYON_FRICHES_KM
+from ingestion.diagnostic.requetes import DISTANCE_ZONE_UTILE_KM, RAYON_FRICHES_KM
 from ingestion.urbanisme import MARGE_M, plans_tous_publies
-
-# Au-delà, une zone prioritaire RTE n'aide plus un projet à cette adresse
-DISTANCE_ZONE_UTILE_KM = 50
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,7 +114,7 @@ def _critere_raccordement(d: Diagnostic) -> Critere:
             "ok",
             valeur,
             "Raccordement courant au réseau de distribution ; délai et coût fixés par l'étude"
-            " du gestionnaire.",
+            f" du gestionnaire.{extension_courte(d)}",
             demarche=demarche,
         )
     zone = d.zone_rte
@@ -131,6 +129,7 @@ def _critere_raccordement(d: Diagnostic) -> Critere:
             f"Aucune zone prioritaire RTE à moins de {DISTANCE_ZONE_UTILE_KM} km : délais de 2 à"
             " 7 ans annoncés, étude RTE indispensable."
         )
+    detail += extension_courte(d)
     return Critere("Raccordement", "attention", valeur, detail, demarche=demarche)
 
 

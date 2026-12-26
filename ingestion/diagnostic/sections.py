@@ -24,6 +24,7 @@ from ingestion.diagnostic.lignes_facture import (
     ligne_activite,
     ligne_continuite,
     ligne_courbe,
+    ligne_cout_raccordement,
     ligne_cout_site,
     ligne_entreprises_adresse,
     ligne_entreprises_commune,
@@ -214,6 +215,9 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
             limite(s, "puissance_souscrite")
         if d.seuil.domaine_turpe != "bt_inf36":
             limite(s, "acheminement_turpe")
+        if (raccordement := ligne_cout_raccordement(d)) is not None:
+            texte(s, f"Coût du raccordement : {raccordement}")
+            limite(s, "cout_raccordement")
         if (flexible := ligne_flexible(d)) is not None:
             texte(s, f"Raccordement flexible : {flexible}")
             limite(s, "raccordement_flexible")

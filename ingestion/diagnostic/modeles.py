@@ -20,6 +20,7 @@ from ingestion.main_oeuvre import (
     MainOeuvre,
     Recrutements,
 )
+from ingestion.reseau_hta import ReseauHta
 from ingestion.solaire import (
     Batiment,
     Productible,
@@ -29,6 +30,10 @@ from ingestion.urbanisme import Urbanisme
 from ingestion.zones_activite import ZoneActivite
 
 PROFIL_DEFAUT = "bureau_36kva"
+
+
+# Le barème d'Enedis change de prix, ou passe au devis, au-delà de cette longueur
+SEUIL_LONGUEUR_HTA_M = 400
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,6 +145,39 @@ class PosteCout:
     # Coût annuel, ou dépense unique
     est_annuel: bool
     detail: str
+
+
+# Extension du réseau HTA jusqu'à l'adresse, avant réfaction ; une seule ligne par zone d'Enedis
+@dataclass(frozen=True, slots=True)
+class BaremeHta:
+    zone: str
+    libelle: str
+    fixe_hors_terrain_eur: float
+    fixe_terrain_eur: float
+    metre_400_eur: float
+    # `None` : au-delà de 400 m, Enedis facture sur devis
+    metre_au_dela_eur: float | None
+    refaction: float
+    source: str
+
+    def cout_eur(self, distance_m: float) -> float | None:
+        if distance_m > SEUIL_LONGUEUR_HTA_M and self.metre_au_dela_eur is None:
+            return None
+        cout = self.fixe_hors_terrain_eur + self.fixe_terrain_eur
+        cout += min(distance_m, SEUIL_LONGUEUR_HTA_M) * self.metre_400_eur
+        cout += max(distance_m - SEUIL_LONGUEUR_HTA_M, 0) * (self.metre_au_dela_eur or 0)
+        return cout * (1 - self.refaction)
+
+
+# Contribution aux ouvrages mutualisés de RTE dans une zone, réfaction déduite
+@dataclass(frozen=True, slots=True)
+class QuotePart:
+    zone: str
+    distance_km: float
+    htb1_eur_mw: float
+    htb2_eur_mw: float
+    postes: str
+    source: str
 
 
 # Une année de la montée en charge (`--montee`)
@@ -549,6 +587,12 @@ class Diagnostic:
     entreprises_adresse: EntreprisesAdresse | None = None
     # Part acheminement (TURPE HTA-BT ou HTB), avec `--puissance` et `--conso` au-delà de 36 kVA
     acheminement: Acheminement | None = None
+    # Barème d'Enedis et ligne la plus proche de l'adresse, en HTA hors Corse et outre-mer
+    bareme_hta: list[BaremeHta] = field(default_factory=list)
+    reseau_hta: ReseauHta | None = None
+    reseau_hta_erreur: str | None = None
+    # Quote-part RTE de la zone de mutualisation la plus proche, en HTB seulement
+    quote_part: QuotePart | None = None
     # Délais nationaux connus, en HTA et HTB seulement
     delais: list[Delai] = field(default_factory=list)
     # Qualité de fourniture du département ; `None` hors Enedis ou si la source n'est pas chargée
@@ -626,6 +670,15 @@ class Diagnostic:
             if d.mois_attendus is not None and (mois := d.mois_max - d.mois_attendus) > 0
         ]
 
+    # Du moins cher au plus cher ; vide sans entreprise raccordée à Enedis dans la commune : ses
+    # lignes traversent aussi des communes desservies par une entreprise locale (Grenoble, Metz)
+    @property
+    def couts_extension(self) -> list[tuple[BaremeHta, float | None]]:
+        r = self.reseau_hta
+        if r is None or r.distance_m is None or self.entreprises_commune is None:
+            return []
+        return [(b, b.cout_eur(r.distance_m)) for b in self.bareme_hta]
+
     # Vide sans `--conso` ni `--surface` : aucun poste ne serait chiffré
     @property
     def couts_site(self) -> list[PosteCout]:
@@ -656,7 +709,15 @@ class Diagnostic:
         return [
             energie,
             achat,
-            PosteCout("raccordement", None, False, "connu à l'étude du gestionnaire"),
+            # Jamais chiffré ici : l'extension et la quote-part ne sont qu'une partie du coût
+            PosteCout(
+                "raccordement",
+                None,
+                False,
+                "une partie seulement se chiffre avant l'étude du gestionnaire"
+                if self.couts_extension or self.quote_part
+                else "connu à l'étude du gestionnaire",
+            ),
             PosteCout("transport", None, True, "dépend des flux du projet"),
             PosteCout("fiscalité locale", None, True, "aucune source chargée"),
             PosteCout("salaires", None, True, "aucune source chargée"),

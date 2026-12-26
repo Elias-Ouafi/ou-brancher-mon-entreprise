@@ -6,6 +6,7 @@ Brancher ici ? À lever d'abord : raccordement, risques.
 Démarche suivante : demander une étude de raccordement à RTE, seule à dire la puissance disponible et le délai.
 Prix moyen : 0,0700 €/kWh HTVA, soit environ 21 000 000 € par an pour 300 000 MWh (tranche IG ; Eurostat, S1 2025 – S2 2025)
 Acheminement : environ 3 810 000 € HTVA par an, soit 12,7 €/MWh, déjà compris dans le prix moyen (TURPE 7 HTB 1, longue utilisation, la moins chère ici ; 45 000 kVA souscrits, journée type mesurée par Enedis pour l'industrie)
+Coût du raccordement : non chiffré : RTE ne publie pas de barème, seule son étude le donne
 Raccordement flexible : à demander à RTE : une offre de raccordement optimisée, plus rapide ou moins chère (CRE, délibération 2026-32). En échange, le soutirage peut être limité selon des conditions écrites au contrat : le délai gagné et les limitations ne sont connus qu'à l'étude.
 Électricité décarbonée : oui (France continentale), 51,9 gCO₂e/kWh en cycle de vie, sous le seuil de 100 gCO₂e/kWh
 Part du chiffre d'affaires : 2,3 % (21 000 000 € sur 900 000 000 €)

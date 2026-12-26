@@ -12,11 +12,13 @@ from ingestion.diagnostic import (
     RAYON_FRICHES_KM,
     RAYON_RESEAUX_CHALEUR_KM,
     Diagnostic,
+    cout_raccordement_court,
     diagnostic_en_dict,
     distance_fr,
     euros_arrondis,
     gwh_fr,
     ligne_chargements,
+    ligne_cout_raccordement,
     ligne_cout_site,
     ligne_diplomes_par_poste,
     ligne_meme_secteur,
@@ -366,6 +368,8 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
         ligne("Électricité décarbonée", _carbone, "carbone_territoire"),
         ligne("Locaux d'activité (vente DVF)", _locaux, "prix_locaux"),
     ]
+    if any(ligne_cout_raccordement(d) for d in diagnostics):
+        resultat.append(ligne("Coût de raccordement", cout_raccordement_court, "cout_raccordement"))
     if any(d.couts_site for d in diagnostics):
         resultat.append(ligne("Coût du site, sans total", _cout_site, "cout_site"))
     # Une ligne par source consultée à la demande : « — » pour l'adresse qui ne l'a pas été
@@ -413,6 +417,7 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
     for critere in verdict(diagnostics[0]):
         for nom in LIGNES_CRITERE.get(critere.nom, ()):
             rangs[nom] = len(rangs)
+    rangs["Coût de raccordement"] = len(rangs)
     return sorted(resultat, key=lambda x: rangs.get(x.indicateur, len(rangs)))
 
 

@@ -74,16 +74,21 @@ def medallion_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return medallion.build_warehouse(tmp_path_factory.mktemp("medaillon"))
 
 
-# Le zonage se lit même dans la réponse courte : sans réseau, la lecture échoue proprement
+# Zonage et réseau HTA se lisent même dans la réponse courte : sans réseau, un échec propre
 @pytest.fixture
 def urbanisme_injoignable(monkeypatch: pytest.MonkeyPatch) -> None:
     from ingestion.diagnostic import completer
+    from ingestion.reseau_hta import ReseauHtaError
     from ingestion.urbanisme import UrbanismeError
 
     def en_panne(**_: Any) -> None:
         raise UrbanismeError("coupure")
 
+    def hta_en_panne(**_: Any) -> None:
+        raise ReseauHtaError("coupure")
+
     monkeypatch.setattr(completer, "lire_urbanisme", en_panne)
+    monkeypatch.setattr(completer, "lire_reseau_hta", hta_en_panne)
 
 
 # Garde-fou explicite : toute tentative de connexion réelle échoue bruyamment

@@ -9,6 +9,7 @@ from ingestion.diagnostic.completer import (
     completer_essentiel,
     completer_image_site,
     completer_main_oeuvre,
+    completer_reseau_hta,
     completer_risques,
     completer_solaire,
     completer_solaire_courbe,
@@ -28,8 +29,10 @@ from ingestion.diagnostic.formats import (
 from ingestion.diagnostic.lecture import incoherence_projet, lire_diagnostic, lire_montee
 from ingestion.diagnostic.lignes_facture import (
     calendrier_zone,
+    cout_raccordement_court,
     ligne_accise,
     ligne_activite,
+    ligne_cout_raccordement,
     ligne_cout_site,
 )
 from ingestion.diagnostic.lignes_site import (
@@ -103,12 +106,14 @@ __all__ = [
     "completer_essentiel",
     "completer_image_site",
     "completer_main_oeuvre",
+    "completer_reseau_hta",
     "completer_risques",
     "completer_solaire",
     "completer_solaire_courbe",
     "completer_urbanisme",
     "completer_voisinage",
     "completer_zones_activite",
+    "cout_raccordement_court",
     "diagnostic_en_dict",
     "distance_fr",
     "duree_fr",
@@ -124,6 +129,7 @@ __all__ = [
     "ligne_accise",
     "ligne_activite",
     "ligne_chargements",
+    "ligne_cout_raccordement",
     "ligne_cout_site",
     "ligne_diplomes_par_poste",
     "ligne_meme_secteur",

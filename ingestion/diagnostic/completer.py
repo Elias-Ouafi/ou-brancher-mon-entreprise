@@ -34,6 +34,7 @@ from ingestion.main_oeuvre import (
     MainOeuvreError,
     lire_zone_trajet,
 )
+from ingestion.reseau_hta import ReseauHtaError, lire_reseau_hta
 from ingestion.solaire import (
     SolaireError,
     lire_batiment,
@@ -138,6 +139,25 @@ def completer_urbanisme(diagnostic: Diagnostic, *, settings: Settings | None = N
         logger.warning("urbanisme non consulte : %s", error)
         return replace(diagnostic, urbanisme_erreur=str(error))
     return replace(diagnostic, urbanisme=urbanisme)
+
+
+# Le barème n'est chargé que pour un projet en HTA hors Corse et outre-mer
+def completer_reseau_hta(diagnostic: Diagnostic, *, settings: Settings | None = None) -> Diagnostic:
+    t = diagnostic.territoire
+    if not diagnostic.bareme_hta:
+        return diagnostic
+    if t.precision == "municipality":
+        return replace(diagnostic, reseau_hta_erreur="adresse connue à la commune seulement")
+    try:
+        reseau = lire_reseau_hta(
+            latitude=t.latitude,
+            longitude=t.longitude,
+            settings=settings,
+        )
+    except ReseauHtaError as error:
+        logger.warning("reseau HTA non consulte : %s", error)
+        return replace(diagnostic, reseau_hta_erreur="réseau d'Enedis injoignable")
+    return replace(diagnostic, reseau_hta=reseau)
 
 
 def completer_voisinage(diagnostic: Diagnostic, *, settings: Settings | None = None) -> Diagnostic:
@@ -255,8 +275,9 @@ def completer_eau(diagnostic: Diagnostic, *, settings: Settings | None = None) -
 # `essentiel` et l'analyse rapide de l'application : même conclusion que `diagnose`, sans attendre
 # les sources plus lentes
 def completer_essentiel(diagnostic: Diagnostic, *, settings: Settings | None = None) -> Diagnostic:
-    return completer_urbanisme(
-        avec_risques_locaux(diagnostic, settings=settings), settings=settings
+    return completer_reseau_hta(
+        completer_urbanisme(avec_risques_locaux(diagnostic, settings=settings), settings=settings),
+        settings=settings,
     )
 
 
@@ -265,6 +286,7 @@ def completer_en_ligne(diagnostic: Diagnostic, *, settings: Settings | None = No
     for completer in (
         completer_risques,
         completer_urbanisme,
+        completer_reseau_hta,
         completer_voisinage,
         completer_eau,
         completer_solaire,

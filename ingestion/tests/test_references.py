@@ -15,6 +15,7 @@ from ingestion import cli, demo, turpe
 from ingestion.config import Settings
 from ingestion.diagnostic import chargements, completer, lignes_site, modeles
 from ingestion.extract_geo import CONTOURS_JEU
+from ingestion.reseau_hta import ReseauHta
 from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
 from ingestion.urbanisme import PerimetrePlan, Urbanisme, ZoneUrbanisme
@@ -136,6 +137,7 @@ def commande(
         ("naturel",),
     )
     monkeypatch.setattr(completer, "lire_urbanisme", lambda **_: urbanisme)
+    monkeypatch.setattr(completer, "lire_reseau_hta", lambda **_: ReseauHta(87.0))
     # Fraîcheur des données, barèmes à revérifier, échéances : tout ce qui dépend du jour
     for module in (chargements, lignes_site, modeles):
         monkeypatch.setattr(module, "date", _Jour)
