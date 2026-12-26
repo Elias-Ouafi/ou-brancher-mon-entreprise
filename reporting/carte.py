@@ -19,7 +19,9 @@ from ingestion.diagnostic import (
     Diagnostic,
     DiagnosticIndisponibleError,
     DonneesAbsentesError,
+    cout_raccordement_court,
     ligne_chargements,
+    ligne_cout_raccordement,
     lire_chargements,
     phrase_verdict,
     prochaine_demarche,
@@ -398,6 +400,9 @@ def verdict_carte(diagnostic: Diagnostic) -> dict[str, Any]:
         "demarche": prochaine_demarche(criteres),
         "criteres": [asdict(c) for c in criteres],
         "resume": resume_adresse(diagnostic),
+        "cout_raccordement": cout_raccordement_court(diagnostic)
+        if ligne_cout_raccordement(diagnostic)
+        else None,
         # Les jauges de l'encart ont besoin des nombres, pas des phrases
         "carbone": {"g": c.intensite_acv_g_co2e_kwh, "seuil": c.seuil_decarbone_g_co2e_kwh}
         if (c := diagnostic.carbone)

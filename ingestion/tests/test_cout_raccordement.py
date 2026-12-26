@@ -24,6 +24,7 @@ from ingestion.diagnostic import (
 from ingestion.diagnostic.modeles import BaremeHta
 from ingestion.reseau_hta import ReseauHta, ReseauHtaError, lire_reseau_hta
 from ingestion.tests.test_diagnostic import territoire
+from reporting.carte import verdict_carte
 
 LAT, LON = 45.75, 4.85
 REGLAGES = Settings(_env_file=None)
@@ -101,6 +102,7 @@ def test_projet_en_hta(medallion_db: Path) -> None:
         pytest.approx(14_727.6)
     )
 
+    assert "à 100 m" in verdict_carte(pres)["cout_raccordement"]
     loin = replace(lyon, reseau_hta=ReseauHta(1000.0, True))
     assert "ou sur devis dans une grande agglomération" in (ligne_cout_raccordement(loin) or "")
     valeurs = next(x for x in lignes_compare([pres, loin]) if x.indicateur.startswith("Coût de r"))
@@ -129,7 +131,9 @@ def test_corse_et_basse_tension_ne_sont_pas_chiffrees(medallion_db: Path) -> Non
     assert corse.bareme_hta == []
     assert "seule l'étude" in (ligne_cout_raccordement(corse) or "")
     assert completer_reseau_hta(corse) is corse
-    assert ligne_cout_raccordement(_lyon(medallion_db, 0.1)) is None
+    basse_tension = _lyon(medallion_db, 0.1)
+    assert ligne_cout_raccordement(basse_tension) is None
+    assert verdict_carte(basse_tension)["cout_raccordement"] is None
 
 
 # Quote-part de Dunkerque : 13 060 €/MW en 63 ou 90 kV, seulement près de la zone
