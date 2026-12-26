@@ -211,4 +211,4 @@ def test_tissu_non_disponible_est_dit(medallion_db: Path) -> None:
 
     assert "Tissu économique : non disponible pour cette commune" in formater_diagnostic(diagnostic)
     sans_source = replace(diagnostic, chargements={})
-    assert "Tissu économique" not in formater_diagnostic(sans_source)
+    assert "Tissu économique :" not in formater_diagnostic(sans_source)

@@ -100,7 +100,7 @@ def test_diagnostic_donne_les_friches_du_rayon_les_plus_proches_d_abord(
     assert (
         "Site F1 à Lyon (friche industrielle, 5,0 ha, zone U, friche sans projet) à 2 km" in texte
     )
-    foncier = next(c for c in verdict(diagnostic) if c.nom == "Foncier")
+    foncier = next(c for c in verdict(diagnostic) if c.nom == "Terrain")
     assert "2 friche(s) de 1 ha ou plus à moins de 10 km" in foncier.detail
     reponse = essentiel_en_dict(diagnostic)["friches"]
     assert (

@@ -153,21 +153,6 @@ def barres(
     return dessin
 
 
-# Premier quartile, médiane et troisième quartile d'un prix : la médiane seule cacherait l'écart
-def fourchette(q1: float, mediane: float, q3: float, largeur: float, unite: str) -> Drawing:
-    dessin = Drawing(largeur, 40)
-    debut, fin = q1 * 0.6, q3 * 1.25
-    x = lambda v: (v - debut) / (fin - debut) * largeur  # noqa: E731
-    dessin.add(Line(0, 18, largeur, 18, strokeColor=FILET, strokeWidth=1))
-    dessin.add(Rect(x(q1), 13, x(q3) - x(q1), 10, fillColor=SOLEIL, strokeColor=None, rx=3, ry=3))
-    dessin.add(Circle(x(mediane), 18, 4.5, fillColor=ENCRE, strokeColor=BLANC, strokeWidth=1))
-    _mot(dessin, x(mediane), 29, f"médiane {_nombre(mediane)} {unite}", taille=8.5, teinte=ENCRE,
-         gras=True, ancre="middle")  # fmt: skip
-    _mot(dessin, x(q1), 2, f"un quart sous {_nombre(q1)}", ancre="middle")
-    _mot(dessin, x(q3), 2, f"un quart au-dessus de {_nombre(q3)}", ancre="middle")
-    return dessin
-
-
 # Carbone heure par heure (Corse et outre-mer) : les heures sous la moyenne en vert
 def profil_carbone(profil: Sequence[tuple[int, float]], largeur: float) -> Drawing:
     dessin = Drawing(largeur, 58)

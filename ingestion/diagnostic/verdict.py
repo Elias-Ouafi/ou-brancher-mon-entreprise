@@ -1,4 +1,4 @@
-"""Verdict « brancher ici ? » : cinq critères (raccordement, risques, carbone, facture, foncier)."""
+"""Verdict « brancher ici ? » : les conditions à remplir, puis ce qui départage deux adresses."""
 
 from __future__ import annotations
 
@@ -11,14 +11,25 @@ from ingestion.diagnostic.formats import (
     nombre_fr,
     pourcentage,
 )
-from ingestion.diagnostic.lignes_facture import heures_carbone, prix_court
+from ingestion.diagnostic.lignes_facture import (
+    duree_delai,
+    heures_carbone,
+    ligne_locaux,
+    prix_court,
+)
 from ingestion.diagnostic.lignes_site import (
+    ligne_acces,
+    ligne_diplomes_par_poste,
+    ligne_meme_secteur,
+    ligne_recharge,
+    ligne_tissu,
     liste_plans,
     risques_recenses,
     voisinage_court,
 )
 from ingestion.diagnostic.modeles import LIBELLES_ACCISE, Diagnostic
 from ingestion.diagnostic.requetes import RAYON_FRICHES_KM
+from ingestion.urbanisme import MARGE_M, plans_tous_publies
 
 # Au-delà, une zone prioritaire RTE n'aide plus un projet à cette adresse
 DISTANCE_ZONE_UTILE_KM = 50
@@ -27,13 +38,26 @@ DISTANCE_ZONE_UTILE_KM = 50
 @dataclass(frozen=True, slots=True)
 class Critere:
     nom: str
-    # `ok`, `attention` (à vérifier avant de s'engager), `inconnu` (donnée manquante), `info`
+    # `obstacle`, `attention` (à vérifier avant de s'engager), `ok`, `inconnu` (donnée manquante),
+    # `info`
     etat: str
     valeur: str
     detail: str
+    # `condition` (à remplir avant toute comparaison), `departage`, ou `commun` : même valeur
+    # partout sur le réseau du territoire, donc sans effet sur le choix de l'adresse
+    groupe: str = "condition"
+    # Ce qui lève le doute, et auprès de qui
+    demarche: str = ""
 
+
+GROUPES = {
+    "condition": "Conditions à remplir",
+    "departage": "Ce qui départage deux adresses",
+    "commun": "Identique partout sur ce réseau",
+}
 
 ETATS_CRITERE = {
+    "obstacle": "obstacle relevé",
     "ok": "favorable",
     "attention": "à vérifier",
     "inconnu": "non évalué",
@@ -41,14 +65,26 @@ ETATS_CRITERE = {
 }
 
 
+# Ordre de lecture de ce qui départage, selon le projet : jugement de synthèse d'après les critères
+# d'implantation du plan, pas un classement mesuré
+ORDRE_DEFAUT = ("Compétences", "Prix des locaux", "Accès", "Tissu économique")
+ORDRES = {
+    "industrie": ORDRE_DEFAUT,
+    "data-center": ("Prix des locaux", "Compétences", "Tissu économique", "Accès"),
+    "logistique": ("Accès", "Prix des locaux", "Compétences", "Tissu économique"),
+    "irve": ("Trafic", "Accès", "Prix des locaux", "Compétences", "Tissu économique"),
+}
+
+
 def verdict(diagnostic: Diagnostic) -> list[Critere]:
-    return [
-        _critere_raccordement(diagnostic),
-        _critere_risques(diagnostic),
-        _critere_carbone(diagnostic),
-        _critere_facture(diagnostic),
-        _critere_foncier(diagnostic),
-    ]
+    d = diagnostic
+    conditions = [_critere_raccordement(d), _critere_terrain(d), _critere_risques(d)]
+    departage = [DEPARTAGE[nom](d) for nom in ORDRES.get(d.activite or "", ORDRE_DEFAUT)]
+    communs = [_critere_delai(d)]
+    carbone = _critere_carbone(d)
+    # Un réseau insulaire a son propre carbone : il départage alors deux adresses
+    (departage if carbone.groupe == "departage" else communs).append(carbone)
+    return [*conditions, *departage, *communs, _critere_facture(d)]
 
 
 def _critere_raccordement(d: Diagnostic) -> Critere:
@@ -58,7 +94,12 @@ def _critere_raccordement(d: Diagnostic) -> Critere:
             "inconnu",
             "puissance non précisée",
             "Préciser --puissance (en MW) pour savoir qui raccorde : Enedis ou RTE.",
+            demarche="préciser la puissance du projet, puis demander une étude au gestionnaire",
         )
+    demarche = (
+        f"demander une étude de raccordement à {d.seuil.gestionnaire}, seule à dire la puissance"
+        " disponible et le délai"
+    )
     valeur = f"{d.seuil.domaine_tension}, {d.seuil.gestionnaire}"
     if d.seuil.est_zni and (d.seuil.domaine_turpe == "htb1" or "grise" in d.seuil.domaine_tension):
         return Critere(
@@ -67,6 +108,7 @@ def _critere_raccordement(d: Diagnostic) -> Critere:
             valeur,
             f"Réseau insulaire géré par {d.seuil.gestionnaire}, sans RTE : à cette puissance, son"
             " étude fixe la capacité disponible et le délai ; elle est indispensable.",
+            demarche=demarche,
         )
     if "RTE" not in d.seuil.gestionnaire:
         return Critere(
@@ -75,6 +117,7 @@ def _critere_raccordement(d: Diagnostic) -> Critere:
             valeur,
             "Raccordement courant au réseau de distribution ; délai et coût fixés par l'étude"
             " du gestionnaire.",
+            demarche=demarche,
         )
     zone = d.zone_rte
     if zone is not None and zone.distance_km <= DISTANCE_ZONE_UTILE_KM:
@@ -88,17 +131,46 @@ def _critere_raccordement(d: Diagnostic) -> Critere:
             f"Aucune zone prioritaire RTE à moins de {DISTANCE_ZONE_UTILE_KM} km : délais de 2 à"
             " 7 ans annoncés, étude RTE indispensable."
         )
-    return Critere("Raccordement", "attention", valeur, detail)
+    return Critere("Raccordement", "attention", valeur, detail, demarche=demarche)
 
 
 # Plans cités dans le verdict ; le diagnostic complet les donne tous
 NB_PLANS_CITES = 3
 
 
-# Risques : à vérifier seulement quand un plan de prévention en vigueur couvre la commune, car son
-# règlement peut interdire ou conditionner une construction ; un risque seulement recensé informe
+# Sans numéro, le point est au milieu d'une rue parfois longue de plusieurs kilomètres : ni un
+# obstacle ni un « hors périmètre » ne s'affirment sur ce point
+def _au_numero(d: Diagnostic) -> bool:
+    return d.territoire.precision == "housenumber"
+
+
+SANS_NUMERO = " Point lu au milieu de la voie : préciser le numéro pour une réponse sûre."
+
+DEMARCHE_RISQUES = (
+    "lire le règlement et la carte du plan de prévention, en mairie ou sur georisques.gouv.fr"
+)
+
+
+# Risques : à vérifier quand un plan en vigueur peut toucher l'adresse, car son règlement peut
+# interdire ou conditionner une construction ; un risque seulement recensé informe
 def _critere_risques(d: Diagnostic) -> Critere:
-    plans = d.plans_prevention
+    plans, urbanisme = d.plans_prevention, d.urbanisme
+    if urbanisme is not None and urbanisme.touches:
+        plan = urbanisme.touches[0]
+        nom = "un plan de prévention" if plan.nom == "plan sans nom" else plan.nom
+        if plan.distance_m == 0:
+            valeur, lieu = "dans le périmètre d'un plan", f"L'adresse est dans : {nom}."
+        else:
+            valeur = "au bord du périmètre d'un plan"
+            lieu = f"À moins de {MARGE_M} m de : {nom}."
+        return Critere(
+            "Risques",
+            "attention",
+            valeur,
+            f"{lieu} Selon la zone du plan, construire y est interdit, limité ou libre."
+            f"{voisinage_court(d.voisinage)}",
+            demarche=DEMARCHE_RISQUES,
+        )
     if plans is None:
         return Critere(
             "Risques",
@@ -106,27 +178,45 @@ def _critere_risques(d: Diagnostic) -> Critere:
             "plans de prévention non chargés",
             "Lancer refresh pour charger l'export GASPAR.",
         )
-    if plans:
+    if not plans:
         return Critere(
             "Risques",
-            "attention",
-            f"{len(plans)} plan{'s' if len(plans) > 1 else ''} de prévention dans la commune",
-            f"{liste_plans(plans, NB_PLANS_CITES)}. Le règlement du plan peut interdire ou"
-            " conditionner la construction selon la zone : le consulter en mairie avant de"
-            f" s'engager.{voisinage_court(d.voisinage)}",
+            "info",
+            "aucun plan de prévention dans la commune",
+            risques_recenses(d.risques) + voisinage_court(d.voisinage),
+        )
+    nombre = f"{len(plans)} plan{'s' if len(plans) > 1 else ''} de prévention dans la commune"
+    if (
+        urbanisme is not None
+        and _au_numero(d)
+        and all(p.etat == "approuvé" for p in plans)
+        and plans_tous_publies(
+            [(p.type_plan, p.libelle_plan, p.risques or "") for p in plans], urbanisme
+        )
+    ):
+        return Critere(
+            "Risques",
+            "info",
+            "hors du périmètre publié des plans",
+            f"{nombre}, à plus de {MARGE_M} m de l'adresse : {liste_plans(plans, NB_PLANS_CITES)}."
+            f" À confirmer en mairie.{voisinage_court(d.voisinage)}",
+            demarche=DEMARCHE_RISQUES,
         )
     return Critere(
         "Risques",
-        "info",
-        "aucun plan de prévention dans la commune",
-        risques_recenses(d.risques) + voisinage_court(d.voisinage),
+        "attention",
+        nombre,
+        f"{liste_plans(plans, NB_PLANS_CITES)}. Le règlement du plan peut interdire ou"
+        " conditionner la construction selon la zone : le consulter en mairie avant de"
+        f" s'engager.{voisinage_court(d.voisinage)}",
+        demarche=DEMARCHE_RISQUES,
     )
 
 
 def _critere_carbone(d: Diagnostic) -> Critere:
     c = d.carbone
     if c is None:
-        return Critere("Carbone", "inconnu", "non disponible", "Lancer refresh.")
+        return Critere("Carbone", "inconnu", "non disponible", "Lancer refresh.", "commun")
     detail = (
         f"{c.systeme_electrique} : {'sous le' if c.est_decarbone else 'au-dessus du'} seuil de"
         f" {nombre_court(c.seuil_decarbone_g_co2e_kwh)} gCO₂e/kWh de la taxonomie européenne."
@@ -138,17 +228,22 @@ def _critere_carbone(d: Diagnostic) -> Critere:
         "ok" if c.est_decarbone else "attention",
         f"{nombre_court(c.intensite_acv_g_co2e_kwh)} gCO₂e/kWh",
         detail,
+        "departage" if d.est_zni else "commun",
     )
 
 
 def _critere_facture(d: Diagnostic) -> Critere:
     p = d.prix
     if p is None:
-        return Critere("Facture", "inconnu", "prix non disponible", prix_court(d))
+        return Critere("Facture", "inconnu", "prix non disponible", prix_court(d), "commun")
     prix = f"{nombre_fr(p.prix_reference_eur_kwh, 4)} €/kWh HTVA ({p.code_tranche})"
     if p.conso_mwh is None:
         return Critere(
-            "Facture", "info", prix, "Préciser --conso (MWh par an) pour la facture annuelle."
+            "Facture",
+            "info",
+            prix,
+            "Préciser --conso (MWh par an) pour la facture annuelle.",
+            "commun",
         )
     detail = f"{prix}, identique partout en France."
     if (a := d.acheminement) is not None:
@@ -165,31 +260,239 @@ def _critere_facture(d: Diagnostic) -> Critere:
         "info",
         f"{euros_arrondis(p.facture_eur(p.prix_reference_eur_kwh))} HTVA par an",
         detail,
+        "commun",
     )
 
 
-def _critere_foncier(d: Diagnostic) -> Critere:
-    site = d.site_cle_en_main
-    if site is None:
-        valeur, detail = "aucun site clé en main", "Dans ce territoire."
-    else:
-        valeur = f"site clé en main {distance_fr(site.distance_km)}"
-        detail = f"{site.commune}, annoncé prêt en {site.maturite_site}."
-    etat = "info"
+# Moyennes nationales : elles cadrent le calendrier, sans départager deux adresses
+def _critere_delai(d: Diagnostic) -> Critere:
+    raccordement = next((x for x in d.delais if x.chaine == "raccordement"), None)
+    if raccordement is None:
+        return Critere(
+            "Délai",
+            "inconnu",
+            "non disponible",
+            "Aucun délai de raccordement publié pour cette puissance ou ce territoire.",
+            "commun",
+        )
+    return Critere(
+        "Délai",
+        "info",
+        f"raccordement : {duree_delai(raccordement)}",
+        "Repère national, jamais une prévision pour l'adresse : le délai dépend de la file"
+        " d'attente et de la saturation du poste.",
+        "commun",
+    )
+
+
+# Zone agricole ou naturelle : les constructions industrielles y sont en principe interdites, et
+# seule une évolution du plan d'urbanisme lève l'obstacle
+def _critere_terrain(d: Diagnostic) -> Critere:
+    mairie = f"la mairie {_de(d.territoire.commune)}"
+    autour = _foncier_autour(d) if _au_numero(d) else SANS_NUMERO + _foncier_autour(d)
+    zones = d.urbanisme.zones if d.urbanisme is not None else None
+    demarche = f"demander à {mairie} un certificat d'urbanisme opérationnel pour le projet"
+    if not zones:
+        valeur = "zonage non lu" if zones is None else "aucun zonage publié"
+        return Critere(
+            "Terrain",
+            "inconnu",
+            valeur,
+            f"Règles de construction à demander à {mairie}.{autour}",
+            demarche=demarche,
+        )
+    valeur = " et ".join(z.description for z in zones)
+    fermees = [z for z in zones if z.est_fermee]
+    if len(fermees) == len(zones) and not _au_numero(d):
+        return Critere(
+            "Terrain",
+            "attention",
+            valeur,
+            "Une activité industrielle ou logistique n'y est en principe pas constructible."
+            f"{autour}",
+            demarche=demarche,
+        )
+    if len(fermees) == len(zones):
+        return Critere(
+            "Terrain",
+            "obstacle",
+            valeur,
+            "Une activité industrielle ou logistique n'y est en principe pas constructible sans"
+            f" évolution du plan d'urbanisme.{autour}",
+            demarche=f"demander à {mairie} si le plan d'urbanisme peut évoluer, ou changer de"
+            " terrain",
+        )
+    if fermees:
+        return Critere(
+            "Terrain",
+            "attention",
+            valeur,
+            f"L'adresse est à la limite de deux zones.{autour}",
+            demarche=demarche,
+        )
+    return Critere(
+        "Terrain",
+        "info",
+        valeur,
+        "Constructible en principe ; le règlement de la zone dit si l'activité y est admise."
+        f"{autour}",
+        demarche=demarche,
+    )
+
+
+def _de(commune: str) -> str:
+    if commune.startswith("Le "):
+        return f"du {commune[3:]}"
+    if commune.startswith("Les "):
+        return f"des {commune[4:]}"
+    return f"d'{commune}" if commune[:1] in "AEIOUYÉÈÎ" else f"de {commune}"
+
+
+def _foncier_autour(d: Diagnostic) -> str:
+    detail = ""
     if d.zones_activite and d.zones_activite[0].contient_adresse:
         detail += f" Adresse dans la zone d'activité {d.zones_activite[0].nom}."
+    if (site := d.site_cle_en_main) is not None:
+        detail += (
+            f" Site clé en main le plus proche : {site.commune}, {distance_fr(site.distance_km)},"
+            f" annoncé prêt en {site.maturite_site}."
+        )
     if d.nb_friches is not None:
         detail += f" {d.nb_friches} friche(s) de 1 ha ou plus à moins de {RAYON_FRICHES_KM} km."
-    return Critere("Foncier", etat, valeur, detail)
+    return detail
 
 
-def phrase_verdict(criteres: list[Critere]) -> str:
-    a_verifier = [c.nom.lower() for c in criteres if c.etat == "attention"]
-    inconnus = [c.nom.lower() for c in criteres if c.etat == "inconnu"]
-    if a_verifier:
-        phrase = "À vérifier avant de s'engager : " + ", ".join(a_verifier)
+COMPLET = "Lu par le diagnostic complet (diagnose)."
+
+
+def _critere_competences(d: Diagnostic) -> Critere:
+    m = d.main_oeuvre
+    if m is None or not m.nb_communes:
+        detail = "Calcul du trajet indisponible." if d.main_oeuvre_erreur else COMPLET
+        return Critere("Compétences", "inconnu", "non évalué", detail, "departage")
+    diplomes = nombre_fr(round(m.nb_superieur + m.nb_cap_bep_bac, -2))
+    detail = (
+        f"Dont {nombre_fr(round(m.nb_superieur, -2))} du supérieur et"
+        f" {nombre_fr(round(m.nb_cap_bep_bac, -2))} de niveau CAP, BEP ou bac. Des habitants,"
+        " retraités compris, pas des candidats."
+    )
+    if d.postes:
+        detail += f" Par poste : {ligne_diplomes_par_poste(d.diplomes_par_poste, d.postes)}."
+    return Critere(
+        "Compétences", "info", f"{diplomes} diplômés à {m.minutes} min", detail, "departage"
+    )
+
+
+def _critere_locaux(d: Diagnostic) -> Critere:
+    p = d.prix_locaux
+    if p is None:
+        return Critere(
+            "Prix des locaux",
+            "inconnu",
+            "non disponible",
+            "Trop peu de ventes publiées, ou source non chargée.",
+            "departage",
+        )
+    valeur = f"{nombre_fr(p.prix_m2_median)} €/m²"
+    if p.niveau != "commune":
+        valeur += " (département)"
+    return Critere(
+        "Prix des locaux",
+        "info",
+        valeur,
+        f"{ligne_locaux(p, d.surface_m2, d.territoire.commune)}.",
+        "departage",
+    )
+
+
+def _critere_acces(d: Diagnostic) -> Critere:
+    if d.acces_routier is None:
+        detail = "Calcul d'itinéraire indisponible." if d.acces_routier_erreur else COMPLET
+        return Critere("Accès", "inconnu", "non évalué", detail, "departage")
+    route = next((a for a in d.acces_routier if a.type_acces == "autoroute"), None)
+    if route is None:
+        valeur = "aucune autoroute à moins de 10 km"
+    elif route.duree_min is None:
+        valeur = f"autoroute {route.nom} {distance_fr(route.distance_vol_km)}"
     else:
-        phrase = "Rien de bloquant dans les données publiques"
+        valeur = f"autoroute {route.nom} à {nombre_fr(route.duree_min)} min"
+    detail = ligne_acces(d.acces_routier)
+    return Critere("Accès", "info", valeur, f"{detail[0].upper()}{detail[1:]}.", "departage")
+
+
+def _critere_tissu(d: Diagnostic) -> Critere:
+    t = d.tissu
+    if t is None:
+        return Critere(
+            "Tissu économique",
+            "inconnu",
+            "non disponible",
+            "Aucune donnée pour cette commune, ou source non chargée.",
+            "departage",
+        )
+    detail = ligne_tissu(t)
+    detail = f"{detail[0].upper()}{detail[1:]}."
+    if d.activite is not None:
+        detail += f" Même secteur que le projet : {ligne_meme_secteur(t, d.activite)}."
+    return Critere(
+        "Tissu économique",
+        "info",
+        f"{nombre_fr(t.zone.nb_etablissements)} établissements dans la zone d'emploi",
+        detail,
+        "departage",
+    )
+
+
+def _critere_trafic(d: Diagnostic) -> Critere:
+    if d.recharge is None and d.trafic is None:
+        return Critere("Trafic", "inconnu", "non disponible", "Lancer refresh.", "departage")
+    t = d.trafic
+    valeur = (
+        "aucun comptage à proximité"
+        if t is None
+        else f"{nombre_fr(t.vehicules_par_jour)} véhicules par jour, {t.route}"
+    )
+    detail = ligne_recharge(d.recharge, t)
+    return Critere("Trafic", "info", valeur, f"{detail[0].upper()}{detail[1:]}", "departage")
+
+
+DEPARTAGE = {
+    "Compétences": _critere_competences,
+    "Prix des locaux": _critere_locaux,
+    "Accès": _critere_acces,
+    "Tissu économique": _critere_tissu,
+    "Trafic": _critere_trafic,
+}
+
+
+# Seules les conditions pèsent sur la conclusion, plus le carbone d'un réseau insulaire au-dessus du
+# seuil ; une donnée manquante parmi ce qui départage se lit dans son critère
+def phrase_verdict(criteres: list[Critere]) -> str:
+    def noms(etat: str) -> str:
+        return ", ".join(c.nom.lower() for c in criteres if c.etat == etat)
+
+    obstacles, a_lever = noms("obstacle"), noms("attention")
+    inconnus = ", ".join(
+        c.nom.lower() for c in criteres if c.etat == "inconnu" and c.groupe == "condition"
+    )
+    if obstacles:
+        phrase = f"Obstacle relevé : {obstacles}"
+        if a_lever:
+            phrase += f" ; à lever aussi : {a_lever}"
+    elif a_lever:
+        phrase = f"À lever d'abord : {a_lever}"
+    else:
+        lu = "ce qui a pu être lu" if inconnus else "les données publiques"
+        phrase = f"Poursuivre l'étude : rien de bloquant dans {lu}"
     if inconnus:
-        phrase += " (non évalué : " + ", ".join(inconnus) + ")"
+        phrase += f" (non évalué : {inconnus})"
     return phrase + "."
+
+
+# Celle du point le plus grave ; sans point à lever, l'étude de raccordement reste à demander
+def prochaine_demarche(criteres: list[Critere]) -> str:
+    for etat in ("obstacle", "attention"):
+        for c in criteres:
+            if c.etat == etat and c.demarche:
+                return c.demarche
+    return next((c.demarche for c in criteres if c.demarche), "")

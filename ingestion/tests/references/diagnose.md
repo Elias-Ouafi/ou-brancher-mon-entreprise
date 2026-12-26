@@ -5,8 +5,10 @@
 
 Établi le 15/07/2026 à partir de données publiques ouvertes (RTE, ODRÉ, Eurostat, Géorisques). Chaque indicateur est suivi de sa limite méthodologique.
 
-## L'essentiel : prix et carbone à cette adresse
+## L'essentiel à cette adresse
 
+- **Brancher ici ? À lever d'abord : risques.**
+- **Démarche suivante : lire le règlement et la carte du plan de prévention, en mairie ou sur georisques.gouv.fr.**
 - **Prix moyen : non publié par Eurostat pour 70 000 MWh/an**
 - **Acheminement : environ 1 370 000 € HTVA par an, soit 19,6 €/MWh, déjà compris dans le prix moyen (TURPE 7 HTA, longue utilisation, la moins chère ici ; 12 000 kVA souscrits, puissance constante)**
 - **Raccordement flexible : Enedis doit proposer une offre de raccordement alternative à modulation de puissance à tout utilisateur HTA qui la demande, au plus tard le 1er août 2027 (CRE, délibération 2025-78) ; chez une entreprise locale de distribution, à lui demander. En échange, le soutirage peut être limité selon des conditions écrites au contrat : le délai gagné et les limitations ne sont connus qu'à l'étude.**
@@ -14,7 +16,8 @@
 - **Activité : data center, profil de charge : puissance constante, faute de courbe publiée. Régime d'accise : centres de stockage de données (E16, CIBS L312-64 et L312-70) : tarif réduit sur la fraction au-delà de 1 GWh par an, sous huit conditions cumulatives attestées au fournisseur, dont l'électro-sensibilité (2,25 % de la valeur ajoutée : voir --va), la valorisation de la chaleur fatale et la limitation de l'eau de refroidissement.**
 - **Locaux d'activité : 3 250 €/m² à la vente à Lyon (médiane de 6 ventes, quartiles 2 625 à 3 875 ; dernière vente en 07/2025 ; DVF)**
 - **À savoir : Le prix ne dépend pas de l'adresse mais de la consommation (péréquation, Corse et outre-mer compris). Le carbone est la moyenne annuelle du réseau de ce territoire, pas celle d'un contrat de fourniture.**
-- **Brancher ici ? À vérifier avant de s'engager : risques (non évalué : facture).**
+- **Zonage d'urbanisme : zone urbaine (UI)**
+- **Périmètres de plans de prévention à moins de 250 m : aucun publié**
 
 ## 1. Pression industrielle locale (sites raccordés au réseau de transport, 2021)
 
@@ -115,12 +118,24 @@
 
 > **Limite.** Un plan approuvé ou prescrit couvre une partie de la commune, pas forcément l'adresse : seul son zonage, consultable en mairie ou sur georisques.gouv.fr, dit si la parcelle est constructible et sous quelles conditions. Un plan prescrit n'a pas encore de règlement opposable, sauf application anticipée.
 
-- Non consulté (option --sans-risques).
+- Rapport à l'adresse indisponible (Géorisques n'a pas répondu) : risques recensés dans la commune d'après l'export GASPAR du 05/10/2026, sans évaluation à l'adresse.
+- Naturels, recensés dans la commune : Séisme, zone 2 (faible), Inondation par une crue à débordement lent de cours d'eau
+- Technologiques, recensés dans la commune : Transport de marchandises dangereuses
+
+> **Limite.** Croisement de la position géocodée avec les zonages réglementaires et les cartographies d'aléas disponibles : le résultat dépend de la précision du géocodage et de la couverture des cartes, et un risque « non évalué » à l'adresse n'est pas un risque absent. Ce n'est ni l'état des risques réglementaire, obligatoire pour une vente ou une location, ni une étude de sol ou de vulnérabilité du site.
+
+> **Limite.** Zone réglementaire de la commune (de 1, très faible, à 5, forte), pas une étude de l'aléa au droit de la parcelle. Elle fixe les règles parasismiques des bâtiments neufs (arrêté du 22 octobre 2010, Eurocode 8) : en zone 2, pour les bâtiments de catégorie III et IV (plus de 300 personnes, équipements stratégiques) ; dès la zone 3, aussi pour la catégorie II (dont les bâtiments industriels recevant au plus 300 personnes). Les installations classées et les équipements à risque spécial relèvent de règles propres. Le zonage suit les communes de 2010 : dans une commune nouvelle, seule la position de l'adresse dit quelle zone s'applique.
+
 - Tension sur la ressource : en zone de répartition des eaux, ressource reconnue insuffisante face aux besoins : Nappe de test (eaux souterraines) ; un prélèvement non domestique dans la ressource visée est soumis à autorisation dès 8 m³/h, à déclaration en dessous (R214-1, rubrique 1.3.1.0)
 
 > **Limite.** Une zone de répartition des eaux dit un déficit structurel reconnu par arrêté, pas le débit ni le niveau de nappe du jour (voir les restrictions d'eau). Une zone souterraine vise un aquifère précis, parfois profond (Albien en Île-de-France) : le prélèvement n'est concerné que s'il puise dans cet aquifère. Hors zone, un prélèvement peut rester soumis à déclaration ou autorisation selon son volume (autres rubriques de R214-1) et aux arrêtés de restriction. La liste des communes classées est arrêtée par chaque préfet de département (R211-72) : le contour du Sandre peut en différer à la marge. Aucune zone n'est publiée en outre-mer dans ce référentiel.
 
 ## 7. Foncier, desserte, main-d'œuvre et prix des locaux d'activité (DVF)
+
+- Zonage d'urbanisme : zone urbaine (UI)
+- Périmètres de plans de prévention à moins de 250 m : aucun publié
+
+> **Limite.** Lecture au point géocodé, qui peut différer de la parcelle ; sans numéro, ce point est au milieu de la voie, et ni un obstacle ni une position hors périmètre n'est affirmé. Un site étendu déborde du point : un site de plusieurs hectares couvre parfois plusieurs zones. La zone ne dit pas quelles activités son règlement admet. Tous les documents ne sont pas publiés : une commune peut n'avoir aucun zonage, et des plans de prévention manquent. L'adresse n'est dite hors périmètre que si chaque plan de la commune est reconnu par son nom à plus de 250 m ; sinon, l'alerte reste à la commune. Ni un certificat d'urbanisme, ni l'état des risques réglementaire.
 
 - Obligation solaire : bâtiment neuf, extension ou rénovation lourde de plus de 500 m² au sol (industrie, entrepôt, commerce, bureaux) : énergie renouvelable ou végétalisation sur 40 % de la toiture au moins, 50 % à compter du 1er juillet 2027 (CCH L171-4)
 - Obligation solaire : parc de stationnement extérieur de plus de 1 500 m² : ombrières d'énergie renouvelable sur la moitié de sa surface (ou ombrières sur 35 % de cette moitié, le reste végétalisé), au plus tard le 1er juillet 2026 dès 10 000 m², le 1er juillet 2028 en dessous (loi APER, art. 40, modifiée le 26 novembre 2025)
@@ -134,7 +149,7 @@
 - Tissu économique : zone d'emploi Lyon, 400 établissements et 4 000 salariés fin 2024, dont 90 établissements et 1 000 salariés dans la commune ; premiers secteurs de la zone : commerce (40,0 %), information et communication (30,0 %), industrie agroalimentaire (20,0 %)
 - Même secteur que le projet : information et communication, 60 établissements et 1 200 salariés dans la zone d'emploi, soit 30,0 % de ses salariés (5,0 % en France), dont 30 établissements et 400 salariés dans la commune
 
-> **Limite.** Pour information, hors des cinq critères du verdict. 17 secteurs ne décrivent pas une filière précise : un data center est rapproché de toute l'information et communication, un entrepôt de tous les transports, et aucun secteur n'isole la recharge de véhicules. Établissements employeurs seulement, hors défense et particuliers employeurs. Dans quelques petites communes, le secret statistique regroupe des secteurs : seul le total est donné. Un secteur bien représenté apporte des compétences et des fournisseurs, mais aussi des concurrents pour recruter ; l'outil ne tranche pas.
+> **Limite.** Pour information, sans effet sur la conclusion du verdict. 17 secteurs ne décrivent pas une filière précise : un data center est rapproché de toute l'information et communication, un entrepôt de tous les transports, et aucun secteur n'isole la recharge de véhicules. Établissements employeurs seulement, hors défense et particuliers employeurs. Dans quelques petites communes, le secret statistique regroupe des secteurs : seul le total est donné. Un secteur bien représenté apporte des compétences et des fournisseurs, mais aussi des concurrents pour recruter ; l'outil ne tranche pas.
 
 - Friches : 2 friches de 1 ha ou plus à moins de 10 km ; les plus proches : Site F1 à Lyon (friche industrielle, 5,0 ha, zone U, friche sans projet) à 2 km ; Site F2 à Lyon (friche industrielle, 3,0 ha, zone U, friche avec projet) à 4 km
 
@@ -142,7 +157,7 @@
 
 - Grands permis d'activité : 1 permis d'industrie ou d'entrepôt de 5 000 m² ou plus de 2020 à 2024, dont 1 dans la commune et 0 dans les autres communes à moins de 15 km ; chantier déjà ouvert pour 1
 
-> **Limite.** Pour information, hors des cinq critères du verdict : ces permis montrent où des projets vont, pas où ils devraient aller, et une commune sans permis n'est pas un mauvais endroit. Un permis autorisé n'est pas toujours construit, les annulés sont écartés et les années récentes se complètent encore. Les m² ne disent rien de la puissance électrique, ni de la capacité du réseau à l'adresse. Sitadel n'a pas de destination propre aux data centers ni aux hubs de recharge.
+> **Limite.** Pour information, hors du verdict : ces permis montrent où des projets vont, pas où ils devraient aller, et une commune sans permis n'est pas un mauvais endroit. Un permis autorisé n'est pas toujours construit, les annulés sont écartés et les années récentes se complètent encore. Les m² ne disent rien de la puissance électrique, ni de la capacité du réseau à l'adresse. Sitadel n'a pas de destination propre aux data centers ni aux hubs de recharge.
 
 - Recharge : 12 points de charge ouverts au public à moins de 10 km (2 emplacements, 1,3 MW installés), dont 8 de 150 kW ou plus ; route nationale ou autoroute la plus proche : A0007 à 3 km, 90 000 véhicules par jour en 2024, dont 12 % de poids lourds.
 
@@ -162,14 +177,23 @@
 
 > **Limite.** Rassemble les postes déjà chiffrés, sans total : il serait trompeur tant que le raccordement, le transport, la fiscalité locale et les salaires manquent. L'énergie est un coût annuel au prix moyen national, le même partout : elle ne départage pas deux sites. Les locaux sont un achat unique, à la médiane des ventes, pas un loyer ni un coût annuel ; le prix d'un terrain nu et la construction ne sont pas connus.
 
-## 8. Brancher ici ? Les cinq critères
+## 8. Brancher ici ?
 
-- Raccordement (favorable) : HTA, Enedis (ou ELD). Raccordement courant au réseau de distribution ; délai et coût fixés par l'étude du gestionnaire.
-- Risques (à vérifier) : 2 plans de prévention dans la commune. Vallée de la chimie (risque industriel, approuvé en 2016), PPRI du Grand Lyon (inondation, approuvé en 2009). Le règlement du plan peut interdire ou conditionner la construction selon la zone : le consulter en mairie avant de s'engager.
-- Carbone (favorable) : 51,9 gCO₂e/kWh. France continentale : sous le seuil de 100 gCO₂e/kWh de la taxonomie européenne.
-- Facture (non évalué) : prix non disponible. non publié par Eurostat pour 70 000 MWh/an
-- Foncier (pour information) : site clé en main à 46 km. Salaise-sur-Sanne, annoncé prêt en 2026 - 2027. 2 friche(s) de 1 ha ou plus à moins de 10 km.
-- À vérifier avant de s'engager : risques (non évalué : facture).
+- À lever d'abord : risques.
+- Démarche suivante : lire le règlement et la carte du plan de prévention, en mairie ou sur georisques.gouv.fr.
+- Conditions à remplir :
+- - Raccordement (favorable) : HTA, Enedis (ou ELD). Raccordement courant au réseau de distribution ; délai et coût fixés par l'étude du gestionnaire.
+- - Terrain (pour information) : zone urbaine (UI). Constructible en principe ; le règlement de la zone dit si l'activité y est admise. Site clé en main le plus proche : Salaise-sur-Sanne, à 46 km, annoncé prêt en 2026 - 2027. 2 friche(s) de 1 ha ou plus à moins de 10 km.
+- - Risques (à vérifier) : 2 plans de prévention dans la commune. Vallée de la chimie (risque industriel, approuvé en 2016), PPRI du Grand Lyon (inondation, approuvé en 2009). Le règlement du plan peut interdire ou conditionner la construction selon la zone : le consulter en mairie avant de s'engager.
+- Ce qui départage deux adresses (ordre de lecture : jugement de synthèse) :
+- - Prix des locaux (pour information) : 3 250 €/m². 3 250 €/m² à la vente à Lyon (médiane de 6 ventes, quartiles 2 625 à 3 875 ; dernière vente en 07/2025 ; DVF).
+- - Compétences (non évalué) : non évalué. Lu par le diagnostic complet (diagnose).
+- - Tissu économique (pour information) : 400 établissements dans la zone d'emploi. Zone d'emploi Lyon, 400 établissements et 4 000 salariés fin 2024, dont 90 établissements et 1 000 salariés dans la commune ; premiers secteurs de la zone : commerce (40,0 %), information et communication (30,0 %), industrie agroalimentaire (20,0 %). Même secteur que le projet : information et communication, 60 établissements et 1 200 salariés dans la zone d'emploi, soit 30,0 % de ses salariés (5,0 % en France), dont 30 établissements et 400 salariés dans la commune.
+- - Accès (non évalué) : non évalué. Lu par le diagnostic complet (diagnose).
+- Identique partout sur ce réseau :
+- - Délai (pour information) : raccordement : environ 10 mois. Repère national, jamais une prévision pour l'adresse : le délai dépend de la file d'attente et de la saturation du poste.
+- - Carbone (favorable) : 51,9 gCO₂e/kWh. France continentale : sous le seuil de 100 gCO₂e/kWh de la taxonomie européenne.
+- - Facture (non évalué) : prix non disponible. non publié par Eurostat pour 70 000 MWh/an
 
 ## Sources
 

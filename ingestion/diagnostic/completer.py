@@ -39,6 +39,7 @@ from ingestion.solaire import (
     lire_batiment,
     lire_productible_pvgis,
 )
+from ingestion.urbanisme import UrbanismeError, lire_urbanisme
 from ingestion.zones_activite import ZonesActiviteError, lire_zones_activite
 
 logger = logging.getLogger(__name__)
@@ -124,6 +125,19 @@ def completer_risques(diagnostic: Diagnostic, *, settings: Settings | None = Non
         logger.warning("risques non evalues : %s", error)
         return replace(diagnostic, risques_erreur=str(error))
     return replace(diagnostic, risques=risques)
+
+
+def completer_urbanisme(diagnostic: Diagnostic, *, settings: Settings | None = None) -> Diagnostic:
+    t = diagnostic.territoire
+    # Le point d'une commune est sa mairie : son zonage ne dirait rien du site
+    if t.precision == "municipality":
+        return replace(diagnostic, urbanisme_erreur="adresse connue à la commune seulement")
+    try:
+        urbanisme = lire_urbanisme(latitude=t.latitude, longitude=t.longitude, settings=settings)
+    except UrbanismeError as error:
+        logger.warning("urbanisme non consulte : %s", error)
+        return replace(diagnostic, urbanisme_erreur=str(error))
+    return replace(diagnostic, urbanisme=urbanisme)
 
 
 def completer_voisinage(diagnostic: Diagnostic, *, settings: Settings | None = None) -> Diagnostic:
@@ -238,10 +252,19 @@ def completer_eau(diagnostic: Diagnostic, *, settings: Settings | None = None) -
     return replace(diagnostic, eau=eau)
 
 
+# `essentiel` et l'analyse rapide de l'application : même conclusion que `diagnose`, sans attendre
+# les sources plus lentes
+def completer_essentiel(diagnostic: Diagnostic, *, settings: Settings | None = None) -> Diagnostic:
+    return completer_urbanisme(
+        avec_risques_locaux(diagnostic, settings=settings), settings=settings
+    )
+
+
 # Tous les appels à la demande de `diagnose` ; aucun ne fait échouer le diagnostic
 def completer_en_ligne(diagnostic: Diagnostic, *, settings: Settings | None = None) -> Diagnostic:
     for completer in (
         completer_risques,
+        completer_urbanisme,
         completer_voisinage,
         completer_eau,
         completer_solaire,

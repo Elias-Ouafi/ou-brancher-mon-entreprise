@@ -22,6 +22,7 @@ from ingestion.diagnostic import (
     ligne_chargements,
     lire_chargements,
     phrase_verdict,
+    prochaine_demarche,
     verdict,
 )
 from ingestion.extract_geo import (
@@ -320,32 +321,10 @@ def _nombre(valeur: float, decimales: int = 0) -> str:
 
 # L'encart et le haut du PDF, en quelques mots : le détail reste dans le diagnostic
 def resume_adresse(diagnostic: Diagnostic) -> list[dict[str, str]]:
-    criteres = {c.nom: c for c in verdict(diagnostic)}
-    c = diagnostic.carbone
-    electricite = (
-        (
-            f"{'décarbonée' if c.est_decarbone else 'carbonée'}, "
-            f"{_nombre(c.intensite_acv_g_co2e_kwh, 1)} gCO₂e/kWh",
-            "ok" if c.est_decarbone else "attention",
-        )
-        if c
-        else ("non disponible", "inconnu")
-    )
-    p = diagnostic.prix_locaux
-    locaux = (
-        f"{_nombre(p.prix_m2_median)} €/m²" + (" (département)" if p.niveau != "commune" else "")
-        if p
-        else "non disponible"
-    )
-    lignes = [
-        ("Électricité", *electricite),
-        ("Raccordement", criteres["Raccordement"].valeur, criteres["Raccordement"].etat),
-        ("Facture", criteres["Facture"].valeur, criteres["Facture"].etat),
-        ("Prix des locaux", locaux, "info" if p else "inconnu"),
-        ("Risques", criteres["Risques"].valeur, criteres["Risques"].etat),
-        ("Foncier", criteres["Foncier"].valeur, criteres["Foncier"].etat),
+    return [
+        {"nom": c.nom, "valeur": c.valeur, "etat": c.etat, "groupe": c.groupe}
+        for c in verdict(diagnostic)
     ]
-    return [{"nom": nom, "valeur": valeur, "etat": etat} for nom, valeur, etat in lignes]
 
 
 # Les plus proches de chaque couche : au-delà, les cases de la carte ne se lisent plus
@@ -416,6 +395,7 @@ def verdict_carte(diagnostic: Diagnostic) -> dict[str, Any]:
     site = diagnostic.site_cle_en_main
     return {
         "phrase": phrase_verdict(criteres),
+        "demarche": prochaine_demarche(criteres),
         "criteres": [asdict(c) for c in criteres],
         "resume": resume_adresse(diagnostic),
         # Les jauges de l'encart ont besoin des nombres, pas des phrases

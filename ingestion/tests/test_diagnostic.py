@@ -17,6 +17,7 @@ from ingestion.comparaison import communs
 from ingestion.comparaison import lignes as lignes_compare
 from ingestion.config import Settings
 from ingestion.diagnostic import (
+    ACTIVITES,
     Critere,
     DiagnosticIndisponibleError,
     PlanPrevention,
@@ -27,8 +28,10 @@ from ingestion.diagnostic import (
     lire_diagnostic,
     liste_plans,
     phrase_verdict,
+    prochaine_demarche,
     verdict,
 )
+from ingestion.diagnostic.verdict import ORDRES
 from ingestion.eau import SituationEau
 from ingestion.geocode import Territoire, code_commune_parent
 from ingestion.georisques import Voisinage, lire_rapport
@@ -37,6 +40,7 @@ from ingestion.main_oeuvre import MainOeuvre
 from ingestion.solaire import Productible
 from ingestion.tests.conftest import FIXTURES_DIR, courbe_annuelle
 from ingestion.tests.medallion import ANNEE_REFERENCE, DBT_BIN
+from ingestion.urbanisme import Urbanisme, ZoneUrbanisme
 
 pytestmark = pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé (uv sync --group dbt)")
 
@@ -245,9 +249,20 @@ def test_connection_threshold_follows_project_power(
 # Sans puissance, on ne sait pas qui raccorde : le verdict le dit au lieu de deviner
 def test_verdict_without_power_leaves_connection_unknown(medallion_db: Path) -> None:
     criteres = verdict(lire_diagnostic(territoire("69123"), database=medallion_db))
-    assert [c.nom for c in criteres] == ["Raccordement", "Risques", "Carbone", "Facture", "Foncier"]
+    assert [(c.groupe, c.nom) for c in criteres] == [
+        ("condition", "Raccordement"),
+        ("condition", "Terrain"),
+        ("condition", "Risques"),
+        ("departage", "Compétences"),
+        ("departage", "Prix des locaux"),
+        ("departage", "Accès"),
+        ("departage", "Tissu économique"),
+        ("commun", "Délai"),
+        ("commun", "Carbone"),
+        ("commun", "Facture"),
+    ]
     assert criteres[0].etat == "inconnu"
-    assert "non évalué : raccordement" in phrase_verdict(criteres)
+    assert "non évalué : raccordement, terrain" in phrase_verdict(criteres)
 
 
 # Petit projet chez Enedis : rien à signaler ; gros projet chez RTE : étude indispensable
@@ -467,10 +482,47 @@ def test_verdict_sentence_lists_what_to_check() -> None:
         Critere("Risques", "inconnu", "non consultés", ""),
         Critere("Carbone", "ok", "40 gCO₂e/kWh", ""),
     ]
-    assert phrase_verdict(criteres) == (
-        "À vérifier avant de s'engager : raccordement (non évalué : risques)."
+    assert phrase_verdict(criteres) == "À lever d'abord : raccordement (non évalué : risques)."
+    assert phrase_verdict(criteres[2:]) == (
+        "Poursuivre l'étude : rien de bloquant dans les données publiques."
     )
-    assert phrase_verdict(criteres[2:]) == "Rien de bloquant dans les données publiques."
+    terrain_non_lu = Critere("Terrain", "inconnu", "zonage non lu", "")
+    assert phrase_verdict([criteres[2], terrain_non_lu]) == (
+        "Poursuivre l'étude : rien de bloquant dans ce qui a pu être lu (non évalué : terrain)."
+    )
+    # Une donnée manquante parmi ce qui départage ne pèse pas sur la conclusion
+    competences = Critere("Compétences", "inconnu", "non évalué", "", "departage")
+    assert "non évalué" not in phrase_verdict([criteres[2], competences])
+    terrain = Critere("Terrain", "obstacle", "zone agricole", "", demarche="demander en mairie")
+    assert phrase_verdict([criteres[0], terrain]) == (
+        "Obstacle relevé : terrain ; à lever aussi : raccordement."
+    )
+    assert prochaine_demarche([criteres[0], terrain]) == "demander en mairie"
+
+
+# L'ordre suit le type de projet ; les conditions et ce qui est commun ne bougent pas
+def test_l_ordre_de_lecture_suit_l_activite(medallion_db: Path) -> None:
+    def premier(activite: str | None) -> str:
+        d = lire_diagnostic(territoire("69123"), activite=activite, database=medallion_db)
+        criteres = verdict(d)
+        assert [c.nom for c in criteres][:3] == ["Raccordement", "Terrain", "Risques"]
+        return next(c.nom for c in criteres if c.groupe == "departage")
+
+    assert premier(None) == premier("industrie") == "Compétences"
+    assert premier("data-center") == "Prix des locaux"
+    assert premier("logistique") == "Accès"
+    assert premier("irve") == "Trafic"
+    assert set(ORDRES) == set(ACTIVITES)
+
+
+# Un réseau insulaire a son propre carbone : il départage, au lieu d'être commun
+def test_le_carbone_ne_departage_que_hors_du_continent(medallion_db: Path) -> None:
+    def groupe(commune: str) -> str:
+        criteres = verdict(lire_diagnostic(territoire(commune), database=medallion_db))
+        return next(c.groupe for c in criteres if c.nom == "Carbone")
+
+    assert groupe("69123") == "commun"
+    assert groupe("2A004") == "departage"
 
 
 def test_site_cost_lists_priced_and_missing_items_without_a_total(medallion_db: Path) -> None:
@@ -524,6 +576,7 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
         acces_routier=[],
         productible=Productible(1100.0, None, None),
         solaire_consulte=True,
+        urbanisme=Urbanisme([ZoneUrbanisme("UI", "U")], [], ()),
         image_site=ImageSite(date(2024, 8, 22), date(2024, 8, 27), 400, "https://wms.test/"),
         main_oeuvre=MainOeuvre(45, 2, 250_700.0, 101_100.0, 452_500.0, "2023"),
     )
@@ -531,20 +584,21 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
     limites = [
         limite for (limite,) in _rows(warehouse, "SELECT limite FROM gold.limites_methodologiques")
     ]
-    assert len(limites) == 45
+    assert len(limites) == 46
     for limite in limites:
         assert limite in texte
 
 
-def test_full_diagnosis_ends_with_the_five_criteria(medallion_db: Path) -> None:
+def test_full_diagnosis_ends_with_the_criteria(medallion_db: Path) -> None:
     diagnostic = lire_diagnostic(territoire("69123"), puissance_mw=50, database=medallion_db)
 
     texte = formater_diagnostic(diagnostic)
-    _, criteres = texte.split("8. Brancher ici ? Les cinq critères")
-    attendus = ("Raccordement (à vérifier)", "Risques", "Carbone (favorable)", "Facture", "Foncier")
+    _, criteres = texte.split("8. Brancher ici ?\n")
+    attendus = ("Raccordement (à vérifier)", "Risques", "Carbone (favorable)", "Facture", "Terrain")
     for nom in attendus:
         assert nom in criteres
-    assert "Brancher ici ? À vérifier avant de s'engager : raccordement" in texte
+    assert "À lever d'abord : raccordement" in criteres
+    assert "Démarche suivante : demander une étude de raccordement" in criteres
     assert diagnostic_en_dict(diagnostic)["verdict"]["criteres"][0]["nom"] == "Raccordement"
 
 
@@ -590,6 +644,7 @@ def test_warehouse_without_gold_layer_is_reported(tmp_path: Path) -> None:
         lire_diagnostic(territoire("69123"), database=database)
 
 
+@pytest.mark.usefixtures("urbanisme_injoignable")
 def test_diagnose_command_end_to_end(
     httpx_mock: HTTPXMock,
     settings: Settings,
@@ -646,6 +701,7 @@ def test_diagnose_rejects_negative_power() -> None:
         cli.build_parser().parse_args(["diagnose", "--adresse", "x", "--puissance", "-1"])
 
 
+@pytest.mark.usefixtures("urbanisme_injoignable")
 def test_essentiel_command_answers_price_and_carbon(
     httpx_mock: HTTPXMock,
     settings: Settings,
@@ -699,7 +755,7 @@ def test_essentiel_command_answers_price_and_carbon(
         "zones_repartition_eaux",
     }
     assert "carbone" in reponse["verdict"]["phrase"]
-    assert len(reponse["verdict"]["criteres"]) == 5
+    assert reponse["verdict"]["criteres"][1]["groupe"] == "condition"
 
 
 def test_essentiel_text_fits_in_a_few_lines(medallion_db: Path) -> None:
@@ -709,8 +765,10 @@ def test_essentiel_text_fits_in_a_few_lines(medallion_db: Path) -> None:
         # Paris : aucun plan de prévention dans la base synthétique, rien de bloquant
         lire_diagnostic(territoire("75056", "Paris"), conso_mwh=350, database=medallion_db)
     )
-    assert len(texte.splitlines()) <= 8
-    assert texte.splitlines()[-1].startswith("Brancher ici ? Rien de bloquant")
+    assert len(texte.splitlines()) <= 9
+    # La réponse à la question posée ouvre la sortie, avant les chiffres
+    assert "Brancher ici ? Poursuivre l'étude : rien de bloquant" in texte
+    assert texte.index("Brancher ici ?") < texte.index("Démarche suivante") < texte.index("Prix")
     assert "Prix moyen : 0,1925 €/kWh HTVA, soit environ 67 400 € par an pour 350 MWh" in texte
     assert "Électricité décarbonée : oui (France continentale), 51,9 gCO₂e/kWh" in texte
 

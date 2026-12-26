@@ -5,6 +5,9 @@ Le projet se décrit dans [README.md](README.md) (usage, architecture) et [PLAN.
 prochaine étape se lit dans « Prochaines étapes » de PLAN ; une étape finie en sort pour devenir une
 ligne de « État » (skill `cloturer-etape`).
 
+Objectif : aider à décider s'il est judicieux d'implanter son entreprise à une adresse. Un travail qui
+ne change pas cette décision passe après les étapes du plan.
+
 ## Environnement
 
 - Windows, PowerShell. Python 3.12 dans `.venv` (pas de `uv` sur ce poste), Java 17 pour PySpark.
@@ -22,10 +25,12 @@ ligne de « État » (skill `cloturer-etape`).
 `python .claude/scripts/verifier.py` joue dans l'ordre ce que la CI joue, puis l'essai réel :
 
 1. `ruff check .` et `ruff format --check .`
-2. `pytest` (925 tests sans réseau, couverture mesurée, plancher 92,5 %, dont un `dbt build` sur base synthétique ;
+2. `pytest` (958 tests sans réseau, couverture mesurée, plancher 92,5 %, dont un `dbt build` sur base synthétique ;
    sorties de référence réécrites par `pytest ingestion/tests/test_references.py --maj-references`)
 3. essai réel, cinq cas avec leur attendu (warehouse et réseau requis) : `essentiel` à
    Dunkerque (12 MW et 70 000 MWh), `diagnose` à 45 MW, `compare`, Ajaccio, `/api/analyse`
+
+`python .claude/scripts/epreuve.py` rejoue vingt adresses et leur conclusion attendue : à lancer après tout changement du verdict.
 
 `--rapide` saute pytest, `--sans-essai` saute l'essai réel, `--complet` ajoute un `diagnose` avec
 les sources à la demande. Une étape du plan n'est cochée qu'après
@@ -45,7 +50,7 @@ les trois, sur un projet de 1 à 50 MW.
 - Documentation en français, dans README et PLAN seulement, au présent : ni historique, ni
   intention abandonnée, ni date de jalon (git garde la chronologie). Tout chiffre a sa source et sa limite ;
   « non disponible » plutôt qu'un chiffre inventé. Le PDF fait exception : court et visuel, il ne
-  garde que la limite des cinq critères ; texte, Markdown et JSON les portent toutes.
+  garde que la limite de chaque critère ; texte, Markdown et JSON les portent toutes.
 - Application : deux adresses au plus, saisies dans la fenêtre d'accueil ; au-delà, `compare`.
 - Tests sans réseau : API simulées (`pytest-httpx`), fixture `no_network`, `medallion_db` pour dbt.
 

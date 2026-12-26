@@ -18,6 +18,7 @@ from ingestion.diagnostic.modeles import (
     LIBELLES_ACCISE,
     Carbone,
     Continuite,
+    Delai,
     Diagnostic,
     EntreprisesAdresse,
     EntreprisesCommune,
@@ -393,14 +394,17 @@ def prix_court(d: Diagnostic) -> str:
     )
 
 
+def duree_delai(delai: Delai) -> str:
+    bas, haut = nombre_fr(delai.mois_min), nombre_fr(delai.mois_max)
+    return f"environ {bas} mois" if bas == haut else f"{bas} à {haut} mois"
+
+
 def lignes_delais(d: Diagnostic) -> list[str]:
     lignes = []
     if d.seuil is not None and d.seuil.est_zni:
         lignes.append(f"Délai de raccordement par {d.seuil.gestionnaire} : non disponible")
     for delai in d.delais:
-        bas, haut = nombre_fr(delai.mois_min), nombre_fr(delai.mois_max)
-        duree = f"environ {bas}" if bas == haut else f"{bas} à {haut}"
-        lignes.append(f"{delai.libelle} : {duree} mois ({delai.detail})")
+        lignes.append(f"{delai.libelle} : {duree_delai(delai)} ({delai.detail})")
     return lignes
 
 

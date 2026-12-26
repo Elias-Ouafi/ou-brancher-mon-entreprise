@@ -19,7 +19,7 @@
   --parch-dim: var(--discret);
   --good: var(--vert);
   --warn: var(--orange);
-  --bad: #a8321f;
+  --bad: var(--obstacle);
   --f-display: var(--f-titre);
   --f-body: var(--f-texte);
   color-scheme: light;
@@ -129,6 +129,7 @@ a.btn { text-decoration: none; }
 .city header.tete { display: flex; align-items: center; gap: 12px; }
 .city header.tete.ok { --rc: var(--good); }
 .city header.tete.attention { --rc: var(--warn); }
+.city header.tete.obstacle { --rc: var(--bad); }
 .city header.tete.inconnu { --rc: var(--parch-dim); }
 .sceau { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 18px; color: var(--papier); background: var(--rc); }
 .reponse { font-size: 14.5px; font-weight: 600; line-height: 1.3; }
@@ -202,22 +203,24 @@ button.hero:hover, button.mini:hover, button.hero:focus-visible, button.mini:foc
 .mini .s, .cellule .s { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--papier); background: var(--parch-dim); }
 .mini .s.ok, .cellule .s.ok { background: var(--good); }
 .mini .s.attention, .cellule .s.attention { background: var(--warn); }
+.cellule .s.obstacle { background: var(--bad); }
 .mini .s.info, .cellule .s.info { background: var(--soleil); }
 .mini .k { display: block; font-size: 11.5px; color: var(--parch-dim); }
 .mini .v { display: block; font-size: 13px; font-weight: 700; line-height: 1.22; font-variant-numeric: tabular-nums; }
 .mini.attention { background: color-mix(in srgb, var(--warn) 10%, var(--panel)); border-color: color-mix(in srgb, var(--warn) 55%, var(--gold-dim)); }
 .detail { padding: 8px 10px; border-radius: 10px; background: var(--panel-2); font-size: 12.5px; line-height: 1.4; }
-/* Parcours : cinq critères sur une ligne électrique, un seul ouvert à la fois ; la ligne s'allume à mesure qu'on les lit */
+/* Parcours : les conditions puis ce qui départage, sur une ligne électrique, un seul ouvert à la fois ; la ligne s'allume à mesure qu'on les lit */
 .parcours { min-width: 0; padding: 14px; display: grid; gap: 12px; align-content: start; transition: opacity .5s ease .5s; }
 .parcours.attente { opacity: 0; transition: none; }
-.ligne { display: grid; grid-template-columns: repeat(5, 1fr); }
+.ligne { display: grid; grid-template-columns: repeat(var(--nb, 4), minmax(0, 1fr)); }
 .noeud { position: relative; display: grid; justify-items: center; gap: 5px; padding: 2px 0; background: none; border: 0; font: inherit; font-size: 11.5px; color: var(--parch-dim); cursor: pointer; }
 .noeud::before { content: ""; position: absolute; top: 17px; left: -50%; width: 100%; height: 4px; background: var(--gold-dim); }
 .noeud:first-child::before { display: none; }
+.titre-ligne { font-size: 11.5px; font-weight: 700; color: var(--parch-dim); margin-bottom: 4px; }
 .noeud.lu + .noeud.lu::before { background: var(--soleil); box-shadow: 0 0 8px var(--soleil); }
 .noeud .s { position: relative; z-index: 1; width: 34px; height: 34px; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 15px; background: var(--panel); color: var(--parch-dim); border: 2px solid var(--gold-dim); transition: transform .2s; }
 .noeud.lu .s { color: var(--papier); background: var(--parch-dim); border-color: transparent; }
-.noeud.lu .s.ok { background: var(--good); } .noeud.lu .s.attention { background: var(--warn); } .noeud.lu .s.info { background: var(--soleil); }
+.noeud.lu .s.ok { background: var(--good); } .noeud.lu .s.attention { background: var(--warn); } .noeud.lu .s.obstacle { background: var(--bad); } .noeud.lu .s.info { background: var(--soleil); }
 .noeud:hover .s { transform: translateY(-2px); }
 .noeud[aria-pressed="true"] { color: var(--parch); font-weight: 700; }
 .noeud[aria-pressed="true"] .s { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--encre); }
@@ -230,7 +233,13 @@ button.hero:hover, button.mini:hover, button.hero:focus-visible, button.mini:foc
 @keyframes sousTension { 0% { box-shadow: 0 0 0 0 var(--soleil); } 100% { box-shadow: 0 0 0 14px transparent; } }
 .tension-ok .noeud .s { animation: sousTension .9s ease-out; }
 .tension-ok .noeud:nth-child(2) .s { animation-delay: .1s; } .tension-ok .noeud:nth-child(3) .s { animation-delay: .2s; }
-.tension-ok .noeud:nth-child(4) .s { animation-delay: .3s; } .tension-ok .noeud:nth-child(5) .s { animation-delay: .4s; }
+.tension-ok .noeud:nth-child(4) .s { animation-delay: .3s; } .tension-ok .noeud:nth-child(n+5) .s { animation-delay: .4s; }
+.noeud.departage .s { border-style: dashed; }
+.demarche { font-size: 12.5px; line-height: 1.35; margin-top: 3px; }
+.communs { font-size: 12.5px; color: var(--parch-dim); } .communs summary { cursor: pointer; }
+.communs > div { padding: 8px 0; border-bottom: 1px solid var(--gold-dim); } .communs p { margin: 4px 0 0; line-height: 1.4; }
+table.cote tr.identique th, table.cote tr.identique td { color: var(--parch-dim); }
+table.cote tr.intitule th { text-align: left; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .tension-ok .noeud .s { animation: none; } }
 /* Commandes secondaires de la carte, repliées */
 .menu-carte { width: 300px; max-width: calc(100vw - 32px); box-sizing: border-box; border-radius: 14px; }
@@ -269,7 +278,7 @@ button.hero:hover, button.mini:hover, button.hero:focus-visible, button.mini:foc
 .sans-webgl ul.criteres { list-style: none; margin: 0; padding: 0; }
 .sans-webgl ul.criteres li { display: flex; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--gold-dim); font-size: 13.5px; line-height: 1.35; }
 .sans-webgl ul.criteres .s { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; color: var(--papier); background: var(--discret); }
-.sans-webgl ul.criteres .s.ok { background: var(--vert); } .sans-webgl ul.criteres .s.attention { background: var(--orange); }
+.sans-webgl ul.criteres .s.ok { background: var(--vert); } .sans-webgl ul.criteres .s.attention { background: var(--orange); } .sans-webgl ul.criteres .s.obstacle { background: var(--obstacle); }
 .sans-webgl ul.criteres small { display: block; color: var(--parch-dim); margin-top: 2px; }
 table.cote { width: 100%; border-collapse: collapse; background: var(--panel); font-size: 13px; }
 table.cote th, table.cote td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--gold-dim); }
@@ -1218,7 +1227,7 @@ const ICON = {
   euro: '<svg viewBox="0 0 24 24"><path d="M17.5 6.5A7 7 0 1 0 17.5 17.5M4 10.5h9M4 13.5h9" stroke="#8a6d2f" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
   leaf: '<svg viewBox="0 0 24 24"><path d="M4 20C4 10 10 4 20 4c0 10-6 16-16 16Z" fill="#6fbf73"/></svg>',
 };
-const SYMBOLE = { ok: "✓", attention: "!", inconnu: "?", info: "i" };
+const SYMBOLE = { obstacle: "×", ok: "✓", attention: "!", inconnu: "?", info: "i" };
 const LIMITE = "La capacité de raccordement n'est pas publique : seule une étude Enedis ou RTE fait foi.";
 const FRAICHEUR = `Carte générée le ${new Date(DATA.genereLe).toLocaleDateString("fr-FR")}. ${DATA.donnees || "Relief IGN, contours Etalab, indicateurs du gold."}`;
 const sources = (...lignes) => `<details class="plus"><summary>Sources et limites</summary>${lignes.filter(Boolean).map(l => `<p>${l}</p>`).join("")}</details>`;
@@ -1236,7 +1245,7 @@ function jaugePrix(e) { if (PRIX_MIN == null) return "";
   return `<span class="jauge" style="background:linear-gradient(90deg,var(--good),var(--soleil),var(--warn))">${repere}</span><span class="graduations"><span>${fmt(PRIX_MIN, 2)} €/kWh</span><span>selon la conso.</span><span>${fmt(PRIX_MAX, 2)}</span></span>`; }
 const heroPrix = () => `<div class="hero"><span class="k">${ICON.euro}Prix moyen</span><span class="chiffre fourchette">${PRIX_MIN == null ? "n.d." : `${fmt(PRIX_MIN, 2)} à ${fmt(PRIX_MAX, 2)}`}<small>€/kWh HTVA</small></span>${jaugePrix(null)}</div>`;
 const mini = (nom, valeur, etat, detail) => cliquable(`mini ${esc(etat)}`, detail, `<span class="s ${esc(etat)}" aria-label="${esc((PILL[etat] || PILL.info)[1])}">${SYMBOLE[etat] || "i"}</span><span><span class="k">${esc(nom)}</span><span class="v">${valeur}</span></span>`);
-const PILL = { ok: ["good", "favorable"], attention: ["warn", "à vérifier"], inconnu: ["neutre", "non évalué"], info: ["neutre", "pour information"] };
+const PILL = { obstacle: ["bad", "obstacle relevé"], ok: ["good", "favorable"], attention: ["warn", "à vérifier"], inconnu: ["neutre", "non évalué"], info: ["neutre", "pour information"] };
 const cityEl = document.getElementById("city");
 const ficheVide = () => { selBand.set([]); cityEl.style.removeProperty("--rc"); cityEl.classList.remove("avec-tuile"); cacherTuile();
   const ts = land.filter(t => t.g === carte), deps = new Set(ts.map(t => t.dep)).size;
@@ -1250,39 +1259,45 @@ const contenuCase = t => { const l = [
   ...zoneObjs.filter(o => o.t === t).map(o => `<b>Zone prioritaire RTE</b> · ${esc(o.z.n)}`) ];
   const relief = l.length ? "" : t.altMax >= 1000 ? `jusqu'à ${fmt(t.altMax)} m` : `${fmt(t.alt)} m d'altitude`;
   return `<div class="tuile-contenu">${l.map(x => `<div>${x}</div>`).join("")}${relief && `<div>${relief}</div>`}</div>`; };
-const ETATS = `<div class="etats">✓ favorable · ! à vérifier avant de s'engager · ? non évalué · i pour information. Un onglet ouvre le détail d'une adresse.</div>`;
+const ETATS = `<div class="etats">× obstacle relevé · ✓ favorable · ! à vérifier avant de s'engager · ? non évalué · i pour information. Un onglet ouvre le détail d'une adresse.</div>`;
 const onglets = choisi => ADRESSES.length < 2 ? "" : `<div class="onglets" role="tablist">${ADRESSES.map((a, k) => `<button type="button" role="tab" aria-selected="${choisi === k}" data-adresse="${k}">${rang(k)}<span>${esc(a.libelle)}</span></button>`).join("")}<button type="button" role="tab" aria-selected="${choisi === "cote"}" data-adresse="cote"><span>Côte à côte</span></button></div>`;
 function showVerdict(enAttente = false, k = courante) { const A = ADRESSES[k], V = A && A.verdict; if (!V) return ficheVide(); courante = k; selBand.set([]); cityEl.style.removeProperty("--rc"); cityEl.classList.remove("cote"); cityEl.classList.add("avec-tuile"); if (enAttente) cacherTuile();
-  const general = V.criteres.some(c => c.etat === "attention") ? "attention" : V.criteres.some(c => c.etat === "inconnu") ? "inconnu" : "ok";
-  cityEl.innerHTML = `<header class="tete ${general}"><span class="sceau">${SYMBOLE[general]}</span><div><h2>Brancher ici ?</h2><div class="reponse">${esc(V.phrase)}</div><div class="lieu">${esc(A.libelle)}</div></div></header>${onglets(k)}
+  const a = etat => V.criteres.some(c => c.etat === etat && c.groupe !== "commun" && (etat !== "inconnu" || c.groupe !== "departage"));
+  const general = ["obstacle", "attention", "inconnu"].find(a) || "ok";
+  cityEl.innerHTML = `<header class="tete ${general}"><span class="sceau">${SYMBOLE[general]}</span><div><h2>Brancher ici ?</h2><div class="reponse">${esc(V.phrase)}</div>${V.demarche ? `<div class="demarche"><b>Démarche suivante :</b> ${esc(V.demarche)}.</div>` : ""}<div class="lieu">${esc(A.libelle)}</div></div></header>${onglets(k)}
   <div class="tuile-corps"><div class="tuile-gauche"><div class="tuile-place" id="tuilePlace"></div>${A.tile ? contenuCase(A.tile) : ""}</div>
   <div class="parcours${enAttente ? " attente" : ""}" id="tuileInfo"></div></div>${actions(k)}${sources(esc(LIMITE), noteRapport(A), esc(FRAICHEUR))}`;
   // Le parcours s'ouvre sur ce qui bloque, sinon sur le raccordement
-  ouvrirCritere(A.ouvert ?? Math.max(0, V.criteres.findIndex(c => c.etat === "attention")));
+  const grave = V.criteres.findIndex(c => c.etat === "obstacle");
+  ouvrirCritere(A.ouvert ?? Math.max(0, grave >= 0 ? grave : V.criteres.findIndex(c => c.etat === "attention")));
   if (A.tile && !enAttente) montrerTuile(A.tile); }
 // La progression compte les critères lus, jamais la qualité du site : l'outil ne note ni ne classe
 function ouvrirCritere(n) { const A = ADRESSES[courante], V = A.verdict, lus = A.lus ??= new Set(), avant = lus.size; lus.add(n); A.ouvert = n;
-  const total = V.criteres.length, c = V.criteres[n], fini = lus.size === total, zone = $("tuileInfo"), focus = zone.contains(document.activeElement);
-  const suivant = V.criteres.findIndex((_, i) => !lus.has(i)), locaux = (V.resume || []).find(l => l.nom === "Prix des locaux");
-  const jauge = c.nom === "Carbone" && V.carbone ? jaugeCarbone(V.carbone.g, V.carbone.seuil) : c.nom === "Facture" && V.prix ? jaugePrix(V.prix.eur_kwh) : "";
+  const lecture = V.criteres.filter(c => c.groupe !== "commun"), communs = V.criteres.filter(c => c.groupe === "commun");
+  const total = lecture.length, c = V.criteres[n], fini = lus.size === total, zone = $("tuileInfo"), focus = zone.contains(document.activeElement);
+  const suivant = lecture.findIndex((_, i) => !lus.has(i));
+  const jauge = c => c.nom === "Carbone" && V.carbone ? jaugeCarbone(V.carbone.g, V.carbone.seuil) : c.nom === "Facture" && V.prix ? jaugePrix(V.prix.eur_kwh) : "";
   zone.classList.toggle("tension-ok", fini && avant < total);
-  zone.innerHTML = `<div class="ligne" role="group" aria-label="Les cinq critères">${V.criteres.map((x, i) => `<button class="noeud${lus.has(i) ? " lu" : ""}" type="button" data-critere="${i}" aria-pressed="${i === n}"><span class="s ${esc(x.etat)}">${lus.has(i) ? SYMBOLE[x.etat] || "i" : i + 1}</span>${esc(x.nom)}</button>`).join("")}</div>
-  <div class="critere"><div class="k"><span>${esc(c.nom)}</span><span class="pill ${(PILL[c.etat] || PILL.info)[0]}">${(PILL[c.etat] || PILL.info)[1]}</span></div><div class="v">${esc(c.valeur)}</div>${jauge}<p>${esc(c.detail)}</p>${c.nom === "Foncier" && locaux ? `<p>Prix des locaux : <b>${esc(locaux.valeur)}</b></p>` : ""}</div>
-  <div class="suite"><span role="status">${fini ? "Ligne sous tension : tout est lu." : `${lus.size} critère${lus.size > 1 ? "s" : ""} lu${lus.size > 1 ? "s" : ""} sur ${total}`}</span>${fini ? "" : `<button class="btn" type="button" data-critere="${suivant}">Suivant : ${esc(V.criteres[suivant].nom)} →</button>`}</div>`;
+  zone.innerHTML = `${[["condition", "Conditions à remplir"], ["departage", "Ce qui départage"]].map(([g, titre]) => `<div class="etape"><div class="titre-ligne">${titre}</div><div class="ligne" style="--nb:${lecture.filter(x => x.groupe === g).length}" role="group" aria-label="${titre}">${lecture.map((x, i) => x.groupe !== g ? "" : `<button class="noeud ${esc(x.groupe)}${lus.has(i) ? " lu" : ""}" type="button" data-critere="${i}" aria-pressed="${i === n}"><span class="s ${esc(x.etat)}">${lus.has(i) ? SYMBOLE[x.etat] || "i" : i + 1}</span>${esc(x.nom)}</button>`).join("")}</div></div>`).join("")}
+  <div class="critere"><div class="k"><span>${esc(c.nom)}</span><span class="pill ${(PILL[c.etat] || PILL.info)[0]}">${(PILL[c.etat] || PILL.info)[1]}</span></div><div class="v">${esc(c.valeur)}</div>${jauge(c)}<p>${esc(c.detail)}</p></div>
+  <div class="suite"><span role="status">${fini ? "Ligne sous tension : tout est lu." : `${lus.size} critère${lus.size > 1 ? "s" : ""} lu${lus.size > 1 ? "s" : ""} sur ${total}`}</span>${fini ? "" : `<button class="btn" type="button" data-critere="${suivant}">Suivant : ${esc(lecture[suivant].nom)} →</button>`}</div>
+  ${communs.length ? `<details class="communs"><summary>Identique partout sur ce réseau : ${esc(communs.map(x => x.nom.toLowerCase()).join(", "))}</summary>${communs.map(x => `<div><b>${esc(x.nom)}</b> · ${esc(x.valeur)}${jauge(x)}<p>${esc(x.detail)}</p></div>`).join("")}</details>` : ""}`;
   // Le contenu est refait : au clavier, la lecture reprend sur le critère ouvert
   if (focus) zone.querySelector('[aria-pressed="true"]').focus(); }
 // Plusieurs adresses : les mêmes lignes en regard, sans classement
 function showCote() { selBand.set([]); cacherTuile(); cityEl.style.removeProperty("--rc"); cityEl.classList.remove("avec-tuile"); cityEl.classList.add("cote"); cityEl.style.setProperty("--n", ADRESSES.length);
   const noms = [...new Set(ADRESSES.flatMap(a => a.verdict.resume.map(l => l.nom)))];
+  const valeurDe = (a, nom) => (a.verdict.resume.find(x => x.nom === nom) || {}).valeur, meme = nom => new Set(ADRESSES.map(a => valeurDe(a, nom))).size === 1;
+  const rangees = (liste, classe) => liste.map(n => `<tr class="${classe}"><th>${esc(n)}</th>${ADRESSES.map(a => `<td>${cellule(a, n)}</td>`).join("")}</tr>`).join("");
   const cellule = (a, nom) => { const l = a.verdict.resume.find(x => x.nom === nom); return l ? `<span class="cellule"><span class="s ${esc(l.etat)}" aria-label="${esc((PILL[l.etat] || PILL.info)[1])}">${SYMBOLE[l.etat] || "i"}</span><span>${esc(l.valeur.replace(" dans la commune", ""))}</span></span>` : "—"; };
   cityEl.innerHTML = `<header><h2>Vos ${ADRESSES.length} adresses</h2><div class="sub">Côte à côte, sans classement : à vous de peser les critères.</div></header>${onglets("cote")}
   <div class="defile"><table class="cote"><thead><tr><th></th>${ADRESSES.map((a, k) => `<th>${rang(k)}${esc(a.libelle)}</th>`).join("")}</tr></thead><tbody>
   <tr><th>Brancher ici ?</th>${ADRESSES.map(a => `<td>${esc(a.verdict.phrase)}</td>`).join("")}</tr>
-  ${noms.map(n => `<tr><th>${esc(n)}</th>${ADRESSES.map(a => `<td>${cellule(a, n)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${ETATS}
+  ${rangees(noms.filter(n => !meme(n)), "")}${noms.some(meme) ? `<tr class="intitule"><th colspan="${ADRESSES.length + 1}">Identique pour vos adresses</th></tr>${rangees(noms.filter(meme), "identique")}` : ""}</tbody></table></div>${ETATS}
   ${APP ? `<div class="actions">${ADRESSES.map((_, k) => `<button class="btn primaire" type="button" data-format="pdf" data-k="${k}">Rapport PDF · adresse ${k + 1}</button>`).join("")}<button class="btn" type="button" data-action="comparer">Tableau détaillé</button></div>` : ""}${sources(esc(LIMITE), esc(FRAICHEUR))}`; }
 // Après le verdict : le rapport PDF en un clic, puis le détail
 const actions = k => APP ? `<div class="actions"><button class="btn primaire" type="button" data-format="pdf" data-k="${k}">Rapport PDF</button><button class="btn" type="button" data-action="lire" data-k="${k}">Tout le détail</button></div>` : "";
-const noteRapport = A => APP ? `Le rapport reprend le projet saisi${((derniere() || {}).projet || {}).complet ? ", diagnostic complet" : " ; « Diagnostic complet », dans Nouvelle analyse, ajoute les risques à l'adresse, l'urbanisme, l'eau et le solaire"}.`
+const noteRapport = A => APP ? `Le rapport reprend le projet saisi${((derniere() || {}).projet || {}).complet ? ", diagnostic complet" : " ; « Diagnostic complet », dans Nouvelle analyse, ajoute le voisinage à risques, l'eau et le solaire"}.`
   : `Rapport complet : python -m ingestion.cli diagnose --adresse "${esc(A.libelle)}", ou l'application (python -m ingestion.cli app).`;
 cityEl.addEventListener("click", e => { const n = e.target.closest("[data-critere]"); if (n) return ouvrirCritere(+n.dataset.critere); const o = e.target.closest("[data-adresse]"); if (o) return choisir(o.dataset.adresse); const b = e.target.closest("[data-detail]"); if (!b) return; const zone = cityEl.querySelector(".detail"), ouvert = b.getAttribute("aria-expanded") === "true";
   cityEl.querySelectorAll("[data-detail]").forEach(x => x.setAttribute("aria-expanded", "false")); zone.hidden = ouvert; if (!ouvert) { zone.textContent = b.dataset.detail; b.setAttribute("aria-expanded", "true"); } });
@@ -1735,7 +1750,7 @@ const webgl = (() => { try { const cv = document.createElement("canvas"); return
 function ficheSansWebGL(source) {
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const ligne = /^DATA\.adresse = \/\*__ADRESSE__\*\/(.*);$/m.exec(source), principale = ligne && JSON.parse(ligne[1]);
-  const limite = (/const LIMITE = "([^"]*)"/.exec(source) || [])[1] || "", SYMBOLE = { ok: "✓", attention: "!", inconnu: "?", info: "i" };
+  const limite = (/const LIMITE = "([^"]*)"/.exec(source) || [])[1] || "", SYMBOLE = { obstacle: "×", ok: "✓", attention: "!", inconnu: "?", info: "i" };
   const adresses = principale ? [principale, ...(principale.autres || [])].filter(a => a.verdict) : [];
   document.body.classList.add("sans-webgl");
   document.getElementById("city").innerHTML = adresses.length

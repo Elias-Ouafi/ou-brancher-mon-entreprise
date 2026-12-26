@@ -13,7 +13,7 @@ from reportlab.graphics import renderPDF
 
 from ingestion import cli
 from ingestion.config import Settings
-from ingestion.diagnostic import CoutProfil, Diagnostic, lire_diagnostic
+from ingestion.diagnostic import CoutProfil, Diagnostic, lire_diagnostic, verdict
 from ingestion.eau import SituationEau
 from ingestion.georisques import Voisinage, lire_rapport
 from ingestion.image_site import ImageSite
@@ -22,13 +22,17 @@ from ingestion.solaire import Productible
 from ingestion.tests.conftest import FIXTURES_DIR, courbe_annuelle
 from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
+from ingestion.urbanisme import Urbanisme
 from reporting import charte, implantation, implantation_charts, implantation_pdf
 from reporting.carte import resume_adresse
 from reporting.implantation import generer_rapport_implantation, lire_comparaisons, nom_fichier
 from reporting.implantation_pdf import _pdf
 from reporting.tuile import MAQUETTES, Piece, Tuile, dessin_tuile, legende, lire_tuile, teinte_sol
 
-pytestmark = pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé (uv sync --group dbt)")
+pytestmark = [
+    pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé (uv sync --group dbt)"),
+    pytest.mark.usefixtures("urbanisme_injoignable"),
+]
 
 MAINTENANT = datetime(2026, 10, 10, 9, 0)
 
@@ -90,7 +94,7 @@ def _lyon(medallion_db: Path) -> Diagnostic:
 def test_markdown_report_carries_every_limit_and_its_charts(
     medallion_db: Path, reglages: Settings
 ) -> None:
-    diagnostic = _lyon(medallion_db)
+    diagnostic = replace(_lyon(medallion_db), urbanisme=Urbanisme([], [], ()))
     chemin = generer_rapport_implantation(
         diagnostic, format="md", settings=reglages, now=MAINTENANT
     )
@@ -363,15 +367,8 @@ def test_pdf_porte_la_tuile(
 def test_resume_de_l_adresse_court_et_sans_chiffre_invente(medallion_db: Path) -> None:
     diagnostic = _lyon(medallion_db)
     lignes = {ligne["nom"]: ligne for ligne in resume_adresse(diagnostic)}
-    assert list(lignes) == [
-        "Électricité",
-        "Raccordement",
-        "Facture",
-        "Prix des locaux",
-        "Risques",
-        "Foncier",
-    ]
-    assert lignes["Électricité"]["valeur"].startswith("décarbonée")
-    sans_locaux = resume_adresse(replace(diagnostic, prix_locaux=None, carbone=None))
-    assert sans_locaux[3]["valeur"] == "non disponible"
-    assert sans_locaux[0]["valeur"] == "non disponible"
+    assert list(lignes) == [c.nom for c in verdict(diagnostic)]
+    assert lignes["Terrain"]["groupe"] == "condition"
+    sans = resume_adresse(replace(diagnostic, prix_locaux=None, carbone=None))
+    valeurs = {ligne["nom"]: ligne["valeur"] for ligne in sans}
+    assert valeurs["Prix des locaux"] == valeurs["Carbone"] == "non disponible"

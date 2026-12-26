@@ -18,6 +18,7 @@ from ingestion.diagnostic import (
     DonneesAbsentesError,
     avec_risques_locaux,
     completer_en_ligne,
+    completer_essentiel,
     completer_solaire_courbe,
     essentiel_en_dict,
     formater_diagnostic,
@@ -256,10 +257,7 @@ def _placer_sur_carte(diagnostics: list[Diagnostic], settings: Settings) -> None
     from reporting.carte import mettre_a_jour_carte, verdict_carte
 
     try:
-        epingles = [
-            (d.territoire, verdict_carte(avec_risques_locaux(d, settings=settings)))
-            for d in diagnostics
-        ]
+        epingles = [(d.territoire, verdict_carte(d)) for d in diagnostics]
         path = mettre_a_jour_carte(
             settings=settings,
             territoire=epingles[0][0],
@@ -368,7 +366,7 @@ def build_parser() -> argparse.ArgumentParser:
     diagnose.add_argument(
         "--sans-risques",
         action="store_true",
-        help="ne consulte ni Géorisques, ni l'eau, ni la BD TOPO (hors ligne)",
+        help="ne consulte en ligne que l'urbanisme : ni Géorisques, ni l'eau, ni la BD TOPO",
     )
     diagnose.add_argument(
         "--sans-graphiques",
@@ -399,7 +397,7 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument(
         "--sans-risques",
         action="store_true",
-        help="ne consulte ni Géorisques, ni VigiEau",
+        help="ne consulte en ligne que l'urbanisme : ni Géorisques, ni VigiEau",
     )
     _add_carte_option(compare)
 
@@ -600,7 +598,7 @@ def main(argv: list[str] | None = None) -> int:
                 diagnostic = _diagnostiquer(args.adresse, args, settings)
             except ECHECS_PREVUS as error:
                 return _echec(error)
-            diagnostic = avec_risques_locaux(diagnostic, settings=settings)
+            diagnostic = completer_essentiel(diagnostic, settings=settings)
             if args.format == "json":
                 print(
                     json.dumps(
@@ -616,8 +614,8 @@ def main(argv: list[str] | None = None) -> int:
                 diagnostic = _diagnostiquer(args.adresse, args, settings)
             except ECHECS_PREVUS as error:
                 return _echec(error)
-            if not args.sans_risques:
-                diagnostic = completer_en_ligne(diagnostic, settings=settings)
+            completer = completer_essentiel if args.sans_risques else completer_en_ligne
+            diagnostic = completer(diagnostic, settings=settings)
             if args.format == "texte":
                 print(formater_diagnostic(diagnostic))
             elif args.format == "json" and not args.output:
@@ -656,9 +654,8 @@ def main(argv: list[str] | None = None) -> int:
                 except ECHECS_PREVUS as error:
                     logger.error("comparaison impossible pour %r", adresse)
                     return _echec(error)
-                if not args.sans_risques:
-                    diagnostic = completer_en_ligne(diagnostic, settings=settings)
-                diagnostics.append(diagnostic)
+                completer = completer_essentiel if args.sans_risques else completer_en_ligne
+                diagnostics.append(completer(diagnostic, settings=settings))
             rendus = {
                 "texte": comparaison.formater_comparaison,
                 "md": comparaison.comparaison_en_markdown,
@@ -719,7 +716,7 @@ def main(argv: list[str] | None = None) -> int:
                         territoire, puissance_mw=args.puissance, settings=settings
                     )
                     verdict_adresse = verdict_carte(
-                        avec_risques_locaux(diagnostic, settings=settings)
+                        completer_essentiel(diagnostic, settings=settings)
                     )
                 path = (generer_carte if args.reconstruire else mettre_a_jour_carte)(
                     settings=settings,
@@ -759,6 +756,7 @@ def main(argv: list[str] | None = None) -> int:
                 diagnostic = lire_diagnostic(demo.TERRITOIRE, **demo.PROJET, settings=settings_demo)
             except ECHECS_PREVUS as error:
                 return _echec(error)
+            # Hors ligne : la base est synthétique, un zonage réel n'y répondrait pas
             diagnostic = avec_risques_locaux(diagnostic, settings=settings_demo)
             print(demo.AVERTISSEMENT, end="\n\n")
             print(formater_essentiel(diagnostic))

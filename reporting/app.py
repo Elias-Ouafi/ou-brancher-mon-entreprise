@@ -21,8 +21,8 @@ from ingestion.diagnostic import (
     Diagnostic,
     DiagnosticIndisponibleError,
     DonneesAbsentesError,
-    avec_risques_locaux,
     completer_en_ligne,
+    completer_essentiel,
     completer_solaire_courbe,
     essentiel_en_dict,
     formater_diagnostic,
@@ -203,7 +203,7 @@ def diagnostiquer(projet: Projet, settings: Settings) -> Diagnostic:
         diagnostic = completer_solaire_courbe(
             diagnostic, projet.courbe, projet.solaire_kwc, settings=settings
         )
-    completer = completer_en_ligne if projet.complet else avec_risques_locaux
+    completer = completer_en_ligne if projet.complet else completer_essentiel
     diagnostic = completer(diagnostic, settings=settings)
     _analyses.appendleft((projet, settings, time.monotonic(), diagnostic))
     return diagnostic

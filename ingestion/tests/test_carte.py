@@ -433,6 +433,7 @@ def test_essentiel_place_l_adresse_sur_la_carte(
     settings_carte: Settings,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
+    urbanisme_injoignable: None,
 ) -> None:
     appels: list[dict] = []
     monkeypatch.setattr(cli, "get_settings", lambda: settings_carte)
@@ -448,7 +449,7 @@ def test_essentiel_place_l_adresse_sur_la_carte(
     assert {"carbone", "prix"} <= set(verdict_adresse)
     # L'anneau teinté de la carte : domaine et gestionnaire du projet, lus du diagnostic
     assert verdict_adresse["raccordement"] == {"mw": 100, "domaine": "HTB", "gestionnaire": "RTE"}
-    assert verdict_adresse["phrase"].startswith("À vérifier avant de s'engager : raccordement")
+    assert verdict_adresse["phrase"].startswith("À lever d'abord : raccordement")
     assert cli.main(["essentiel", "--adresse", "Lyon", "--sans-carte"]) == 0
     assert len(appels) == 1
 
