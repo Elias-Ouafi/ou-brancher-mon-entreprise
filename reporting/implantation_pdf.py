@@ -117,6 +117,7 @@ REPERES_ECARTES = {
     "Tissu économique (Flores)",
     "Même secteur que le projet",
     "Coût du site, sans total",
+    "Coût de raccordement",
     "Parking à solariser (APER)",
     # Repères du réseau de transport, sans effet sur la décision à cette adresse
     "Contraintes RTE (3-5 ans)",

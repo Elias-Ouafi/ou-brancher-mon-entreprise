@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ingestion.courbe import BilanCourbe
 from ingestion.diagnostic.formats import (
+    distance_fr,
     euros_arrondis,
     gwh_fr,
     libelle_semestre,
@@ -392,6 +393,105 @@ def prix_court(d: Diagnostic) -> str:
         f"{prix}, soit environ {euros_arrondis(p.facture_eur(p.prix_reference_eur_kwh))} par an"
         f" pour {nombre_court(p.conso_mwh)} MWh (tranche {p.code_tranche} ; Eurostat, {periode})"
     )
+
+
+# Au-dessus, le barème ne s'applique que si seul du réseau HTA est créé (Enedis V8, § 7)
+PUISSANCE_BAREME_SIMPLE_MW = 0.5
+
+SANS_ENEDIS = (
+    "aucune entreprise raccordée à Enedis dans la commune : une entreprise locale de distribution"
+    " la dessert sans doute, avec son propre barème"
+)
+
+
+def _montants_extension(d: Diagnostic) -> str:
+    connus = [cout for _, cout in d.couts_extension if cout is not None]
+    if len(connus) < len(d.couts_extension):
+        return f"{euros_arrondis(connus[0])} HT, ou sur devis dans une grande agglomération"
+    return f"{euros_arrondis(connus[0])} à {euros_arrondis(connus[-1])} HT"
+
+
+def _distance_reseau(d: Diagnostic) -> str:
+    assert d.reseau_hta is not None and d.reseau_hta.distance_m is not None
+    genre = "aérienne" if d.reseau_hta.est_aerien else "souterraine"
+    return f"ligne HTA {genre} d'Enedis à {nombre_fr(max(round(d.reseau_hta.distance_m), 1))} m"
+
+
+# La ligne la plus proche n'a pas toujours la capacité : le montant ne doit pas rassurer à tort
+def _depart_poste_source(d: Diagnostic) -> str:
+    if d.seuil is None or d.seuil.puissance_mw <= PUISSANCE_BAREME_SIMPLE_MW:
+        return ""
+    bareme, _ = d.couts_extension[0]
+    au_km = (bareme.metre_au_dela_eur or 0) * 1000 * (1 - bareme.refaction)
+    return (
+        f" ; si elle doit partir du poste source, environ {euros_arrondis(au_km)} par kilomètre"
+        " hors grande agglomération"
+    )
+
+
+# Une phrase pour le critère, que reprennent l'application et le PDF
+def extension_courte(d: Diagnostic) -> str:
+    if d.quote_part is not None:
+        quote = cout_raccordement_court(d)
+        return f" {quote[:1].upper()}{quote[1:]}, ouvrages propres en plus."
+    if d.reseau_hta is None or not d.bareme_hta:
+        return ""
+    if not d.couts_extension:
+        return f" {SANS_ENEDIS[:1].upper()}{SANS_ENEDIS[1:]}."
+    ligne = _distance_reseau(d)
+    return (
+        f" {ligne[:1].upper()}{ligne[1:]} à vol d'oiseau : au moins {_montants_extension(d)} pour"
+        f" la rejoindre{_depart_poste_source(d)}."
+    )
+
+
+# `None` quand le projet n'est ni en HTA ni en HTB
+def ligne_cout_raccordement(d: Diagnostic) -> str | None:
+    if d.seuil is None or d.seuil.domaine_turpe not in DOMAINES_PAR_CLASSE:
+        return None
+    if d.est_zni:
+        return f"non chiffré, seule l'étude du gestionnaire ({d.seuil.gestionnaire}) le donne"
+    if d.seuil.domaine_turpe == "htb1":
+        q = d.quote_part
+        if q is None:
+            return "non chiffré : RTE ne publie pas de barème, seule son étude le donne"
+        if q.htb1_eur_mw:
+            montant = (
+                f"{nombre_fr(q.htb1_eur_mw)} €/MW en 63 ou 90 kV, soit environ"
+                f" {euros_arrondis(q.htb1_eur_mw * d.seuil.puissance_mw)} ici"
+            )
+        else:
+            montant = "nulle en 63 ou 90 kV"
+        return (
+            f"quote-part des ouvrages mutualisés de RTE dans la zone {q.zone}"
+            f" ({distance_fr(q.distance_km)}) : {montant} ; {nombre_fr(q.htb2_eur_mw)} €/MW en"
+            " 225 kV ou plus. Réfaction de 30 % déduite. Due seulement si le raccordement passe par"
+            f" un poste de la zone ({q.postes}). Les ouvrages propres au projet s'y ajoutent"
+            f" ({q.source})"
+        )
+    if d.reseau_hta is None:
+        cause = d.reseau_hta_erreur or "réseau d'Enedis non consulté"
+        return f"non chiffré ({cause}), seule l'étude du gestionnaire le donne"
+    if not d.couts_extension:
+        return f"non chiffré, {SANS_ENEDIS}"
+    bareme, _ = d.couts_extension[0]
+    return (
+        f"au moins {_montants_extension(d)} pour rejoindre la {_distance_reseau(d)} à vol d'oiseau"
+        f"{_depart_poste_source(d)}. Réfaction de {nombre_fr(bareme.refaction * 100)} % déduite."
+        " Le poste de livraison, les renforcements et le poste source s'y ajoutent, sur devis"
+        f" ({bareme.source})"
+    )
+
+
+def cout_raccordement_court(d: Diagnostic) -> str:
+    if d.couts_extension:
+        return f"{_distance_reseau(d)} ; au moins {_montants_extension(d)}{_depart_poste_source(d)}"
+    if (q := d.quote_part) is not None and d.seuil is not None:
+        return (
+            f"quote-part {q.zone} : environ {euros_arrondis(q.htb1_eur_mw * d.seuil.puissance_mw)}"
+            " en 63 ou 90 kV, si un poste de la zone le raccorde"
+        )
+    return (ligne_cout_raccordement(d) or "préciser --puissance").split(", seule")[0]
 
 
 def duree_delai(delai: Delai) -> str:

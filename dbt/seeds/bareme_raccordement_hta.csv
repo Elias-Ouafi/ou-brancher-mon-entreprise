@@ -1,0 +1,3 @@
+zone,libelle,fixe_hors_terrain_eur,fixe_terrain_eur,metre_400_eur,metre_au_dela_eur,refaction,source
+ZFA,unité urbaine de 100 000 habitants au plus,6183,3863,145,107,0.4,"Barème de raccordement d'Enedis V8, p. 10 et 24 (CRE, délibération 2026-160)"
+ZFB,unité urbaine de plus de 100 000 habitants,7980,3506,202,,0.4,"Barème de raccordement d'Enedis V8, p. 10 et 24 (CRE, délibération 2026-160)"

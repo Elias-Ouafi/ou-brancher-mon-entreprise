@@ -36,7 +36,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 |---|---|---|---|
 | 1 | Vivier de compétences | Personnes formées à 45 min ÷ postes à pourvoir | Les diplômés à 45 min, rapportés aux postes avec `--postes` |
 | 2 | Délai de mise en service | Mois, en fourchette : la plus longue des chaînes raccordement, autorisations et terrain, puis travaux | Délais nationaux côte à côte : raccordement HTA et HTB, instruction et délais constatés des autorisations ; rien sur le terrain, les recours ni les travaux |
-| 3 | Coût complet propre au site | €/an : terrain, raccordement, transport, fiscalité locale, salaires, énergie | Postes réunis avec `--conso` et `--surface` : énergie (acheminement compris) et achat des locaux ; raccordement, transport, fiscalité locale et salaires dits non chiffrés, sans total |
+| 3 | Coût complet propre au site | €/an : terrain, raccordement, transport, fiscalité locale, salaires, énergie | Postes réunis avec `--conso` et `--surface` : énergie (acheminement compris) et achat des locaux ; minimum du raccordement à part ; transport, fiscalité locale et salaires dits non chiffrés, sans total |
 | 4 | Accès au marché et aux axes | Minutes | Entrée d'autoroute, port, aéroport et rail par la route, en voiture |
 | 5 | Tissu économique | Établissements de la zone d'emploi, dont ceux du même secteur | Établissements et salariés de la commune et de la zone d'emploi, dont ceux du secteur du projet, en 17 secteurs ; consommation des entreprises voisines |
 | 6 | Exposition aux risques | €/an ; à défaut, zonages touchés | Zonages |
@@ -67,6 +67,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Raccordement flexible | En HTA et HTB : l'offre qui peut être demandée (Enedis, RTE, EDF SEI) et son échéance, sans gain chiffré | `ingestion/diagnostic/lignes_facture.py` |
 | Carbone | Facteur ADEME par système électrique ; profil horaire des îles (EDF SEI) | `fct_carbone_territoire`, `fct_carbone_horaire_zni` |
 | Raccordement | Gestionnaire et domaine de tension selon la puissance, zones industrielles de RTE (3 aux travaux lancés dès les autorisations, 7 sous condition de projets, 3 simples exemples), qualité de fourniture du département ; pièces du dossier par gestionnaire (Enedis en HTA, RTE en HTB, les deux en zone grise) dans `diagnose` | seeds `seuils_raccordement`, `zones_raccordement_rte`, `gestionnaires_zni`, `fct_continuite_departement`, `ingestion/diagnostic/lignes_facture.py` |
+| Coût du raccordement | Minimum d'après les barèmes : en HTA, distance à la ligne d'Enedis la plus proche et prix de l'extension, réfaction déduite ; en HTB, quote-part de RTE dans sept zones. Non chiffré en Corse, en outre-mer et chez une entreprise locale de distribution (`essentiel`, `diagnose`, `compare`, verdict) | seeds `bareme_raccordement_hta`, `quotes_parts_rte`, `ingestion/reseau_hta.py` |
 | Délai de mise en service | En HTA et HTB : raccordement (296 jours en moyenne chez Enedis ; 2 à 7 ans en HTB) et autorisations (repères de l'administration, délais constatés de 2017 à 2019), chacun avec sa source (`diagnose`, `compare`) ; raccordement non disponible en Corse et outre-mer | seed `delais_mise_en_service`, `ingestion/diagnostic/lignes_facture.py` |
 | Coût du retard | Avec `--marge-mensuelle` : marge non réalisée par mois, et sur l'écart entre délai attendu et délai long (HTA, HTB, enregistrement) (`diagnose`, `compare`) | seed `delais_mise_en_service`, `ingestion/diagnostic/lignes_facture.py` |
 | Risques | GASPAR, plans de prévention, zonage sismique (WFS), voisinage Géorisques (argiles, cavités, Seveso, ICPE, sols pollués) | `fct_risques_commune`, `ingestion/georisques.py` |
@@ -90,11 +91,11 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 958 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 969 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
-Aucune étape n'est engagée. La première piste ci-dessous, le coût de raccordement, est la plus utile à la décision.
+Aucune étape n'est engagée : la prochaine se choisit parmi les pistes ci-dessous.
 
 **Mis en attente** :
 
@@ -107,12 +108,11 @@ Aucune étape n'est engagée. La première piste ci-dessous, le coût de raccord
 ### Pistes
 
 À ne retenir que si la source existe en open data officiel (règle « Nouvelle
-source » : skill `nouvelle-source`). Aucune n'est commencée. La
-première, le coût de raccordement, est la plus utile : c'est le principal poste manquant du coût du site.
+source » : skill `nouvelle-source`). Aucune n'est commencée.
 
 | Piste | Ce qu'elle apporterait | Condition |
 |---|---|---|
-| Coût de raccordement et quote-part | Chiffrer le raccordement, aujourd'hui limité à l'acheminement | Barèmes publiés par gestionnaire (Enedis, RTE) ; le coût réel reste celui de l'étude |
+| Distance au poste source | Dire si le barème d'Enedis s'applique à la puissance du projet, et le coût d'un départ dédié | Position des postes sources publiée par Enedis ; elle ne l'est pas |
 | Délai observé par zone | Remplacerait la fourchette de 2 à 7 ans du seed `seuils_raccordement` | Séries publiées de délais réels ; sinon garder la fourchette et sa limite |
 | Intensité carbone horaire du continent | Courbe horaire comme pour les îles | éCO2mix (RTE, officiel) ; ajouterait une source à la demande ou un bronze, jamais un fournisseur privé |
 | Aires autoroutières | Dire si l'adresse est sur une aire du réseau national, où Enedis applique une procédure de raccordement accélérée (septembre 2026) | Texte de la procédure Enedis et liste des aires ; ne vaut pas pour un site logistique privé |
@@ -339,7 +339,12 @@ modèle apprend où les permis sont accordés.
   transports et entreposage, industrie des cinq secteurs manufacturiers, recharge d'aucun.
 - Accès à l'autoroute : entrée lue dans l'itinéraire vers trois tronçons proches ; la couche des échangeurs de la BD TOPO
   est incomplète (aucun autour de Rungis).
-- Coût du site : postes chiffrés et postes manquants côte à côte, sans total tant que le raccordement n'est pas chiffré ;
+- Coût du raccordement : toujours « au moins », jamais un total. Un prix d'Enedis ne se donne que dans une commune où
+  Enedis publie des entreprises raccordées, car ses lignes traversent aussi des communes d'entreprises locales
+  (Grenoble). Fourchette sur les deux zones tarifaires, faute de charger les unités urbaines ; au-delà de 0,5 MW, le prix
+  au kilomètre depuis le poste source accompagne le montant. La quote-part de RTE reste au conditionnel : la zone
+  est une liste de postes, pas de communes.
+- Coût du site : postes chiffrés et postes manquants côte à côte, sans total tant que le raccordement complet n'est pas connu ;
   coût annuel et achat jamais additionnés.
 - Coût du retard : mois de retard × marge déclarée, sans total ni prévision ; aucun montant sur un délai sans durée attendue.
 - Trafic : autoroutes concédées au dernier millésime, reste du réseau national au dernier millésime complet (2019).

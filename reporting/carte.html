@@ -1293,6 +1293,7 @@ function showCote() { selBand.set([]); cacherTuile(); cityEl.style.removePropert
   cityEl.innerHTML = `<header><h2>Vos ${ADRESSES.length} adresses</h2><div class="sub">Côte à côte, sans classement : à vous de peser les critères.</div></header>${onglets("cote")}
   <div class="defile"><table class="cote"><thead><tr><th></th>${ADRESSES.map((a, k) => `<th>${rang(k)}${esc(a.libelle)}</th>`).join("")}</tr></thead><tbody>
   <tr><th>Brancher ici ?</th>${ADRESSES.map(a => `<td>${esc(a.verdict.phrase)}</td>`).join("")}</tr>
+  ${ADRESSES.some(a => a.verdict.cout_raccordement) ? `<tr><th>Coût de raccordement</th>${ADRESSES.map(a => `<td>${esc(a.verdict.cout_raccordement || "—")}</td>`).join("")}</tr>` : ""}
   ${rangees(noms.filter(n => !meme(n)), "")}${noms.some(meme) ? `<tr class="intitule"><th colspan="${ADRESSES.length + 1}">Identique pour vos adresses</th></tr>${rangees(noms.filter(meme), "identique")}` : ""}</tbody></table></div>${ETATS}
   ${APP ? `<div class="actions">${ADRESSES.map((_, k) => `<button class="btn primaire" type="button" data-format="pdf" data-k="${k}">Rapport PDF · adresse ${k + 1}</button>`).join("")}<button class="btn" type="button" data-action="comparer">Tableau détaillé</button></div>` : ""}${sources(esc(LIMITE), esc(FRAICHEUR))}`; }
 // Après le verdict : le rapport PDF en un clic, puis le détail

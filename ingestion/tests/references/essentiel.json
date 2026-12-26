@@ -137,6 +137,18 @@
     }
   ],
   "souscription": null,
+  "cout_raccordement": {
+    "texte": "au moins 13 600 € à 17 400 € HT pour rejoindre la ligne HTA souterraine d'Enedis à 87 m à vol d'oiseau ; si elle doit partir du poste source, environ 64 200 € par kilomètre hors grande agglomération. Réfaction de 40 % déduite. Le poste de livraison, les renforcements et le poste source s'y ajoutent, sur devis (Barème de raccordement d'Enedis V8, p. 10 et 24 (CRE, délibération 2026-160))",
+    "reseau_hta": {
+      "distance_m": 87.0,
+      "est_aerien": false
+    },
+    "extension_eur_ht": {
+      "ZFA": 13596.6,
+      "ZFB": 17436.0
+    },
+    "quote_part": null
+  },
   "raccordement_flexible": "Enedis doit proposer une offre de raccordement alternative à modulation de puissance à tout utilisateur HTA qui la demande, au plus tard le 1er août 2027 (CRE, délibération 2025-78) ; chez une entreprise locale de distribution, à lui demander. En échange, le soutirage peut être limité selon des conditions écrites au contrat : le délai gagné et les limitations ne sont connus qu'à l'étude.",
   "ecretage": [],
   "solaire_courbe": null,
@@ -326,7 +338,7 @@
         "nom": "Raccordement",
         "etat": "ok",
         "valeur": "HTA, Enedis (ou ELD)",
-        "detail": "Raccordement courant au réseau de distribution ; délai et coût fixés par l'étude du gestionnaire.",
+        "detail": "Raccordement courant au réseau de distribution ; délai et coût fixés par l'étude du gestionnaire. Ligne HTA souterraine d'Enedis à 87 m à vol d'oiseau : au moins 13 600 € à 17 400 € HT pour la rejoindre ; si elle doit partir du poste source, environ 64 200 € par kilomètre hors grande agglomération.",
         "groupe": "condition",
         "demarche": "demander une étude de raccordement à Enedis (ou ELD), seule à dire la puissance disponible et le délai"
       },

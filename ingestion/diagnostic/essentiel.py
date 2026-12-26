@@ -13,6 +13,7 @@ from ingestion.diagnostic.lignes_facture import (
     ligne_acheminement,
     ligne_activite,
     ligne_courbe,
+    ligne_cout_raccordement,
     ligne_entreprises_adresse,
     ligne_flexible,
     ligne_locaux,
@@ -66,6 +67,8 @@ def essentiel(diagnostic: Diagnostic) -> Section:
     section.elements.append(("texte", f"Prix moyen : {prix_court(d)}"))
     if d.acheminement is not None:
         section.elements.append(("texte", f"Acheminement : {ligne_acheminement(d.acheminement)}"))
+    if (raccordement := ligne_cout_raccordement(d)) is not None:
+        section.elements.append(("texte", f"Coût du raccordement : {raccordement}"))
     if (souscription := ligne_souscription(d)) is not None:
         section.elements.append(("texte", f"Puissance à souscrire : {souscription}"))
     if (flexible := ligne_flexible(d)) is not None:
@@ -120,6 +123,17 @@ def formater_essentiel(diagnostic: Diagnostic) -> str:
     return "\n".join(lignes)
 
 
+def cout_raccordement_en_dict(d: Diagnostic) -> dict[str, Any] | None:
+    if (texte := ligne_cout_raccordement(d)) is None:
+        return None
+    return {
+        "texte": texte,
+        "reseau_hta": None if d.reseau_hta is None else asdict(d.reseau_hta),
+        "extension_eur_ht": {b.zone: cout for b, cout in d.couts_extension},
+        "quote_part": None if d.quote_part is None else asdict(d.quote_part),
+    }
+
+
 def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
     d = diagnostic
     t = d.territoire
@@ -155,6 +169,7 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
         "souscription": None
         if (s := d.souscription) is None
         else {**asdict(s), "economie_eur": s.economie_eur},
+        "cout_raccordement": cout_raccordement_en_dict(d),
         "raccordement_flexible": ligne_flexible(d),
         "ecretage": [asdict(e) for e in d.ecretage],
         "solaire_courbe": None if d.solaire_courbe is None else asdict(d.solaire_courbe),

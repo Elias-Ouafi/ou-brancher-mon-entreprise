@@ -37,6 +37,17 @@ where $puissance >= seuil.puissance_min_mw
   and (seuil.puissance_max_mw is null or $puissance < seuil.puissance_max_mw)
 """
 
+# Au-delà, une zone prioritaire RTE n'aide plus un projet à cette adresse
+DISTANCE_ZONE_UTILE_KM = 50
+
+BAREME_HTA_SQL = """
+select
+    zone, libelle, fixe_hors_terrain_eur, fixe_terrain_eur, metre_400_eur, metre_au_dela_eur,
+    refaction, source
+from gold.bareme_raccordement_hta
+order by fixe_hors_terrain_eur
+"""
+
 # Seuils qui changent le gestionnaire ou le domaine d'un projet de forte puissance
 SEUILS_HAUTS_SQL = """
 select puissance_min_mw
@@ -104,6 +115,17 @@ _DISTANCE_KM_SQL = """
         + cos(radians($latitude)) * cos(radians(latitude))
         * power(sin(radians(longitude - $longitude) / 2), 2)
     ))
+"""
+
+# La zone de mutualisation est une liste de postes, sans contour publié : la distance à la commune
+# de référence de RTE dit seulement laquelle est la plus proche
+QUOTE_PART_SQL = f"""
+select quote.zone_cre, {_DISTANCE_KM_SQL} as distance_km, quote.htb1_eur_mw, quote.htb2_eur_mw,
+    quote.postes, quote.source
+from gold.quotes_parts_rte as quote
+inner join gold.zones_raccordement_rte as zone_rte using (zone)
+order by distance_km
+limit 1
 """
 
 # Zones prioritaires RTE : la capacité n'étant pas publiée, leur année est le seul repère

@@ -24,7 +24,7 @@ Elle se lit en deux temps, puis à part ce qui ne change pas d'une adresse à l'
 
 | Temps | Critère | Ce qu'on regarde |
 |---|---|---|
-| Conditions à remplir | Raccordement | Domaine de tension (HTA, HTB), gestionnaire (Enedis, RTE, EDF SEI en Corse et outre-mer), zone prioritaire RTE la plus proche |
+| Conditions à remplir | Raccordement | Domaine de tension (HTA, HTB), gestionnaire (Enedis, RTE, EDF SEI en Corse et outre-mer), distance à la ligne HTA d'Enedis et coût minimal pour la rejoindre, zone prioritaire RTE la plus proche |
 | | Terrain | Zone du plan local d'urbanisme au point de l'adresse ; friches, zones d'activité et sites clés en main autour |
 | | Risques | Périmètre des plans de prévention à l'adresse ou à moins de 250 m, sinon plans de la commune |
 | Ce qui départage | Compétences, prix des locaux, accès, tissu économique | Diplômés à 45 min, ventes de locaux, minutes jusqu'à l'autoroute, établissements ; trafic pour la recharge |
@@ -32,6 +32,10 @@ Elle se lit en deux temps, puis à part ce qui ne change pas d'une adresse à l'
 
 L'ordre de ce qui départage suit le type de projet : c'est un jugement de synthèse, pas une note. Le zonage est lu en un
 point : seul un certificat d'urbanisme engage la collectivité.
+
+Le coût du raccordement est un **minimum tiré des barèmes publiés, pas un devis** : en HTA, l'extension jusqu'à la
+ligne d'Enedis la plus proche (barème approuvé par la CRE en juillet 2026) ; en HTB, la quote-part due à RTE dans
+sept zones mutualisées. Poste de livraison, renforcements et poste source restent sur devis et peuvent dominer.
 
 `sites` fait la recherche inverse : les friches et sites clés en main d'un département compatibles
 avec le projet, sans classement ni preuve de capacité électrique.
@@ -97,6 +101,7 @@ Brancher ici ? À lever d'abord : risques.
 Démarche suivante : lire le règlement et la carte du plan de prévention, en mairie ou sur georisques.gouv.fr.
 Prix moyen : 0,0754 €/kWh HTVA, soit environ 5 280 000 € par an pour 70 000 MWh (tranche IF ; Eurostat)
 Acheminement : environ 1 370 000 € HTVA par an, déjà compris dans le prix moyen (TURPE 7 HTA)
+Coût du raccordement : au moins 8 090 € à 9 770 € HT pour rejoindre la ligne HTA souterraine d'Enedis à 24 m à vol d'oiseau ; si elle doit partir du poste source, environ 64 200 € par kilomètre hors grande agglomération
 Électricité décarbonée : oui (France continentale), 51,9 gCO₂e/kWh, sous le seuil de 100
 Locaux d'activité : 976 €/m² à la vente à Dunkerque (médiane de 321 ventes ; DVF)
 Zonage d'urbanisme : zone urbaine (UA1ap)
@@ -199,7 +204,7 @@ flowchart LR
     SEEDS[("Seeds<br>tarifs, barèmes, limites")] --> G
     G --> ETOILE["Étoile<br>dimensions et faits"]
     G --> OUT(["essentiel · diagnose · compare · carte · app"])
-    API[("À la demande<br>BAN · Géorisques · Urbanisme · BD TOPO · VigiEau · PVGIS")] --> OUT
+    API[("À la demande<br>BAN · Géorisques · Urbanisme · Réseau HTA · BD TOPO · VigiEau · PVGIS")] --> OUT
 ```
 
 - **Bronze** : chaque lot est typé par PySpark, écrit en Parquet immuable
@@ -207,7 +212,7 @@ flowchart LR
 - **Silver et gold** : dbt-duckdb (`dbt/`), reconstruits à chaque `refresh`. Les barèmes datés
   (TURPE, accise, facteurs ADEME) sont des seeds ; `limites_methodologiques` porte la limite de chaque indicateur.
 - **Étoile** : `dbt/models/etoile/` (dimensions `dim_*`, faits `fct_etoile_*` tirés des `fct_*` de gold), pour l'analyse en SQL ou en outil de BI.
-- **À la demande** : ce qui dépend du point et change sans prévenir (urbanisme, eau, solaire, itinéraires)
+- **À la demande** : ce qui dépend du point et change sans prévenir (urbanisme, réseau HTA, eau, solaire, itinéraires)
   est appelé au moment de la question, jamais stocké ; une source en panne est signalée dans sa section
   sans bloquer le reste.
 
@@ -231,7 +236,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (958 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (969 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

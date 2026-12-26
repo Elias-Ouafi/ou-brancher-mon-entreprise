@@ -19,6 +19,7 @@ from ingestion.diagnostic.modeles import (
     PROFIL_DEFAUT,
     TRANCHE_DEFAUT,
     Accise,
+    BaremeHta,
     Carbone,
     Continuite,
     ContrainteOuvrage,
@@ -36,6 +37,7 @@ from ingestion.diagnostic.modeles import (
     PlanPrevention,
     PrixEntreprise,
     PrixLocaux,
+    QuotePart,
     Recharge,
     ReseauChaleur,
     SecteurTissu,
@@ -51,6 +53,7 @@ from ingestion.diagnostic.modeles import (
 from ingestion.diagnostic.requetes import (
     ACCISE_REDUITS_SQL,
     ACCISE_SQL,
+    BAREME_HTA_SQL,
     BORNES_SQL,
     CARBONE_HORAIRE_SQL,
     CARBONE_SQL,
@@ -59,6 +62,7 @@ from ingestion.diagnostic.requetes import (
     COUT_SQL,
     DELAIS_SQL,
     DIAGNOSTIC_SQL,
+    DISTANCE_ZONE_UTILE_KM,
     ENTREPRISES_ADRESSE_SQL,
     ENTREPRISES_COMMUNE_SQL,
     FRICHES_SQL,
@@ -71,6 +75,7 @@ from ingestion.diagnostic.requetes import (
     PRIX_DEFAUT_SQL,
     PRIX_SQL,
     PROFIL_CHARGE_SQL,
+    QUOTE_PART_SQL,
     RAYON_TRAFIC_KM,
     RECRUTEMENTS_SQL,
     RESEAUX_CHALEUR_SQL,
@@ -215,6 +220,16 @@ def lire_diagnostic(
                 _prix(connection, conso_mwh) if conso_mwh is not None else _prix_defaut(connection)
             )
             zone_rte, zone_rte_p3 = _zones_rte(connection, territoire)
+            bareme_hta = (
+                [BaremeHta(*x) for x in connection.execute(BAREME_HTA_SQL).fetchall()]
+                if seuil is not None and seuil.domaine_turpe == "hta" and not seuil.est_zni
+                else []
+            )
+            quote_part = (
+                _quote_part(connection, territoire)
+                if seuil is not None and seuil.domaine_turpe == "htb1" and not seuil.est_zni
+                else None
+            )
             site = _une_ligne(
                 connection,
                 SITE_SQL,
@@ -394,6 +409,8 @@ def lire_diagnostic(
         else EntreprisesAdresse(**entreprises_adresse),
         acheminement=acheminement,
         delais=delais,
+        bareme_hta=bareme_hta,
+        quote_part=quote_part,
         montee=paliers,
         franchissements=franchissements,
         souscription=souscription,
@@ -532,6 +549,14 @@ def incoherence_projet(puissance_mw: float | None, conso_mwh: float | None) -> s
 
 
 # Zone P1 ou P2 la plus proche, et une zone P3 seulement si elle l'est davantage
+def _quote_part(connection: duckdb.DuckDBPyConnection, territoire: Territoire) -> QuotePart | None:
+    ligne = connection.execute(
+        QUOTE_PART_SQL, {"latitude": territoire.latitude, "longitude": territoire.longitude}
+    ).fetchone()
+    quote = None if ligne is None else QuotePart(*ligne)
+    return quote if quote is not None and quote.distance_km <= DISTANCE_ZONE_UTILE_KM else None
+
+
 def _zones_rte(
     connection: duckdb.DuckDBPyConnection, territoire: Territoire
 ) -> tuple[ZoneRte | None, ZoneRte | None]:
