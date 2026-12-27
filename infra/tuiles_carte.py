@@ -1,0 +1,942 @@
+"""Tuiles de la carte, trois niveaux par type, assemblées des modèles de `modeliser_carte.py`.
+Esprit : quartiers d'Anno, coques d'Anno 2205, jardins solarpunk, tuiles de Humankind."""
+
+import math
+from contextlib import contextmanager
+from itertools import pairwise
+
+from mathutils import Matrix
+
+TAU = math.tau
+# Hauteur du parvis au-dessus du bas du socle, et hauteur d'un gradin
+SOL, GRADIN = 0.046, 0.075
+COQUE = "#f3f4f0"
+HERBE, PRE, PAVE, DALLE, QUAI = "#7da84d", "#8fb85a", "#e6e0d0", "#d3cdbd", "#b7bab4"
+LUEUR, AMBRE = "*#35d3ee", "*#ff9d3a"
+VERTS = ("#4f8a37", "#5f9a3c", "#3f7a35", "#7ba33d", "#8fae3f")
+VIFS = ("#e06a3a", "#2f8fb8", "#f0b23c", "#4aa36a", "#f3f4f0", "#59727e")
+# `bord` prend sur la carte la couleur du type
+BORD = "bord"
+
+
+def alea(a, b=0.0):
+    s = math.sin(a * 127.1 + b * 311.7) * 43758.5453
+    return s - math.floor(s)
+
+
+def dans_hexagone(x, z, r):
+    return max(abs(x), abs(x * 0.5 + z * 0.866), abs(x * 0.5 - z * 0.866)) < r * 0.866
+
+
+# Contour convexe ou non, rogné au parvis : rien ne dépasse du socle
+def rogner(contour, r=0.466):
+    for k in range(6):
+        nx, nz = math.sin((k + 0.5) * TAU / 6), math.cos((k + 0.5) * TAU / 6)
+        reste = []
+        for a, b in pairwise([*contour, contour[0]] if contour else []):
+            da, db = (r * 0.866 - p[0] * nx - p[1] * nz for p in (a, b))
+            if da >= 0:
+                reste.append(a)
+            if (da >= 0) != (db >= 0):
+                u = da / (da - db)
+                reste.append((a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u))
+        contour = reste
+    return contour
+
+
+# Courbe qui passe par tous les points (Catmull-Rom)
+def courbe(points, n=6):
+    p = [points[0], *points, points[-1]]
+    sortie = []
+    for k in range(1, len(p) - 2):
+        for j in range(n):
+            u = j / n
+            sortie.append(
+                tuple(
+                    0.5
+                    * (
+                        2 * p[k][i]
+                        + (p[k + 1][i] - p[k - 1][i]) * u
+                        + (2 * p[k - 1][i] - 5 * p[k][i] + 4 * p[k + 1][i] - p[k + 2][i]) * u * u
+                        + (3 * p[k][i] - p[k - 1][i] - 3 * p[k + 1][i] + p[k + 2][i]) * u**3
+                    )
+                    for i in (0, 1)
+                )
+            )
+    return [*sortie, points[-1]]
+
+
+def rangee(n, pas):
+    return [(k - (n - 1) / 2) * pas for k in range(n)]
+
+
+class Tuile:
+    """Repère de la carte : y vers le haut, z vers le regard ; tout tient dans un rayon de 0,44."""
+
+    def __init__(self, nom, niveau):
+        self.nom, self.niv = f"{nom}_{niveau}", niveau
+        # Sols peints : (teinte, contour, hauteur) ; eaux : une surface à part, animée par la carte
+        self.sols, self.eaux = [], []
+        # (modèle, matrice, accent), et par pièce mobile (mouvement, réglages, matrice, pièces)
+        self.pieces, self.mobiles, self.pris = [], [], []
+        self.ici, self.vers = Matrix.Identity(4), self.pieces
+        self.brut("socle", Matrix.Identity(4), BORD)
+        for k in range(1, niveau):
+            self.brut("socle_gradin", Matrix.Translation((0, -k * GRADIN, 0)), BORD)
+        for k in range(0, 6, 1 if niveau == 3 else 2) if niveau > 1 else ():
+            a, s = k * TAU / 6, 1.5 if niveau == 3 else 1
+            place = Matrix.Translation((0.445 * math.sin(a), SOL, 0.445 * math.cos(a)))
+            self.brut("balise", place @ Matrix.Scale(s, 4), BORD)
+        self.ici = Matrix.Translation((0, SOL, 0))
+
+    def selon(self, *valeurs):
+        return valeurs[self.niv - 1]
+
+    def brut(self, nom, matrice, accent):
+        self.vers.append((nom, matrice, accent))
+
+    def pose(self, nom, x, z, s=1.0, ry=0.0, accent=COQUE, y=0.0, sy=None, sz=None, r=0.0):
+        echelle = Matrix.Diagonal((s, s if sy is None else sy, s if sz is None else sz, 1))
+        m = self.ici @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(ry, 4, "Y") @ echelle
+        self.brut(nom, m, accent)
+        self.occupe(x, z, r)
+
+    # Place prise au sol : les arbres et les buissons s'en écartent
+    def occupe(self, x, z, r):
+        if r and self.vers is self.pieces:
+            p = self.ici @ Matrix.Translation((x, 0, z))
+            self.pris.append((p.translation.x, p.translation.z, r))
+
+    @contextmanager
+    def repere(self, x=0.0, z=0.0, ry=0.0, s=1.0, y=0.0):
+        avant = self.ici
+        self.ici = avant @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(ry, 4, "Y")
+        self.ici = self.ici @ Matrix.Scale(s, 4)
+        yield
+        self.ici = avant
+
+    # Pièce animée par la carte : `mouvement` y nomme une fonction du temps, `p` ses réglages
+    @contextmanager
+    def mobile(self, mouvement, p, x=0.0, y=0.0, z=0.0):
+        avant, pieces = self.ici, []
+        self.mobiles.append((mouvement, p, avant @ Matrix.Translation((x, y, z)), pieces))
+        self.ici, self.vers = Matrix.Identity(4), pieces
+        yield
+        self.ici, self.vers = avant, self.pieces
+
+    # --- Sols ---
+
+    def fond(self, teinte):
+        self.plat(
+            teinte,
+            [(math.sin(k * TAU / 6) * 0.466, math.cos(k * TAU / 6) * 0.466) for k in range(6)],
+        )
+
+    def plat(self, teinte, contour, y=0.0):
+        contour = rogner(contour)
+        if len(contour) > 2:
+            self.sols.append((teinte, contour, y))
+
+    def disque(self, teinte, x, z, r, y=0.002, ez=1.0, n=22):
+        tour = [
+            (x + math.sin(k * TAU / n) * r, z + math.cos(k * TAU / n) * r * ez) for k in range(n)
+        ]
+        self.plat(teinte, tour, y)
+
+    def ruban(self, teinte, points, large, y=0.003):
+        for k in range(len(points) - 1):
+            (ax, az), (bx, bz) = points[k], points[k + 1]
+            d = [
+                points[max(0, k - 1)],
+                points[k + 1],
+                points[k],
+                points[min(len(points) - 1, k + 2)],
+            ]
+            bords = []
+            for (px, pz), (qx, qz), (cx, cz) in ((d[0], d[1], (ax, az)), (d[2], d[3], (bx, bz))):
+                n = math.hypot(qx - px, qz - pz) or 1
+                bords.append((cx, cz, (qz - pz) / n * large / 2, -(qx - px) / n * large / 2))
+            (x0, z0, u0, v0), (x1, z1, u1, v1) = bords
+            coins = [(x0 - u0, z0 - v0), (x0 + u0, z0 + v0), (x1 + u1, z1 + v1), (x1 - u1, z1 - v1)]
+            self.plat(teinte, coins, y)
+
+    def allee(self, points, large=0.03, teinte=PAVE):
+        ligne = courbe(points, 5)
+        self.ruban(teinte, ligne, large)
+        self.pris += [(x, z, large / 2) for x, z in ligne]
+
+    def route(self, points, large=0.046):
+        ligne = points if len(points) == 2 else courbe(points, 6)
+        self.ruban("#ece7da", ligne, large + 0.014, 0.004)
+        self.ruban("#4d565c", ligne, large, 0.0055)
+        self.ruban(LUEUR, ligne, 0.003, 0.007)
+        for (ax, az), (bx, bz) in pairwise(ligne):
+            n = max(1, round(math.hypot(bx - ax, bz - az) / 0.05))
+            self.pris += [
+                (ax + (bx - ax) * k / n, az + (bz - az) * k / n, large * 0.75) for k in range(n + 1)
+            ]
+
+    def champ(self, x, z, long, large, ry=0.0, teintes=("#d9c468", "#c9b04f"), rangs=5):
+        c, s = math.cos(ry), math.sin(ry)
+        for k in range(rangs):
+            z0, z1 = ((k + e) / rangs * large - large / 2 for e in (0, 1))
+            coins = [(-long / 2, z0), (long / 2, z0), (long / 2, z1), (-long / 2, z1)]
+            tourne = [(x + a * c + b * s, z - a * s + b * c) for a, b in coins]
+            self.plat(teintes[k % len(teintes)], tourne, 0.002)
+        self.pris.append((x, z, min(long, large) / 2))
+
+    def eau(self, points, genre="~lac", y=0.004):
+        self.eaux.append((genre, rogner(points), y))
+
+    def etang(self, x, z, r, genre="~bassin"):
+        self.disque("#e4dfd0", x, z, r * 1.12, 0.003)
+        n = 24
+        self.eau(
+            [(x + math.sin(k * TAU / n) * r, z + math.cos(k * TAU / n) * r) for k in range(n)],
+            genre,
+            0.005,
+        )
+        self.pris.append((x, z, r * 1.15))
+
+    # --- Bâtiments : des modules étirés à la pose ---
+
+    def halle(self, x, z, long, h, large, ry=0.0, accent=BORD, forme="voute"):
+        n = max(2, round(long / 0.07))
+        pas = long / n
+        with self.repere(x, z, ry):
+            for q in rangee(n, pas):
+                self.pose("halle_mur", q, 0, pas, sy=h, sz=large)
+                toit = large if forme == "voute" else 0.042
+                self.pose("halle_" + forme, q, 0, pas, y=h, sy=toit, sz=large)
+            for c in (-1, 1):
+                a = 0 if c > 0 else math.pi
+                self.pose("halle_pignon", c * long / 2, 0, large, a, accent, sy=h)
+                if forme == "voute":
+                    self.pose("halle_tympan", c * long / 2, 0, large, a, y=h)
+        self.occupe(x, z, max(long, large) * 0.55)
+
+    # Étages ovales qui s'affinent et tournent, un sur trois planté
+    def tour(self, x, z, long, etages, large=None, ry=0.0):
+        large, pas = large or long * 0.85, 0.027
+        with self.repere(x, z, ry):
+            for k in range(etages):
+                e = 1 - 0.34 * (k / etages) ** 2
+                nom = "etage_rez" if k == 0 else "etage_plante" if k % 3 == 1 else "etage"
+                self.pose(nom, 0, 0, long * e, k * 0.09, y=k * pas, sy=pas, sz=large * e)
+            self.pose("immeuble_toit", 0, 0, long, y=etages * pas, sz=large)
+        self.occupe(x, z, long * 0.62)
+
+    def cheminee(self, x, z, h, d, fumee="#eef1f2", n=5):
+        self.pose("cheminee", x, z, d, sy=h, r=d * 0.6)
+        self.fumee(x, h * 1.02, z, d * 1.1, fumee, n)
+
+    def fumee(self, x, y, z, s, teinte="#f4f7f8", n=5):
+        for k in range(n):
+            with self.mobile("fumee", [s, k, n], x, y, z):
+                self.pose("volute", 0, 0, 1, 0, teinte)
+                self.pose("volute", 0.34, 0.12, 0.6, 0, teinte, y=-0.1)
+                self.pose("volute", -0.3, -0.16, 0.66, 0, teinte, y=-0.06)
+
+    def cuve(self, x, z, d, h, accent=COQUE):
+        self.pose("cuve_corps", x, z, d, x * 9, accent, sy=h, r=d * 0.6)
+        self.pose("cuve_toit", x, z, d, x * 9, accent, y=h)
+
+    def navette(self, z, x0, x1, duree, depart, accent, nom="camion"):
+        with self.mobile("navette", [x0, x1, duree, depart], 0, 0.006, z):
+            self.pose(nom, 0, 0, 0.8, 0, accent)
+
+    def garees(self, x, z, n, ry=0.0):
+        with self.repere(x, z, ry):
+            for k, q in enumerate(rangee(n, 0.027)):
+                self.pose("voiture", q, 0, 1, 0, VIFS[int(alea(k + x * 9, z * 7) * 6)])
+        self.occupe(x, z, n * 0.014)
+
+    def pile(self, x, z, nx, ny, nz, graine):
+        for i in range(nx):
+            for k in range(nz):
+                for j in range(1 + int(alea(i + graine, k * 3 + graine) * ny)):
+                    c = VIFS[int(alea(i * 7 + graine, j * 5 + k) * 6)]
+                    self.pose("conteneur", x + i * 0.066, z + k * 0.031, 1, 0, c, y=j * 0.024)
+        self.occupe(x + nx * 0.033, z + nz * 0.015, nx * 0.036)
+
+    def foule(self, x, z, dx, dz, n):
+        for k in range(n):
+            u, v = alea(k, x * 31 + 7) - 0.5, alea(k, z * 17 + 8) - 0.5
+            c = VIFS[int(alea(k, 9) * 6)]
+            self.pose("passant", x + u * dx, z + v * dz, 1.3, k, c)
+
+    def enseigne(self, nom, x, z):
+        self.pose("enseigne_" + nom, x, z, self.selon(0.78, 0.84, 0.9), 0, BORD, r=0.06)
+
+    # Hameau de maisons de bois au toit planté
+    def hameau(self, *places, s=1.0):
+        for x, z, ry in places:
+            self.pose("ecolodge", x, z, s, ry, r=0.055 * s)
+
+    # --- Végétation : partout où rien n'est posé ---
+
+    def verdure(self, n, rayon=0.43, conifere=False, buissons=None):
+        faits = 0
+        for k in range(n * 16):
+            a, d = k * 2.39996, 0.46 * math.sqrt(alea(k * 1.3, n + 0.7))
+            x, z = math.sin(a) * d, math.cos(a) * d
+            libre = all(math.hypot(x - u, z - v) > r + 0.024 for u, v, r in self.pris)
+            if faits >= n or not dans_hexagone(x, z, rayon) or not libre:
+                continue
+            faits += 1
+            h = alea(x * 91, z * 57)
+            nom = "conifere" if conifere or h > 0.86 else "feuillu"
+            teinte = "#38703d" if nom == "conifere" else VERTS[int(h * 5.8) % 5]
+            self.pose(nom, x, z, 0.095 * (0.6 + 0.5 * alea(k * 3.7, 3)), h * 6, teinte, r=0.012)
+        for k in range(n if buissons is None else buissons):
+            a = k * 1.7 + n
+            d = 0.42 * math.sqrt(alea(k, n))
+            x, z = math.sin(a) * d, math.cos(a) * d
+            if dans_hexagone(x, z, 0.44) and all(
+                math.hypot(x - u, z - v) > r + 0.012 for u, v, r in self.pris
+            ):
+                teinte = ("#6f9f3f", "#e58fb0", "#f0c94a", "#5d8f3a")[k % 4]
+                self.pose("buisson", x, z, 0.75 + 0.6 * alea(k, 5), k, teinte)
+
+    # Ce que chaque type gagne en grandissant : arbres solaires, puis serres
+    def essor(self, arbres=(), serres=()):
+        for x, z in arbres if self.niv > 1 else ():
+            self.pose("arbre_solaire", x, z, self.selon(1, 1, 1.25), x * 9, r=0.04)
+        for x, z, s in serres if self.niv > 2 else ():
+            self.pose("serre", x, z, s, 0.3, r=0.1 * s)
+
+
+# --- Production --------------------------------------------------------------------------------
+
+
+def nucleaire(t):
+    n = t.selon(1, 2, 4)
+    t.fond(HERBE)
+    t.disque(DALLE, 0, 0, t.selon(0.24, 0.32, 0.4), ez=0.72)
+    e = t.selon(1.0, 0.92, 0.72)
+    for x in rangee(n, t.selon(0, 0.27, 0.19)):
+        t.pose("tour_refrigerante", x, -0.2, e, sy=t.selon(0.72, 0.9, 1.0), r=0.11 * e)
+        t.fumee(x, 0.36 * t.selon(0.72, 0.9, 1.0), -0.2, 0.13 * e, n=6)
+        t.pose("reacteur", x * 0.92, 0.02, t.selon(1.05, 1, 0.95), r=0.08)
+    t.halle(0, 0.15, t.selon(0.22, 0.4, 0.6), 0.075, 0.1)
+    t.route([(-0.36, 0.25), (0.36, 0.25)])
+    t.navette(0.25, -0.3, 0.3, 16, 0.2, "#f0b23c", "voiture")
+    t.pose("poste", -0.18, 0.33, 0.9, r=0.1)
+    for x, z in ((0.1, 0.33), (0.24, 0.31), (0.36, 0.13))[: t.niv]:
+        t.pose("pylone", x, z, 1.25, 0.4, r=0.03)
+    t.verdure(20)
+
+
+def hydraulique(t):
+    h = t.selon(0.5, 0.75, 1.0)
+    t.fond("#6f9a45")
+    arc = [
+        (0.385 * math.sin(a), 0.2 - 0.385 * math.cos(a))
+        for a in [0.72 - k * 0.09 for k in range(17)]
+    ]
+    lac = [*arc, (-0.3, -0.36), (-0.1, -0.425), (0.1, -0.425), (0.3, -0.36)]
+    t.eau(lac, "~lac", 0.21 * h)
+    t.pose("barrage", 0, 0, 1, sy=h)
+    for a in (-0.17, 0, 0.17):
+        x, z = math.sin(a) * 0.356, 0.2 - math.cos(a) * 0.356
+        t.pose("bloc", x, z, 0.062, -a, "~chute", sy=0.232 * h, sz=0.016)
+    for k in range(7):
+        with t.mobile("ecume", [k], -0.075 + k * 0.025, 0.008, -0.135 + 0.018 * (k % 2)):
+            t.pose("volute", 0, 0, 0.042, 0, "#f1fafb", sy=0.03)
+    for c in (-1, 1):
+        for x, z, e, haut in (
+            (0.36, -0.12, 0.27, 0.34),
+            (0.31, -0.27, 0.216, 0.27),
+            (0.33, 0.03, 0.216, 0.24),
+            (0.24, 0.06, 0.135, 0.13),
+            (0.38, 0.1, 0.135, 0.12),
+        ):
+            t.pose(
+                "piton", c * x, z, e, x * 20 + c, y=-0.01, sy=haut * (0.45 + 0.55 * h), r=e * 0.42
+            )
+        for x, z, y in ((0.36, -0.2, 0.17), (0.32, -0.04, 0.16), (0.27, -0.33, 0.1)):
+            t.pose("conifere", c * x, z, 0.1, x * 40, "#38703d", y=y * (0.45 + 0.55 * h))
+    riviere = [(-0.09, -0.14), (0.1, -0.14), (0.07, 0.02), (0.11, 0.16), (0.04, 0.3), (0.06, 0.42)]
+    t.eau([*riviere, (-0.08, 0.43), (-0.1, 0.28), (-0.04, 0.15), (-0.1, 0.02)], "~riviere")
+    t.pris += [(0.0, z / 20, 0.12) for z in range(-3, 9)]
+    t.halle(0.19, 0.15, 0.15, 0.06, 0.08)
+    t.hameau((0.2, 0.28, 0.4), (-0.27, 0.24, -0.3))
+    if t.niv > 1:
+        t.pose("poste", -0.2, 0.15, 0.8, 0.3, r=0.09)
+        t.pose("pylone", -0.3, 0.12, 1.1, 0.4, r=0.03)
+        t.halle(-0.17, 0.33, 0.12, 0.05, 0.07, 0.3)
+    t.essor(((0.13, 0.36),), ((-0.17, 0.24, 0.6),))
+    t.verdure(16, conifere=True)
+
+
+def thermique(t):
+    t.fond("#9a9484")
+    t.disque("#c3bdae", 0.05, 0.02, 0.36)
+    t.disque(HERBE, -0.3, 0.27, 0.12)
+    t.pose("thermique", 0, 0, 1, sy=t.selon(0.7, 0.85, 1.0), r=0.16)
+    h = t.selon(0.3, 0.42, 0.54)
+    for x, z, e in ((0.13, -0.16, 1), (0.23, -0.14, 0.85), (0.3, -0.05, 0.7))[: t.niv]:
+        t.cheminee(x, z, h * e, 0.065, "#a4a7a8")
+    t.halle(0.13, 0.05, 0.3, 0.08, 0.12, forme="dent")
+    for x, z, d in ((0.12, 0.23, 0.1), (0.23, 0.2, 0.09), (0.02, 0.25, 0.08))[: t.niv]:
+        t.cuve(x, z, d, 0.07, "#e8843a" if x < 0.1 else COQUE)
+    t.route([(-0.36, 0.145), (0.36, 0.145)])
+    t.navette(0.145, -0.3, 0.3, 15, 0, "#e8843a")
+    if t.niv > 1:
+        t.navette(0.145, -0.3, 0.3, 15, 0.55, "#59727e")
+        t.pose("pylone", 0.08, 0.34, 1.1, r=0.03)
+    t.pose("poste", -0.07, 0.33, 0.8, r=0.09)
+    t.verdure(14)
+
+
+def eolien(t):
+    t.fond(PRE)
+    for x, z, ry, c in (
+        (-0.22, 0.05, 0.4, ("#d9c468", "#c9b04f")),
+        (0.17, -0.18, 0.5, ("#86a845", "#7a9c3e")),
+        (0.12, 0.2, 0.3, ("#b7c86a", "#a9bb5c")),
+        (-0.12, -0.25, 0.4, ("#a9814f", "#9a7443")),
+    ):
+        t.champ(x, z, 0.2, 0.16, ry, c, 7)
+    mats = (
+        (-0.12, 0.05, 0.58),
+        (0.16, -0.2, 0.52),
+        (-0.27, -0.13, 0.5),
+        (0.27, 0.05, 0.48),
+        (0.1, 0.22, 0.44),
+    )
+    for k, (x, z, h) in enumerate(mats[: t.selon(2, 3, 5)]):
+        t.pose("eolienne", x, z, h / 0.5, r=0.03)
+        with t.mobile("rotor", [1.6, k], x, h + 0.004, z + 0.028):
+            t.pose("rotor", 0, 0, h / 0.5)
+    t.allee([(-0.36, 0.2), (-0.1, 0.14), (0.05, 0.04), (0.36, -0.06)])
+    t.hameau((0.02, 0.1, 0.3), (0.08, -0.02, -0.5))
+    t.essor(((-0.02, 0.32), (0.3, 0.2)), ((-0.2, 0.28, 0.7),))
+    t.verdure(16)
+
+
+def solaire(t):
+    t.fond(PRE)
+    r = t.selon(0.22, 0.31, 0.39)
+    for i in range(-4, 5):
+        for j in range(-3, 4):
+            x, z = i * 0.088, j * 0.1
+            if dans_hexagone(x, z, r) and not (x > 0.15 and z > 0.15):
+                t.pose("panneau", x, z, r=0.045)
+    t.pose("poste", 0.24, 0.24, 0.8, -0.3, r=0.08)
+    t.pose("pylone", 0.1, 0.38, 0.95, r=0.03)
+    t.essor(((-0.3, 0.24), (0.33, 0.08)), ((-0.08, 0.37, 0.5),))
+    t.verdure(16)
+
+
+def bioenergies(t):
+    t.fond(PRE)
+    t.disque(DALLE, 0.12, 0, 0.3)
+    t.champ(-0.26, -0.02, 0.2, 0.3, 0.2, rangs=9)
+    for x, z, d in ((0.1, -0.14, 0.22), (0.27, 0.01, 0.17), (-0.1, -0.24, 0.16))[: t.niv]:
+        t.pose("digesteur", x, z, d, x * 9, "#5fae55", sy=0.1 + d / 2, r=d * 0.6)
+    t.halle(0.06, 0.13, 0.24, 0.07, 0.11, 0.1)
+    t.pose("biomasse", 0, 0, 1, r=0.05)
+    if t.niv > 1:
+        t.cheminee(0.23, 0.16, t.selon(0, 0.26, 0.34), 0.04, "#d9dcdc", 4)
+    t.cuve(0.34, -0.12, 0.05, 0.14, "#b9c0c2")
+    t.route([(-0.34, 0.25), (0.34, 0.25)])
+    t.navette(0.25, -0.26, 0.26, 13, 0, "#5fae55")
+    t.hameau((-0.2, 0.34, 0.4))
+    t.essor(((0.05, 0.36),), ((-0.18, 0.13, 0.6),))
+    t.verdure(16)
+
+
+def marine(t):
+    t.eau(
+        [(math.sin(k * TAU / 6) * 0.466, math.cos(k * TAU / 6) * 0.466) for k in range(6)],
+        "~bassin",
+        0.001,
+    )
+    t.pose("maree", 0, 0, 1, sy=t.selon(0.75, 0.9, 1.1), r=0.1)
+    for k in range(-6, 6):
+        t.pose("bloc", k * 0.064 + 0.03, 0.05, 0.034, 0, "~riviere", sy=0.012, sz=0.05)
+    if t.niv > 1:
+        with t.repere(0.14, -0.002, y=0.075 * t.selon(1, 0.9, 1.1)):
+            t.halle(0, 0, 0.2, 0.045, 0.07)
+    for x in (-0.36, 0.36):
+        t.pose("rocher", x, 0.03, 0.09, x * 30, "#8b8271")
+        t.pose("rocher", x * 0.95, -0.07, 0.08, x * 20, "#8b8271")
+        t.pose("feuillu", x * 1.03, 0.0, 0.07, 0, VERTS[0], y=0.03)
+    # Hydroliennes flottantes
+    for k, (x, z) in enumerate(
+        ((0, 0.25), (-0.2, 0.22), (0.2, 0.22), (-0.12, -0.24), (0.12, -0.24))
+    ):
+        if k < t.selon(1, 3, 5):
+            with t.mobile("houle", [k], x, 0.004, z):
+                t.pose("hydrolienne", 0, 0, 1)
+
+
+def autre(t):
+    t.fond(PRE)
+    t.disque(DALLE, 0, 0, 0.32)
+    t.halle(0, 0, t.selon(0.22, 0.3, 0.38), 0.09, 0.17)
+    t.cuve(-0.26, 0.12, 0.1, 0.09)
+    t.cheminee(0.25, -0.12, t.selon(0.2, 0.28, 0.36), 0.04)
+    t.pose("poste", 0.12, 0.27, 0.8, r=0.09)
+    t.essor(((-0.1, 0.3),), ((-0.2, -0.25, 0.7),))
+    t.verdure(18)
+
+
+# --- Accès -------------------------------------------------------------------------------------
+
+
+# Grue de quai et son conteneur : la boîte, la pince et le câble suivent le même cycle
+def levage(t, x, z_mer, y_mer, z_quai, duree, depart, teinte, escale):
+    for role in ("boite", "pince", "cable"):
+        with t.mobile(
+            "levage_" + role, [z_mer, y_mer, z_quai, duree, depart, int(escale)], x, 0, 0
+        ):
+            if role == "boite":
+                t.pose("conteneur", 0, 0, 1, 0, teinte)
+            elif role == "pince":
+                t.pose("bloc", 0, 0, 0.05, 0, "#59646a", sy=0.007, sz=0.022)
+                t.pose("bloc", 0, 0, 0.02, 0, AMBRE, y=0.006, sy=0.004)
+            else:
+                for c in (-0.014, 0.014):
+                    t.pose("bloc", c, 0, 0.002, 0, "#59646a", sy=1)
+
+
+def port(t):
+    t.fond(QUAI)
+    t.disque(DALLE, 0, -0.16, 0.34, ez=0.6)
+    bassin = [(-0.392, 0.115), (0.392, 0.115), (0.392, 0.235), (0, 0.46), (-0.392, 0.235)]
+    t.eau(bassin, "~bassin", 0.002)
+    t.pose("bloc", 0, 0.108, 0.76, 0, "#6d6a62", sy=0.012, sz=0.014)
+    t.pris += [(x / 20, 0.27, 0.16) for x in range(-8, 9)]
+    if t.niv > 1:
+        with t.mobile("navire", [], 0, 0.002, 0.19):
+            t.pose("porte_conteneurs", 0, 0)
+            for i in range(5):
+                for k in range(3):
+                    for j in range(1 + int(alea(i, k) * t.niv)):
+                        c = VIFS[int(alea(i + j * 3, k + 5) * 6)]
+                        ici = (-0.115 + i * 0.06, (k - 1) * 0.026)
+                        t.pose("conteneur", *ici, 0.92, 0, c, y=0.048 + j * 0.022)
+    for x, z, rx, rz, duree, dep, c in (
+        (-0.12, 0.3, 0.13, 0.034, 17, 0, "#e06a3a"),
+        (-0.02, 0.345, 0.07, 0.035, 11, 0.5, "#2f8fb8"),
+    ):
+        with t.mobile("ronde", [rx, rz, duree, dep], x, 0.002, z):
+            t.pose("remorqueur", 0, 0, 1, 0, c)
+    for k, x in enumerate(t.selon([0], [-0.15, 0.15], [-0.17, 0, 0.17])):
+        t.pose("portique", x, 0.045, r=0.06)
+        if t.niv > 1:
+            levage(t, x, 0.19, 0.075, -0.035, 9 + k * 1.7, k * 0.37, VIFS[k], True)
+    t.pile(-0.32, -0.12, 4, t.niv + 1, 2, 1)
+    if t.niv > 1:
+        t.pile(0.04, -0.12, 4, t.niv + 1, 2, 4)
+    t.route([(-0.37, -0.17), (0.37, -0.17)])
+    for k, c in enumerate(VIFS[: t.niv + 1]):
+        t.navette(-0.17, -0.32, 0.32, 17, k * 0.27, c)
+    t.halle(-0.14, -0.27, 0.2, 0.05, 0.09)
+    if t.niv > 1:
+        t.halle(0.12, -0.27, 0.2, 0.05, 0.09, forme="dent")
+    if t.niv > 2:
+        t.tour(0.27, -0.24, 0.085, 11)
+    t.pose("phare", 0.1, 0.38, t.selon(0.8, 1, 1.2))
+    t.essor(((0, -0.35),), ((-0.02, -0.29, 0.45),))
+    t.verdure(8)
+
+
+def aeroport(t):
+    t.fond(PRE)
+    t.disque(DALLE, 0, -0.12, 0.37, ez=0.5)
+    piste = [(-0.38, 0.2), (0.38, 0.2)]
+    t.ruban("#ece7da", piste, 0.092, 0.003)
+    t.ruban("#44474c", piste, 0.078, 0.0045)
+    for k in range(-5, 6):
+        t.ruban("#f1efe6", [(k * 0.055 - 0.015, 0.2), (k * 0.055 + 0.015, 0.2)], 0.006, 0.006)
+    t.pris += [(x / 20, 0.2, 0.07) for x in range(-8, 9)]
+    for c in (-1, 1):
+        t.ruban("#6a6f74", [(c * 0.24, 0.17), (c * 0.17, -0.02)], 0.026, 0.004)
+    n = t.selon(1, 2, 4)
+    for k in range(-n, n + 1):
+        a = k * 0.13
+        t.pose("aerogare", math.sin(a) * 0.5, 0.22 - math.cos(a) * 0.5, 1, -a, r=0.05)
+    for x, ry, c in ((0, -1.57, "#b23a2e"), (-0.17, -1.2, "#2f6fa8"), (0.17, -1.9, "#3b7f4a"))[
+        : t.niv
+    ]:
+        t.pose("avion", x, -0.09, 1, ry, c, r=0.07)
+    with t.mobile("decollage", [], 0, 0.006, 0.2):
+        t.pose("avion", 0, 0, 1.1, 0, "#f0b23c")
+    t.pose("tour_controle", 0.3, -0.14, t.selon(0.75, 1, 1.25), r=0.04)
+    t.halle(-0.31, -0.08, 0.13, 0.05, 0.09, 1.57)
+    t.garees(-0.02, -0.38, t.selon(4, 7, 9))
+    t.essor(((-0.3, 0.32), (0.0, 0.34)), ((-0.17, 0.34, 0.6),))
+    t.verdure(16)
+
+
+def rail(t):
+    t.fond("#b0a793")
+    t.disque(HERBE, 0, 0.42, 0.2, ez=0.5)
+    voies = (-0.1, -0.04, 0.02, 0.08)[: t.selon(2, 3, 4)]
+    for z in voies:
+        t.pose("voie", 0, z)
+    t.pris += [(x / 20, -0.01, 0.13) for x in range(-8, 9)]
+
+    def wagon(x, z, plein=True):
+        t.pose("wagon", x, z)
+        for d in (-0.031, 0.031) if plein else ():
+            t.pose("conteneur", x + d, z, 0.95, 0, VIFS[int(alea(x * 9 + d, z * 9) * 6)], y=0.024)
+
+    trains = (
+        (-0.1, 34, 0, 0.055, 0.24, -0.135, "#e06a3a"),
+        (0.02, 41, 0.3, 0.06, -0.23, 0.135, "#2f8fb8"),
+    )
+    for z, duree, dep, course, tete, pas, c in trains if t.niv > 1 else trains[:1]:
+        with t.mobile("convoi", [course, duree, dep], 0, 0.004, z):
+            t.pose("motrice", tete, 0, 1, 0, c)
+            for k in range(3):
+                wagon(tete + (k + 1) * pas, 0)
+    if t.niv > 2:
+        for x in (0.25, 0.11, -0.2):
+            wagon(x, 0.08, x < 0.2)
+    for k, x in enumerate((-0.13, 0.13) if t.niv > 1 else (0,)):
+        t.pose("portique_rail", x, 0.035, 1, r=0.05)
+        levage(t, x, -0.1 if k else -0.04, 0.055, 0.19, 11 + k * 2, k * 0.45, VIFS[k + 1], False)
+    t.pile(-0.29, 0.15, 3, t.niv + 1, 2, 2)
+    if t.niv > 1:
+        t.pile(0.18, 0.15, 3, t.niv + 1, 2, 9)
+    t.route([(-0.34, 0.27), (0.34, 0.27)])
+    for k, c in enumerate(VIFS[: t.niv]):
+        t.navette(0.27, -0.27, 0.27, 14, k * 0.31, c)
+    t.halle(-0.1, -0.24, t.selon(0.18, 0.26, 0.32), 0.06, 0.1, forme="dent")
+    if t.niv > 1:
+        t.tour(0.18, -0.24, 0.1, t.selon(0, 6, 11))
+    t.essor(((0.06, 0.36), (-0.1, 0.36)), ((0.29, -0.2, 0.5),))
+    t.verdure(14)
+
+
+def autoroute(t):
+    t.fond(PRE)
+    for z in (-0.1, 0) if t.niv > 1 else (0,):
+        t.route([(-0.39, z), (0.39, z)], 0.07)
+        for k in range(t.niv + 1):
+            nom, c = ("camion", "voiture")[k % 2], VIFS[k + int(z < 0)]
+            t.navette(z, -0.34, 0.34, 8 + k + z * 9, k * 0.29 - z * 4, c, nom)
+    t.route([(-0.3, 0.0), (-0.2, 0.12), (-0.06, 0.24), (0.34, 0.24)], 0.05)
+    if t.niv > 1:
+        t.pose("autoroute", 0, 0, r=0.1)
+    t.pose("panneau_route", -0.3 if t.niv > 1 else 0.2, 0.09, 1.1, r=0.03)
+    t.hameau((0.2, 0.36, 0.3), (0.05, 0.34, -0.2))
+    if t.niv > 2:
+        for x in rangee(3, 0.07):
+            t.pose("borne", -0.24 + x, 0.3, 0.6, 0, "#3b7f4a", r=0.02)
+        t.halle(-0.05, -0.25, 0.2, 0.05, 0.09)
+    t.essor(((0.24, -0.24), (-0.25, -0.24)), ((0.12, -0.27, 0.6),))
+    t.verdure(18)
+
+
+# --- Territoire --------------------------------------------------------------------------------
+
+
+# Livres et toque en place d'honneur, faculté à colonnes derrière, puis cité universitaire
+def formation(t):
+    t.fond(HERBE)
+    t.disque(PAVE, -0.02, 0.14, t.selon(0.24, 0.28, 0.31), ez=0.72)
+    t.disque(DALLE, -0.02, 0.14, t.selon(0.19, 0.23, 0.26), 0.004, ez=0.72)
+    t.pose(
+        "faculte",
+        t.selon(0.06, 0.02, 0),
+        t.selon(-0.1, -0.13, -0.15),
+        t.selon(0.85, 1.12, 1.4),
+        0,
+        BORD,
+        r=t.selon(0.2, 0.26, 0.32),
+    )
+    t.pose("toque", t.selon(-0.14, -0.17, -0.15), 0.17, t.selon(0.95, 1.12, 1.35), 0.3, r=0.15)
+    t.foule(0.1, 0.16, 0.2, 0.18, 7 * t.niv)
+    t.pris.append((0.1, 0.16, 0.12))
+    if t.niv > 1:
+        t.tour(0.29, 0.1, 0.1, t.selon(0, 6, 9), ry=0.5)
+    if t.niv > 2:
+        t.tour(-0.35, -0.08, 0.08, 7)
+        t.tour(0.2, 0.3, 0.08, 5)
+    t.essor(((0.07, 0.31),), ((0.33, -0.12, 0.55),))
+    t.verdure(15)
+
+
+# Lots nus et viabilisés, puis halle en place, puis site complet ; toujours le drapeau doré
+def site(t):
+    t.fond(HERBE)
+    lots = [(0.02, 0.28), (0.24, 0.2)]
+    t.route([(-0.37, 0.1), (0.1, 0.1), (0.38, 0.06)])
+    t.navette(0.1, -0.32, 0.02, 14, 0, "#4aa36a")
+    if t.niv > 1:
+        t.disque(DALLE, -0.08, -0.08, 0.27, ez=0.7)
+        t.halle(-0.1, -0.11, t.selon(0, 0.3, 0.42), 0.1, 0.19)
+        for x in (-0.22, -0.1, 0.02):
+            t.pose("camion", x, 0.04, 1, 0, VIFS[int(x * 10) % 6])
+    else:
+        lots += [(-0.24, -0.12), (-0.06, -0.12), (-0.24, 0.0), (-0.06, 0.0)]
+    for x, z in lots:
+        t.pose("lot", x, z, r=0.08)
+    if t.niv > 2:
+        t.tour(0.25, -0.12, 0.12, 11)
+        t.garees(-0.25, 0.18, 7)
+    t.pose("poste", -0.19, 0.29, 0.8, r=0.09)
+    t.pose("drapeau", 0.15, -0.02, t.selon(1, 1.15, 1.35), 0, "#f1c040", r=0.03)
+    t.essor(((-0.05, 0.37), (0.34, 0.0)), ((0.1, -0.3, 0.7),))
+    t.verdure(16)
+
+
+# La nature reprend l'usine : plus la friche est grande, plus elle aligne de ruines
+def friches(t):
+    t.fond("#9a8f5e")
+    t.disque("#b3a27c", 0, 0.02, t.selon(0.26, 0.34, 0.4), ez=0.8, n=9)
+    t.disque("#8d8a5a", -0.1, 0.12, 0.15, 0.003, ez=0.6, n=7)
+    if t.niv < 3:
+        t.pose("friche", 0.02, 0, t.selon(0.75, 1.05), r=t.selon(0.24, 0.32))
+    else:
+        t.pose("friche", -0.03, -0.14, 0.95, r=0.26)
+        t.pose("friche", 0.05, 0.2, 0.78, 0.2, r=0.22)
+        t.pose("friche", -0.29, 0.12, 0.42, 1.2, r=0.1)
+    t.verdure(t.selon(20, 14, 10), buissons=26)
+
+
+def zones(t):
+    t.fond(PRE)
+    t.disque(DALLE, 0, 0, 0.36, ez=0.8)
+    t.route([(-0.38, 0.03), (0.38, 0.03)])
+    t.navette(0.03, -0.32, 0.32, 16, 0.1, "#e06a3a")
+    t.halle(-0.19, -0.13, 0.24, 0.07, 0.14)
+    t.pose("camion", -0.24, -0.03, 1, 0, "#b23a2e")
+    if t.niv > 1:
+        t.navette(0.03, -0.32, 0.32, 16, 0.6, "#2f8fb8")
+        t.halle(0.14, -0.14, 0.26, 0.06, 0.13, forme="dent")
+        t.tour(0.16, 0.16, 0.11, t.selon(0, 7, 9))
+        t.garees(0.03, 0.2, 5, 1.57)
+    if t.niv > 2:
+        t.halle(-0.18, 0.18, 0.24, 0.06, 0.12)
+        t.tour(0.29, 0.13, 0.09, 14)
+    t.essor(((-0.02, 0.31), (0.0, -0.3)), ((0.13, 0.31, 0.6),))
+    t.verdure(20)
+
+
+# Bacs, puis sphères de gaz et colonnes, puis torchère
+def seveso(t):
+    t.fond("#a39d8f")
+    t.disque("#b9b3a5", 0, 0, 0.4, ez=0.9)
+    if t.niv > 1:
+        t.pose("seveso", 0, 0, r=0.2)
+    else:
+        t.cuve(-0.12, 0.0, 0.2, 0.1)
+        t.cuve(-0.2, -0.2, 0.14, 0.09, "#cdbb9a")
+        t.pose("cheminee", 0.05, -0.2, 0.04, sy=0.24, r=0.03)
+    for x, z, d in ((0.17, 0.12, 0.15), (0.1, 0.27, 0.12), (0.29, 0.2, 0.1), (-0.27, -0.16, 0.13))[
+        : t.niv + 1
+    ]:
+        t.cuve(x, z, d, 0.075, "#cdbb9a" if x < 0 else COQUE)
+    if t.niv > 2:
+        t.pose("cheminee", 0.27, -0.12, 0.035, sy=0.42, r=0.03)
+        with t.mobile("flamme", [], 0.27, 0.42, -0.12):
+            t.pose("flamme", 0, 0, 1.2)
+    t.enseigne("risque", -0.28, 0.2)
+    t.verdure(9, buissons=6)
+
+
+# --- Critères de l'adresse ---------------------------------------------------------------------
+
+
+# Un poste, puis des lignes de plus en plus hautes
+def reseau(t):
+    t.fond(HERBE)
+    t.disque(DALLE, 0.02, -0.03, t.selon(0.2, 0.27, 0.33), ez=0.7)
+    for x, z in ((0.05, 0.03), (-0.18, -0.08), (0.24, -0.1))[: t.niv]:
+        t.pose("poste", x, z, 1.1, r=0.13)
+    e = t.selon(1.3, 1.9, 2.6)
+    for x, z in ((-0.32, 0.03), (0.33, 0.06), (-0.13, -0.3), (0.13, -0.31))[: t.selon(1, 2, 4)]:
+        t.pose("pylone", x, z, e, 0.35, r=0.03)
+    t.enseigne("reseau", -0.24, 0.2)
+    t.allee([(-0.02, 0.4), (0.06, 0.25), (0.06, 0.12)])
+    t.essor(((0.22, 0.22),), ((0.12, 0.33, 0.5),))
+    if t.niv < 3:
+        t.hameau((0.22, 0.32, 0.4))
+    t.verdure(15)
+
+
+# La crue gagne la tuile et les maisons
+def risques(t):
+    t.fond(HERBE)
+    bord = t.selon(0.17, -0.05, -0.3)
+    rive = courbe(
+        [
+            (-0.4, bord + 0.02),
+            (-0.2, bord - 0.03),
+            (0.05, bord + 0.03),
+            (0.25, bord - 0.02),
+            (0.4, bord + 0.02),
+        ],
+        4,
+    )
+
+    def borne(x, z):
+        m = 0.45 - abs(x) * 0.577
+        return x, max(-m, min(m, z))
+
+    berge = [*[borne(x, z - 0.025) for x, z in rive], (0.4, 0.22), (0, 0.45), (-0.4, 0.22)]
+    t.plat("#d8c79a", berge, 0.002)
+    t.eau(
+        [*[borne(x, z) for x, z in rive], (0.4, 0.22), (0, 0.45), (-0.4, 0.22)], "~riviere", 0.005
+    )
+    for x, z, ry in (
+        (-0.25, -0.2, 0.3),
+        (0.02, -0.25, -0.2),
+        (0.27, -0.16, 0.5),
+        (-0.28, 0.02, 0.1),
+        (0.25, 0.06, -0.4),
+        (0.2, 0.24, 0.9),
+    ):
+        noye = z > bord
+        t.pose("ecolodge", x, z, 1.25, ry, y=-0.03 if noye else 0, r=0.07)
+    for x in rangee(t.selon(5, 7, 9), 0.05):
+        t.pose(
+            "rocher", x, bord - 0.04 if abs(bord) < 0.2 else bord - 0.03, 0.03, x * 40, "#a8a294"
+        )
+    t.pris += [
+        (x / 12, z / 12, 0.05) for x in range(-5, 6) for z in range(-5, 6) if z / 12 > bord - 0.04
+    ]
+    t.enseigne("risque", 0.0, t.selon(0.26, 0.2, 0.1))
+    t.verdure(14)
+
+
+# Salariés au casque, toujours plus nombreux, devant leurs ateliers
+def competences(t):
+    t.fond(HERBE)
+    t.disque(PAVE, 0, 0.12, 0.34, ez=0.72)
+    n = t.selon(3, 7, 13)
+    for k in range(n):
+        rang = k // 5
+        dans = min(5, n - rang * 5)
+        x = (k % 5 - (dans - 1) / 2) * 0.13 + (rang % 2) * 0.03
+        c = ("#2f8fb8", "#e8843a", "#3b7f4a", "#59727e")[k % 4]
+        t.pose("salarie", x, 0.24 - rang * 0.13, t.selon(1.55, 1.35, 1.25), 0, c, r=0.05)
+    t.halle(-0.14, -0.24, 0.24, 0.07, 0.12, forme="dent")
+    if t.niv > 1:
+        t.tour(0.13, -0.25, 0.11, t.selon(0, 7, 10))
+    if t.niv > 2:
+        t.tour(0.28, -0.18, 0.1, 14)
+    t.essor(((-0.33, 0.02), (0.35, 0.05)))
+    t.verdure(14)
+
+
+# De l'entrepôt modeste au quartier de bureaux
+def locaux(t):
+    t.fond(HERBE)
+    t.disque(PAVE, 0, 0, 0.35, ez=0.9)
+    t.halle(-0.18, -0.04, 0.22, 0.07, 0.14)
+    if t.niv > 1:
+        t.tour(0.13, -0.1, 0.15, t.selon(0, 9, 12))
+    if t.niv > 2:
+        t.tour(0.28, 0.08, 0.11, 16)
+        t.tour(-0.04, -0.27, 0.13, 20)
+    t.enseigne("euro", 0.1, 0.27)
+    t.garees(-0.22, 0.14, 6)
+    t.essor(((0.2, 0.26), (-0.18, 0.28)), ((-0.27, -0.22, 0.6),))
+    t.verdure(15)
+
+
+# Une rue commerçante, puis une place, puis un quartier d'affaires
+def tissu(t):
+    t.fond(PRE)
+    t.disque(PAVE, 0, 0.02, 0.37, ez=0.85)
+    stores = ("#b23a2e", "#2f6fa8", "#3b7f4a", "#d9a733", "#8a5fa8")
+    rues = ((-0.05, 4, 0), (-0.24, 4, 2), (0.14, 5, 1))[: t.niv]
+    for z, n, k0 in rues:
+        for k, x in enumerate(rangee(n, 0.135)):
+            t.pose("boutique", x, z, 1, 0, stores[(k + k0) % 5], r=0.075)
+    if t.niv > 2:
+        t.tour(-0.33, -0.2, 0.09, 12)
+        t.tour(0.34, -0.18, 0.09, 16)
+    t.enseigne("metier", 0, 0.36)
+    t.foule(0, 0.05, 0.5, 0.05, 7 * t.niv)
+    t.essor(((-0.17, 0.31), (0.17, 0.31)))
+    t.verdure(13)
+
+
+def trafic(t):
+    t.fond(PRE)
+    t.disque(PAVE, 0, 0.18, 0.3, ez=0.55)
+    for k, z in enumerate((-0.04, -0.15, -0.26)[: t.niv]):
+        long = 0.38 - k * 0.05
+        t.route([(-long, z), (long, z)], 0.06)
+        for j in range(t.niv + 1):
+            nom = ("voiture", "camion")[j % 2]
+            t.navette(z, -0.28, 0.28, 9 + k * 2, j / (t.niv + 1) + k * 0.13, VIFS[j], nom)
+    for x in rangee(t.selon(2, 3, 5), 0.13):
+        t.pose("borne", x, 0.13, 1.3, 0, "#3b7f4a", r=0.05)
+        t.garees(x, 0.21, 1)
+    t.essor(((-0.1, 0.33), (0.1, 0.33)))
+    t.verdure(16)
+
+
+# Le bassin se vide et la terre jaunit à mesure que l'arrêté se durcit
+def eau(t):
+    t.fond(t.selon("#a7b45a", "#c2b25e", "#c9ad72"))
+    t.disque(t.selon("#98a84f", "#b3a252", "#b8975a"), -0.1, -0.1, 0.25, n=9)
+    t.disque("#8c7a58", 0.08, 0.12, 0.24, 0.003, ez=0.9)
+    t.disque("#a08d68", 0.08, 0.12, 0.19, 0.004, ez=0.9)
+    r = t.selon(0.19, 0.13, 0.06)
+    t.eau(
+        [
+            (0.08 + math.sin(k * TAU / 20) * r, 0.12 + math.cos(k * TAU / 20) * r * 0.9)
+            for k in range(20)
+        ],
+        "~bassin",
+        0.006,
+    )
+    t.pris.append((0.08, 0.12, 0.25))
+    t.pose("chateau_eau", -0.17, -0.12, t.selon(1, 1.2, 1.4), 0, "#2380a6", r=0.11)
+    t.enseigne("eau", 0.2, -0.16)
+    t.hameau((-0.28, 0.1, 0.4))
+    t.champ(
+        -0.2,
+        0.26,
+        0.16,
+        0.1,
+        0.3,
+        t.selon(("#86a845", "#7a9c3e"), ("#c9b04f", "#b89f45"), ("#c2a068", "#ab8a55")),
+    )
+    t.verdure(t.selon(14, 8, 3), buissons=t.selon(12, 6, 0))
+
+
+TYPES = {
+    "nucleaire": nucleaire,
+    "hydraulique": hydraulique,
+    "thermique": thermique,
+    "eolien": eolien,
+    "solaire": solaire,
+    "bioenergies": bioenergies,
+    "marine": marine,
+    "autre": autre,
+    "port": port,
+    "aeroport": aeroport,
+    "rail": rail,
+    "autoroute": autoroute,
+    "formation": formation,
+    "site": site,
+    "friches": friches,
+    "zones": zones,
+    "seveso": seveso,
+    "reseau": reseau,
+    "risques": risques,
+    "competences": competences,
+    "locaux": locaux,
+    "tissu": tissu,
+    "trafic": trafic,
+    "eau": eau,
+}
+
+
+def composer():
+    for nom, faire in TYPES.items():
+        for niveau in (1, 2, 3):
+            t = Tuile(nom, niveau)
+            faire(t)
+            yield t

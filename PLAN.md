@@ -126,13 +126,13 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence et moyenne de trois modèles (logistique, arbres boostés, forêt) évaluées ; conditions d'arrêt non tenues, donc rien d'affiché ; lien avec la consommation électrique mesuré | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py`, `lien_electricite.py` |
 | Données | Médaillon bronze Parquet + `MERGE`, silver et gold dbt, étoile (5 dimensions `dim_*`, 9 faits `fct_etoile_*`) ; `refresh` charge tout | `ingestion/`, `dbt/` |
 | Carte 3D | Deux vues (Raccorder, Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, pôles de formation, zone à 45 min et entrée d'autoroute de l'adresse, curseur horaire des îles, comparaison épinglée, soleil et ciel réglés par vue, reflets du ciel sur les maquettes et le verre, ombres à pénombre constante et ombre de contact sous les maquettes (les pièces animées n'en portent pas), grain calculé sur les maquettes, la roche, le sol et la mer (discret dans « Raccorder »), arbres réduits à une silhouette vus de loin, image calculée en 12 à 22 ms selon le zoom sur une puce graphique intégrée, son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
-| Modèles Blender de la carte | Tuile de l'adresse, bâtiment de l'entreprise et son halo, massifs, arbres, rochers, éolienne, véhicules (camion, avion, navires, train), tour aéroréfrigérante, réacteur, portique, maison, pylône, halle, immeuble, cuve, cheminée, poste électrique, socle hexagonal et son assise, sites (barrage, thermique, solaire, bioénergies, énergies marines, campus, friche, Seveso, autoroute) ; versions détaillée et lointaine | `infra/modeliser_carte.py`, `reporting/modeles/carte.glb` |
+| Modèles Blender de la carte | 24 types de tuiles à trois niveaux (socle à gradins, balises, contenu), pour la production, les accès, le territoire et les critères de l'adresse ; pièces communes (coques blanches, tours plantées, écolodges, serres, arbres solaires, véhicules, ouvrages), tuile de l'adresse, bâtiment de l'entreprise et son halo, massifs, arbres ; versions détaillée et lointaine | `infra/modeliser_carte.py`, `infra/tuiles_carte.py`, `reporting/modeles/carte.glb` |
 | Application | Fenêtre d'accueil (type de projet, jauge de puissance), une ou deux adresses, courbe de charge, parcours des critères en deux temps, rapport PDF, comparaison en CSV | `reporting/app.py` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 973 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 986 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
@@ -142,18 +142,15 @@ existe en open data officiel (skill `nouvelle-source`) ; les pistes dbt suivent 
 
 | N° | Étape | Statut | Ce qu'elle apporterait | Condition |
 |---|---|---|---|---|
-| 1 | Distance au poste source | Piste | Dire si le barème d'Enedis s'applique à la puissance du projet, et le coût d'un départ dédié | Position des postes sources publiée par Enedis ; elle ne l'est pas |
-| 2 | Délai observé par zone | Piste | Remplacerait la fourchette de 2 à 7 ans du seed `seuils_raccordement` | Séries publiées de délais réels par zone ; aucune trouvée chez Enedis, RTE, la CRE ni sur data.gouv.fr : la fourchette et sa limite restent |
-| 3 | Puissance visée par aire | Piste | Dire, pour un hub de recharge, la puissance et le nombre de bornes que l'État prévoit en 2027, 2030 et 2035 sur les aires proches, et si l'autoroute est concédée | Tableaux du [schéma directeur](https://www.ecologie.gouv.fr/presse/plan-electrification-bornes-tous-grands-trajets-dici-2035) (917 aires, avril 2026) ; le PDF n'a pas de texte exploitable : obtenir un fichier de données, et vérifier sa licence |
-| 4 | Intensité carbone horaire du continent | Piste | Courbe horaire comme pour les îles | éCO2mix (RTE, officiel) ; ajouterait une source à la demande ou un bronze, jamais un fournisseur privé |
-| 5 | Chiffres de raccordement à sourcer | Piste | Pouvoir afficher la file d'attente (28,6 GW demandés, 18 GW réservés) et le seuil de 63 kV entre transport et distribution | Vérifiés à la source avant tout affichage : ils viennent de transcriptions vidéo. Les seuils de 20 et 40 MW du seed `seuils_raccordement` restent indicatifs : la tension réelle dépend du poste source, pas de la seule puissance |
-| 6 | dbt : grain dans la description | Piste | Le grain de chaque modèle de l'étoile tient aujourd'hui dans un commentaire SQL ; la description YAML le rend lisible dans la documentation dbt | Un test d'unicité sur le grain, en plus |
-| 7 | dbt : tests unitaires | Piste | Figer la logique métier (prix, carbone, TURPE) sans base complète | Seulement les modèles à règle de calcul |
-| 8 | dbt : snapshot de barèmes | Piste | Garder l'historique d'un barème daté (TURPE, accise), aujourd'hui recréé à chaque `dbt build` | Seulement si l'historique des barèmes sert à une sortie |
-| 9 | dbt : couche intermédiaire | Piste | Isoler jointures de nettoyage et calculs métier dans un gold qui dépasse une dizaine de blocs `with` | À ne créer que pour un modèle devenu illisible, pas par principe |
-| 10 | dbt : couche sémantique (MetricFlow) | Piste | Métriques définies une fois, interrogeables sur DuckDB | Sert à la démonstration seulement : les sorties du projet ne passent pas par elle |
-| 11 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
-| 12 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
+| 1 | Intensité carbone horaire du continent | Piste | Courbe horaire comme pour les îles | éCO2mix (RTE, officiel) ; ajouterait une source à la demande ou un bronze, jamais un fournisseur privé |
+| 2 | Chiffres de raccordement à sourcer | Piste | Pouvoir afficher la file d'attente (28,6 GW demandés, 18 GW réservés) et le seuil de 63 kV entre transport et distribution | Vérifiés à la source avant tout affichage : ils viennent de transcriptions vidéo. Les seuils de 20 et 40 MW du seed `seuils_raccordement` restent indicatifs : la tension réelle dépend du poste source, pas de la seule puissance |
+| 3 | dbt : grain dans la description | Piste | Le grain de chaque modèle de l'étoile tient aujourd'hui dans un commentaire SQL ; la description YAML le rend lisible dans la documentation dbt | Un test d'unicité sur le grain, en plus |
+| 4 | dbt : tests unitaires | Piste | Figer la logique métier (prix, carbone, TURPE) sans base complète | Seulement les modèles à règle de calcul |
+| 5 | dbt : snapshot de barèmes | Piste | Garder l'historique d'un barème daté (TURPE, accise), aujourd'hui recréé à chaque `dbt build` | Seulement si l'historique des barèmes sert à une sortie |
+| 6 | dbt : couche intermédiaire | Piste | Isoler jointures de nettoyage et calculs métier dans un gold qui dépasse une dizaine de blocs `with` | À ne créer que pour un modèle devenu illisible, pas par principe |
+| 7 | dbt : couche sémantique (MetricFlow) | Piste | Métriques définies une fois, interrogeables sur DuckDB | Sert à la démonstration seulement : les sorties du projet ne passent pas par elle |
+| 8 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
+| 9 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
 
 ## Modèle prédictif d'implantation (gain non établi)
 
@@ -391,11 +388,15 @@ modèle apprend où les permis sont accordés.
   La clientèle n'est pas mesurée : les habitants de la zone n'en sont qu'un repère.
 - Maquettes : un maillage par variante, partagé ; chacune se pose sur le point le plus haut du sol qu'elle couvre, son assise
   descend au plus bas. Sous 70 pixels à l'écran, une version lointaine la remplace : moins de facettes, sans les pièces minuscules.
-  Architecture futuriste commune (coques blanches, verre, liserés lumineux), sauf les friches.
+  Architecture commune d'inspiration Anno 2205, solarpunk et Humankind (coques blanches, verre, toits plantés, arbres solaires),
+  sauf les friches.
+- Niveaux des tuiles : trois par type, pour l'importance et non la qualité ; seuils pris dans la répartition des données, repères de
+  lecture sans valeur officielle, affichés en légende. Les tuiles d'une case ne se touchent pas.
+- Un critère non évalué n'a ni tuile ni ligne dans la fiche ; « Sources et limites » le nomme.
   Parcelles, arbres, détail des bâtiments et mouvements sont un décor, et la légende le dit.
 - Modèles Blender : le script est la source, le `.glb` son résultat. Le nom d'une matière est une teinte de la charte de la
   carte (« * » lueur, « % » verre, `accent` au choix de la pose) ; les creux sont assombris dans les couleurs de sommets.
-  Une pièce animée est un modèle à part, origine sur son pivot : le mouvement reste dans `carte.html`.
+  Une tuile est un nœud et ses pièces ; une pièce animée y nomme son mouvement, que `carte.html` calcule.
 - Animations : chaque pièce mobile suit une fonction du temps, sans état ; l'eau coule dans la matière. Seules les maquettes
   proches du regard s'animent, sans ombre portée, et rien ne bouge si le système demande moins d'animations.
 - Charte unique dans `reporting/charte.py` ; ni Marianne ni identité de l'État.

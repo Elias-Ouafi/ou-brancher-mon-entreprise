@@ -11,6 +11,9 @@ import bpy
 from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
 
+sys.path.insert(0, str(Path(__file__).parent))
+from tuiles_carte import SOL, composer
+
 SORTIE = Path(__file__).resolve().parents[1] / "reporting" / "modeles" / "carte.glb"
 
 # Le nom d'une matière est la teinte que lit `peint` dans carte.html : « * » lueur, « % » verre.
@@ -642,26 +645,6 @@ def portique(f):
     f.boite(AMBRE, 0, 0.239, 0.226, 0.03, 0.004, 0.004)
 
 
-# Habitat capsule : socle, baie vitrée en retrait, toit planté qui déborde
-def maison(f):
-    f.tour(OMBRE, [(0.0385, 0), (0.0385, 0.004)], n=16, ez=0.78)
-    f.tour(COQUE, [(0.032, 0.003), (0.0345, 0.007), (0.0345, 0.0125)], n=16, ez=0.77)
-    f.tour(VERRE, [(0.0318, 0.012), (0.0318, 0.027)], n=16, ez=0.77)
-    f.tour(
-        COQUE, [(0.0335, 0.026), (0.0375, 0.0285), (0.0375, 0.0325), (0.034, 0.0365)], n=16, ez=0.78
-    )
-    f.tour(LUEUR, [(0.0379, 0.0295), (0.0379, 0.0312)], n=16, ez=0.78)
-    f.tour(
-        "#6faa48", [(0.0325, 0.036), (0.029, 0.043), (0.018, 0.0485), (0, 0.0505)], n=16, ez=0.78
-    )
-    for k in range(7):
-        a = k * TAU / 7 + 0.4
-        x, z = math.sin(a) * 0.0325, math.cos(a) * 0.0325 * 0.77
-        f.boite(COQUE, x, 0.011, z, 0.0028, 0.017, 0.0028, ry=a)
-    f.boite("#c9a86a", 0, 0, 0.034, 0.022, 0.004, 0.018)
-    f.tour(COQUE, [(0.004, 0.04), (0.0034, 0.056)], -0.012, 0, -0.006, n=8)
-
-
 # Mât unique de 0,17, bras en V, isolateurs lumineux
 def pylone(f):
     f.tour(OMBRE, [(0.014, 0), (0.014, 0.004)], n=12)
@@ -1256,96 +1239,6 @@ def maree(f):
 
 
 # Amphithéâtre sous sa verrière, bibliothèque en terrasses, bassin et mât
-def campus(f):
-    x, z = 0, -0.17
-    for r, y in ((0.166, 0.006), (0.158, 0.012)):
-        f.tour("#d8dcd8", [(r, 0), (r, y)], x, 0, z, n=28)
-    f.tour(COQUE, [(0.132, 0.01), (0.132, 0.06)], x, 0, z, n=28)
-    f.tour(LUEUR, [(0.1365, 0.056), (0.1365, 0.061)], x, 0, z, n=28)
-    m = 3 if f.loin else 6
-    arc = [
-        (0.13 * math.cos(k * TAU / 4 / m), 0.062 + 0.1 * math.sin(k * TAU / 4 / m))
-        for k in range(m)
-    ]
-    f.tour(VERRE, [*arc, (0.012, 0.161)], x, 0, z, n=28)
-    couronne = [(0.156, 0.07), (0.156, 0.079), (0.137, 0.079), (0.137, 0.07)]
-    f.tour(COQUE, couronne, x, 0, z, n=28, ferme=True)
-    for k in range(6 if f.loin else 14):
-        a = k * TAU / (6 if f.loin else 14)
-        s, c = math.sin(a), math.cos(a)
-        f.barre(
-            COQUE,
-            (x + s * 0.149, 0.01, z + c * 0.149),
-            (x + s * 0.149, 0.072, z + c * 0.149),
-            0.0045,
-            6,
-        )
-        if f.loin:
-            continue
-        for (r, y), (r2, y2) in pairwise([*arc, (0.012, 0.161)]):
-            f.barre(COQUE, (x + s * r, y, z + c * r), (x + s * r2, y2, z + c * r2), 0.0018, 3)
-    if not f.loin:
-        for r, y in (arc[2], arc[4]):
-            bague = [
-                (r + 0.0015, y - 0.0015),
-                (r + 0.0015, y + 0.0015),
-                (r - 0.002, y + 0.0015),
-                (r - 0.002, y - 0.0015),
-            ]
-            f.tour(COQUE, bague, x, 0, z, n=28, ferme=True)
-        f.tour(COQUE, [(0.018, 0.158), (0.018, 0.164), (0.01, 0.168)], x, 0, z, n=12)
-
-    x, z = 0.25, 0.22
-    for i, cote in enumerate((0.3, 0.24, 0.18, 0.12)):
-        y, large, long, a = i * 0.036, cote * 0.62, cote * 0.6, i * 0.12
-        f.boite(VERRE, x, y, z, large * 0.92, 0.029, long * 0.92, ry=a)
-        f.boite(COQUE, x, y + 0.028, z, large, 0.008, long, 0.0015, ry=a)
-        if f.loin:
-            continue
-        f.boite("#6faa48", x, y + 0.0355, z, large * 0.94, 0.0015, long * 0.94, ry=a)
-        c, s = math.cos(a), math.sin(a)
-        for k in range(6):
-            u = (k / 5 - 0.5) * 0.92
-            for du, dv in (
-                (u * large, long * 0.462),
-                (u * large, -long * 0.462),
-                (large * 0.462, u * long),
-                (-large * 0.462, u * long),
-            ):
-                f.boite(
-                    COQUE, x + du * c + dv * s, y, z - du * s + dv * c, 0.003, 0.029, 0.003, ry=a
-                )
-    f.boite(LUEUR, x, 0.144, z, 0.05, 0.012, 0.05, ry=0.36)
-    f.boite(COQUE, x, 0.156, z, 0.058, 0.004, 0.058, ry=0.36)
-
-    margelle = [(0.06, 0), (0.06, 0.011), (0.05, 0.011), (0.05, 0)]
-    f.tour("#e4dfd0", margelle, 0, 0, 0.08, n=24, ferme=True)
-    f.tour(COQUE, [(0.009, 0), (0.005, 0.01), (0.0025, 0.222)], 0.12, 0, 0.08, n=8)
-    vagues = 2 if f.loin else 6
-    drapeau = []
-    for k in range(vagues + 1):
-        u = k / vagues
-        d = math.sin(u * 5) * 0.008 * u
-        drapeau.append(
-            [
-                (0.121 + u * 0.07, y - 0.004 * u, 0.08 + d + e)
-                for y, e in ((0.168, -0.001), (0.168, 0.001), (0.214, 0.001), (0.214, -0.001))
-            ]
-        )
-    f.peau(ACCENT, drapeau)
-    if f.loin:
-        return
-    f.boule(AMBRE, 0.12, 0.224, 0.08, 0.004, 0.004, 0.004, 1, bosses=0)
-    for k in range(6):
-        a = k * TAU / 6 + 0.3
-        bx, bz = math.sin(a) * 0.082, 0.08 + math.cos(a) * 0.082
-        f.boite("#c9a86a", bx, 0.005, bz, 0.03, 0.004, 0.009, 0.0008, ry=a)
-        f.boite(OMBRE, bx, 0, bz, 0.022, 0.006, 0.005, ry=a)
-    for u in (-0.3, -0.2, 0.2, 0.3):
-        f.barre(GRIS, (u, 0, 0.022), (u, 0.05, 0.022), 0.0016, 4)
-        f.boule(AMBRE, u, 0.052, 0.022, 0.0042, 0.0042, 0.0042, 1, bosses=0)
-
-
 def passant(f):
     f.tour(ACCENT, [(0.0028, 0), (0.0048, 0.007), (0.0042, 0.015), (0.0018, 0.018)], n=7)
     if not f.loin:
@@ -1910,6 +1803,413 @@ def entreprise_halo(f):
             )
 
 
+# --- Hiérarchie et enseignes : ce qui dit le niveau d'une tuile et son sujet -------------------
+
+
+# Gradin glissé sous le socle : un par niveau au-dessus du premier
+def socle_gradin(f):
+    f.tour("#8f8a78", [(0.474, 0), (0.474, 0.02)], n=6)
+    f.tour(ACCENT, [(0.5, 0.018), (0.5, 0.068), (0.49, 0.075)], n=6)
+
+
+def balise(f):
+    f.tour(COQUE, [(0.013, 0), (0.007, 0.012), (0.005, 0.085)], n=10)
+    f.tour(ACCENT, [(0.009, 0.05), (0.009, 0.066)], n=10)
+    f.boule(AMBRE, 0, 0.095, 0, 0.012, 0.012, 0.012, 1, finesse=2, bosses=0)
+
+
+# Silhouette [x, y] découpée dans une plaque, face à z
+def decoupe(f, teinte, points, ep, y=0.0):
+    f.peau(teinte, [[(a, b + y, z) for a, b in points] for z in (-ep, ep)])
+
+
+HAUT_ENSEIGNE = 0.33
+
+
+# Médaillon sur son mât, au liseré de la tuile : chaque enseigne y découpe son signe
+def medaillon(f, fond=COQUE):
+    f.tour(OMBRE, [(0.03, 0), (0.03, 0.008), (0.009, 0.016), (0.008, HAUT_ENSEIGNE - 0.12)], n=14)
+    tours = {"y": HAUT_ENSEIGNE, "rx": TAU / 4}
+    f.tour(fond, [(0.126, -0.012), (0.126, 0.012)], n=36, **tours)
+    bord = [(0.142, -0.017), (0.142, 0.017), (0.124, 0.017), (0.124, -0.017)]
+    f.tour(ACCENT, bord, n=36, ferme=True, **tours)
+
+
+def enseigne_reseau(f):
+    medaillon(f, "#26323b")
+    eclair = [(0.03, 0.1), (-0.055, -0.012), (-0.006, -0.012), (-0.03, -0.1), (0.055, 0.02)]
+    decoupe(f, "*#ffc93a", [*eclair, (0.006, 0.02)], 0.022, HAUT_ENSEIGNE)
+
+
+def enseigne_euro(f):
+    medaillon(f, "#f1c040")
+    n = 7 if f.loin else 18
+    angles = [0.75 + k * (TAU - 1.5) / n for k in range(n + 1)]
+    arc = [
+        [(math.cos(a) * r + 0.012, math.sin(a) * r + HAUT_ENSEIGNE, z) for r, z in coupe]
+        for a in angles
+        for coupe in [((0.055, -0.021), (0.078, -0.021), (0.078, 0.021), (0.055, 0.021))]
+    ]
+    f.peau("#5a4310", arc)
+    for y in (-0.016, 0.016):
+        f.boite("#5a4310", -0.04, HAUT_ENSEIGNE + y - 0.007, 0, 0.09, 0.014, 0.043)
+
+
+def enseigne_metier(f):
+    medaillon(f, "#ffffff")
+    n = 8 if f.loin else 20
+    dents = 8 if f.loin else 10
+    roue = []
+    for k in range(dents):
+        for u, r in ((-0.36, 0.068), (-0.2, 0.094), (0.2, 0.094), (0.36, 0.068)):
+            a = (k + u) * TAU / dents
+            roue.append((math.sin(a) * r, math.cos(a) * r))
+    decoupe(f, "#4a5a64", roue, 0.02, HAUT_ENSEIGNE)
+    f.tour(AMBRE, [(0.032, -0.025), (0.032, 0.025)], y=HAUT_ENSEIGNE, n=n, rx=TAU / 4)
+
+
+def enseigne_risque(f):
+    f.tour(OMBRE, [(0.03, 0), (0.03, 0.008), (0.009, 0.016), (0.008, 0.2)], n=14)
+    for teinte, r, ep in ((SOMBRE, 0.17, 0.012), ("#ffc93a", 0.132, 0.017)):
+        # Coins arrondis de près seulement
+        points = []
+        for k in range(3):
+            a = k * TAU / 3
+            for da in (0,) if f.loin else (-0.12, -0.04, 0.04, 0.12):
+                points.append((math.sin(a + da) * r, math.cos(a + da) * r))
+        decoupe(f, teinte, points, ep, 0.28)
+    decoupe(
+        f, SOMBRE, [(-0.013, 0.07), (0.013, 0.07), (0.007, -0.02), (-0.007, -0.02)], 0.022, 0.28
+    )
+    f.tour(SOMBRE, [(0.012, -0.022), (0.012, 0.022)], y=0.24, n=14, rx=TAU / 4)
+
+
+def enseigne_eau(f):
+    medaillon(f, "#ffffff")
+    n = 8 if f.loin else 22
+    goutte = [(0, 0.092)]
+    for k in range(n + 1):
+        a = TAU * 0.13 + k * TAU * 0.74 / n
+        goutte.append((math.sin(a) * 0.056, math.cos(a) * 0.056 - 0.024))
+    decoupe(f, "#2380a6", goutte, 0.021, HAUT_ENSEIGNE)
+
+
+# Façade à colonnes, fronton, perron et dôme : l'université telle qu'on la dessine
+def faculte(f):
+    pierre, clair = "#e9dfc4", "#f6f1e1"
+    for k in range(3):
+        f.boite(clair, 0, k * 0.01, 0.02 - k * 0.006, 0.5 - k * 0.02, 0.01, 0.29 - k * 0.02)
+    f.boite(pierre, 0, 0.03, -0.03, 0.42, 0.15, 0.16)
+    f.boite(clair, 0, 0.18, -0.03, 0.44, 0.012, 0.18)
+    n = 4 if f.loin else 6
+    for k in range(n):
+        x = (k - (n - 1) / 2) * 0.24 / (n - 1)
+        profil = [(0.014, 0), (0.014, 0.006), (0.0105, 0.01), (0.0088, 0.128), (0.014, 0.138)]
+        f.tour(clair, profil, x, 0.03, 0.098, n=14)
+    f.boite(clair, 0, 0.168, 0.075, 0.3, 0.024, 0.08)
+    fronton = [[(-0.16, 0.192, z), (0.16, 0.192, z), (0, 0.262, z)] for z in (0.0, 0.118)]
+    f.peau(ACCENT, fronton)
+    f.tour(pierre, [(0.082, 0.19), (0.082, 0.24)], 0, 0, -0.045, n=24)
+    dome = [(0.09 * math.cos(k * TAU / 20), 0.24 + 0.09 * math.sin(k * TAU / 20)) for k in range(6)]
+    f.tour(ACCENT, dome, 0, 0, -0.045, n=24)
+    f.tour(clair, [(0.016, 0.325), (0.016, 0.35), (0.001, 0.375)], 0, 0, -0.045, n=10)
+    f.boite("#5b4632", 0, 0.03, 0.052, 0.045, 0.09, 0.004)
+    if f.loin:
+        return
+    for x in (-0.18, -0.148, 0.148, 0.18):
+        for y in (0.05, 0.115):
+            f.boite(VERRE, x, y, 0.051, 0.018, 0.042, 0.004)
+    for k in range(12):
+        a = k * TAU / 12
+        x, z = math.sin(a) * 0.083, math.cos(a) * 0.083 - 0.045
+        f.boite(VERRE, x, 0.2, z, 0.014, 0.03, 0.004, ry=a)
+
+
+# Trois livres de travers coiffés d'une toque de diplômé et de son gland
+def toque(f):
+    y = 0
+    for teinte, a, large in (
+        ("#b23a2e", 0.2, 0.27),
+        ("#2f6fa8", -0.15, 0.25),
+        ("#3b7f4a", 0.1, 0.23),
+    ):
+        f.boite(teinte, 0, y, 0, large, 0.008, large * 0.72, 0.002, ry=a)
+        f.boite("#f6f1e1", 0.006, y + 0.008, 0, large * 0.94, 0.03, large * 0.66, 0.002, ry=a)
+        f.boite(teinte, 0, y + 0.038, 0, large, 0.008, large * 0.72, 0.002, ry=a)
+        dos = pose(0, y, 0, ry=a) @ Vector((-large / 2, 0, 0))
+        f.boite(teinte, dos.x, 0 + dos.y, dos.z, 0.008, 0.046, large * 0.72, 0.002, ry=a)
+        y += 0.046
+    nuit = "#1d2b45"
+    f.tour(nuit, [(0.066, y), (0.074, y + 0.05)], n=24)
+    f.boite(nuit, 0, y + 0.05, 0, 0.225, 0.012, 0.225, 0.003, ry=TAU / 8)
+    f.tour(AMBRE, [(0.011, y + 0.061), (0.008, y + 0.07)], n=12)
+    bout = Vector((0.1, y + 0.066, 0.045))
+    f.barre(AMBRE, (0, y + 0.066, 0), bout, 0.0045, 6)
+    f.barre(AMBRE, bout, bout - Vector((0, 0.06, 0)), 0.0045, 6)
+    f.tour(AMBRE, [(0.013, -0.05), (0.006, 0)], bout.x, bout.y - 0.055, bout.z, n=10)
+
+
+# Salarié au casque de chantier, `accent` pour la tenue
+def salarie(f):
+    f.tour(ACCENT, [(0.03, 0), (0.042, 0.05), (0.038, 0.095), (0.013, 0.12)], n=18)
+    f.boule("#d9b48f", 0, 0.143, 0, 0.027, 0.028, 0.027, 1, finesse=2, bosses=0)
+    casque = [(0.038, 0.15), (0.038, 0.155), (0.03, 0.158), (0.026, 0.174), (0.012, 0.184)]
+    f.tour("#f0b23c", casque, n=18)
+
+
+# Petit commerce : vitrine, store rayé, enseigne à la couleur demandée
+def boutique(f):
+    f.boite(COQUE, 0, 0, 0, 0.12, 0.1, 0.1, 0.003)
+    f.boite(OMBRE, 0, 0.1, 0, 0.128, 0.008, 0.108, 0.002)
+    f.boite(VERRE, -0.018, 0.012, 0.0505, 0.066, 0.042, 0.003)
+    f.boite("#5b4632", 0.038, 0, 0.0505, 0.024, 0.056, 0.003)
+    f.boite(ACCENT, 0, 0.078, 0.052, 0.1, 0.016, 0.005, 0.001)
+    n = 2 if f.loin else 8
+    for k in range(n):
+        x, large = (k + 0.5) / n * 0.12 - 0.06, 0.12 / n
+        f.boite(ACCENT if k % 2 else "#ffffff", x, 0.058, 0.066, large, 0.005, 0.036, rx=0.35)
+
+
+def chateau_eau(f):
+    f.tour(COQUE, [(0.05, 0), (0.03, 0.03), (0.024, 0.2), (0.09, 0.27), (0.1, 0.285)], n=24)
+    f.tour(ACCENT, [(0.1, 0.285), (0.1, 0.315)], n=24)
+    f.tour(COQUE, [(0.1, 0.315), (0.092, 0.345), (0.05, 0.362), (0.01, 0.366)], n=24)
+
+
+# Borne de recharge rapide et son câble
+def borne(f):
+    f.boite(OMBRE, 0, 0, 0, 0.07, 0.008, 0.06, 0.002)
+    f.boite(COQUE, 0, 0.008, 0, 0.052, 0.15, 0.04, 0.005)
+    f.boite(ACCENT, 0, 0.146, 0, 0.056, 0.022, 0.044, 0.004)
+    f.boite(LUEUR, 0, 0.098, 0.0205, 0.036, 0.034, 0.003)
+    if f.loin:
+        return
+    points = [(0.027, 0.1, 0), (0.05, 0.08, 0.01), (0.054, 0.04, 0.016), (0.036, 0.03, 0.02)]
+    for a, b in pairwise([*points, (0.027, 0.06, 0.018)]):
+        f.barre(SOMBRE, a, b, 0.0035, 6)
+
+
+# --- Vocabulaire des tuiles : bois et toits plantés, coques blanches, verre et solaire ----------
+
+
+# Cubes et boules à l'unité : jets d'eau, câbles, fumées
+def bloc(f):
+    f.boite(ACCENT, 0, 0, 0, 1, 1, 1)
+
+
+def volute(f):
+    f.boule(ACCENT, 0, 0, 0, 0.5, 0.5, 0.5, 1, bosses=0)
+
+
+def buisson(f):
+    f.boule(ACCENT, 0, 0.007, 0, 0.013, 0.011, 0.013, 1)
+    if not f.loin:
+        f.boule("#5d8f3a", 0.011, 0.005, 0.005, 0.009, 0.008, 0.009, 2)
+        f.boule("#6f9f3f", -0.009, 0.005, 0.007, 0.008, 0.007, 0.008, 3)
+
+
+# Avant vers z
+def voiture(f):
+    f.boite(ACCENT, 0, 0.003, 0, 0.016, 0.007, 0.034, 0.003)
+    f.boite(VERRE, 0, 0.009, -0.001, 0.0135, 0.006, 0.02, 0.0025)
+
+
+def conteneur(f):
+    f.boite(ACCENT, 0, 0, 0, 0.062, 0.023, 0.027)
+    if not f.loin:
+        for k in range(7):
+            f.boite(ACCENT, (k - 3) * 0.0085, 0.002, 0, 0.004, 0.019, 0.0285)
+
+
+# Maison de bois à deux pans plantés, l'un plus haut que l'autre, terrasse et panneau solaire
+def ecolodge(f):
+    bois, clair = "#b98a55", "#d8b27c"
+    f.boite("#cfc6b2", 0, 0, 0.004, 0.088, 0.005, 0.082, 0.001)
+    f.boite(bois, 0, 0.005, 0, 0.066, 0.03, 0.05)
+    f.peau(
+        bois, [[(x, 0.035, -0.025), (x, 0.035, 0.025), (x, 0.058, -0.004)] for x in (-0.033, 0.033)]
+    )
+    for z0, y0, z1, y1 in ((0.034, 0.029, -0.008, 0.064), (-0.034, 0.029, 0.0, 0.056)):
+        coupe = [(z0, y0), (z1, y1), (z1, y1 + 0.007), (z0, y0 + 0.007)]
+        f.peau("#6faa48", [[(x, y, z) for z, y in coupe] for x in (-0.04, 0.04)])
+    f.boite(VERRE, -0.006, 0.009, 0.0255, 0.036, 0.02, 0.002)
+    if f.loin:
+        return
+    for k in range(6):
+        f.boite(clair, -0.03 + k * 0.012, 0.005, 0.0255, 0.0018, 0.03, 0.0025)
+    f.boite("#5b4632", 0.023, 0.005, 0.0262, 0.012, 0.022, 0.002)
+    f.boite("#1d4f86", 0.012, 0.0535, 0.012, 0.034, 0.0016, 0.022, rx=0.7)
+    for x in (-0.036, 0.036):
+        f.barre(clair, (x, 0.005, 0.04), (x, 0.028, 0.034), 0.0018, 5)
+    f.tour(COQUE, [(0.0045, 0.045), (0.0045, 0.074)], -0.018, 0, -0.01, n=8)
+    for k in range(4):
+        f.boule(
+            "#e58fb0" if k % 2 else "#6f9f3f",
+            -0.034 + k * 0.022,
+            0.009,
+            0.043,
+            0.006,
+            0.006,
+            0.005,
+            k,
+        )
+
+
+# Serre géodésique : nervures blanches, jardin en gradins visible sous le verre
+def serre(f):
+    f.tour("#e4dfd0", [(0.105, 0), (0.105, 0.012), (0.095, 0.016)], n=24)
+    f.tour("#6faa48", [(0.09, 0.014), (0.06, 0.03), (0.0, 0.036)], n=16)
+    m = 3 if f.loin else 5
+    arc = [
+        (0.094 * math.cos(k * TAU / 4 / m), 0.014 + 0.092 * math.sin(k * TAU / 4 / m))
+        for k in range(m)
+    ]
+    f.tour(SERRE, [*arc, (0.004, 0.106)], n=20)
+    n = 6 if f.loin else 10
+    for k in range(n):
+        a = k * TAU / n
+        s, c = math.sin(a), math.cos(a)
+        for (r, y), (r2, y2) in pairwise([*arc, (0.004, 0.106)]):
+            f.barre(COQUE, (s * r, y, c * r), (s * r2, y2, c * r2), 0.002, 4)
+    f.tour(COQUE, [(0.014, 0.103), (0.014, 0.109), (0.004, 0.114)], n=12)
+
+
+# Arbre solaire : un tronc clair, cinq pétales de panneaux tournés vers le ciel
+def arbre_solaire(f):
+    f.tour(COQUE, [(0.012, 0), (0.006, 0.02), (0.005, 0.1), (0.009, 0.13)], n=12)
+    f.tour(LUEUR, [(0.0068, 0.05), (0.0068, 0.056)], n=12)
+    n = 5
+    for k in range(n):
+        a = k * TAU / n
+        petale = [(-0.014, 0.012), (0.014, 0.012), (0.03, 0.055), (0, 0.075), (-0.03, 0.055)]
+        for teinte, bas, haut, e in ((COQUE, 0, 0.003, 1.0), ("#2f5f8f", 0.003, 0.005, 0.88)):
+            f.peau(
+                teinte,
+                [
+                    [(x * e, 0.122 + z * 0.42 + y, z * e + 0.002) for x, z in petale]
+                    for y in (bas, haut)
+                ],
+                pose(ry=a),
+            )
+    if not f.loin:
+        f.tour("#e4dfd0", [(0.03, 0), (0.03, 0.007), (0.024, 0.007), (0.024, 0)], n=16, ferme=True)
+
+
+def hydrolienne(f):
+    f.peau(
+        "#f0b23c",
+        [
+            [(x, y, z) for x, y in ((-0.05, 0), (0.05, 0), (0.04, 0.014), (-0.04, 0.014))]
+            for z in (-0.016, 0.016)
+        ],
+    )
+    f.boite(COQUE, 0, 0.014, 0, 0.03, 0.02, 0.018, 0.003)
+    f.tour(COQUE, [(0.003, 0.034), (0.002, 0.075)], n=8)
+    f.boule(AMBRE, 0, 0.078, 0, 0.005, 0.005, 0.005, 1, finesse=2, bosses=0)
+    for x in (-0.034, 0.034):
+        f.tour("#2f5f7a", [(0.02, -0.004), (0.02, 0.004)], x, 0.012, 0, n=16, rz=TAU / 4)
+
+
+def phare(f):
+    f.tour("#8b8271", [(0.05, 0), (0.042, 0.014)], n=10)
+    for k in range(4):
+        r0, r1 = 0.02 - k * 0.0022, 0.0178 - k * 0.0022
+        f.tour(
+            "#b8432f" if k % 2 else COQUE, [(r0, 0.014 + k * 0.03), (r1, 0.044 + k * 0.03)], n=18
+        )
+    f.tour(COQUE, [(0.017, 0.134), (0.017, 0.138)], n=18)
+    f.tour(AMBRE, [(0.009, 0.138), (0.009, 0.156)], n=14)
+    f.tour("#b8432f", [(0.013, 0.156), (0.008, 0.164), (0.001, 0.174)], n=16)
+
+
+# Un module d'aérogare : voûte blanche sur façade de verre, passerelle d'un côté
+def aerogare(f):
+    f.boite(VERRE, 0, 0, 0, 0.066, 0.046, 0.072)
+    n = 5 if f.loin else 12
+    dos = [
+        (math.cos(k * math.pi / n) * 0.054, 0.04 + math.sin(k * math.pi / n) * 0.034)
+        for k in range(n + 1)
+    ]
+    f.peau(COQUE, [[(x, y, z) for z, y in dos] for x in (-0.034, 0.034)])
+    f.boite(LUEUR, 0, 0.041, 0, 0.0685, 0.003, 0.1095)
+    f.boite("#6faa48", 0, 0.0745, 0, 0.05, 0.002, 0.02)
+    if f.loin:
+        return
+    for x in (-0.031, 0, 0.031):
+        f.boite(COQUE, x, 0, 0.0365, 0.003, 0.046, 0.003)
+    f.boite(COQUE, 0.02, 0.016, 0.062, 0.012, 0.012, 0.055, 0.002)
+    f.boite(OMBRE, 0.02, 0, 0.084, 0.005, 0.017, 0.005)
+
+
+def tour_controle(f):
+    f.tour(COQUE, [(0.026, 0), (0.014, 0.05), (0.011, 0.16), (0.03, 0.19)], n=20)
+    f.tour(LUEUR, [(0.031, 0.19), (0.031, 0.194)], n=20)
+    f.tour(VERRE, [(0.03, 0.194), (0.037, 0.222)], n=20)
+    f.tour(COQUE, [(0.04, 0.222), (0.036, 0.232), (0.012, 0.24)], n=20)
+    f.tour("#b8432f", [(0.002, 0.24), (0.001, 0.29)], n=6)
+
+
+# Une voie de 0,76, traverses et rails
+def voie(f):
+    f.boite("#8b8070", 0, 0, 0, 0.76, 0.004, 0.05)
+    for k in range(0 if f.loin else 29):
+        f.boite("#4b3a2c", (k - 14) * 0.026, 0.004, 0, 0.008, 0.003, 0.042)
+    for z in (-0.012, 0.012):
+        f.boite("#b9bcbe", 0, 0.006, z, 0.76, 0.004, 0.003)
+
+
+# Portique à cheval sur les voies et la cour, le long de z
+def portique_rail(f):
+    for z in (-0.185, 0.185):
+        for x in (-0.03, 0.03):
+            f.barre(COQUE, (x * 1.3, 0, z), (x * 0.6, 0.2, z), 0.006, 8)
+        f.boite(LUEUR, 0, 0.1, z, 0.055, 0.004, 0.005)
+        f.boite(SOMBRE, 0, 0, z, 0.09, 0.009, 0.014)
+    for x in (-0.018, 0.018):
+        f.boite(COQUE, x, 0.198, 0, 0.009, 0.016, 0.42, 0.002)
+    f.boite(AMBRE, 0, 0.2, 0, 0.05, 0.004, 0.4)
+    f.boite(COQUE, 0, 0.214, 0.05, 0.05, 0.02, 0.04, 0.004)
+
+
+# Panneau bleu d'autoroute, deux voies et un pont stylisés
+def panneau_route(f):
+    for x in (-0.05, 0.05):
+        f.barre(GRIS, (x, 0, 0), (x, 0.13, 0), 0.004, 8)
+    f.boite("#ffffff", 0, 0.105, 0, 0.17, 0.115, 0.008, 0.002)
+    f.boite("#1f5fa8", 0, 0.11, 0, 0.16, 0.105, 0.0095, 0.002)
+    for c in (-1, 1):
+        bande = [(c * 0.034, 0.118), (c * 0.014, 0.118), (c * 0.006, 0.206), (c * 0.013, 0.206)]
+        f.peau("#ffffff", [[(x, y, z) for x, y in bande] for z in (-0.0065, 0.0065)])
+    f.boite("#ffffff", 0, 0.168, 0, 0.105, 0.01, 0.013)
+
+
+# Lot viabilisé : terre-plein piqueté, coffret de branchement
+def lot(f):
+    f.boite("#c9a86a", 0, 0, 0, 0.14, 0.005, 0.1)
+    for x in (-0.066, 0.066):
+        for z in (-0.046, 0.046):
+            f.tour("#c9702b", [(0.0028, 0), (0.0028, 0.026)], x, 0, z, n=8)
+            f.boite("#f0b23c", x + 0.005, 0.019, z, 0.01, 0.007, 0.0014)
+    f.boite(COQUE, 0.05, 0.005, -0.03, 0.012, 0.022, 0.009, 0.002)
+    f.boite(LUEUR, 0.05, 0.02, -0.0252, 0.007, 0.003, 0.001)
+
+
+def drapeau(f):
+    f.tour(COQUE, [(0.016, 0), (0.007, 0.012), (0.004, 0.36)], n=12)
+    f.boule(ACCENT, 0, 0.368, 0, 0.01, 0.01, 0.01, 1, finesse=2, bosses=0)
+    n = 2 if f.loin else 8
+    f.peau(
+        ACCENT,
+        [
+            [
+                (0.004 + k / n * 0.13, y - 0.012 * k / n, math.sin(k / n * 5) * 0.012 * k / n + e)
+                for y, e in ((0.265, -0.001), (0.265, 0.001), (0.352, 0.001), (0.352, -0.001))
+            ]
+            for k in range(n + 1)
+        ],
+    )
+
+
 # Nom, forme, angle sous lequel une arête s'adoucit (0 : facettes), triangles après simplification
 MODELES = [
     ("feuillu", feuillu, 0, None),
@@ -1937,7 +2237,6 @@ MODELES = [
             tour_refrigerante,
             reacteur,
             portique,
-            maison,
             pylone,
             halle_mur,
             halle_pignon,
@@ -1959,16 +2258,45 @@ MODELES = [
             digesteur,
             biomasse,
             maree,
-            campus,
             passant,
             friche,
             seveso,
             flamme,
             autoroute,
+            socle_gradin,
+            balise,
+            enseigne_reseau,
+            enseigne_euro,
+            enseigne_metier,
+            enseigne_risque,
+            enseigne_eau,
+            faculte,
+            toque,
+            salarie,
+            boutique,
+            chateau_eau,
+            borne,
+            bloc,
+            volute,
+            buisson,
+            voiture,
+            conteneur,
+            ecolodge,
+            serre,
+            arbre_solaire,
+            hydrolienne,
+            phare,
+            aerogare,
+            tour_controle,
+            voie,
+            portique_rail,
+            panneau_route,
+            lot,
+            drapeau,
         )
     ),
 ]
-SANS_LOIN = ("massif", "ilot", "entreprise", "socle")
+SANS_LOIN = ("massif", "ilot", "entreprise", "socle", "bloc", "volute")
 
 # Rayons de l'ombre portée des creux, répartis sur la demi-sphère
 RAYONS = [(math.sqrt(1 - ((k + 0.5) / 40) ** 2), (k + 0.5) / 40, k * 2.39996) for k in range(40)]
@@ -2048,6 +2376,69 @@ def construire(nom, modeler, lissage, triangles, loin=False):
     return objet
 
 
+# Blender a z vers le haut, la carte y : le passage de l'un à l'autre
+VERS_BLENDER = Matrix.Rotation(math.pi / 2, 4, "X")
+
+
+def poser_objet(nom, donnees, matrice, parent, **reglages):
+    objet = bpy.data.objects.new(nom, donnees)
+    bpy.context.collection.objects.link(objet)
+    objet.parent = parent
+    objet.matrix_local = VERS_BLENDER @ matrice @ VERS_BLENDER.inverted()
+    for cle, valeur in reglages.items():
+        objet[cle] = valeur
+    return objet
+
+
+# Sol d'une tuile ou plan d'eau : des contours à plat, tournés vers le ciel, sans épaisseur
+def surface(nom, contours):
+    sommets, faces, teintes = [], [], []
+    for teinte, contour, y in contours:
+        aire = sum(a[1] * b[0] - a[0] * b[1] for a, b in pairwise([*contour, contour[0]]))
+        depart = len(sommets)
+        sommets += [(x, y, z) for x, z in contour]
+        rangs = list(range(depart, depart + len(contour)))
+        faces.append(rangs if aire > 0 else rangs[::-1])
+        teintes.append(teinte)
+    maille = bpy.data.meshes.new(nom)
+    maille.from_pydata(sommets, [], faces)
+    matieres = [t if t[0] in "a*%" else PEINT for t in teintes]
+    noms = list(dict.fromkeys(matieres))
+    for m in noms:
+        maille.materials.append(matiere(m))
+    maille.polygons.foreach_set("material_index", [noms.index(m) for m in matieres])
+    couleurs = maille.color_attributes.new("Color", "BYTE_COLOR", "CORNER")
+    for p, teinte in zip(maille.polygons, teintes, strict=True):
+        fond = lineaire(teinte) if teinte[0] == "#" else (1, 1, 1)
+        for coin in p.loop_indices:
+            couleurs.data[coin].color = (*fond, 1)
+    maille.color_attributes.active_color = couleurs
+    maille.transform(VERS_BLENDER)
+    return maille
+
+
+# Une tuile est un objet vide et ses pièces, qui partagent les maillages des modèles : le fichier
+# reste léger et la tuile s'ouvre telle quelle dans Blender
+def assembler(tuile, place):
+    racine = bpy.data.objects.new("tuile_" + tuile.nom, None)
+    bpy.context.collection.objects.link(racine)
+    racine.location = place
+    sol = Matrix.Translation((0, SOL, 0))
+    if tuile.sols:
+        poser_objet("sol", surface("sol_" + tuile.nom, tuile.sols), sol, racine, accent=COQUE)
+    for k, (genre, contour, y) in enumerate(tuile.eaux):
+        maille = surface(f"eau_{tuile.nom}_{k}", [(ACCENT, contour, y)])
+        poser_objet("eau", maille, sol, racine, accent=genre)
+    for nom, matrice, accent in tuile.pieces:
+        poser_objet(nom, bpy.data.meshes[nom], matrice, racine, accent=accent)
+    for mouvement, reglages, matrice, pieces in tuile.mobiles:
+        pivot = poser_objet(
+            "mobile", None, matrice, racine, mouvement=mouvement, p=[float(v) for v in reglages]
+        )
+        for nom, m, accent in pieces:
+            poser_objet(nom, bpy.data.meshes[nom], m, pivot, accent=accent)
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for rang, (nom, modeler, lissage, triangles) in enumerate(MODELES):
@@ -2060,6 +2451,8 @@ def main():
             objet.scale = (1 / taille,) * 3
             objet.location = (rang % 8 * 1.4, -(rang // 8) * 3 - ligne * 1.4, 0)
         print(nom, [len(o.data.polygons) for o in paire], "triangles")
+    for rang, tuile in enumerate(composer()):
+        assembler(tuile, (rang % 3 * 1.3 + 13, -(rang // 3) * 1.3, 0))
     if "--" in sys.argv:
         bpy.ops.wm.save_as_mainfile(
             filepath=str(Path(sys.argv[sys.argv.index("--") + 1]).resolve())
@@ -2071,6 +2464,7 @@ def main():
         export_texcoords=False,
         export_vertex_color="ACTIVE",
         export_animations=False,
+        export_extras=True,
         export_yup=True,
     )
     print(SORTIE, SORTIE.stat().st_size, "octets")

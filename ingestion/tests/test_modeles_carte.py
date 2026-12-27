@@ -39,11 +39,36 @@ def _bornes(glb: dict, primitives: list[dict]) -> tuple[list[float], list[float]
 
 def test_chaque_modele_pose_existe(modeles: dict) -> None:
     poses = set(re.findall(r'(?:modele\([\w]+, |vegetal\(|batir\(|PIECES\.get\()"(\w+)"', GABARIT))
-    assert {"rotor", "camion", "avion", "motrice", "ilot", "entreprise", "entreprise_halo"} <= poses
+    assert {"ilot", "assise", "feuillu", "entreprise", "entreprise_halo"} <= poses
     assert poses <= set(modeles)
-    assert {"barrage", "thermique", "panneau", "friche", "seveso", "autoroute", "flamme"} <= poses
-    assert {"etage", "etage_plante", "etage_rez"} <= set(modeles)
     assert {f"massif_{n}{k}" for n in ("", "neige_") for k in (1, 2, 3)} <= set(modeles)
+
+
+def _descendants(glb: dict, noeud: dict) -> list[dict]:
+    enfants = [glb["nodes"][i] for i in noeud.get("children", [])]
+    return enfants + [n for e in enfants for n in _descendants(glb, e)]
+
+
+# Chaque type de tuile de la carte a ses trois niveaux dans le fichier Blender, le socle gagne un
+# gradin par niveau et ce qu'elle porte s'étoffe ; le lecteur connaît chaque mouvement qu'elle nomme
+def test_trois_niveaux_par_type_de_tuile(glb: dict) -> None:
+    tuiles = {n["name"][6:]: n for n in glb["nodes"] if n["name"].startswith("tuile_")}
+    terrain = GABARIT.split("const TERRAIN = {")[1].split("const terrainObjs")[0]
+    types = set(re.findall(r"(?:^  |, )(\w+): \{ nom:", terrain, re.MULTILINE))
+    filieres = GABARIT.split("const TUILE_FILIERE = {")[1].split("}")[0]
+    types |= set(re.findall(r': "(\w+)"', filieres)) | {"autre", "formation", "site"}
+    assert len(types) == 24
+    assert set(tuiles) == {f"{t}_{n}" for t in types for n in (1, 2, 3)}
+    mouvements = GABARIT.split("const MOUVEMENTS = {")[1].split("// Pièces d'une tuile")[0]
+    connus = set(re.findall(r"^  (\w+): \(o, t", mouvements, re.MULTILINE))
+    for t in types:
+        pieces = [_descendants(glb, tuiles[f"{t}_{n}"]) for n in (1, 2, 3)]
+        for niveau, ps in enumerate(pieces, 1):
+            noms = [re.sub(r"\.\d+$", "", p["name"]) for p in ps]
+            assert noms.count("socle_gradin") == niveau - 1, t
+            assert noms.count("balise") == (0, 3, 6)[niveau - 1], t
+            nommes = {p["extras"]["mouvement"] for p in ps if "mouvement" in p.get("extras", {})}
+            assert nommes <= connus, t
 
 
 # Le lecteur de carte.html ne lit que ces attributs, sans entrelacement
@@ -99,8 +124,13 @@ def test_faces_vers_l_exterieur(glb: dict, modeles: dict) -> None:
         )
         return valeurs.reshape(-1, colonnes)
 
+    # Les sols et les eaux des tuiles sont des surfaces : seules leurs normales disent leur sens
     ouverts = ("massif", "ilot", "conifere", "feuillu", "olivier")
     for nom, primitives in modeles.items():
+        if nom.startswith(("sol_", "eau_")):
+            for p in primitives:
+                assert lire(p["attributes"]["NORMAL"], 3)[:, 1].min() > 0.99, nom
+            continue
         if nom.startswith(ouverts):
             continue
         for p in primitives:
