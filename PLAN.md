@@ -397,7 +397,8 @@ modèle apprend où les permis sont accordés.
 - Réseau maillé : une zone prioritaire ou un poste voisin ne vaut pas capacité à l'adresse.
 
 **Carte, application et PDF**
-- Carte : page HTML autonome, three.js embarqué, grille hexagonale maison, fausses couleurs réservées à « Raccorder ».
+- Carte : page HTML autonome, three.js embarqué, grille hexagonale maison, fausses couleurs réservées à « Raccorder » ;
+  elle s'ouvre sur « Territoire ».
 - Pôles de formation : pour information, hors verdict ; ils disent où l'on forme, pas qui est disponible. Les communes d'une
   même case s'additionnent ; campus à l'étranger écartés.
 - Zone à 45 min : contour de l'IGN, enclaves non tracées, arrêté à la frontière ; il ne sort que sur la carte, pas en JSON.

@@ -171,7 +171,7 @@ Les identifiants RTE (`tempo`, `ecowatt` seulement) se mettent dans `identifiant
 Une carte 3D hors ligne, générée en une page HTML (three.js embarqué). Deux vues, aux touches 1
 et 2 : **Raccorder** (cases notées du rouge au vert, zones RTE, sites clés en main, centrales) et
 **Territoire** (relief, massifs, forêts et parcelles de décor, prix moyen, carbone, friches, zones d'activité, Seveso,
-fret et pôles de formation). Après un diagnostic complet, elle trace la zone à 45 min en voiture de l'adresse, avec les
+fret et pôles de formation), affichée à l'ouverture. Après un diagnostic complet, elle trace la zone à 45 min en voiture de l'adresse, avec les
 diplômés et les habitants de 15 ans ou plus qu'elle compte, et place l'entrée d'autoroute la plus rapide à rejoindre. Un clic sur une case ouvre sa fiche et joue un son bref, celui de son attrait principal
 (centrale, port, gare, montagne…) ; le bouton « Son » le coupe. Un curseur horaire suit le carbone des îles.
 Touche 0 : le monde en tuiles.
