@@ -34,11 +34,13 @@ ne change pas cette décision passe après les étapes du plan.
 
 `--rapide` saute pytest, `--sans-essai` saute l'essai réel, `--complet` ajoute un `diagnose` avec
 les sources à la demande. Une étape du plan n'est cochée qu'après
-les trois, sur un projet de 1 à 50 MW.
+les trois, sur un cas du persona (12 MW à Dunkerque par défaut).
 
 ## Règles du projet
 
-- Persona : projets de 1 à 50 MW (data centers, IRVE, industrie, logistique).
+- Persona : toute personne qui a un pouvoir de décision dans une entreprise qui veut ouvrir une antenne ou
+  déplacer ses locaux, toutes tailles et tous secteurs, bureaux compris (« Persona » de PLAN). Les projets de
+  1 à 50 MW en sont le cas le plus exigeant en électricité, pas la limite.
 - Local et à la demande : jamais de tâche planifiée, cron, workflow programmé ni Airflow ; pas
   d'hébergement en ligne. Le projet se présente à des recruteurs depuis le dépôt GitHub et se lance
   sur son poste.

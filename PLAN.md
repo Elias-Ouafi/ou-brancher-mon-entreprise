@@ -1,15 +1,47 @@
 # Plan du projet
 
-Objectif : aider un porteur de projet à décider s'il est judicieux de s'implanter à une adresse donnée.
+Objectif : aider ceux qui décident dans une entreprise à juger s'il est judicieux de s'implanter à une adresse donnée.
 Périmètre : la France (métropole, Corse, outre-mer), à la demande, en local. Ce fichier porte
 l'état, la suite et les décisions en vigueur ; le [README](README.md) dit comment s'en servir.
 Une étape terminée quitte « Prochaines étapes » et devient une ligne de « État » (skill `cloturer-etape`).
 
 ## Persona
 
-Le porteur d'un **projet de 1 à 50 MW** qui cherche où s'implanter : data center, hub de recharge,
-site industriel ou logistique. Pour lui, l'électricité peut éliminer un site, sans suffire à le choisir
-(« Critères d'implantation ») :
+**Toute personne qui a un pouvoir de décision dans une entreprise qui veut ouvrir une nouvelle antenne ou déplacer
+ses locaux.** Toutes les tailles et tous les secteurs, bureaux et commerces compris ; les projets de 1 à 50 MW (data
+center, recharge, industrie, logistique) en sont le cas le plus exigeant en électricité.
+
+**Deux situations**
+
+| Situation | Question de départ | Ce qui pèse en plus |
+|---|---|---|
+| Nouvelle antenne | Ce lieu apporte-t-il des clients ou des compétences ? | Marché local, recrutement sur place |
+| Déménagement | Faut-il partir, et si oui, où ? | Garder les salariés, donc rester accessible depuis l'ancien site |
+
+**Qui décide**, et ce que chacun vient chercher. La répartition des questions par fonction est un jugement de
+synthèse : aucune étude lue ne la mesure.
+
+| Décideur | Sa question | Ce que l'outil lui donne | Ce qu'il ne lui donne pas |
+|---|---|---|---|
+| Dirigeant ou propriétaire (tranche dans la majorité des cas) | Bonne idée ou non, et que faire ensuite ? | Conclusion, démarche suivante, `compare` | Taille du marché, clients et concurrents |
+| Direction financière | Combien, et avec quel risque ? | Prix des locaux à l'achat, énergie, minimum du raccordement, coût du retard | Loyers, fiscalité locale, salaires, coût du déménagement |
+| Ressources humaines | Pourrons-nous recruter et garder l'équipe ? | Diplômés à 45 min en voiture, recrutements techniques | Transports en commun, trajets des salariés actuels, cadre de vie |
+| Immobilier, moyens généraux | Le terrain ou le local convient-il ? | Zonage, plans de prévention, friches, zones d'activité, obligations solaires | Locaux disponibles, état du bâtiment, stationnement |
+| Opérations, technique, informatique | Le site peut-il fonctionner à la date voulue ? | Gestionnaire et délais de raccordement, eau, accès routier | Capacité du poste, débit internet |
+| Direction du développement, réseau d'agences | Quel site parmi plusieurs ? | `compare`, `sites`, tissu économique | Potentiel commercial d'une zone |
+
+Ils influencent sans décider, et reçoivent le rapport : conseil en immobilier, agence de développement, banque,
+bailleur. Dès 50 salariés, le comité social et économique est consulté sur la marche générale de l'entreprise, dont les
+conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/code-du-travail/l2312-8)).
+
+**Conséquences pour l'outil**
+
+- Le lecteur n'est pas spécialiste de l'électricité : la conclusion d'abord, sans sigle non expliqué.
+- Le rapport circule entre plusieurs décideurs : chacun doit y trouver sa réponse, avec la source et la limite.
+- Puissance et consommation restent facultatives : un bureau ne les connaît pas toujours.
+
+**Quand la puissance compte** : dès qu'un projet dépasse 1 MW environ, l'électricité peut éliminer un site, sans suffire
+à le choisir (« Critères d'implantation »). Sous 250 kVA, le raccordement se fait en basse tension.
 
 - **Puissance et délai** : jusqu'à 20 MW, Enedis en HTA ; de 20 à 40 MW, zone grise Enedis ou RTE
   selon la saturation du poste source ; au-delà de 40 MW, RTE en HTB, 2 à 7 ans de délai (ordre de grandeur, sans source officielle trouvée ; seed
@@ -26,7 +58,7 @@ dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'achemin
 
 ## Critères d'implantation
 
-Ce que regarde un chef d'entreprise, d'après la littérature. Aucune étude ne donne de classement universel :
+Ce que regardent les décideurs, d'après la littérature. Aucune étude ne donne de classement universel :
 l'ordre change avec le type de site, et celui du tableau est un jugement de synthèse.
 
 **Trois conditions éliminatoires**, avant toute comparaison : puissance raccordable à la date voulue, terrain
@@ -44,10 +76,17 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 
 - Le délai passe au rang 1 si la puissance ou une autorisation peut bloquer le projet : cas courant d'un data
   center ou d'une industrie électro-intensive. Les rangs 2 à 4 sont trop proches pour que les enquêtes les départagent.
+- Le marché et les transports passent devant la main-d'œuvre pour les entreprises de taille intermédiaire, les compétences
+  viennent en tête pour des bureaux : l'ordre du tableau vaut d'abord pour l'industrie.
 - Pas de note globale : un mauvais délai ne se compense pas par un bon carbone.
 
 | Constat | Source | Limite |
 |---|---|---|
+| Le propriétaire et les directeurs généraux décident dans la majorité des cas ; une grande entreprise réunit direction générale, opérations, informatique et moyens généraux. Les préférences personnelles pèsent plus dans les petites | [Economic Insight pour le gouvernement britannique](https://assets.publishing.service.gov.uk/media/5c5b02ceed915d04148c3134/Drivers-of-firm-relocation.pdf), p. 8, 10 et 87 | Royaume-Uni ; 32 entreprises interrogées, échantillon non représentatif |
+| L'expansion est le premier motif de déménagement pour 47 % des entreprises interrogées ; l'accès aux transports est le premier critère de lieu | Même étude, p. 8 et 9 | Idem |
+| Critère « déterminant » pour une entreprise de taille intermédiaire : marché 54 %, transports 46 %, main-d'œuvre qualifiée 36 %, très haut débit 32 %, prix et disponibilité des locaux 27 %, impôts locaux 24 % | [Ifop pour le Sénat](https://www.senat.fr/fileadmin/Fichiers/Images/delegation/entreprise/112806_Presentation_17_septembre_Version_definitive.pdf), p. 7 | 401 dirigeants, juin et juillet 2015 ; ni petites entreprises ni grands groupes |
+| Bureaux et services : ressources humaines parmi les deux premières priorités pour 58 % des dirigeants | [EY et ADI](https://ey.com/content/dam/ey-unified-site/ey-com/fr-fr/insights/real-estate-hospitality-construction/documents/ey-barometre-des-implantations-de-services-20220504.pdf), 2022, p. 3 et 7 | 265 dirigeants ; activités tertiaires seulement |
+| Sept transferts d'établissements sur dix restent dans la même aire urbaine | [Insee Auvergne-Rhône-Alpes](https://www.insee.fr/fr/statistiques/8590767), 2025 | Lyon, Grenoble, Clermont-Ferrand et Saint-Étienne, de 2015 à 2020 |
 | Industriels en France : foncier 55 %, compétences 50 %, infrastructures 49 %, marché 35 % | Bpifrance Le Lab 2024, édition Centre-Val de Loire, p. 25 | Déclaratif ; électricité absente de la liste publiée, sans que l'on sache si elle était proposée (édition nationale non lue) |
 | Main-d'œuvre première pour 54 % des dirigeants, énergie pour 17 % ; chez les consultants, main-d'œuvre 100 et puissance électrique 99 sur 100 | Area Development 2026 | États-Unis ; 50 dirigeants, 67 consultants |
 | Pour une usine, main-d'œuvre 3,65 sur 4, autoroute 3,54, rapidité des permis 3,42 et prévisibilité 3,35 | [Kimelberg et Williams 2013](https://doi.org/10.1111/grow.12003), p. 101 | États-Unis, 2005 ; 48 réponses ; aucune question sur l'électricité |
@@ -358,7 +397,8 @@ modèle apprend où les permis sont accordés.
 - Réseau maillé : une zone prioritaire ou un poste voisin ne vaut pas capacité à l'adresse.
 
 **Carte, application et PDF**
-- Carte : page HTML autonome, three.js embarqué, grille hexagonale maison, fausses couleurs réservées à « Raccorder ».
+- Carte : page HTML autonome, three.js embarqué, grille hexagonale maison, fausses couleurs réservées à « Raccorder » ;
+  elle s'ouvre sur « Territoire ».
 - Pôles de formation : pour information, hors verdict ; ils disent où l'on forme, pas qui est disponible. Les communes d'une
   même case s'additionnent ; campus à l'étranger écartés.
 - Zone à 45 min : contour de l'IGN, enclaves non tracées, arrêté à la frontière ; il ne sort que sur la carte, pas en JSON.

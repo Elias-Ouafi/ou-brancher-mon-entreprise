@@ -8,7 +8,8 @@ description: Clore une étape du plan : vérification complète (ruff, pytest, e
 1. **Vérifier** : `.\.venv\Scripts\python.exe .claude/scripts/verifier.py`. Tout doit être vert,
    y compris l'essai réel. Si le warehouse est absent ou périmé, proposer un `refresh` (une
    demi-heure environ) plutôt que sauter l'essai. Ajouter un essai réel propre à l'étape, sur un
-   projet de 1 à 50 MW (12 MW et 70 000 MWh à Dunkerque par défaut), et en citer la sortie.
+   cas du persona (12 MW et 70 000 MWh à Dunkerque par défaut, sinon le type d'entreprise que
+   l'étape vise), et en citer la sortie.
 2. **PLAN.md** : ligne dans le tableau « État », étape retirée de « Prochaines étapes », règle (sans date) dans
    « Décisions en vigueur » si un choix a été fait ; la limite nouvelle d'une source va dans le seed
    `limites_methodologiques`. Ni date de jalon ni historique : le plan dit l'état présent.

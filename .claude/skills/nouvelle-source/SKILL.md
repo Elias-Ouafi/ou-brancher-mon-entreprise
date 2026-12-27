@@ -40,5 +40,5 @@ Modèle à suivre : le commit `a0a1e48` (DVF), `git show a0a1e48`.
 ## Ensuite
 
 - `python .claude/scripts/verifier.py`, puis un `refresh` réel de la source et l'essai sur un
-  projet de 1 à 50 MW.
+  cas du persona que la source concerne (12 MW à Dunkerque par défaut).
 - Skill `cloturer-etape` pour README, PLAN et la PR.

@@ -10,9 +10,9 @@ description: Générer la carte 3D pour une adresse et la vérifier dans le navi
    (`--reconstruire` si le gabarit ou les données ont changé et que la carte n'est pas refaite).
 2. Servir `data/reports` : `preview_start` avec la configuration `carte` de
    `.claude/launch.json`, puis ouvrir `/carte.html`.
-3. Contrôler : aucune erreur dans la console, la vue « Raccorder » (touche 1) s'ouvre sur la carte
-   de l'adresse avec sa fiche « Brancher ici ? », la vue « Territoire » (touche 2) en couleurs
-   réelles avec les massifs et les objets autour de l'adresse, un clic sur une case qui joue un
+3. Contrôler : aucune erreur dans la console, la vue « Territoire » (touche 2) s'ouvre sur la carte
+   de l'adresse avec sa fiche « Brancher ici ? », en couleurs réelles avec les massifs et les objets autour de
+   l'adresse, la vue « Raccorder » (touche 1) montre les cases notées du rouge au vert, un clic sur une case qui joue un
    son bref (`son.el.dataset.son` donne son nom), la mer bleue dans les deux vues, les
    boutons de système électrique en bas à droite.
 4. Capture d'écran comme preuve ; signaler tout écart avec les règles « Carte » de PLAN.md.

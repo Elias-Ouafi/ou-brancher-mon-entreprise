@@ -1,7 +1,7 @@
 # Où brancher mon entreprise
 
-> **Un projet de 1 à 50 MW peut-il se brancher à cette adresse ? Qui le raccorde, dans quel délai,
-> à quel coût ? Réponse en une commande, à partir des seules données publiques.**
+> **Ouvrir une antenne ou déplacer ses locaux à cette adresse : bonne idée ? Ce qui peut bloquer, ce qui
+> départage et la démarche suivante, en une commande, à partir des seules données publiques.**
 
 ![La carte 3D plonge du monde vers une adresse de Dunkerque, reverdit autour du site, donne la conclusion « Brancher ici ? » et la démarche suivante, lit les critères un par un, puis montre le port et les centrales animés en vue Territoire](docs/exemples/carte_demo.gif)
 
@@ -10,6 +10,10 @@
 ## Pourquoi
 
 Aider à la prise de décision si c'est une bonne idée de placer son entreprise à cette adresse.
+
+L'outil s'adresse à toute personne qui a un pouvoir de décision dans une entreprise qui veut ouvrir une nouvelle
+antenne ou déplacer ses locaux : dirigeant, direction financière, des ressources humaines, immobilière ou des
+opérations, quels que soient la taille et le secteur. Qui décide et sur quoi : [PLAN.md](PLAN.md#persona).
 
 ## Ce que l'outil répond
 
@@ -167,7 +171,7 @@ Les identifiants RTE (`tempo`, `ecowatt` seulement) se mettent dans `identifiant
 Une carte 3D hors ligne, générée en une page HTML (three.js embarqué). Deux vues, aux touches 1
 et 2 : **Raccorder** (cases notées du rouge au vert, zones RTE, sites clés en main, centrales) et
 **Territoire** (relief, massifs, forêts et parcelles de décor, prix moyen, carbone, friches, zones d'activité, Seveso,
-fret et pôles de formation). Après un diagnostic complet, elle trace la zone à 45 min en voiture de l'adresse, avec les
+fret et pôles de formation), affichée à l'ouverture. Après un diagnostic complet, elle trace la zone à 45 min en voiture de l'adresse, avec les
 diplômés et les habitants de 15 ans ou plus qu'elle compte, et place l'entrée d'autoroute la plus rapide à rejoindre. Un clic sur une case ouvre sa fiche et joue un son bref, celui de son attrait principal
 (centrale, port, gare, montagne…) ; le bouton « Son » le coupe. Un curseur horaire suit le carbone des îles.
 Touche 0 : le monde en tuiles.
