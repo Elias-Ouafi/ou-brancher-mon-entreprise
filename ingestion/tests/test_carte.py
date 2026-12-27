@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -366,6 +367,35 @@ def test_page_autonome_et_echappee(settings_carte: Settings, grilles: list) -> N
     assert "Three.js Authors" in html
     assert "<\\/script><b>" in html and "</script><b>" not in html
     assert "cdnjs" not in html and "jsdelivr" not in html
+
+
+# Chaque son de la carte est embarqué, avec sa source et une licence sans condition
+def test_sons_embarques_et_sources(settings_carte: Settings, grilles: list) -> None:
+    gold = carte.lire_donnees_gold(settings_carte.duckdb_path)
+    html = carte.rendre_html(carte.construire_donnees(grilles, {}, gold))
+    ligne = html.split('id="sons">', 1)[1].split("</script>", 1)[0]
+    sources = json.loads((carte.SONS / "sources.json").read_text(encoding="utf-8"))
+    assert set(json.loads(ligne)) == set(sources)
+    assert {s["licence"] for s in sources.values()} == {"CC0 1.0"}
+    joues = set(
+        re.findall(r'"(\w+)"', html.split("const SON_FILIERE", 1)[1].split("const son =")[0])
+    )
+    assert set(sources) <= joues
+
+
+# Ce que la carte attend du fichier de Blender : textures par matière, instances, étalonnage
+def test_modeles_blender_textures_instances_etalonnage() -> None:
+    glb = carte.MODELES.read_bytes()
+    doc = json.loads(glb[20 : 20 + int.from_bytes(glb[12:16], "little")])
+    matieres = {m["name"]: m for m in doc["materials"]}
+    planche = {n.removeprefix("matiere_") for n in matieres if n.startswith("matiere_")}
+    assert {n.split("@")[1] for n in matieres if "@" in n} <= planche
+    for nom in planche:
+        m = matieres[f"matiere_{nom}"]
+        assert "normalTexture" in m and m["extras"]["pas"] > 0
+        assert {"baseColorTexture", "metallicRoughnessTexture"} <= set(m["pbrMetallicRoughness"])
+    assert any("EXT_mesh_gpu_instancing" in n.get("extensions", {}) for n in doc["nodes"])
+    assert {"etalonnage_pente", "etalonnage_saturation"} <= set(doc["scenes"][0]["extras"])
 
 
 def test_carte_hors_ligne_a_plat(

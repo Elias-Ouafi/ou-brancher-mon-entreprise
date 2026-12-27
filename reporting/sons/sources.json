@@ -1,0 +1,56 @@
+{
+  "vent": {
+    "titre": "wind turbine",
+    "auteur": "eguaus",
+    "page": "https://freesound.org/people/eguaus/sounds/321719",
+    "licence": "CC0 1.0"
+  },
+  "montagne": {
+    "titre": "mountain wind heavy strong gusts Swiss Alps.flac",
+    "auteur": "kyles",
+    "page": "https://freesound.org/people/kyles/sounds/454092",
+    "licence": "CC0 1.0"
+  },
+  "bourdonnement": {
+    "titre": "transformer-hum.aif",
+    "auteur": "alienistcog",
+    "page": "https://freesound.org/people/alienistcog/sounds/125168",
+    "licence": "CC0 1.0"
+  },
+  "eau": {
+    "titre": "Water Flowing Over Dam.wav",
+    "auteur": "kaldark",
+    "page": "https://freesound.org/people/kaldark/sounds/240333",
+    "licence": "CC0 1.0"
+  },
+  "ressac": {
+    "titre": "ocean waves at the beach 2",
+    "auteur": "Yoyodaman234",
+    "page": "https://freesound.org/people/Yoyodaman234/sounds/331220",
+    "licence": "CC0 1.0"
+  },
+  "port": {
+    "titre": "Ship Horn - Fog Horn - Cruise Ship Grand Princess",
+    "auteur": "coalcon",
+    "page": "https://freesound.org/people/coalcon/sounds/636075",
+    "licence": "CC0 1.0"
+  },
+  "avion": {
+    "titre": "Passenger jet liftoff",
+    "auteur": "PostProdDog",
+    "page": "https://freesound.org/people/PostProdDog/sounds/536510",
+    "licence": "CC0 1.0"
+  },
+  "train": {
+    "titre": "freight train pass fast short heavy rail track clacks.flac",
+    "auteur": "kyles",
+    "page": "https://freesound.org/people/kyles/sounds/455775",
+    "licence": "CC0 1.0"
+  },
+  "oiseaux": {
+    "titre": "Birds In The Morning",
+    "auteur": "BurghRecords",
+    "page": "https://freesound.org/people/BurghRecords/sounds/554513",
+    "licence": "CC0 1.0"
+  }
+}

@@ -186,14 +186,21 @@ données, sont des repères de lecture sans valeur officielle ; la légende les 
 d'eau) ; un critère non évalué n'en a pas. Les pointillés mènent au pôle de fret le plus proche de chaque mode et à
 l'entrée d'autoroute : ils disent vers où, pas par où.
 
-Les pièces et les tuiles sont modélisées dans [Blender](https://www.blender.org) 4.5 LTS par deux scripts :
-`infra/modeliser_carte.py` fait les pièces, `infra/tuiles_carte.py` en compose les tuiles, et le premier écrit
-`reporting/modeles/carte.glb`. La carte ne calcule que les mouvements, l'eau et le terrain.
+Les pièces et les tuiles sont modélisées dans [Blender](https://www.blender.org) 4.5 LTS par trois scripts :
+`infra/modeliser_carte.py` fait les pièces, `infra/tuiles_carte.py` en compose les tuiles, `infra/matieres_carte.py`
+calcule les textures PBR (enduit, tôle, bois, feuillage, roche, herbe, pavé : teinte, relief et rugosité) et règle
+l'étalonnage des couleurs ; le premier écrit `reporting/modeles/carte.glb`, où une pièce répétée n'est stockée qu'une
+fois. La carte ne calcule que les mouvements, l'eau et le terrain. L'étalonnage ne touche pas « Raccorder », où la
+couleur d'une case est une note.
 Blender ne sert qu'à changer ces modèles ; le fichier `.blend` en option permet de les ouvrir :
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 4.5\blender.exe" --background --factory-startup --python infra/modeliser_carte.py -- build/carte.blend
 ```
+
+Les sons sont des enregistrements réels sous licence CC0, trouvés sur [Openverse](https://openverse.org) et taillés par
+`infra/preparer_sons.py` (même commande, avec ce script) ; ils illustrent la case, ce ne sont pas des données. Origine :
+[vent](https://freesound.org/people/eguaus/sounds/321719) (eguaus), [montagne](https://freesound.org/people/kyles/sounds/454092) (kyles), [bourdonnement](https://freesound.org/people/alienistcog/sounds/125168) (alienistcog), [eau](https://freesound.org/people/kaldark/sounds/240333) (kaldark), [ressac](https://freesound.org/people/Yoyodaman234/sounds/331220) (Yoyodaman234), [port](https://freesound.org/people/coalcon/sounds/636075) (coalcon), [avion](https://freesound.org/people/PostProdDog/sounds/536510) (PostProdDog), [train](https://freesound.org/people/kyles/sounds/455775) (kyles), [oiseaux](https://freesound.org/people/BurghRecords/sounds/554513) (BurghRecords).
 
 Les noms suivis d'une année, dans la vue « Raccorder », sont les zones industrielles où RTE prévoit de renforcer
 son réseau (schéma décennal SDDR 2025, fiche 5, février 2025). L'année est celle à partir de laquelle la
@@ -290,7 +297,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (995 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (997 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

@@ -4,3 +4,4 @@
 *.parquet binary
 *.duckdb binary
 *.glb binary
+*.mp3 binary
