@@ -30,6 +30,7 @@ from ingestion.diagnostic import (
     prochaine_demarche,
     verdict,
 )
+from ingestion.eau import LIBELLES_NIVEAU, NIVEAUX
 from ingestion.extract_geo import (
     CONTOURS_JEU,
     PAYS_JEU,
@@ -92,7 +93,8 @@ left join (
 order by d.code_departement
 """
 _SITES_SQL = """
-select id_site as id, commune as n, code_departement as c, latitude as la, longitude as lo
+select id_site as id, commune as n, code_departement as c, maturite_site as m,
+    latitude as la, longitude as lo
 from gold.sites_cles_en_main order by id_site
 """
 _ZONES_SQL = """
@@ -181,12 +183,20 @@ def _indice_grille(grilles: list[Grille], departement: str | None) -> int:
     return next((i for i, g in enumerate(grilles) if g.code and g.code == departement), 0)
 
 
+# `departement` choisit la carte et borne la case ; un point qui peut sortir du département
+# (`borne=False`) n'y prend que la carte
 def reperer(
-    grilles: list[Grille], lon: float, lat: float, departement: str | None = None
+    grilles: list[Grille],
+    lon: float,
+    lat: float,
+    departement: str | None = None,
+    borne: bool = True,
 ) -> list[int] | None:
     indice = _indice_grille(grilles, departement)
     grille = grilles[indice]
-    case = grille.case_terrestre(lon, lat, departement) or grille.case_terrestre(lon, lat)
+    case = (borne and grille.case_terrestre(lon, lat, departement)) or grille.case_terrestre(
+        lon, lat
+    )
     return [indice, case.c, case.r] if case else None
 
 
@@ -261,6 +271,7 @@ def construire_donnees(
                 "id": s["id"],
                 "n": s["n"],
                 "c": s["c"],
+                "m": s["m"],
                 "case": reperer(grilles, s["lo"], s["la"], s["c"]),
             }
             for s in gold["sites"]
@@ -380,6 +391,39 @@ def couches_carte(d: Diagnostic) -> dict[str, list[dict[str, Any]]]:
     }
 
 
+# Critères du verdict qui décrivent l'adresse et n'ont pas d'objet à placer : une tuile chacun sur
+# sa case, s'ils sont évalués. `v` est la mesure dont la carte tire le niveau de la tuile
+def facteurs_carte(d: Diagnostic) -> list[dict[str, Any]]:
+    lus = {c.nom: c for c in verdict(d) if c.etat != "inconnu"}
+    mesures: dict[str, tuple[str, float]] = {}
+    if d.seuil:
+        domaine = d.seuil.domaine_tension
+        rang = 2 if "grise" in domaine else 3 if domaine.startswith("HTB") else 1
+        mesures["reseau"] = ("Raccordement", rang)
+    if d.urbanisme and d.urbanisme.touches:
+        mesures["risques"] = ("Risques", 3 if d.urbanisme.touches[0].distance_m == 0 else 2)
+    elif d.plans_prevention and "Risques" in lus:
+        mesures["risques"] = ("Risques", 2 if lus["Risques"].etat == "attention" else 1)
+    if m := d.main_oeuvre:
+        mesures["competences"] = ("Compétences", m.nb_superieur + m.nb_cap_bep_bac)
+    if d.prix_locaux:
+        mesures["locaux"] = ("Prix des locaux", d.prix_locaux.prix_m2_median)
+    if d.tissu:
+        mesures["tissu"] = ("Tissu économique", d.tissu.zone.nb_etablissements)
+    if d.trafic:
+        mesures["trafic"] = ("Trafic", d.trafic.vehicules_par_jour)
+    facteurs = [
+        {"t": cle, "v": valeur, "mot": lus[nom].valeur}
+        for cle, (nom, valeur) in mesures.items()
+        if nom in lus
+    ]
+    # L'eau n'est pas un critère du verdict : sa tuile ne sort que si une restriction est en vigueur
+    if d.eau and (niveau := d.eau.niveau_max):
+        rang = min(3, NIVEAUX.index(niveau) + 1)
+        facteurs.append({"t": "eau", "v": rang, "mot": f"{LIBELLES_NIVEAU[niveau]} sécheresse"})
+    return facteurs
+
+
 # Zone à 45 min et ceux qui y vivent ; absente sans diagnostic complet, ou si l'IGN n'a pas répondu
 def bassin_carte(d: Diagnostic) -> dict[str, Any] | None:
     m = d.main_oeuvre
@@ -424,6 +468,7 @@ def verdict_carte(diagnostic: Diagnostic) -> dict[str, Any]:
         "zone": zone.zone if zone and zone.distance_km <= DISTANCE_ZONE_UTILE_KM else None,
         "site": site.id_site if site else None,
         "couches": couches_carte(diagnostic),
+        "facteurs": facteurs_carte(diagnostic),
         "bassin": bassin_carte(diagnostic),
     }
 
@@ -457,7 +502,9 @@ def _verdict_sur_cases(
     for genre, elements in verdict_adresse["couches"].items():
         couches[genre] = []
         for e in elements:
-            case = reperer(grilles, e["lon"], e["lat"], departement)
+            # Le pôle de fret le plus proche est souvent dans un autre département
+            borne = genre != "acces" or e["t"] == "autoroute"
+            case = reperer(grilles, e["lon"], e["lat"], departement, borne)
             if case:
                 couches[genre].append(
                     {k: v for k, v in e.items() if k not in ("lat", "lon")} | {"case": case}

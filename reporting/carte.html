@@ -301,6 +301,11 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
   background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--gold); font-size: 12.5px; white-space: nowrap; }
 .banner.zone { padding: 2px 10px; }
 .banner .by { color: var(--parch-dim); font-variant-numeric: tabular-nums; }
+.banner.lien { padding: 1px 8px; font-style: italic; background: color-mix(in srgb, var(--papier) 82%, transparent); }
+.podium { display: flex; gap: 14px; align-items: flex-end; margin: 4px 0; }
+.podium span { display: grid; justify-items: center; gap: 3px; font-size: 11px; }
+.podium i { display: flex; flex-direction: column; gap: 2px; }
+.podium b { width: 26px; height: 5px; border-radius: 2px; background: var(--vert); }
 .banner.tension { padding: 2px 10px; font-weight: 700; }
 .banner.tension.ok { border-color: var(--vert); }
 .banner.tension.attention { border-color: var(--orange); }
@@ -648,7 +653,7 @@ function draper(m) { const p = m.geometry.attributes.position, { i, cases } = m.
 // `pied` : rayon au sol. L'objet se pose sur le point le plus haut de son pied, son assise descend jusqu'au plus bas
 function poserAuSol(g) { const u = g.userData; if (u.anneau) return draper(g); if (!u.pied) { u.y = curH[u.i]; return; }
   let haut = solEn(land[u.i], g.position.x, g.position.z), bas = haut; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, h = solEn(land[u.i], g.position.x + Math.sin(a) * u.pied, g.position.z + Math.cos(a) * u.pied); haut = Math.max(haut, h); bas = Math.min(bas, h); }
-  u.y = haut; if (u.assise) u.assise.scale.y = (haut - bas) / g.scale.y + .08; }
+  u.y = haut + (u.levee || 0) * g.scale.y; if (u.assise) u.assise.scale.y = (haut - bas) / g.scale.y + .08; }
 // Mer d'un seul tenant : turquoise au rivage, elle fonce en trois cases jusqu'à la teinte du large, sans grille
 const posMer = [], teinteMer = [], normaleMer = [], fondMer = d => col(LAGON).lerp(col(MER), Math.min(1, d / 3));
 for (const t of water) { const proche = n => !n ? 3 : n.land || n.fog ? 0 : Math.min(3, n.dist), v = [0, 1, 2, 3, 4, 5].map(k => nb(t, k)), centreMer = fondMer(t.dist);
@@ -709,6 +714,9 @@ const ADRESSES = DATA.adresse ? [DATA.adresse, ...(DATA.adresse.autres || [])] :
 const CLASSE_RANG = ["", " deux", " r3", " r4", " r5", " r6"], TEINTE_RANG = ["soleil", "feuille", "rang3", "rang4", "rang5", "rang6"];
 const rang = k => `<b class="rang${CLASSE_RANG[k] || ""}">${k + 1}</b>`;
 let courante = 0;
+// Un critère non évalué ne s'affiche pas ; son nom reste dans « Sources et limites », et une condition non lue garde le sceau « ? »
+const sansNonLus = phrase => phrase.replace(/ \(non évalué[^)]*\)/, "");
+for (const { verdict: V } of ADRESSES) if (V) { V.phrase = sansNonLus(V.phrase); V.tus = V.criteres.filter(c => c.etat === "inconnu"); for (const l of ["criteres", "resume"]) V[l] = V[l].filter(c => c.etat !== "inconnu"); }
 const VERDICT = DATA.adresse && DATA.adresse.verdict;
 const followers = [];
 const markers = { sites: new THREE.Group(), zones: new THREE.Group(), liens: new THREE.Group() }; scene.add(markers.sites, markers.zones, markers.liens);
@@ -725,10 +733,15 @@ const tuilesAdresses = ADRESSES.filter(a => a.tile && !a.rangDansCase).map(a => 
 // Arc lumineux de l'adresse vers la zone RTE utile et vers le site clé en main le plus proche
 // Soulèvement de la case lue : au-delà, ses talus deviennent des falaises
 const LEVEE = .15 * PS;
-const lienVers = (t, couleur, dh = 1.3, A = ADRESSES[0], groupe = markers.liens) => { const dep = A && A.tile; if (!dep || !t) return; const a = A.batiment ? A.batiment.position : dep, ha = dep.baseH + LEVEE + hautBatiment, hb = t.baseH + dh * PS;
+const liens = [];
+const lienVers = (t, couleur, dh = 1.3, A = ADRESSES[0], groupe = markers.liens, mot = "") => { const dep = A && A.tile; if (!dep || !t) return; const a = A.batiment ? A.batiment.position : dep, ha = dep.baseH + LEVEE + hautBatiment, hb = t.baseH + dh * PS;
   const haut = Math.max(ha, hb) + 1.5 * PS + Math.hypot(t.x - a.x, t.z - a.z) * .25;
   const courbe = new THREE.QuadraticBezierCurve3(new THREE.Vector3(a.x, ha, a.z), new THREE.Vector3((a.x + t.x) / 2, haut, (a.z + t.z) / 2), new THREE.Vector3(t.x, hb, t.z));
-  groupe.add(new THREE.Mesh(new THREE.TubeGeometry(courbe, 48, .09 * PS, 6), new THREE.MeshBasicMaterial({ color: col(couleur) }))); };
+  // Un pointillé : un lien, pas une route ni une ligne électrique. Points de taille fixe à l'écran, plus espacés vus de loin :
+  // de près ils ne cachent rien, de loin ils ne se fondent pas en un trait
+  const n = Math.max(8, Math.round(courbe.getLength() / (.6 * PS))), vues = [1, 2, 4, 8, 16].map(k => new THREE.BufferGeometry().setFromPoints(courbe.getSpacedPoints(Math.max(3, Math.round(n / k)))));
+  const perles = new THREE.Points(vues[0], new THREE.PointsMaterial({ color: col(couleur), size: 12, sizeAttenuation: false, map: pointDoux, alphaTest: .5 })); perles.frustumCulled = false; perles.raycast = () => {}; perles.userData.vues = vues; liens.push(perles); groupe.add(perles);
+  if (mot) { const p = courbe.getPoint(.5); addLabel(`<span>${esc(mot)}</span>`, "banner prod lien", { g: t.g, x: p.x, z: p.z, y: p.y - 1, max: 90, rang: 1 }, groupe === markers.liens ? ["raccordement"] : ["territoire"]); } };
 // Une zone RTE peut compter plusieurs pôles : on relie le plus proche de l'adresse
 const ecart = o => Math.hypot(o.t.x - adresseTile.x, o.t.z - adresseTile.z);
 const zoneCible = VERDICT && adresseTile && zoneObjs.filter(o => o.z.n === VERDICT.zone).sort((a, b) => ecart(a) - ecart(b))[0], siteCible = VERDICT && DATA.sites.find(s => s.id === VERDICT.site);
@@ -753,7 +766,8 @@ const OMBRE_CONTACT = new THREE.MeshBasicMaterial({ vertexColors: true, transpar
 const contactGeo = (() => { const p = [], c = [], pt = (k, r, a) => { const w = Math.PI / 3 * k; p.push(r * Math.sin(w), .004, r * Math.cos(w)); c.push(.05, .06, .03, a); };
   for (let k = 0; k < 6; k++) for (const [q, r, a] of [[k, .46, .5], [k, .68, 0], [k + 1, .68, 0], [k, .46, .5], [k + 1, .68, 0], [k + 1, .46, .5]]) pt(q, r, a);
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 4)); return g; })();
-const poser = g => { g.updateMatrixWorld(true); const c = g.userData.contact; if (c) { c.lot.setMatrixAt(c.rang, g.matrixWorld); c.lot.instanceMatrix.needsUpdate = true; } g.traverse(o => { if (o.lot) o.lot.setMatrixAt(o.idLot, o.matrixWorld); }); };
+const auPied = new THREE.Matrix4();
+const poser = g => { g.updateMatrixWorld(true); const c = g.userData.contact; if (c) { c.lot.setMatrixAt(c.rang, auPied.makeTranslation(0, -g.userData.levee, 0).premultiply(g.matrixWorld)); c.lot.instanceMatrix.needsUpdate = true; } g.traverse(o => { if (o.lot) o.lot.setMatrixAt(o.idLot, o.matrixWorld); }); };
 function enLot(calque, sujet) { const pieces = []; for (const g of maquettes[calque]) g.traverse(o => { if (o.isMesh) pieces.push(o); });
   // Ce qui bouge a son lot, sans ombre : la carte des ombres n'est pas refaite à chaque image, l'ombre resterait sur place
   for (const bouge of [false, true]) { const ps = pieces.filter(o => (o.parent.name === "mobile") === bouge); if (!ps.length) continue;
@@ -769,46 +783,29 @@ function choisirDetail() { const parPixel = renderer.domElement.height / (2 * Ma
   for (const calque of Object.keys(maquettes)) if (markers[calque].visible) for (const g of maquettes[calque]) { const u = g.userData, loin = g.scale.x * parPixel / camera.position.distanceTo(g.position) < TAILLE_LOIN * (u.loin ? 1.1 : 1);
     if (loin === !!u.loin) continue; u.loin = loin; g.traverse(o => { if (o.lot) o.lot.setGeometryIdAt(o.idLot, o.details[+loin]); }); }
   if (markers.vegetation.visible) for (const m of markers.vegetation.children) { const v = m.userData.vues; m.geometry = v.taille * parPixel / camera.position.distanceTo(v.centre) < ARBRE_LOIN * (m.geometry === v.loin ? 1.1 : 1) ? v.loin : v.pres; } }
-const boite = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(.5, .5, 1, 20), fut = new THREE.CylinderGeometry(.3, .5, 1, 20);
-const dome = new THREE.SphereGeometry(.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-[boite, cyl, fut].forEach(g => g.translate(0, .5, 0));
-// Prisme vertical tiré d'un contour au sol [x, z] : barrage et retenue fermés de tous côtés
-const prisme = (pts, h) => { const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: h, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); return geo; };
-const arc = (cx, cz, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, k) => { const a = a0 + (a1 - a0) * k / n; return [cx + r * Math.sin(a), cz - r * Math.cos(a)]; });
-const rangee = (n, pas) => Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * pas);
 // Pièce posée sur le parvis (SOL), teinte seule : `fondre` range ensuite la couleur dans les sommets
 // Une teinte peut porter un effet : « ~ » eau qui coule (direction et écume), « * » lueur, « % » verre qui prend le ciel
 const SOL = .046, peints = new Map(), EAUX = { "~chute": ["#bfe6ee", 0, -.55, 0, 1], "~riviere": ["#2f93b8", 0, 0, .16, .5], "~lac": ["#2380a6", .012, 0, .03, .12], "~bassin": ["#25789f", .03, 0, .012, .14] };
 const peint = c => { if (!peints.has(c)) { const eau = EAUX[c], m = mat(eau ? eau[0] : c.replace(/^[*%]/, "")); m.userData.effet = eau ? eau.slice(1) : c[0] === "*" ? [0, 0, 0, 2] : c[0] === "%" ? [0, 0, 0, 3] : [0, 0, 0, 0]; peints.set(c, m); } return peints.get(c); };
 const pose = (g, geo, c, x, y, z, sx, sy, sz, ry = 0) => { const o = piece(geo, peint(c), x, SOL + y, z, sx, sy, sz); o.rotation.y = ry; g.add(o); return o; };
-const sous = (g, x, z, ry = 0, s = 1, y = 0) => { const o = new THREE.Group(); o.position.set(x, y + SOL * (1 - s), z); o.rotation.y = ry; o.scale.set(s, s, s); g.add(o); return o; };
 // Modèles faits dans Blender (`infra/modeliser_carte.py`) : une géométrie par matière, dont le nom est une teinte de `peint` ;
-// `accent` prend la couleur demandée, `<nom>_loin` est la version lointaine
-const PIECES = (() => { const vue = new DataView(GLB), json = vue.getUint32(12, true), doc = JSON.parse(new TextDecoder().decode(new Uint8Array(GLB, 20, json))), TABLEAUX = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, TAILLES = { SCALAR: 1, VEC3: 3, VEC4: 4 };
+// `accent` prend la couleur demandée, `<nom>_loin` est la version lointaine. TUILES : les nœuds `tuile_<type>_<niveau>` et leurs pièces
+const [PIECES, TUILES] = (() => { const vue = new DataView(GLB), json = vue.getUint32(12, true), doc = JSON.parse(new TextDecoder().decode(new Uint8Array(GLB, 20, json))), TABLEAUX = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, TAILLES = { SCALAR: 1, VEC3: 3, VEC4: 4 };
   const lire = i => { const a = doc.accessors[i], v = doc.bufferViews[a.bufferView], n = TAILLES[a.type]; return new THREE.BufferAttribute(new TABLEAUX[a.componentType](GLB, 28 + json + (v.byteOffset || 0) + (a.byteOffset || 0), a.count * n), n, !!a.normalized); };
   const lus = new Map(doc.meshes.map(m => [m.name, m.primitives.map(p => { const geo = new THREE.BufferGeometry(); for (const [nom, cle] of [["position", "POSITION"], ["normal", "NORMAL"], ["color", "COLOR_0"]]) geo.setAttribute(nom, lire(p.attributes[cle])); geo.setIndex(lire(p.indices)); return { teinte: doc.materials[p.material].name, geo }; })]));
   for (const [nom, ps] of lus) if (lus.has(nom + "_loin")) for (const p of ps) { const l = lus.get(nom + "_loin").find(q => q.teinte === p.teinte); p.geo.userData.loin = l ? l.geo : null; }
-  return lus; })();
-const modele = (g, nom, x, y, z, s = 1, ry = 0, accent = COQUE, sy = s, sz = s) => { const o = new THREE.Group(); o.position.set(x, SOL + y, z); o.rotation.y = ry; o.scale.set(s, sy, sz); for (const { teinte, geo } of PIECES.get(nom)) o.add(piece(geo, peint(teinte === "accent" ? accent : teinte), 0, 0, 0)); g.add(o); return o; };
-// Demi-cylindre couché sur x : la voûte des halles
-const voute = new THREE.CylinderGeometry(.5, .5, 1, 18, 1, false, 0, Math.PI); voute.rotateZ(Math.PI / 2);
-const sapinGeo = new THREE.ConeGeometry(.5, 1, 7), volute = new THREE.IcosahedronGeometry(.5, 1), sphere = new THREE.SphereGeometry(.5, 18, 12);
-sapinGeo.translate(0, .5, 0); TAILLEES.add(sapinGeo);
-const GROSSIERES = (() => { const bas = g => g.translate(0, .5, 0), v = new THREE.CylinderGeometry(.5, .5, 1, 6, 1, false, 0, Math.PI); v.rotateZ(Math.PI / 2);
-  return new Map([[cyl, bas(new THREE.CylinderGeometry(.5, .5, 1, 8))], [fut, bas(new THREE.CylinderGeometry(.3, .5, 1, 6))], [dome, new THREE.SphereGeometry(.5, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2)], [sphere, new THREE.SphereGeometry(.5, 6, 4)],
-    [voute, v]]); })();
+  return [lus, new Map(doc.nodes.filter(n => n.name.startsWith("tuile_")).map(n => [n.name.slice(6), { doc, noeuds: n.children }]))]; })();
+const modele = (g, nom, x, y, z, s = 1, ry = 0, accent = null, sy = s, sz = s) => { const o = new THREE.Group(); o.position.set(x, SOL + y, z); o.rotation.y = ry; o.scale.set(s, sy, sz); for (const { teinte, geo } of PIECES.get(nom)) o.add(piece(geo, peint(teinte === "accent" ? accent : teinte), 0, 0, 0)); g.add(o); return o; };
 // Toute une maquette en un maillage : des centaines de pièces pour un seul appel de dessin. Le pied des murs est assombri,
 // comme sous une lumière diffuse, et chaque pièce varie un peu de teinte
-// `loin` : la même maquette vue de loin, arrondis à peu de facettes, sans les pièces ni les tranches plus petites qu'un pixel.
-// La vapeur garde ses volutes : simplifiées, elles maigrissent à vue d'œil
-const PIECE_MIN = .02, FACE_MIN = 1e-4;
-function fondre(g, loin = false) { g.updateMatrixWorld(true); const inverse = g.matrixWorld.clone().invert(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3(), pos = [], nor = [], cl = [], ef = [], tri = new THREE.Triangle(); let rang = 0;
+// `loin` : la même maquette vue de loin, arrondis à peu de facettes, sans les pièces plus petites qu'un pixel
+const PIECE_MIN = .02;
+function fondre(g, loin = false) { g.updateMatrixWorld(true); const inverse = g.matrixWorld.clone().invert(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3(), pos = [], nor = [], cl = [], ef = []; let rang = 0;
   const visiter = o => { if (o !== g && o.name === "mobile") return; for (const e of o.children) visiter(e); if (!o.isMesh || (loin && o.geometry.userData.loin === null)) return;
-    const geo = plate(loin && (o.geometry.userData.loin || GROSSIERES.get(o.geometry)) || o.geometry), gc = geo.attributes.color, gp = geo.attributes.position, gn = geo.attributes.normal, c = o.material.emissive.clone().multiplyScalar(o.material.emissiveIntensity).add(o.material.color), nuance = .95 + .1 * hash(++rang, 3), effet = o.material.userData.effet || [0, 0, 0, 0];
+    const geo = plate(loin && o.geometry.userData.loin || o.geometry), gc = geo.attributes.color, gp = geo.attributes.position, gn = geo.attributes.normal, c = o.material.emissive.clone().multiplyScalar(o.material.emissiveIntensity).add(o.material.color), nuance = .95 + .1 * hash(++rang, 3), effet = o.material.userData.effet || [0, 0, 0, 0];
     m.multiplyMatrices(inverse, o.matrixWorld); nm.getNormalMatrix(m);
     if (loin) { if (!geo.boundingBox) geo.computeBoundingBox(); if (geo.boundingBox.getSize(p).multiply(n.setFromMatrixScale(m)).length() < PIECE_MIN) return; }
     for (let k = 0; k < gp.count; k++) {
-      if (loin && o.geometry === boite && k % 3 === 0 && tri.set(...[0, 1, 2].map(j => new THREE.Vector3().fromBufferAttribute(gp, k + j).applyMatrix4(m))).getArea() < FACE_MIN) { k += 2; continue; }
       p.fromBufferAttribute(gp, k).applyMatrix4(m); n.fromBufferAttribute(gn, k).applyMatrix3(nm).normalize(); const pied = nuance * (g.name === "mobile" || effet[3] ? 1 : .7 + .3 * Math.min(1, Math.max(0, p.y - SOL) / .13 + Math.max(0, n.y)));
       pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); cl.push(c.r * pied * (gc ? gc.getX(k) : 1), c.g * pied * (gc ? gc.getY(k) : 1), c.b * pied * (gc ? gc.getZ(k) : 1)); ef.push(...effet); } };
   visiter(g); const geo = new THREE.BufferGeometry(); for (const [nom, v] of [["position", pos], ["normal", nor], ["color", cl]]) geo.setAttribute(nom, new THREE.Float32BufferAttribute(v, 3)); geo.setAttribute("effet", new THREE.Float32BufferAttribute(ef, 4)); return geo; }
@@ -832,186 +829,110 @@ if (vEffet.w > .01 && vEffet.w < 1.5) { float v = length(vEffet.xyz); vec3 d = v
 else if (vEffet.w > 2.5) { roughnessFactor = .18; float rasant = 1. - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(.16, .36, .46) * (.12 + .75 * rasant * rasant); }
 else if (vEffet.w > 1.5) totalEmissiveRadiance += diffuseColor.rgb * .85;`); };
 // Socle hexagonal au liseré de la filière ; dessous, une assise de roche étirée jusqu'au point le plus bas du sol
-const parvisGeo = new THREE.CylinderGeometry(.468, .468, .012, 6); parvisGeo.translate(0, .034, 0);
 const deuxVues = g => { const geo = fondre(g); geo.userData.loin = fondre(g, true); return geo; };
 const assiseGeo = (() => { const g = new THREE.Group(); modele(g, "assise", 0, -SOL, 0, 1, 0, null); return deuxVues(g); })();
 // `cle` nomme une variante : ses maquettes partagent leurs maillages. Les pièces mobiles restent à part, chacune avec son
 // mouvement : une fonction du temps, qui repart de la position d'origine
 function mobile(g, x, y, z, mouvement) { const o = new THREE.Group(); o.name = "mobile"; o.position.set(x, y, z); o.mouvement = mouvement; g.add(o); return o; }
 const mouvoir = (o, t) => o.mouvement(o, t, o.origine);
-function installer(cle, bord, faire) { if (!modeles.has(cle)) { const g = new THREE.Group(); modele(g, "socle", 0, -SOL, 0, 1, 0, bord); faire(g);
-    modeles.set(cle, { geo: deuxVues(g), mobiles: g.children.filter(o => o.name === "mobile").map(o => [o.position.clone(), o.mouvement, deuxVues(o)]) }); }
-  const { geo, mobiles } = modeles.get(cle), g = new THREE.Group(), assise = new THREE.Mesh(assiseGeo, PEINTURE); assise.name = "assise"; g.add(new THREE.Mesh(geo, PEINTURE), assise); g.userData = { assise, mobiles: [] };
+// Mouvements des pièces mobiles, nommés dans `infra/tuiles_carte.py` : (objet, temps, position d'origine, réglages)
+const adouci = v => v * v * (3 - 2 * v), CYCLE = 52, course = t => { const p = (t / CYCLE) % 1; return p < .4 ? 0 : p < .5 ? adouci((p - .4) * 10) : p < .9 ? 1 : 1 - adouci((p - .9) * 10); };
+// Le porte-conteneurs passe d'un poste à quai à l'autre ; les portiques ne lèvent qu'à l'arrêt
+const escale = t => { const p = (t / CYCLE) % 1; return p < .4 || (p >= .5 && p < .9); };
+// Un conteneur levé du navire, porté le long de la flèche puis posé à quai ; la pince remonte à vide
+const levee = (u, zMer, yMer, zQuai) => { const p = [[0, zMer, yMer], [.16, zMer, .175], [.4, zQuai, .175], [.54, zQuai, .008], [.62, zQuai, .008], [.72, zQuai, .175], [.94, zMer, .175], [1, zMer, yMer]]; let k = 0; while (u > p[k + 1][0]) k++; const v = adouci((u - p[k][0]) / (p[k + 1][0] - p[k][0])); return [p[k][1] + (p[k + 1][1] - p[k][1]) * v, p[k][2] + (p[k + 1][2] - p[k][2]) * v]; };
+const MOUVEMENTS = {
+  // Bouffées en file : chacune naît à la bouche, monte, gonfle, dérive au vent et s'efface, puis repart
+  fumee: (o, t, b, [s, k, n]) => { const u = (t * .085 + k / n) % 1, e = s * (.6 + 1.25 * u) * Math.min(1, u * 9) * Math.min(1, (1 - u) * 4.5); o.position.set(b.x + s * 2.3 * u * u, b.y + s * 3 * u, b.z - s * .5 * u * u); o.scale.set(Math.max(e, .001), Math.max(e * .82, .001), Math.max(e, .001)); o.rotation.y = k * 2 + t * .15; },
+  ecume: (o, t, b, [k]) => { const w = .5 + .5 * Math.sin(t * 2.6 + k * 2.3); o.position.y = b.y + .012 * w; o.scale.setScalar(.75 + .5 * w); o.rotation.y = t * .5 + k; },
+  rotor: (o, t, b, [vitesse, k]) => { o.rotation.z = t * vitesse + k; },
+  houle: (o, t, b, [k]) => { o.position.y = b.y + .003 * Math.sin(t * 1.4 + k * 1.9); o.rotation.set(.05 * Math.sin(t * 1.1 + k), k * .7, .05 * Math.sin(t * .9 + k * 2)); },
+  flamme: (o, t) => { const w = Math.sin(t * 9) * .5 + Math.sin(t * 14.3) * .5; o.scale.set(1 - .12 * w, 1 + .25 * w, 1 - .12 * w); o.rotation.y = t; },
+  // Une voie par sens, demi-tour escamoté aux deux bouts
+  navette: (o, t, b, [x0, x1, duree, depart]) => { const u = (t / duree + depart) % 1, retour = u >= .5, v = (retour ? u - .5 : u) * 2, k = adouci(v); o.position.set(b.x + (retour ? x1 + (x0 - x1) * k : x0 + (x1 - x0) * k), b.y, b.z + (retour ? -.012 : .012)); o.rotation.y = retour ? -Math.PI / 2 : Math.PI / 2; o.scale.setScalar(Math.max(.001, Math.min(1, Math.min(v, 1 - v) * 14))); },
+  convoi: (o, t, b, [amplitude, duree, depart]) => { const a = Math.sin((t / duree + depart) * 6.283); o.position.x = b.x + amplitude * Math.sign(a) * Math.min(1, Math.abs(a) * 1.6); },
+  navire: (o, t, b) => { o.position.set(b.x - .075 + .11 * course(t), b.y + .0025 * Math.sin(t * 1.3), b.z + (escale(t) ? 0 : .012)); o.rotation.x = .018 * Math.sin(t * .9); },
+  ronde: (o, t, b, [rx, rz, duree, depart]) => { const a = (t / duree + depart) * 6.283; o.position.set(b.x + rx * Math.cos(a), b.y + .001 * Math.sin(t * 3), b.z + rz * Math.sin(a)); o.rotation.y = Math.atan2(-rz * Math.cos(a), -rx * Math.sin(a)); },
+  decollage: (o, t, b) => { const u = (t / 14) % 1, v = u * u; o.position.set(b.x - .3 + .72 * v, b.y + .5 * Math.max(0, v - .42) ** 1.4, b.z); o.rotation.z = .3 * Math.min(1, Math.max(0, v - .4) * 6); o.scale.setScalar(Math.max(.001, Math.min(1, u * 12) * Math.min(1, (1 - u) * 6))); },
+  levage_boite: (o, t, b, [zMer, yMer, zQuai, duree, depart, quai]) => { const u = (t / duree + depart) % 1, [z, y] = levee(Math.min(u, .54), zMer, yMer, zQuai), v = (!quai || escale(t)) && u < .97 ? u < .54 ? Math.min(1, u * 25) : 1 - Math.max(0, (u - .85) * 9) : .001; o.position.set(b.x, b.y + y, z); o.scale.setScalar(Math.max(.001, v)); },
+  levage_pince: (o, t, b, [zMer, yMer, zQuai, duree, depart]) => { const [z, y] = levee((t / duree + depart) % 1, zMer, yMer, zQuai); o.position.set(b.x, b.y + y + .025, z); },
+  levage_cable: (o, t, b, [zMer, yMer, zQuai, duree, depart]) => { const [z, y] = levee((t / duree + depart) % 1, zMer, yMer, zQuai); o.position.set(b.x, b.y + y + .03, z); o.scale.set(1, Math.max(.001, .22 - y - .03), 1); } };
+// Pièces d'une tuile telles que Blender les a posées ; l'accent `bord` est la couleur du type
+function monter(g, noeuds, doc, bord) { for (const i of noeuds) { const n = doc.nodes[i], { accent, mouvement, p } = n.extras || {}, o = new THREE.Group();
+    if (n.translation) o.position.fromArray(n.translation); if (n.rotation) o.quaternion.fromArray(n.rotation); if (n.scale) o.scale.fromArray(n.scale);
+    if (mouvement) { o.name = "mobile"; o.mouvement = (m, t, b) => MOUVEMENTS[mouvement](m, t, b, p); }
+    if (n.mesh != null) for (const { teinte, geo } of PIECES.get(doc.meshes[n.mesh].name)) o.add(piece(geo, peint(teinte === "accent" ? accent === "bord" ? bord : accent : teinte), 0, 0, 0));
+    g.add(o); if (n.children) monter(o, n.children, doc, bord); } }
+// Trois niveaux par type de tuile : le socle gagne un gradin par niveau et des balises, la tuile sa taille et son contenu
+const GRADIN = .075, TAILLE_NIVEAU = [.66, .83, 1];
+function installer(type, bord, niveau = 1) { const cle = `${type}_${niveau}`, levee = GRADIN * (niveau - 1); if (!modeles.has(cle + bord)) { const g = new THREE.Group(), { doc, noeuds } = TUILES.get(cle); monter(g, noeuds, doc, bord);
+    modeles.set(cle + bord, { geo: deuxVues(g), mobiles: g.children.filter(o => o.name === "mobile").map(o => [o.position.clone(), o.mouvement, deuxVues(o)]) }); }
+  const { geo, mobiles } = modeles.get(cle + bord), g = new THREE.Group(), assise = new THREE.Mesh(assiseGeo, PEINTURE); assise.name = "assise"; assise.position.y = -levee; g.add(new THREE.Mesh(geo, PEINTURE), assise); g.userData = { assise, levee, mobiles: [] };
   for (const [p, m, r] of mobiles) { const o = mobile(g, p.x, p.y, p.z, m); o.origine = p; o.add(new THREE.Mesh(r, PEINTURE)); mouvoir(o, 0); g.userData.mobiles.push(o); }
   g.traverse(o => { o.castShadow = o.receiveShadow = o.parent === null || o.parent.name !== "mobile"; }); return g; }
-const dansHexa = (x, z, r) => Math.max(Math.abs(x), Math.abs(x * .5 + z * .866), Math.abs(x * .5 - z * .866)) < r * .866;
-// Sol d'un quartier : une base, puis des dalles dont `teinter` choisit la couleur, ou rien pour laisser voir la base
-const quartier = (g, base, teinter, pas = .062) => { g.add(piece(parvisGeo, mat(base), 0, 0, 0));
-  for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) { const x = i * pas, z = j * pas, c = dansHexa(x, z, .425) && teinter(x, z, hash(i + 20, j + 40)); if (c) pose(g, boite, c, x, 0, z, pas * .93, .003, pas * .93); } };
-const HERBE = ["#6f9a45", "#7da84d", "#648f3f"], PAVES = ["#d8dcd8", "#c9d0cf", "#e4e6e0"], BETON = ["#a9b3b7", "#b7c0c3", "#9ca7ac"], COQUE = "#f3f4f0", OMBRE = "#8b989e", VERRE = "%#1f6484", LUEUR = "*#35d3ee", AMBRE = "*#ff9d3a", choix = (l, h) => l[Math.floor(h * l.length) % l.length];
-const arbre = (g, x, z, e = 1) => { const h = hash(x * 91, z * 57); modele(g, "feuillu", x, 0, z, .095 * e, h * 6, choix(["#4f8a37", "#5f9a3c", "#3f7a35", "#7ba33d"], h)); };
-const sapin = (g, x, z, e = 1) => modele(g, "conifere", x, 0, z, .092 * e, x * 40, choix(["#2f6238", "#38703d", "#2a5834"], hash(x * 71, z * 37)));
-// Arbres semés dans l'hexagone là où `libre` le permet
-const semer = (g, n, libre, quoi = arbre) => { n = Math.round(n * 1.6); for (let k = 0, faits = 0; k < n * 14 && faits < n; k++) { const a = k * 2.39996, d = .46 * Math.sqrt((k * .618) % 1), x = Math.sin(a) * d, z = Math.cos(a) * d; if (dansHexa(x, z, .44) && libre(x, z)) { faits++; quoi(g, x, z, .55 + .45 * hash(k * 3.7, 3)); } } };
-const route = (g, x, z, l, w, ry = 0) => { const r = sous(g, x, z, ry); pose(r, boite, "#4d565c", 0, .001, 0, l, .005, w); for (const c of [-1, 1]) pose(r, boite, LUEUR, 0, .003, c * w * .5, l, .004, .002); for (let k = -Math.floor(l / .1); k <= l / .1; k++) if (Math.abs(k * .05) < l / 2 - .02) pose(r, boite, "#e8eeee", k * .05, .005, 0, .022, .002, .002); };
-const voitures = (g, x, z, n, ry = 0) => { const r = sous(g, x, z, ry); for (let k = 0; k < n; k++) { const c = choix(["#f3f4f0", "#e8843a", "#3f93b8", "#59646a", "#dfe4e4"], hash(k + x * 10, z * 10)); pose(r, sphere, c, k * .026, .011, 0, .016, .016, .034); pose(r, sphere, VERRE, k * .026, .015, -.001, .013, .014, .02); } };
-// L'avant regarde +z
-const camion = (g, x, z, ry, c) => modele(g, "camion", x, 0, z, 1, ry, c);
-// Camion qui fait la navette sur une route parallèle à x : une voie par sens, demi-tour escamoté aux deux bouts
-const navette = (g, z, x0, x1, duree, depart, c) => { const o = mobile(g, 0, 0, z, (o, t, b) => { const u = (t / duree + depart) % 1, retour = u >= .5, v = (retour ? u - .5 : u) * 2, k = v * v * (3 - 2 * v), e = Math.min(1, Math.min(v, 1 - v) * 14); o.position.set(retour ? x1 + (x0 - x1) * k : x0 + (x1 - x0) * k, b.y + SOL * (1 - .8 * e), b.z + (retour ? -.012 : .012)); o.rotation.y = retour ? -Math.PI / 2 : Math.PI / 2; o.scale.setScalar(Math.max(.001, .8 * e)); }); camion(o, 0, 0, 0, c); };
-// Halle : autant de travées que la longueur en demande, sous une voûte ou des dents de scie ; `accent` peint les portails
-const halle = (g, x, z, l, h, w, ry, accent, _, forme = "pans") => { const r = sous(g, x, z, ry), n = Math.max(2, Math.round(l / .07)), pas = l / n;
-  for (const q of rangee(n, pas)) { modele(r, "halle_mur", q, 0, 0, pas, 0, COQUE, h, w); if (forme === "pans") modele(r, "halle_voute", q, h, 0, pas, 0, COQUE, w, w); else modele(r, "halle_dent", q, h, 0, pas, 0, COQUE, .042, w); }
-  for (const c of [-1, 1]) { const a = c > 0 ? 0 : Math.PI; modele(r, "halle_pignon", c * l / 2, 0, 0, w, a, accent, h); if (forme === "pans") modele(r, "halle_tympan", c * l / 2, h, 0, w, a); } return r; };
-// Tour : étages ovales qui s'affinent et tournent, balcons plantés, couronne lumineuse
-const immeuble = (g, x, z, l, n, w, ry) => { const r = sous(g, x, z, ry), etages = n * 2 + 1, pas = .027;
-  for (let k = 0; k < etages; k++) { const e = 1 - .34 * (k / etages) ** 2, etage = nom => modele(r, nom, 0, k * pas, 0, l * e, k * .09, COQUE, pas, w * e); etage(k ? k % 3 === 1 ? "etage_plante" : "etage" : "etage_rez"); }
-  modele(r, "immeuble_toit", 0, etages * pas, 0, l, 0, COQUE, l, w); };
-const cheminee = (g, x, z, h, d) => modele(g, "cheminee", x, 0, z, d, 0, COQUE, h);
-// Bouffées en file : chacune naît à la bouche, monte, gonfle, dérive au vent et s'efface, puis repart
-const fumees = (g, x, y, z, s, c, n = 5) => { for (let k = 0; k < n; k++) { const o = mobile(g, x, SOL + y, z, (o, t, b) => { const u = (t * .085 + k / n) % 1, e = s * (.6 + 1.25 * u) * Math.min(1, u * 9) * Math.min(1, (1 - u) * 4.5); o.position.set(b.x + s * 2.3 * u * u, b.y + s * 3 * u, b.z - s * .5 * u * u); o.scale.set(Math.max(e, .001), Math.max(e * .82, .001), Math.max(e, .001)); o.rotation.y = k * 2 + t * .15; }); o.add(piece(volute, peint(c), 0, 0, 0)); o.add(piece(volute, peint(c), .34, -.1, .12, .6, .6, .6), piece(volute, peint(c), -.3, -.06, -.16, .66, .62, .66)); } };
-const pylone = (g, x, z, h, ry = 0) => modele(g, "pylone", x, 0, z, h / .17, ry);
-const poste = (g, x, z, ry = 0) => modele(g, "poste", x, 0, z, 1, ry);
-const cuve = (g, x, z, d, h, c = COQUE) => { modele(g, "cuve_corps", x, 0, z, d, x * 9, c, h); modele(g, "cuve_toit", x, h, z, d, x * 9, c); };
-const eauPlate = (g, pts, c = "~lac") => { const o = piece(prisme(pts, .006), peint(c), 0, SOL - .001, 0); g.add(o); return o; };
-const rocher = (g, x, z, e, c = "#8b8271") => modele(g, "rocher", x, 0, z, e, x * 30, c);
-const maison = (g, x, z, ry, e = 1) => modele(g, "maison", x, 0, z, e, ry);
-const CONTENEURS = ["#e06a3a", "#2f8fb8", "#f0b23c", "#4aa36a", "#f3f4f0", "#59727e"];
-const pile = (g, x, z, nx, ny, nz, k0, ry = 0) => { const r = sous(g, x, z, ry); for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const n = 1 + Math.floor(hash(i + k0, k * 3 + k0) * ny); for (let j = 0; j < n; j++) { const c = choix(CONTENEURS, hash(i * 7 + k0, j * 5 + k)); pose(r, boite, c, i * .066, j * .025, k * .031, .062, .023, .027); } } };
-const portique = (g, x, z, ry) => modele(g, "portique", x, 0, z, 1, ry);
-// Un conteneur levé du navire, porté le long de la flèche puis posé à quai ; la pince remonte à vide. `actif` : navire à quai
-const levage = (g, x, zMer, yMer, zQuai, duree, depart, c, actif = () => true) => { const phase = t => (t / duree + depart) % 1, adouci = v => v * v * (3 - 2 * v), pos = u => { const p = [[0, zMer, yMer], [.16, zMer, .175], [.4, zQuai, .175], [.54, zQuai, .008], [.62, zQuai, .008], [.72, zQuai, .175], [.94, zMer, .175], [1, zMer, yMer]]; let k = 0; while (u > p[k + 1][0]) k++; const v = adouci((u - p[k][0]) / (p[k + 1][0] - p[k][0])); return [p[k][1] + (p[k + 1][1] - p[k][1]) * v, p[k][2] + (p[k + 1][2] - p[k][2]) * v]; };
-  const boiteM = mobile(g, x, 0, 0, (o, t) => { const u = phase(t), [z, y] = pos(Math.min(u, .54)), v = actif(t) && u < .97 ? u < .54 ? Math.min(1, u * 25) : 1 - Math.max(0, (u - .85) * 9) : .001; o.position.set(x, y + SOL, z); o.scale.setScalar(Math.max(.001, v)); }); boiteM.add(piece(boite, peint(c), 0, 0, 0, .062, .024, .028));
-  const pince = mobile(g, x, 0, 0, (o, t) => { const [z, y] = pos(phase(t)); o.position.set(x, y + SOL + .025, z); }); pince.add(piece(boite, peint("#59646a"), 0, 0, 0, .05, .007, .022), piece(boite, peint(AMBRE), 0, .006, 0, .02, .004, .02));
-  const cable = mobile(g, x, 0, 0, (o, t) => { const [z, y] = pos(phase(t)); o.position.set(x, y + SOL + .03, z); o.scale.set(1, Math.max(.001, .22 - y - .03), 1); }); cable.add(piece(boite, peint("#59646a"), -.014, 0, 0, .002, 1, .002), piece(boite, peint("#59646a"), .014, 0, 0, .002, 1, .002)); };
+const choix = (l, h) => l[Math.floor(h * l.length) % l.length];
+// Seuils des niveaux 2 et 3 de chaque type, dans l'unité de la donnée ; les seconds valent pour la Corse et l'outre-mer.
+// Repères de lecture pris dans la répartition des données, pas des seuils officiels
+const SEUILS_NIVEAU = { "Nucléaire": [2500, 4500], production: [400, 800, 60, 150], port: [1e7, 4e7, 1.5e6, 4e6], aeroport: [4e4, 2e5, 1e4, 3e4], rail: [3000, 5000], formation: [1e4, 4e4, 3000, 1e4],
+  friches: [10, 50], zones: [20, 100], competences: [1e5, 5e5], locaux: [700, 1300], tissu: [6500, 12500], trafic: [14000, 32000] };
+const niveauDe = (type, v, zni = false) => { const s = SEUILS_NIVEAU[type], k = zni && s[2] ? 2 : 0; return v == null ? 1 : v >= s[k + 1] ? 3 : v >= s[k] ? 2 : 1; };
+const insulaire = t => !!GR[t.g].code || t.dep === "2A" || t.dep === "2B";
 // Une maquette tient dans un disque de diamètre 1, socle compris. Bâtiments, arbres et véhicules sont figuratifs :
-// seuls la filière, la taille et, pour le nucléaire, le nombre de tranches viennent des données
-const MAQUETTES = {
-  // Une tranche pour 1 200 MW environ (4 au plus) : enceinte à dôme, salle des machines, tour aéroréfrigérante
-  "Nucléaire": (g, n) => { quartier(g, "#8fae5f", (x, z, h) => z > -.06 && z < .27 ? choix(BETON, h) : z <= -.06 && z > -.36 ? choix(PAVES, h) : h < .5 && choix(HERBE, h * 2));
-    const rt = n > 2 ? .17 : .22, ht = n > 2 ? .29 : .35;
-    for (const x of rangee(n, n > 3 ? .19 : n > 2 ? .22 : .28)) { modele(g, "tour_refrigerante", x, 0, -.2, rt / .22, 0, COQUE, ht / .35);
-       fumees(g, x, ht * 1.02, -.2, rt * .6, "#f4f7f8", 6); }
-    for (const x of rangee(n, .17)) modele(g, "reacteur", x, 0, .03);
-    halle(g, 0, .17, Math.min(.56, .17 * n + .06), .075, .1, 0, "#7f9cad", "#567184"); poste(g, -.22, .285); pylone(g, .13, .3, .17); pylone(g, .24, .22, .17, .5); immeuble(g, .02, .31, .08, 2, .05, 0, "#d9d2bf"); voitures(g, -.09, .33, 4); route(g, 0, .245, .62, .026);
-    semer(g, 16, (x, z) => z < -.33 || z > .34 || Math.abs(x) > .35); },
-  // Barrage-voûte entre deux versants, retenue en amont, usine et rivière en aval, l'ouvrage face à la caméra
-  "Hydraulique": g => { quartier(g, "#6f8f4a", (x, z, h) => z > .05 && h < .4 && choix(HERBE, h * 2.4));
-    const v = sous(g, 0, 0), A = .72, H = .25, lac = arc(0, .2, .385, A, -A, 16).concat([[-.3, -.36], [-.1, -.425], [.1, -.425], [.3, -.36]]);
-    const p = (pts, h, c, y) => v.add(piece(prisme(pts, h), peint(c), 0, SOL + y, 0));
-    p(lac, .006, "~lac", H * .82); modele(v, "barrage", 0, 0, 0);
-    // Trois évacuateurs : l'eau dévale le parement, bouillonne au pied puis file dans la rivière
-    for (const a of [-.17, 0, .17]) { const x = Math.sin(a) * .356, z = .2 - Math.cos(a) * .356; pose(v, boite, "~chute", x, 0, z, .062, H * .93, .016, -a); }
-    for (let k = 0; k < 7; k++) { const o = mobile(g, -.075 + k * .025, SOL + .008, -.135 + .018 * (k % 2), (o, t, b) => { const w = .5 + .5 * Math.sin(t * 2.6 + k * 2.3); o.position.y = b.y + .012 * w; o.scale.setScalar(.75 + .5 * w); o.rotation.y = t * .5 + k; }); o.add(piece(volute, peint("#f1fafb"), 0, 0, 0, .042, .03, .042)); }
-    for (const c of [-1, 1]) for (const [x, z, e, h] of [[.36, -.12, .2, .34], [.31, -.27, .16, .27], [.33, .03, .16, .24], [.24, .06, .1, .13], [.38, .1, .1, .12]]) { modele(v, "piton", c * x, -.01, z, e * 1.35, x * 20 + c, null, h); }
-    eauPlate(v, [[-.09, -.14], [.1, -.14], [.07, .02], [.11, .16], [.04, .3], [.06, .42], [-.08, .43], [-.1, .28], [-.04, .15], [-.1, .02]], "~riviere");
-    halle(v, .17, .13, .15, .06, .07, 0, "#d8cfba", "#a5533a"); poste(v, -.2, .22, .3); pylone(v, -.24, .12, .16, .4); maison(v, .21, .25, .4); maison(v, .16, .31, -.3); for (const [x, z] of [[-.13, .3], [-.17, .34], [.13, .24], [.29, .2], [-.3, .22], [.12, .36]]) sapin(v, x, z, 1.1); for (const c of [-1, 1]) for (const [x, z, y] of [[.36, -.2, .17], [.32, -.04, .16], [.27, -.33, .1], [.39, .03, .1]]) sapin(sous(v, 0, 0, 0, 1, y), c * x, z, 1.1);
-    rocher(v, -.11, .1, .05); rocher(v, .13, .02, .045); },
-  "Thermique non renouvelable": g => { quartier(g, "#7f7b6e", (x, z, h) => x < -.2 && z > .02 ? null : choix(BETON, h));
-    modele(g, "thermique", 0, 0, 0);
-    halle(g, .13, .06, .32, .09, .12, 0, "#a08c74", "#5c6a72", "dents"); cheminee(g, .13, -.16, .5, .07); cheminee(g, .23, -.14, .42, .06); fumees(g, .13, .51, -.16, .075, "#9fa2a3"); fumees(g, .23, .43, -.14, .06, "#b0b2b3", 4);
-    cuve(g, .12, .22, .1, .07); cuve(g, .23, .19, .08, .06); cuve(g, .02, .24, .07, .06, "#e8843a"); poste(g, -.06, .3); pylone(g, .08, .34, .17); pylone(g, -.17, .32, .17, .3); route(g, 0, .145, .7, .046); navette(g, .145, -.3, .32, 15, 0, "#e8843a"); navette(g, .145, -.3, .32, 15, .55, "#59727e"); semer(g, 11, (x, z) => z < -.25 || z > .37 || x > .33); },
-  // Un parc : cinq mâts sur des champs, une ferme et son chemin
-  "Eolien": g => { quartier(g, "#7fa04a", (x, z, h) => { const k = Math.floor((x * .8 + z * .4 + 1) * 6) + 3 * Math.floor((z - x * .3 + 1) * 4.5); return choix(["#c9b04f", "#86a845", "#9a7a48", "#6f9440", "#d9c468"], hash(k, 5)); });
-    [[-.24, -.16, .5], [.04, -.27, .54], [.28, -.1, .48], [-.12, .1, .58], [.2, .18, .46]].forEach(([x, z, h], k) => { modele(g, "eolienne", x, 0, z, h / .5);
-      const rotor = mobile(g, x, SOL + h + .004, z + .028, (o, t) => { o.rotation.z = t * 1.6 + k; }); modele(rotor, "rotor", 0, -SOL, 0, h / .5); });
-    maison(g, .06, .06, .3, 1.1); halle(g, .02, .27, .11, .035, .06, .4, "#a5533a", "#7a4a3a"); cuve(g, .1, .29, .03, .06); route(g, .02, .16, .6, .02, .35); semer(g, 14, (x, z) => Math.abs(x) + Math.abs(z) > .36); },
-  "Solaire": g => { quartier(g, "#8aa850", (x, z, h) => h < .3 && choix(HERBE, h * 3)); for (let i = -4; i <= 4; i++) for (let j = -3; j <= 3; j++) { const x = i * .088, z = j * .1; if (!dansHexa(x, z, .38) || (i > 1 && j > 1)) continue; modele(g, "panneau", x, 0, z); }
-    poste(g, .24, .24, -.3); pylone(g, .1, .36, .15); semer(g, 14, (x, z) => !dansHexa(x, z, .38)); },
-  "Bioénergies": g => { quartier(g, "#7fa04a", (x, z, h) => x > -.05 ? choix(PAVES, h) : choix(["#c9b04f", "#b89f45", "#d9c468"], h));
-    for (const [x, z, d] of [[.1, -.14, .22], [.27, .02, .17], [-.1, -.2, .15]]) modele(g, "digesteur", x, 0, z, d, x * 9, "#5fae55", .1 + d / 2);
-    halle(g, .06, .13, .24, .075, .12, .1, "#a5533a", "#6d4436"); cheminee(g, .23, .17, .3, .04); fumees(g, .23, .31, .17, .04, "#d9dcdc", 4); cuve(g, .3, -.12, .05, .15, "#b9c0c2"); cuve(g, .36, -.06, .05, .12, "#b9c0c2"); modele(g, "biomasse", 0, 0, 0); route(g, 0, .25, .5, .046); navette(g, .25, -.22, .22, 13, 0, "#5fae55"); maison(g, -.23, .24, .4); semer(g, 15, (x, z) => x < -.3 || z < -.3 || z > .33); },
-  "Energies Marines": g => { g.add(piece(parvisGeo, peint("~bassin"), 0, 0, 0)); modele(g, "maree", 0, 0, 0); for (let k = -6; k <= 5; k++) pose(g, boite, "~riviere", k * .064 + .03, 0, .05, .034, .012, .05); halle(g, .14, -.002, .2, .05, .08, 0, "#d8cfba", "#567184").position.y = .07; for (const x of [-.36, .36]) { rocher(g, x, .03, .08); rocher(g, x * .95, -.06, .07); } semer(g, 5, (x, z) => Math.abs(x) > .33 && Math.abs(z) < .1); for (let k = 0; k < 14; k++) { const x = (hash(k, 2) - .5) * .7, z = (hash(k, 6) - .5) * .8; if (dansHexa(x, z, .4) && Math.abs(z) > .1) pose(g, boite, "#7fc3d6", x, 0, z, .05, .003, .005); } },
-};
-const autre = g => { quartier(g, "#8aa850", (x, z, h) => h < .7 && choix(PAVES, h)); halle(g, 0, 0, .34, .1, .2, 0, "#b3a88f", "#567184"); cuve(g, -.24, .1, .1, .09); cuve(g, -.25, -.06, .08, .1); cheminee(g, .24, -.08, .28, .04); fumees(g, .24, .29, -.08, .04, "#eef1f2"); poste(g, .12, .26); semer(g, 14, (x, z) => !dansHexa(x, z, .34)); };
-const D_MAX = .76 * HW;
-const MAX_MW = {}, nCase = {}; for (const p of DATA.production) { const t = caseDe(p.case); if (!t) continue; MAX_MW[t.g] = Math.max(MAX_MW[t.g] || 0, p.mw); if (t.land) nCase[t.i] = (nCase[t.i] || 0) + 1; }
-for (const s of [...DATA.sites, ...(DATA.fret || []), ...(DATA.formation || [])]) { const t = caseDe(s.case); if (t && t.land) nCase[t.i] = (nCase[t.i] || 0) + 1; }
-// Le bâtiment de chaque adresse prend sa place sur sa case, à côté de ce qu'elle porte déjà
-for (const t of tuilesAdresses) if (t.land) nCase[t.i] = (nCase[t.i] || 0) + 1;
-// Pôles, pôles de fret et sites clés en main d'une case se partagent les trois quarts, côte à côte sur un cercle.
-// Sur la case d'une adresse, le bâtiment de l'entreprise prend le centre et les autres s'écartent en couronne, au bord
-const parCase = {}, prodObjs = [], avecAdresse = new Set(tuilesAdresses.filter(t => t.land).map(t => t.i)), R_CASE = HW / 2 * .97;
-const place = (t, centre) => { const entoure = avecAdresse.has(t.i), n = nCase[t.i] - entoure;
-  if (centre) return { d: n ? R_CASE * 1.12 : D_MAX * 1.06, x: t.x, z: t.z };
-  const k = parCase[t.i] = (parCase[t.i] || 0) + 1, sin = Math.sin(Math.PI / n), angle = k * 2 * Math.PI / n + hash(t.c, t.r) * 6;
-  const rayon = entoure ? R_CASE * .78 : n > 1 ? D_MAX / (1 + 1 / sin) / (2 * sin) : 0;
-  const d = entoure ? Math.min(R_CASE * .44, n > 1 ? 1.9 * rayon * sin : Infinity) : n > 1 ? D_MAX / (1 + 1 / sin) : D_MAX;
-  return { d, x: t.x + Math.cos(angle) * rayon, z: t.z + Math.sin(angle) * rayon }; };
+// seuls la filière et le niveau viennent des données
+const TUILE_FILIERE = { "Nucléaire": "nucleaire", "Hydraulique": "hydraulique", "Thermique non renouvelable": "thermique", "Eolien": "eolien", "Solaire": "solaire", "Bioénergies": "bioenergies", "Energies Marines": "marine" };
+const D_MAX = .76 * HW, nCase = {};
+// Ce que le diagnostic sait autour de chaque adresse : une tuile par type et par case, qui cumule ses éléments, plus une tuile
+// par facteur évalué sur la case de l'adresse. Un pôle de fret déjà en maquette n'a pas de seconde tuile (`pole`)
+const autourAdresses = new Map();
+ADRESSES.forEach(A => { const V = A.verdict || {}, liste = Object.entries(V.couches || {}).flatMap(([genre, es]) => es.map(e => [genre, e])).concat((V.facteurs || []).map(e => [e.t, { ...e, case: A.case }]));
+  for (const [genre, e] of liste) { const pole = genre === "acces" && (DATA.fret || []).find(p => p.m === e.t && p.n === e.n), t = caseDe(pole ? pole.case : e.case); if (!t || !t.land) continue;
+    const type = genre === "acces" ? e.t : genre, cle = t.i + type; if (!autourAdresses.has(cle)) autourAdresses.set(cle, { t, genre, type, pole, es: [], adresses: [] });
+    const G = autourAdresses.get(cle); if (!G.es.some(x => (x.n || x.mot) === (e.n || e.mot))) G.es.push(e); if (!G.adresses.includes(A)) G.adresses.push(A); } });
+const compter = t => { if (t && t.land) nCase[t.i] = (nCase[t.i] || 0) + 1; };
+for (const s of [...DATA.production, ...DATA.sites, ...(DATA.fret || []), ...(DATA.formation || [])]) compter(caseDe(s.case));
+for (const { t, pole } of autourAdresses.values()) if (!pole) compter(t);
+// Le bâtiment de chaque adresse prend sa place sur sa case
+tuilesAdresses.forEach(compter);
+// Toutes les tuiles d'une case se partagent la place sans se toucher : côte à côte sur un cercle ou, sur la case d'une
+// adresse, en couronne autour du bâtiment de l'entreprise, qui prend ce qu'elles laissent
+const parCase = {}, prodObjs = [], avecAdresse = new Set(tuilesAdresses.filter(t => t.land).map(t => t.i)), BORD = .86 * R;
+const place = (t, centre) => { const entoure = avecAdresse.has(t.i), n = nCase[t.i] - entoure, sin = Math.sin(Math.PI / Math.max(n, 2));
+  const d = entoure ? Math.min(.46 * R, 2 * BORD * sin / (1 + sin)) : n > 1 ? D_MAX / (1 + 1 / sin) : D_MAX, rayon = entoure ? BORD - d / 2 : n > 1 ? d / (2 * sin) : 0;
+  if (centre) return { d: n ? (2 * rayon - d) * .97 : D_MAX * 1.06, x: t.x, z: t.z };
+  const k = parCase[t.i] = (parCase[t.i] || 0) + 1, angle = k * 2 * Math.PI / n + hash(t.c, t.r) * 6;
+  return { d: d * .97, x: t.x + Math.cos(angle) * rayon, z: t.z + Math.sin(angle) * rayon }; };
 for (const p of DATA.production) { const t = caseDe(p.case); if (!t || !t.land) continue;
-  const { d, x, z } = place(t), s = d * (.45 + .55 * Math.sqrt(p.mw / MAX_MW[t.g])), n = p.f === "Nucléaire" ? Math.max(1, Math.min(4, Math.round(p.mw / 1200))) : 0;
-  const g = installer(p.f + n, FILIERES[p.f] || "#7fe3ff", g => (MAQUETTES[p.f] || autre)(g, n)); g.scale.set(s, s, s);
+  const niv = niveauDe(p.f === "Nucléaire" ? p.f : "production", p.mw, insulaire(t)), { d, x, z } = place(t), s = d * TAILLE_NIVEAU[niv - 1];
+  const g = installer(TUILE_FILIERE[p.f] || "autre", FILIERES[p.f] || "#7fe3ff", niv); g.scale.set(s, s, s);
   g.position.set(x, 0, z); g.rotation.y = hash(t.c, t.r) * .8 - .4;
   Object.assign(g.userData, { i: t.i, hub: p, ph: hash(t.r, t.c) * 6, pied: s * .5 }); g.traverse(o => o.userData.hub = p);
-  maquettes.production.push(g); followers.push(g); prodObjs.push({ p, t }); }
+  maquettes.production.push(g); followers.push(g); prodObjs.push({ p, t, niv }); }
 enLot("production", "hub");
 
 // Pôles de fret en maquettes : port (quai, portique, conteneurs), aéroport (piste, tour, avion), chantier rail-route (voie, wagons, portique)
 const FRET = { port: "#3f8fd2", aeroport: "#8fa9c4", rail: "#9b7fd1" };
 const NOM_FRET = { port: "Port maritime", aeroport: "Aéroport", rail: "Chantier rail-route SNCF Réseau" };
 markers.fret = new THREE.Group(); scene.add(markers.fret);
-const MAQUETTES_FRET = {
-  // Bassin, porte-conteneurs à quai, portiques, parc à conteneurs, entrepôts, phare sur sa digue
-  port: g => { quartier(g, "#9d9b93", (x, z, h) => z < .1 && choix(BETON, h)); eauPlate(g, [[-.36, .115], [.36, .115], [.36, .235], [0, .46], [-.36, .235]].map(([x, z]) => [x * 1.09, z]), "~bassin"); pose(g, boite, "#6d6a62", 0, 0, .108, .76, .012, .014);
-    for (let k = -6; k <= 6; k++) pose(g, cyl, "#2b2d30", k * .058, .012, .105, .01, .008, .01);
-    // Le porte-conteneurs passe d'un poste à quai à l'autre ; les portiques ne lèvent qu'à l'arrêt
-    const CYCLE = 52, escale = t => { const p = (t / CYCLE) % 1; return p < .4 || (p >= .5 && p < .9); }, course = t => { const p = (t / CYCLE) % 1, d = v => v * v * (3 - 2 * v); return p < .4 ? 0 : p < .5 ? d((p - .4) * 10) : p < .9 ? 1 : 1 - d((p - .9) * 10); };
-    const n = mobile(g, 0, 0, .19, (o, t, b) => { o.position.set(-.075 + .11 * course(t), b.y + .0025 * Math.sin(t * 1.3), b.z + (escale(t) ? 0 : .012)); o.rotation.x = .018 * Math.sin(t * .9); }); modele(n, "porte_conteneurs", 0, 0, 0);
-    for (let i = 0; i < 5; i++) for (let k = 0; k < 3; k++) for (let j = 0; j <= (hash(i, k) * 2 | 0); j++) pose(n, boite, choix(CONTENEURS, hash(i + j * 3, k + 5)), -.115 + i * .06, .048 + j * .023, (k - 1) * .026, .056, .021, .024);
-    // Remorqueur et vedette en ronde dans l'avant-port, sillage derrière
-    [[-.12, .3, .13, .034, 17, 0, "#e06a3a"], [-.02, .345, .07, .035, 11, .5, "#2f8fb8"]].forEach(([cx, cz, rx, rz, duree, dep, c]) => { const o = mobile(g, cx, 0, cz, (o, t, b) => { const a = (t / duree + dep) * 6.283; o.position.set(cx + rx * Math.cos(a), b.y + .001 * Math.sin(t * 3), cz + rz * Math.sin(a)); o.rotation.y = Math.atan2(-rz * Math.cos(a), -rx * Math.sin(a)); });
-      modele(o, "remorqueur", 0, .002, 0, 1, 0, c); for (const e of [-1, 1]) pose(o, boite, "#e9f7f9", -.042, .0045, e * .008, .036, .002, .003, e * .22); });
-    const quais = [-.15, 0, .15]; quais.forEach((x, k) => { portique(g, x, .045, 0); levage(g, x, .19, .075, -.035, 9 + k * 1.7, k * .37, CONTENEURS[k], escale); });
-    pile(g, -.3, -.125, 4, 3, 2, 1); pile(g, .02, -.125, 5, 3, 2, 4); route(g, 0, -.165, .72, .046); [["#e06a3a", 0], ["#2f8fb8", .27], ["#f0b23c", .52], ["#4aa36a", .78]].forEach(([c, d]) => navette(g, -.165, -.33, .33, 17, d, c));
-    halle(g, -.13, -.25, .24, .05, .09, 0, "#e06a3a"); halle(g, .13, -.25, .22, .05, .09, 0, "#2f8fb8", 0, "dents"); immeuble(g, 0, -.35, .07, 3, .06, 0); voitures(g, .08, -.35, 3); semer(g, 7, (x, z) => z < -.32);
-    for (let k = 0; k < 6; k++) rocher(g, .27 - k * .03, .27 + k * .024, .035); pose(g, fut, "#f1efe6", .1, .01, .395, .03, .13, .03); for (const y of [.04, .08]) pose(g, cyl, "#b8432f", .1, y, .395, .027, .018, .027); pose(g, cyl, AMBRE, .1, .14, .395, .018, .016, .018); pose(g, sapinGeo, "#b8432f", .1, .155, .395, .026, .02, .026); },
-  aeroport: g => { quartier(g, "#8fae5f", (x, z, h) => z < .06 && z > -.32 && Math.abs(x) < .37 ? choix(BETON, h) : h < .35 && choix(HERBE, h * 2.8));
-    const piste = (z, ry, l) => { const r = sous(g, 0, z, ry); pose(r, boite, "#44474c", 0, .002, 0, l, .005, .075); for (let k = -5; k <= 5; k++) pose(r, boite, "#f1efe6", k * l / 13, .006, 0, l / 24, .002, .006); for (const c of [-1, 1]) for (let k = -2; k <= 2; k++) pose(r, boite, "#f1efe6", c * l * .465, .006, k * .013, .035, .002, .006); }; piste(.2, 0, .72); route(g, .2, .1, .18, .022, 1.1); route(g, -.2, .1, .18, .022, -1.1);
-    const avion = (x, y, z, ry, c, e = 1, dans = g) => modele(dans, "avion", x, y, z, e, ry, c);
-    const t = sous(g, 0, -.2); for (let k = -4; k <= 4; k++) { const a = k * .13, x = Math.sin(a) * .5, z = .42 - Math.cos(a) * .5; pose(t, boite, VERRE, x, 0, z, .068, .05, .07, -a); pose(t, voute, COQUE, x, .046, z, .07, .05, .1, -a); pose(t, boite, LUEUR, x, .044, z + .0, .07, .004, .102, -a); if (k % 2) pose(t, boite, "#b4b2a9", x * .93, .018, z + .06, .014, .014, .07, -a); }
-    avion(-.17, 0, -.1, -1.2, "#2f6fa8"); avion(0, 0, -.08, -1.57, "#b23a2e"); avion(.17, 0, -.1, -1.9, "#3b7f4a"); { const o = mobile(g, 0, 0, .2, (o, t, b) => { const u = (t / 14) % 1, v = u * u, e = Math.min(1, u * 12) * Math.min(1, (1 - u) * 6); o.position.set(-.3 + .72 * v, b.y + .5 * Math.max(0, v - .42) ** 1.4, b.z); o.rotation.z = .3 * Math.min(1, Math.max(0, v - .4) * 6); o.scale.setScalar(Math.max(.001, e)); }); avion(0, 0, 0, 0, "#f0b23c", 1.1, o); }
-    pose(g, fut, COQUE, .26, 0, -.24, .05, .2, .05); pose(g, cyl, LUEUR, .26, .196, -.24, .066, .005, .066); pose(g, cyl, VERRE, .26, .2, -.24, .07, .03, .07); pose(g, dome, COQUE, .26, .23, -.24, .085, .026, .085); pose(g, cyl, "#b8432f", .26, .238, -.24, .006, .04, .006); halle(g, -.29, -.2, .13, .06, .1, 1.57, "#9fb0b8", "#567184"); voitures(g, -.12, -.35, 6); voitures(g, .05, -.35, 5); for (let k = -6; k <= 6; k++) pose(g, sphere, "#f4d66a", k * .055, .004, .248, .008, .008, .008); semer(g, 14, (x, z) => z > .28 || z < -.37 || Math.abs(x) > .385); },
-  rail: g => { quartier(g, "#8a8174", (x, z, h) => Math.abs(z) > .15 ? choix(BETON, h) : null);
-    for (const z of [-.1, -.04, .02, .08]) { pose(g, boite, "#6b6254", 0, 0, z, .76, .004, .05); for (let k = -14; k <= 14; k++) pose(g, boite, "#4b3a2c", k * .026, .004, z, .008, .004, .042); for (const c of [-.012, .012]) pose(g, boite, "#b9bcbe", 0, .008, z + c, .76, .005, .004); }
-    const wagon = (x, z, c, g0 = g) => { const g = g0; modele(g, "wagon", x, 0, z); if (c) for (const d of [-.031, .031]) pose(g, boite, choix(CONTENEURS, hash(x * 9 + d, z * 9)), x + d, .024, z, .059, .025, .028); }, motrice = (x, z, c, g) => modele(g, "motrice", x, 0, z, 1, 0, c);
-    const convoi = (z, duree, dep, course, quoi) => { const o = mobile(g, 0, 0, z, (o, t) => { const a = Math.sin((t / duree + dep) * 6.283), v = Math.sign(a) * Math.min(1, Math.abs(a) * 1.6); o.position.x = course * v; }); quoi(o); };
-    convoi(-.1, 34, 0, .055, o => { motrice(.24, 0, "#e06a3a", o); for (const x of [.105, -.03, -.165]) wagon(x, 0, true, o); }); convoi(.02, 41, .3, .06, o => { motrice(-.23, 0, "#2f8fb8", o); for (const x of [-.09, .045, .18]) wagon(x, 0, true, o); }); wagon(.25, .08, false); wagon(.11, .08, true); wagon(-.2, .08, true);
-    [-.12, .13].forEach((x, k) => { for (const z of [-.15, .22]) { for (const d of [-.03, .03]) pose(g, fut, COQUE, x + d, 0, z, .014, .2, .014); pose(g, boite, LUEUR, x, .1, z, .06, .004, .005); } pose(g, voute, COQUE, x, .2, .035, .42, .024, .06, Math.PI / 2); pose(g, boite, AMBRE, x, .197, .035, .05, .004, .4); levage(g, x, k ? -.1 : .02, .055, .19, 11 + k * 2, k * .45, CONTENEURS[k + 1]); });
-    pile(g, -.27, .15, 3, 3, 2, 2); pile(g, .0, .15, 2, 3, 2, 6); pile(g, .2, .15, 3, 2, 2, 9); route(g, 0, .27, .6, .046); [["#2f8fb8", 0], ["#e06a3a", .3], ["#f0b23c", .62]].forEach(([c, d]) => navette(g, .27, -.27, .27, 14, d, c)); halle(g, -.08, -.25, .3, .06, .1, 0, "#a89678", "#a5533a", "dents"); immeuble(g, .17, -.25, .1, 3, .06, 0, "#d9d2bf"); semer(g, 13, (x, z) => z < -.32 || z > .31); },
-};
-const valeurFret = p => p.m === "rail" ? p.ml : p.v, MAX_FRET = {};
-for (const p of DATA.fret || []) { const t = caseDe(p.case); if (!t) continue; const k = t.g + p.m; MAX_FRET[k] = Math.max(MAX_FRET[k] || 0, valeurFret(p) || 0); }
-// Taille selon le tonnage (la longueur de voies pour le rail), comparée aux pôles du même mode sur la carte
+const valeurFret = p => p.m === "rail" ? p.ml : p.v;
 const fretObjs = [];
 for (const p of DATA.fret || []) { const t = caseDe(p.case); if (!t || !t.land) continue;
-  const { d, x, z } = place(t), s = d * (.45 + .55 * Math.sqrt((valeurFret(p) || 0) / (MAX_FRET[t.g + p.m] || 1))), g = installer(p.m, FRET[p.m], MAQUETTES_FRET[p.m]); g.scale.set(s, s, s);
+  const niv = niveauDe(p.m, valeurFret(p), insulaire(t)), { d, x, z } = place(t), s = d * TAILLE_NIVEAU[niv - 1], g = installer(p.m, FRET[p.m], niv); g.scale.set(s, s, s);
   g.position.set(x, 0, z); g.rotation.y = hash(t.r, t.c) * .8 - .4;
-  Object.assign(g.userData, { i: t.i, ph: hash(t.r, t.c) * 6, pied: s * .5 }); g.traverse(o => o.userData.fret = p); maquettes.fret.push(g); followers.push(g); fretObjs.push({ p, t }); }
+  Object.assign(g.userData, { i: t.i, ph: hash(t.r, t.c) * 6, pied: s * .5 }); g.traverse(o => o.userData.fret = p); maquettes.fret.push(g); followers.push(g); fretObjs.push({ p, t, niv }); }
 enLot("fret", "fret");
 
-// Pôles de formation : amphithéâtre sous dôme, bibliothèque, laboratoires, résidence, mail planté. Taille selon le nombre d'étudiants
+// Pôles de formation : une faculté à colonnes et une pile de livres coiffée d'une toque, sur un parvis animé
 const FORMATION = "#1fa79a"; markers.formation = new THREE.Group(); scene.add(markers.formation);
-const campus = g => { quartier(g, "#8fae5f", (x, z, h) => Math.abs(z - .08) < .07 || Math.abs(x) < .05 ? choix(PAVES, h) : h < .35 && choix(HERBE, h * 2.8));
-  modele(g, "campus", 0, 0, 0, 1, 0, FORMATION);
-  halle(g, -.24, -.12, .2, .06, .1, 1.2, FORMATION, "", "dents"); immeuble(g, -.27, .2, .09, 5, .07, .3); immeuble(g, -.14, .25, .08, 3, .06, -.2); immeuble(g, .28, -.1, .08, 4, .07, .5);
-  pose(g, cyl, "~bassin", 0, 0, .08, .102, .006, .102);
-  for (let k = 0; k < 22; k++) { const x = -.34 + hash(k, 7) * .68, z = .03 + hash(k, 8) * .1; if (Math.hypot(x, z - .08) > .07) modele(g, "passant", x, 0, z, 1, k, choix(["#e8843a", "#2f8fb8", FORMATION, "#f0b23c"], hash(k, 9))); }
-  semer(g, 15, (x, z) => (Math.abs(z - .08) > .09 && Math.abs(x) > .19 && Math.hypot(x - .25, z - .22) > .13 && Math.hypot(x + .2, z - .22) > .14 && Math.hypot(x + .24, z + .12) > .13 && Math.hypot(x - .28, z + .1) > .08) || z > .33); };
-const formationObjs = [], MAX_FORMATION = {};
-for (const p of DATA.formation || []) MAX_FORMATION[p.case[0]] = Math.max(MAX_FORMATION[p.case[0]] || 0, p.e);
-for (const p of DATA.formation || []) { const t = caseDe(p.case); if (!t || !t.land) continue; const { d, x, z } = place(t), s = d * (.45 + .55 * Math.sqrt(p.e / MAX_FORMATION[t.g])), g = installer("formation", FORMATION, campus); g.scale.set(s, s, s);
+const formationObjs = [];
+for (const p of DATA.formation || []) { const t = caseDe(p.case); if (!t || !t.land) continue; const niv = niveauDe("formation", p.e, insulaire(t)), { d, x, z } = place(t), s = d * TAILLE_NIVEAU[niv - 1], g = installer("formation", FORMATION, niv); g.scale.set(s, s, s);
   g.position.set(x, 0, z); g.rotation.y = hash(t.r, t.c) * .8 - .4;
-  Object.assign(g.userData, { i: t.i, pied: s * .5 }); maquettes.formation.push(g); g.traverse(o => o.userData.formation = p); followers.push(g); formationObjs.push({ p, t }); }
+  Object.assign(g.userData, { i: t.i, pied: s * .5 }); maquettes.formation.push(g); g.traverse(o => o.userData.formation = p); followers.push(g); formationObjs.push({ p, t, niv }); }
 enLot("formation", "formation");
 const nomFormation = p => esc(p.n) + (p.nc > 1 ? ` et ${p.nc - 1} commune${p.nc > 2 ? "s" : ""} voisine${p.nc > 2 ? "s" : ""}` : "");
 
-// Site clé en main : halle solaire, bureaux, cour de livraison, lots viabilisés encore libres, mât au drapeau doré
-const siteClesEnMain = g => { quartier(g, "#8aa850", (x, z, h) => z > .06 && x < .1 ? choix(PAVES, h) : z <= .06 && x < .2 ? choix(BETON, h) : h < .3 && choix(HERBE, h * 3));
-  const h = halle(g, -.08, -.1, .4, .1, .2, 0, "#c3ccd0", "#6b8b4d"); for (let i = -4; i <= 4; i++) for (const c of [-1, 1]) { const p = pose(h, boite, "%#1d4f86", i * .042, .153, c * .054, .037, .004, .07); p.rotation.x = c * .4; }
-  immeuble(g, .23, -.12, .1, 5, .1, 0); route(g, 0, .1, .74, .046); navette(g, .1, -.32, .32, 18, 0, "#4aa36a"); navette(g, .1, -.32, .32, 18, .4, "#e06a3a"); route(g, .15, .22, .26, .022, 1.57); for (const [x, c] of [[-.22, "#3b7f4a"], [-.1, "#2f6fa8"], [.02, "#d9a733"]]) camion(g, x, .045, 0, c); voitures(g, -.27, .165, 8); voitures(g, -.27, .215, 8);
-  for (const [x, z] of [[.02, .27], [.27, .2]]) { pose(g, boite, "#c9a86a", x, 0, z, .14, .005, .1); for (const a of [-1, 1]) for (const b of [-1, 1]) pose(g, cyl, "#c9702b", x + a * .066, 0, z + b * .046, .005, .024, .005); }
-  poste(g, -.18, .29, .1); pylone(g, -.07, .37, .16); pose(g, cyl, "#e4dfd0", .15, 0, .02, .011, .36, .011); pose(g, boite, "#f1c040", .2, .3, .02, .1, .055, .005); pose(g, sphere, "#f1c040", .15, .365, .02, .018, .018, .018); semer(g, 17, (x, z) => z < -.25 || !dansHexa(x, z, .36)); };
-for (const s of DATA.sites) { const t = caseDe(s.case); if (!t || !t.land) continue; const { d, x, z } = place(t), g = installer("site", "#f1c040", siteClesEnMain), e = d * .85; g.scale.set(e, e, e);
+// Site clé en main, mât au drapeau doré. Le niveau suit l'année annoncée : lots nus et viabilisés, halle en place, puis site complet
+const niveauSite = s => { const an = parseInt(s.m); return an <= 2025 ? 3 : an === 2026 ? 2 : 1; };
+for (const s of DATA.sites) { const t = caseDe(s.case); if (!t || !t.land) continue; const niv = niveauSite(s), { d, x, z } = place(t), g = installer("site", "#f1c040", niv), e = d * TAILLE_NIVEAU[niv - 1]; g.scale.set(e, e, e);
   g.position.set(x, 0, z); g.rotation.y = hash(t.r, t.c) * .8 - .4;
   Object.assign(g.userData, { i: t.i, pied: e * .5 }); g.traverse(o => o.userData.site = s); maquettes.sites.push(g); followers.push(g); }
 enLot("sites", "site");
@@ -1084,7 +1005,7 @@ geoTerre.attributes.champ.needsUpdate = true;
 
 // Étiquettes et bannières projetées en HTML
 const labelsEl = document.getElementById("labels"), labels = [];
-const addLabel = (html, cls, at, lenses) => { const el = document.createElement("div"); el.className = cls; el.innerHTML = html; labelsEl.appendChild(el); labels.push({ el, g: 0, ...at, lenses }); }; // `pres` : trop serrée de loin
+const addLabel = (html, cls, at, lenses) => { const el = document.createElement("div"); el.className = cls; el.innerHTML = html; labelsEl.appendChild(el); labels.push({ el, g: 0, ...at, lenses }); }; // `max` : distance au-delà de laquelle elle serait trop serrée ; `rang` : la plus petite passe devant
 const regTiles = {}; for (const t of land) if (t.g === 0) (regTiles[t.reg] ||= []).push(t);
 for (const [r, ts] of Object.entries(regTiles)) { const d = DATA.departements.find(x => x.r === r); if (!d) continue;
   addLabel(esc(d.rn).replace(/-/g, "-&#8203;"), "rlabel", { x: ts.reduce((a, t) => a + t.x, 0) / ts.length, z: ts.reduce((a, t) => a + t.z, 0) / ts.length, y: 3.2 }, ["territoire"]); }
@@ -1096,38 +1017,38 @@ const parCarte = {}; for (const o of prodObjs) (parCarte[o.t.g] ||= []).push(o);
 for (const os of Object.values(parCarte)) for (const { p, t } of os.slice(0, 6))
   addLabel(`<span>${esc(p.n)}</span><span class="by">${fmt(p.mw)} MW</span>`, "banner prod", { g: t.g, i: t.i, x: t.x, z: t.z, y: 2.4 * PS }, ["territoire"]);
 ADRESSES.forEach((a, k) => { const t = a.tile; if (!t) return;
-  addLabel((ADRESSES.length > 1 ? rang(k) : "") + `<span>${esc(a.libelle)}</span>`, "banner adresse", { g: t.g, i: t.i, x: t.x, z: t.z, y: (3.6 + 1.4 * a.rangDansCase) * PS }, ["raccordement", "territoire"]); });
-// Dans « Territoire », ce que le diagnostic sait autour de chaque adresse, rangé par case
+  addLabel((ADRESSES.length > 1 ? rang(k) : "") + `<span>${esc(a.libelle)}</span>`, "banner adresse", { rang: 0, g: t.g, i: t.i, x: t.x, z: t.z, y: (3.6 + 1.4 * a.rangDansCase) * PS }, ["raccordement", "territoire"]); });
+// Dans « Territoire », ce que le diagnostic sait autour de chaque adresse, une tuile par type
 markers.terrain = new THREE.Group(); scene.add(markers.terrain);
+const ACCES = "acces", somme = (es, c) => es.reduce((a, e) => a + (e[c] || 0), 0);
+const TEINTE_RESEAU = "#7d6bb0";
 const TERRAIN = {
-  friches: { nom: "Friche", couleur: "#b07a4a", mot: e => `${fmt(e.ha, 1)} ha` },
-  zones: { nom: "Zone d'activité", couleur: "#6f8aa3", mot: e => `${fmt(e.ha, e.ha < 10 ? 1 : 0)} ha` },
-  seveso: { nom: "Seveso", couleur: "#c2571a", mot: e => e.s },
-  acces: { nom: "Desserte", couleur: "#3f8fd2", mot: e => e.min == null ? "" : `${fmt(e.min)} min` } };
-const FORMES = {
-  // Usine à l'abandon : murs éventrés, dents de scie en partie tombées, gravats, herbes folles
-  friches: g => { quartier(g, "#a08e62", (x, z, h) => h < .55 && choix(["#b3a27c", "#8d8a5a", "#9a7f5a"], h * 1.8)); modele(g, "friche", 0, 0, 0); semer(g, 17, (x, z) => z > .22 || z < -.2 || Math.abs(x) > .3); },
-  // Parc d'activité : halles, bureaux, desserte
-  zones: g => { quartier(g, "#8aa850", (x, z, h) => Math.abs(z) < .3 && Math.abs(x) < .34 ? choix(PAVES, h) : null); route(g, 0, .02, .74, .046); navette(g, .02, -.32, .32, 16, .1, "#e06a3a"); navette(g, .02, -.32, .32, 16, .6, "#2f8fb8"); route(g, .03, .16, .28, .026, 1.57); halle(g, -.19, -.13, .24, .07, .15, 0, "#8fa5b3", "#567184"); halle(g, .13, -.14, .26, .06, .14, 0, "#c2b393", "#a5533a", "dents"); halle(g, -.17, .16, .26, .06, .12, 0, "#a9b7a0", "#5d7a55"); immeuble(g, .15, .13, .1, 4, .07, 0, "#e4dfd0"); immeuble(g, .27, .12, .07, 3, .07, 0, "#d3c4a4"); voitures(g, .1, .21, 7); voitures(g, -.27, .25, 9); camion(g, -.24, -.03, 0, "#b23a2e"); camion(g, .1, -.035, 0, "#2f6fa8"); semer(g, 19, (x, z) => !dansHexa(x, z, .37)); },
-  // Site Seveso : sphères de gaz, colonnes, rack de tuyauteries, bacs, torchère
-  seveso: g => { quartier(g, "#8d897f", (x, z, h) => choix(BETON, h)); modele(g, "seveso", 0, 0, 0);
-    cuve(g, .17, .12, .15, .08); cuve(g, .1, .27, .12, .07); cuve(g, .28, .2, .1, .06); cuve(g, -.26, -.14, .13, .08, "#cdbb9a"); cheminee(g, .27, -.12, .38, .035); { const o = mobile(g, .27, SOL + .38, -.12, (o, t) => { const w = Math.sin(t * 9) * .5 + Math.sin(t * 14.3) * .5; o.scale.set(1 - .12 * w, 1 + .25 * w, 1 - .12 * w); o.rotation.y = t; }); modele(o, "flamme", 0, -SOL, 0); } semer(g, 10, (x, z) => z < -.29 || !dansHexa(x, z, .4)); } };
-// Entrée d'autoroute : deux chaussées, bretelle, barrière de péage lumineuse
-const MAQUETTES_ACCES = { ...MAQUETTES_FRET, autoroute: g => { quartier(g, "#8fae5f", (x, z, h) => h < .3 && choix(HERBE, h * 3)); for (const z of [-.1, 0]) { route(g, 0, z, .78, .07); navette(g, z, -.34, .34, 7 + z * 9, .2 - z * 4, z ? "#e06a3a" : "#2f8fb8"); navette(g, z, -.34, .34, 9 + z * 9, .7, "#f0b23c"); }
-  route(g, -.17, .13, .32, .05, .75); route(g, .13, .24, .42, .05); modele(g, "autoroute", 0, 0, 0); semer(g, 14, (x, z) => z < -.2 || (z > .32) || (z > .08 && x < -.33)); } };
-const COULEUR_ACCES = { ...FRET, autoroute: "#4d6f94" };
-const terrainObjs = [], pris = new Map(), etages = new Map();
-for (const A of ADRESSES) { const couches = (A.verdict && A.verdict.couches) || {};
-  for (const [genre, elements] of Object.entries(couches)) elements.forEach((e, n) => { const t = caseDe(e.case); if (!t || !t.land || !TERRAIN[genre]) return;
-    // Plusieurs objets sur une case se répartissent autour de son centre, hors du bâtiment de l'adresse et des autres maquettes
-    const rang = (pris.get(t.i) || 0) + (nCase[t.i] ? 1 : 0); pris.set(t.i, (pris.get(t.i) || 0) + 1);
-    const a = rang * 2.4, d = rang ? R * (nCase[t.i] ? .64 : .5) : 0, m = R * (.5 + (genre === "friches" || genre === "zones" ? .35 * Math.min(1, e.ha / 10) : 0));
-    // Un pôle de fret déjà en maquette n'est pas dessiné deux fois : il ne reste que son arc et sa bannière
-    const vide = genre === "acces" && (!MAQUETTES_ACCES[e.t] || (e.t !== "autoroute" && fretObjs.some(o => o.t === t))), g = vide ? new THREE.Group() : genre === "acces" ? installer(e.t, COULEUR_ACCES[e.t], MAQUETTES_ACCES[e.t]) : installer(genre, TERRAIN[genre].couleur, FORMES[genre]); g.scale.set(m, m, m); g.position.set(t.x + d * Math.sin(a), 0, t.z + d * Math.cos(a)); Object.assign(g.userData, { i: t.i, pied: m * .5, calque: markers.terrain }); markers.terrain.add(g); followers.push(g);
-    terrainObjs.push({ genre, e, t });
-    if (genre === "acces" && t !== A.tile) lienVers(t, TERRAIN.acces.couleur, .6, A, markers.terrain);
-    // Une bannière par couche (toutes pour la desserte, un mode chacune), étagées au-dessus de la case : une case fait des kilomètres, tout s'y empile
-    if (genre === "acces" || n === 0) { const etage = etages.get(t.i) || 0; etages.set(t.i, etage + 1); addLabel(`<span>${e.t === "autoroute" ? "Entrée d'autoroute" : TERRAIN[genre].nom} · ${esc(e.n.length > 36 ? e.n.slice(0, 35) + "…" : e.n)}</span><span class="by">${[TERRAIN[genre].mot(e), e.km == null ? "" : fmt(e.km, e.km < 10 ? 1 : 0) + " km"].filter(Boolean).join(" · ")}</span>`, "banner prod", { g: t.g, i: t.i, x: g.position.x, z: g.position.z, y: (5 + 1.3 * etage) * PS, pres: true }, ["territoire"]); } }); }
+  friches: { nom: "Friche", pluriel: "friches", couleur: "#b07a4a", valeur: es => somme(es, "ha"), mot: es => `${fmt(somme(es, "ha"), 1)} ha`, seuils: "surface : 10 et 50 ha" },
+  zones: { nom: "Zone d'activité", pluriel: "zones d'activité", couleur: "#6f8aa3", valeur: es => somme(es, "ha"), mot: es => `${fmt(somme(es, "ha"), 1)} ha`, seuils: "surface : 20 et 100 ha" },
+  seveso: { nom: "Seveso", pluriel: "sites Seveso", couleur: "#c2571a", niveau: es => Math.min(3, 1 + es.filter(e => /haut/i.test(e.s)).length), mot: es => es.some(e => /haut/i.test(e.s)) ? "seuil haut" : "seuil bas", seuils: "seuil bas, un site seuil haut, plusieurs" },
+  autoroute: { nom: "Entrée d'autoroute", couleur: "#4d6f94", niveau: ([e]) => e.min == null ? 1 : e.min <= 10 ? 3 : e.min <= 20 ? 2 : 1, seuils: "trajet : plus de 20 min, 20 min, 10 min" },
+  port: { nom: NOM_FRET.port, couleur: FRET.port }, aeroport: { nom: NOM_FRET.aeroport, couleur: FRET.aeroport }, rail: { nom: "Chantier rail-route", couleur: FRET.rail },
+  reseau: { nom: "Raccordement", couleur: TEINTE_RESEAU, niveau: ([e]) => e.v, seuils: "HTA, zone grise, HTB" },
+  risques: { nom: "Plan de prévention", couleur: "#d9622b", niveau: ([e]) => e.v, seuils: "hors périmètre, à vérifier, dans le périmètre" },
+  competences: { nom: "Compétences", couleur: "#2f8fb8", valeur: ([e]) => e.v, seuils: "diplômés à 45 min : 100 000 et 500 000" },
+  locaux: { nom: "Prix des locaux", couleur: "#c99a1e", valeur: ([e]) => e.v, seuils: "prix : 700 et 1 300 €/m²" },
+  tissu: { nom: "Tissu économique", couleur: "#59727e", valeur: ([e]) => e.v, seuils: "établissements : 6 500 et 12 500" },
+  trafic: { nom: "Trafic", couleur: "#3b7f4a", valeur: ([e]) => e.v, seuils: "véhicules par jour : 14 000 et 32 000" },
+  eau: { nom: "Restriction d'eau", couleur: "#2380a6", niveau: ([e]) => e.v, seuils: "vigilance, alerte, alerte renforcée ou crise" } };
+const terrainObjs = [], tuilesTerrain = [];
+for (const G of autourAdresses.values()) { const { t, genre, type, pole, es, adresses } = G, T = TERRAIN[type]; if (!T) continue; let x = t.x, z = t.z, haut = 1.6 * PS;
+  const deja = pole && fretObjs.find(o => o.p === pole);
+  G.niv = deja ? deja.niv : T.niveau ? T.niveau(es) : T.valeur ? niveauDe(type, T.valeur(es)) : 1;
+  if (!pole) { const p = place(t), m = p.d * TAILLE_NIVEAU[G.niv - 1], g = installer(type, T.couleur, G.niv); ({ x, z } = p); haut = m * (.62 + .1 * G.niv);
+    g.scale.set(m, m, m); g.position.set(x, 0, z); Object.assign(g.userData, { i: t.i, pied: m * .5, calque: markers.terrain }); markers.terrain.add(g); followers.push(g); tuilesTerrain.push(g); }
+  else { const g = maquettes.fret.find(g => g.userData.fret === pole); if (g) ({ x, z } = g.position); }
+  terrainObjs.push({ genre, type, es, t, niv: G.niv });
+  const [e] = es, nom = es.length > 1 && T.pluriel ? `${es.length} ${T.pluriel}` : genre === ACCES && type !== "autoroute" ? `${T.nom} le plus proche` : T.nom, proche = Math.min(...es.map(e => e.km ?? Infinity));
+  const mesure = [T.mot ? T.mot(es) : e.mot, e.min == null ? "" : `${fmt(e.min)} min`, proche < Infinity ? `${es.length > 1 ? "dès " : ""}${fmt(proche, proche < 10 ? 1 : 0)} km` : ""].filter(Boolean).join(" · ");
+  G.texte = `<b>${esc(nom[0].toUpperCase() + nom.slice(1))}</b> · ${esc([es.length === 1 && e.n && (e.n.length > 40 ? e.n.slice(0, 39) + "…" : e.n), mesure].filter(Boolean).join(", "))}`;
+  addLabel(`<span>${esc(nom[0].toUpperCase() + nom.slice(1))}${genre === ACCES ? " · " + esc(e.n) : ""}</span><span class="by">${esc(mesure)}</span>`, "banner prod", { g: t.g, i: t.i, x, z, y: haut, max: 60, rang: genre === ACCES ? 1 : 2 }, ["territoire"]);
+  // Le pointillé dit vers quoi il mène : il part de l'adresse et finit sur la tuile du pôle
+  if (genre === ACCES) for (const A of adresses) if (t !== A.tile) lienVers(t, T.couleur, .6, A, markers.terrain, `Vers ${{ port: "le port", aeroport: "l'aéroport", rail: "le chantier rail-route", autoroute: "l'entrée d'autoroute" }[type]}${type === "autoroute" ? "" : " le plus proche"}`); }
 // Zone à 45 min de chaque adresse : un ruban de la couleur de l'adresse, posé sur le relief. Chaque sommet garde sa case,
 // que `draper` relit quand le sol bouge
 const procheTerre = (x, z) => { let mieux = land[0], d = Infinity; for (const t of land) { const e = (t.x - x) ** 2 + (t.z - z) ** 2; if (e < d) { d = e; mieux = t; } } return mieux.i; };
@@ -1139,14 +1060,16 @@ ADRESSES.forEach((A, k) => { const B = A.verdict && A.verdict.bassin; if (!B || 
   // Liseré sombre dessous : le doré seul se perdrait dans les champs
   for (const c of B.contour) for (const [demi, dy, teinte] of [[.075 * PS, .05, "encre"], [.045 * PS, .07, TEINTE_RANG[k]]]) { const m = rubanAuSol(c, demi, dy, new THREE.MeshBasicMaterial({ color: col(CHARTE(teinte)), side: THREE.DoubleSide })); m.renderOrder = teinte === "encre" ? 2 : 3; markers.terrain.add(m); followers.push(m); }
   const [x, z] = B.contour.flat().reduce((s, p) => p[1] > s[1] ? p : s), i = procheTerre(x, z);
-  addLabel(`${ADRESSES.length > 1 ? rang(k) : ""}<span>À ${B.min} min en voiture</span><span class="by">${fmt(B.sup)} diplômés du supérieur · ${fmt(B.hab)} hab. de 15 ans et plus</span>`, "banner prod", { g: A.tile.g, i, x, z, y: .5 * PS, pres: true }, ["territoire"]); });
+  addLabel(`${ADRESSES.length > 1 ? rang(k) : ""}<span>À ${B.min} min en voiture</span><span class="by">${fmt(B.sup)} diplômés du supérieur · ${fmt(B.hab)} hab. de 15 ans et plus</span>`, "banner prod", { g: A.tile.g, i, x, z, y: .5 * PS, max: 60, rang: 2 }, ["territoire"]); });
 function legendeBassin() { const zones = ADRESSES.map((A, k) => [A, k, A.verdict && A.verdict.bassin]).filter(([A, , B]) => B && A.tile && A.tile.g === carte);
-  if (!ADRESSES.length) return ""; if (!zones.length) return `<h3>Zone à 45 min</h3><p>Non tracée : elle demande le diagnostic complet, qui interroge l'IGN en ligne.</p>`;
+  if (!zones.length) return "";
   return `<h3>Zone à ${zones[0][2].min} min</h3>${zones.map(([, k, B]) => `<div class="filieres"><span><i style="background:${CHARTE(TEINTE_RANG[k])}"></i>Diplômés du supérieur</span><span>${fmt(B.sup)}</span><span>CAP-BEP ou bac</span><span>${fmt(B.cap)}</span><span>Habitants de 15 ans ou plus</span><span>${fmt(B.hab)}</span></div>`).join("")}<p>D'où l'on rejoint l'adresse en ${zones[0][2].min} min en voiture, sans embouteillage (IGN), hors enclaves mal desservies ; le tracé s'arrête à la frontière. Habitants non scolarisés, retraités compris, des communes dont le centre est dans la zone (Insee, recensement ${esc(zones[0][2].an)}) : ni des actifs disponibles, ni une clientèle mesurée.</p>`; }
 function legendeFormation() { const ps = formationObjs.filter(o => o.t.g === carte).map(o => o.p), somme = c => ps.reduce((a, p) => a + p[c], 0);
   return `<h3>Formation</h3>${ps.length ? `<div class="filieres"><span><i style="background:${FORMATION}"></i>Pôles de formation</span><span>${ps.length}</span><span>Universités</span><span>${fmt(somme("u"))}</span><span>Écoles</span><span>${fmt(somme("ec"))}</span><span>Lycées (BTS, prépas)</span><span>${fmt(somme("ly"))}</span></div>` : "<p>Aucun pôle de formation au-dessus du seuil sur cette carte.</p>"}<p>Étudiants inscrits${ps.length ? ` à la rentrée ${ps[0].a}` : ""} dans les communes d'au moins ${GR[carte].code ? "1 000" : "3 000"} étudiants${GR[carte].code ? "" : " (1 000 en Corse)"} (ministère chargé de l'Enseignement supérieur), additionnées par case. Dit où l'on forme, pas qui est disponible : les étudiants peuvent partir.</p>`; }
-function legendeAdresse() { const lignes = Object.entries(TERRAIN).map(([k, T]) => `<span><i style="background:${T.couleur}"></i>${T.nom}</span><span>${terrainObjs.filter(o => o.genre === k && o.t.g === carte).length}</span>`).join("");
-  return !ADRESSES.length ? "" : `<h3>Autour de l'adresse</h3><div class="filieres">${lignes}</div><p>Les plus proches de chaque couche : friches de 1 ha ou plus à moins de 10 km (Cartofriches, Cerema), zones d'activité de la BD TOPO à moins de 5 km, sites Seveso en exploitation à moins de 5 km (Géorisques), pôle de fret le plus proche de chaque mode avec son temps de trajet en voiture quand il a été calculé, entrée d'autoroute la plus rapide à rejoindre (autoroute à moins de 10 km, IGN). Une couche vide : rien trouvé, ou source non consultée ; le diagnostic le dit. Chaque objet est posé sur sa case (quelques km), pas à son adresse exacte : la distance et le détail se lisent dans le diagnostic.</p>`; }
+const PODIUM = `<div class="podium">${[1, 2, 3].map(n => `<span><i>${"<b></b>".repeat(n)}</i>niveau ${n}</span>`).join("")}</div>`;
+const legendeNiveaux = () => `<h3>Niveau des tuiles</h3>${PODIUM}<p>Chaque type de tuile a trois niveaux, qui se lisent au socle (un, deux ou trois gradins, puis des balises lumineuses), à la taille et à ce qu'elle porte. Le niveau mesure l'importance, pas la qualité : un risque de niveau 3 est plus contraignant. Seuils pris dans la répartition des données, sans valeur officielle. Production : 400 et 800 MW (nucléaire : 2 500 et 4 500 ; Corse et outre-mer : 60 et 150). Ports : 10 et 40 Mt (1,5 et 4). Aéroports : 40 000 et 200 000 t (10 000 et 30 000). Rail-route : 3 et 5 km de voies. Formation : 10 000 et 40 000 étudiants (3 000 et 10 000). Sites clés en main : prêts après 2026, en 2026, avant.</p>`;
+function legendeAdresse() { if (!ADRESSES.length) return ""; const ici = terrainObjs.filter(o => o.t.g === carte), types = Object.entries(TERRAIN).filter(([k]) => ici.some(o => o.type === k));
+  return `<h3>Autour de l'adresse</h3><div class="filieres">${types.map(([k, T]) => `<span><i style="background:${T.couleur}"></i>${T.nom}</span><span>niveau ${Math.max(...ici.filter(o => o.type === k).map(o => o.niv))}</span>`).join("")}</div>${ici.some(o => o.genre === ACCES) ? `<div class="teintes" style="margin-top:6px"><span>• • • vers l'accès le plus proche, pas un trajet</span></div>` : ""}<p>Pointillés : de l'adresse vers le pôle de fret le plus proche de chaque mode (port, aéroport, rail-route) et vers l'entrée d'autoroute la plus rapide à rejoindre. Ils disent où aller, pas le trajet suivi ; le temps en voiture s'affiche quand il a été calculé.</p><p>Une tuile par type et par case, éléments additionnés : friches de 1 ha ou plus à moins de 10 km (Cartofriches, Cerema), zones d'activité de la BD TOPO et sites Seveso en exploitation (Géorisques) à moins de 5 km, huit au plus par type. Sur la case de l'adresse, une tuile par critère évalué ; elle décrit la commune ou la zone, pas un lieu. Un type absent : rien trouvé, ou non évalué ; le diagnostic le dit. Les objets sont posés sur leur case (quelques km), pas à leur adresse exacte.</p><p>Seuils : ${types.filter(([, T]) => T.seuils).map(([, T]) => `${T.nom.toLowerCase()}, ${T.seuils}`).join(" ; ")}.</p>`; }
 // « Raccorder » selon la puissance : un anneau par domaine de tension autour de l'adresse, celui du projet teinté selon le
 // critère Raccordement et nommé avec son gestionnaire. Ce ne sont pas des distances : la légende le dit
 markers.tension = new THREE.Group(); scene.add(markers.tension);
@@ -1187,7 +1110,7 @@ const LENS = {
     legend: `<h3>Note des cases</h3><div class="bar" style="background:linear-gradient(90deg,${NOTE.join(",")})"></div><div class="ticks"><span>défavorable</span><span>neutre</span><span>favorable</span></div><div class="teintes" style="margin-top:6px"><span><i style="background:${CHARTE("soleil")}"></i>votre site</span><span><i style="background:${CHARTE("encre")}"></i>zone RTE</span><span><i style="background:#f1c75b"></i>site clé en main</span></div><p>Vert : zone de raccordement prioritaire RTE ou site clé en main à proximité, poste 400 kV dans le département. Rouge : contraintes RTE prévues, relief, électricité carbonée, région importatrice. Indicatif : seule une étude Enedis ou RTE fait foi.</p><p>Anneaux autour de votre site : les domaines de tension (HTA, zone grise, HTB), celui de votre puissance en couleur avec son gestionnaire ; ce ne sont pas des distances.</p><p>Anneau et bannière : zone prioritaire RTE (SDDR 2025), avec l'année de la capacité visée, sous réserve des autorisations et souvent des projets industriels ; sans année, simple exemple cité par RTE. Hangar au drapeau doré : site clé en main France 2030. Maquettes : centrales d'au moins 200 MW (20 MW en Corse et outre-mer) ; ports (socle bleu), aéroports (socle gris-bleu) et chantiers rail-route (socle violet) au-delà d'un seuil de fret, détaillés dans la vue Territoire. Bâtiment au liseré doré : votre adresse, reliée à la zone RTE utile et au site le plus proche.</p>` },
   // Paysage réel : couleurs naturelles et relief IGN, sans note ; l'électricité du territoire passe par l'encart
   territoire: { tile: t => [t.biome, t.baseH], show: ["mountains", "vegetation", "production", "fret", "formation", "terrain"],
-    legend: () => `<h3>Territoire</h3><div class="teintes">${TEINTES.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div><p>Couleurs naturelles, hauteur selon l'altitude moyenne, sommets selon l'altitude maximale (IGN). Parcelles, arbres, détail des bâtiments et mouvements sont un décor, pas des données.</p>${legendeAdresse()}${legendeBassin()}${legendeElectricite()}${legendeProduction()}${legendeFret()}${legendeFormation()}` },
+    legend: () => `<h3>Territoire</h3><div class="teintes">${TEINTES.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div><p>Couleurs naturelles, hauteur selon l'altitude moyenne, sommets selon l'altitude maximale (IGN). Parcelles, arbres, détail des bâtiments et mouvements sont un décor, pas des données.</p>${legendeNiveaux()}${legendeAdresse()}${legendeBassin()}${legendeElectricite()}${legendeProduction()}${legendeFret()}${legendeFormation()}` },
 };
 // Carbone et prix moyen de la carte affichée : le prix est le même partout, seule la consommation le fait varier
 const PRIX = DATA.prix || [];
@@ -1201,7 +1124,7 @@ function legendeProduction() { const ps = prodObjs.filter(o => o.t.g === carte).
   for (const p of ps) tot[p.f] = (tot[p.f] || 0) + p.mw;
   const lignes = Object.entries(tot).sort((a, b) => b[1] - a[1]).map(([f, mw]) => `<span><i style="background:${FILIERES[f] || "#7fe3ff"}"></i>${esc(nomFiliere(f))}</span><span>${fmt(mw)} MW</span>`).join("");
   const seuil = GR[carte].code ? 20 : 200;
-  return `<h3>Production</h3>${lignes ? `<div class="filieres">${lignes}</div>` : "<p>Aucun pôle au-dessus du seuil sur cette carte.</p>"}<p>Puissance en service par commune et filière, installations d'au moins 10 MW (registre national, ODRÉ) ; pôles d'au moins ${seuil} MW${GR[carte].code ? "" : " (20 MW en Corse)"}. Taille selon la puissance, le plus gros pôle couvrant les deux tiers de sa case ; un réacteur nucléaire figuré par 1 200 MW environ ; position au centre de la commune.</p>`; }
+  return `<h3>Production</h3>${lignes ? `<div class="filieres">${lignes}</div>` : "<p>Aucun pôle au-dessus du seuil sur cette carte.</p>"}<p>Puissance en service par commune et filière, installations d'au moins 10 MW (registre national, ODRÉ) ; pôles d'au moins ${seuil} MW${GR[carte].code ? "" : " (20 MW en Corse)"}. Taille et socle selon trois niveaux de puissance ; position au centre de la commune.</p>`; }
 // Pôles de fret de la carte affichée, mode par mode, et les seuils qui les retiennent
 function legendeFret() { const ps = fretObjs.filter(o => o.t.g === carte).map(o => o.p), zni = !!GR[carte].code;
   const lignes = Object.keys(FRET).map(m => [m, ps.filter(p => p.m === m)]).filter(([, l]) => l.length)
@@ -1276,6 +1199,7 @@ const ficheVide = () => { selBand.set([]); cityEl.style.removeProperty("--rc"); 
   cityEl.classList.remove("cote"); cityEl.innerHTML = `<header><h2>${esc(nomCarte(carte))}</h2><div class="sub">${ts.length} cases · ${deps} département${deps > 1 ? "s" : ""}</div></header><div class="vide">${APP ? "« Nouvelle analyse », en haut, ouvre la saisie d'une ou deux adresses. " : "Pour choisir une adresse depuis la carte : python -m ingestion.cli app. "}Cliquez sur une case pour afficher les indicateurs de son département. Changez de carte ou de lentille en bas à droite (touches 1 et 2 pour les lentilles).</div>`; };
 // Ce que porte la case, en noms courts : la maquette se lit, le nom la confirme
 const contenuCase = t => { const l = [
+  ...[...autourAdresses.values()].filter(G => G.t === t && !G.pole && G.texte).map(G => G.texte),
   ...prodObjs.filter(o => o.t === t).map(o => `<b>${esc(nomFiliere(o.p.f))}</b> · ${esc(o.p.n)}, ${fmt(o.p.mw)} MW`),
   ...fretObjs.filter(o => o.t === t).map(o => `<b>${esc(NOM_FRET[o.p.m])}</b> · ${esc(o.p.n)}`),
   ...formationObjs.filter(o => o.t === t).map(o => `<b>Formation</b> · ${nomFormation(o.p)}, ${fmt(o.p.e)} étudiants`),
@@ -1283,26 +1207,27 @@ const contenuCase = t => { const l = [
   ...zoneObjs.filter(o => o.t === t).map(o => `<b>Zone prioritaire RTE</b> · ${esc(o.z.n)}`) ];
   const relief = l.length ? "" : t.altMax >= 1000 ? `jusqu'à ${fmt(t.altMax)} m` : `${fmt(t.alt)} m d'altitude`;
   return `<div class="tuile-contenu">${l.map(x => `<div>${x}</div>`).join("")}${relief && `<div>${relief}</div>`}</div>`; };
-const ETATS = `<div class="etats">× obstacle relevé · ✓ favorable · ! à vérifier avant de s'engager · ? non évalué · i pour information. Un onglet ouvre le détail d'une adresse.</div>`;
+const ETATS = `<div class="etats">× obstacle relevé · ✓ favorable · ! à vérifier avant de s'engager · i pour information · — non évalué. Un onglet ouvre le détail d'une adresse.</div>`;
 const onglets = choisi => ADRESSES.length < 2 ? "" : `<div class="onglets" role="tablist">${ADRESSES.map((a, k) => `<button type="button" role="tab" aria-selected="${choisi === k}" data-adresse="${k}">${rang(k)}<span>${esc(a.libelle)}</span></button>`).join("")}<button type="button" role="tab" aria-selected="${choisi === "cote"}" data-adresse="cote"><span>Côte à côte</span></button></div>`;
+const nonLus = V => V.tus.length ? `Non évalué, donc absent de la fiche : ${esc(V.tus.map(c => c.nom.toLowerCase()).join(", "))}.` : "";
 function showVerdict(enAttente = false, k = courante) { const A = ADRESSES[k], V = A && A.verdict; if (!V) return ficheVide(); courante = k; selBand.set([]); cityEl.style.removeProperty("--rc"); cityEl.classList.remove("cote"); cityEl.classList.add("avec-tuile"); if (enAttente) cacherTuile();
-  const a = etat => V.criteres.some(c => c.etat === etat && c.groupe !== "commun" && (etat !== "inconnu" || c.groupe !== "departage"));
+  const a = etat => [...V.criteres, ...V.tus].some(c => c.etat === etat && c.groupe !== "commun" && (etat !== "inconnu" || c.groupe !== "departage"));
   const general = ["obstacle", "attention", "inconnu"].find(a) || "ok";
   cityEl.innerHTML = `<header class="tete ${general}"><span class="sceau">${SYMBOLE[general]}</span><div><h2>Brancher ici ?</h2><div class="reponse">${esc(V.phrase)}</div>${V.demarche ? `<div class="demarche"><b>Démarche suivante :</b> ${esc(V.demarche)}.</div>` : ""}<div class="lieu">${esc(A.libelle)}</div></div></header>${onglets(k)}
   <div class="tuile-corps"><div class="tuile-gauche"><div class="tuile-place" id="tuilePlace"></div>${A.tile ? contenuCase(A.tile) : ""}</div>
-  <div class="parcours${enAttente ? " attente" : ""}" id="tuileInfo"></div></div>${actions(k)}${sources(esc(LIMITE), noteRapport(A), esc(FRAICHEUR))}`;
+  <div class="parcours${enAttente ? " attente" : ""}" id="tuileInfo"></div></div>${actions(k)}${sources(esc(LIMITE), nonLus(V), noteRapport(A), esc(FRAICHEUR))}`;
   // Le parcours s'ouvre sur ce qui bloque, sinon sur le raccordement
   const grave = V.criteres.findIndex(c => c.etat === "obstacle");
   ouvrirCritere(A.ouvert ?? Math.max(0, grave >= 0 ? grave : V.criteres.findIndex(c => c.etat === "attention")));
   if (A.tile && !enAttente) montrerTuile(A.tile); }
 // La progression compte les critères lus, jamais la qualité du site : l'outil ne note ni ne classe
-function ouvrirCritere(n) { const A = ADRESSES[courante], V = A.verdict, lus = A.lus ??= new Set(), avant = lus.size; lus.add(n); A.ouvert = n;
+function ouvrirCritere(n) { const A = ADRESSES[courante], V = A.verdict, lus = A.lus ??= new Set(), avant = lus.size; if (!V.criteres.some(c => c.groupe !== "commun")) { $("tuileInfo").innerHTML = ""; return; } lus.add(n); A.ouvert = n;
   const lecture = V.criteres.filter(c => c.groupe !== "commun"), communs = V.criteres.filter(c => c.groupe === "commun");
   const total = lecture.length, c = V.criteres[n], fini = lus.size === total, zone = $("tuileInfo"), focus = zone.contains(document.activeElement);
   const suivant = lecture.findIndex((_, i) => !lus.has(i));
   const jauge = c => c.nom === "Carbone" && V.carbone ? jaugeCarbone(V.carbone.g, V.carbone.seuil) : c.nom === "Facture" && V.prix ? jaugePrix(V.prix.eur_kwh) : "";
   zone.classList.toggle("tension-ok", fini && avant < total);
-  zone.innerHTML = `${[["condition", "Conditions à remplir"], ["departage", "Ce qui départage"]].map(([g, titre]) => `<div class="etape"><div class="titre-ligne">${titre}</div><div class="ligne" style="--nb:${lecture.filter(x => x.groupe === g).length}" role="group" aria-label="${titre}">${lecture.map((x, i) => x.groupe !== g ? "" : `<button class="noeud ${esc(x.groupe)}${lus.has(i) ? " lu" : ""}" type="button" data-critere="${i}" aria-pressed="${i === n}"><span class="s ${esc(x.etat)}">${lus.has(i) ? SYMBOLE[x.etat] || "i" : i + 1}</span>${esc(x.nom)}</button>`).join("")}</div></div>`).join("")}
+  zone.innerHTML = `${[["condition", "Conditions à remplir"], ["departage", "Ce qui départage"]].filter(([g]) => lecture.some(x => x.groupe === g)).map(([g, titre]) => `<div class="etape"><div class="titre-ligne">${titre}</div><div class="ligne" style="--nb:${lecture.filter(x => x.groupe === g).length}" role="group" aria-label="${titre}">${lecture.map((x, i) => x.groupe !== g ? "" : `<button class="noeud ${esc(x.groupe)}${lus.has(i) ? " lu" : ""}" type="button" data-critere="${i}" aria-pressed="${i === n}"><span class="s ${esc(x.etat)}">${lus.has(i) ? SYMBOLE[x.etat] || "i" : i + 1}</span>${esc(x.nom)}</button>`).join("")}</div></div>`).join("")}
   <div class="critere"><div class="k"><span>${esc(c.nom)}</span><span class="pill ${(PILL[c.etat] || PILL.info)[0]}">${(PILL[c.etat] || PILL.info)[1]}</span></div><div class="v">${esc(c.valeur)}</div>${jauge(c)}<p>${esc(c.detail)}</p></div>
   <div class="suite"><span role="status">${fini ? "Ligne sous tension : tout est lu." : `${lus.size} critère${lus.size > 1 ? "s" : ""} lu${lus.size > 1 ? "s" : ""} sur ${total}`}</span>${fini ? "" : `<button class="btn" type="button" data-critere="${suivant}">Suivant : ${esc(lecture[suivant].nom)} →</button>`}</div>
   ${communs.length ? `<details class="communs"><summary>Identique partout sur ce réseau : ${esc(communs.map(x => x.nom.toLowerCase()).join(", "))}</summary>${communs.map(x => `<div><b>${esc(x.nom)}</b> · ${esc(x.valeur)}${jauge(x)}<p>${esc(x.detail)}</p></div>`).join("")}</details>` : ""}`;
@@ -1363,7 +1288,9 @@ if (MONDE.length) { const b = document.createElement("button"); b.textContent = 
 GR.forEach((g, gi) => { if (!tiles.some(t => t.g === gi && t.land)) return; const b = document.createElement("button");
   b.dataset.carte = gi; b.textContent = nomCarte(gi); b.onclick = () => montrerCarte(gi); boutons.appendChild(b); });
 // Arrivée sur l'adresse : la caméra plonge, la case se soulève, puis sa tuile sort vers l'encart
-const vueAdresse = (immediat, duree = 1100) => { suivreCarte(adresseTile.g); showVerdict(true, 0); allerA(adresseTile.x, adresseTile.z + (innerWidth <= 1320 ? 7 : 0), 26, immediat, { duree, apres: sortirTuile, devance: .78 }); }; // Sur écran étroit, l'encart couvre le centre : le bâtiment reste au-dessus
+// L'encart couvre la gauche de l'écran : la caméra vise le milieu de ce qu'il laisse libre. Sur écran étroit, il couvre tout le bas
+const degager = (x, z, dist, bas = 7) => { const droite = cityEl.getBoundingClientRect().right; return droite > innerWidth * .65 ? [x, z + bas] : [x - dist * Math.tan(camera.fov * Math.PI / 360) * camera.aspect * droite / innerWidth, z]; };
+const vueAdresse = (immediat, duree = 1100) => { suivreCarte(adresseTile.g); showVerdict(true, 0); allerA(...degager(adresseTile.x, adresseTile.z, 26), 26, immediat, { duree, apres: sortirTuile, devance: .78 }); };
 // Plusieurs adresses : la caméra recule juste assez pour les tenir toutes, la tuile si elles la partagent,
 // la région si elles en occupent deux bouts, le monde si elles n'ont pas le même système électrique
 const PLUSIEURS = tuilesAdresses.length > 1 && !!VERDICT && ADRESSES.every(a => a.verdict);
@@ -1371,9 +1298,9 @@ function vueAdresses(immediat, duree = 1100) { const ts = tuilesAdresses; showCo
   if (ts.some(t => t.g !== ts[0].g)) return montrerMonde(immediat);
   const x0 = Math.min(...ts.map(t => t.x)), x1 = Math.max(...ts.map(t => t.x)), z0 = Math.min(...ts.map(t => t.z)), z1 = Math.max(...ts.map(t => t.z)),
     milieu = [(x0 + x1) / 2, (z0 + z1) / 2], ecart = Math.hypot(x1 - x0, z1 - z0);
-  suivreCarte(ts[0].g); allerA(milieu[0], milieu[1] + (innerWidth <= 1320 ? ecart * .25 + 5 : 0), Math.max(30, ecart * 1.9 + 16), immediat, { duree, devance: .78, apres: () => { if (!vagueLancee) { setLens(lens); lancerVague(...milieu); } } }); }
+  suivreCarte(ts[0].g); const dist = Math.max(30, ecart * 1.9 + 16); allerA(...degager(...milieu, dist, ecart * .25 + 5), dist, immediat, { duree, devance: .78, apres: () => { if (!vagueLancee) { setLens(lens); lancerVague(...milieu); } } }); }
 function choisir(v) { if (v === "cote") return vueAdresses(); const k = +v, t = ADRESSES[k].tile; showVerdict(false, k);
-  if (t) { suivreCarte(t.g); allerA(t.x, t.z + (innerWidth <= 1320 ? 7 : 0), 26); } }
+  if (t) { suivreCarte(t.g); allerA(...degager(t.x, t.z, 26), 26); } }
 if (adresseTile) { const b = document.createElement("button"); b.textContent = PLUSIEURS ? "Adresses" : "Adresse"; b.onclick = () => PLUSIEURS ? vueAdresses() : vueAdresse(); boutons.appendChild(b); }
 soleil(emprises[0].x, emprises[0].z);
 
@@ -1637,26 +1564,14 @@ function animerPousse(age) { const ressort = u => { const k = Math.min(1, u); re
   for (const [m, liste] of tuile3d.pousse) { liste.forEach((o, n) => { const s = ressort((age - .15 - Math.hypot(o.x, o.z) / R * .75) / .65);
       matricePousse.position.set(o.x, o.sol + (o.y - o.sol) * s, o.z); matricePousse.rotation.set(0, o.ry || 0, 0); matricePousse.scale.set(o.sx * s + 1e-4, o.sy * s + 1e-4, o.sx * s + 1e-4); matricePousse.updateMatrix(); m.setMatrixAt(n, matricePousse.matrix); }); m.instanceMatrix.needsUpdate = true; }
   if (age > 2.2) tuile3d.fini = true; }
-function montrerTuile(t) {
-  if (!tuile3d.renderer) { tuile3d.renderer = new THREE.WebGLRenderer({ canvas: tuile3d.el, antialias: true, alpha: true }); tuile3d.renderer.setClearColor(0, 0); tuile3d.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); tuile3d.renderer.shadowMap.enabled = true; tuile3d.renderer.shadowMap.type = THREE.PCFShadowMap; }
-  if (tuile3d.groupe) { tuile3d.scene.remove(tuile3d.groupe); tuile3d.jetables.forEach(o => o.dispose()); tuile3d.jetables = []; tuile3d.decor.traverse(o => { if (o.material) o.material.dispose(); }); }
-  const g = tuile3d.groupe = new THREE.Group(), decor = tuile3d.decor = new THREE.Group(), H = R * 1.05 + t.baseH * .2; g.add(decor);
-  // Maquettes un peu agrandies : sur la tuile seule, elles ne masquent plus rien
-  const portees = Object.values(maquettes).flatMap(l => l.filter(o => o.userData.i === t.i)); for (const a of ADRESSES) if (a.tile === t && a.batiment) portees.push(a.batiment);
-  const k = portees.length > 1 ? 1.2 : 1.45, dalles = portees.map(o => ({ x: o.position.x - t.x, z: o.position.z - t.z, r: o.scale.x * k * .5 }));
-  for (const o of portees) { const c = copie(o); c.position.set(o.position.x - t.x, H, o.position.z - t.z); c.scale.multiplyScalar(k); c.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); g.add(c); }
+// La fiche et la carte dessinent la même tuile : mêmes maquettes aux mêmes places, même sol et mêmes arbres
+function planTuile(t) { const portees = [...Object.values(maquettes).flat(), ...tuilesTerrain].filter(o => o.userData.i === t.i); for (const a of ADRESSES) if (a.tile === t && a.batiment) portees.unshift(a.batiment);
+  const dalles = portees.map(o => ({ x: o.position.x - t.x, z: o.position.z - t.z, r: o.scale.x * .5 }));
   const angle = hash(t.r, t.c) * 6.283, bord = a => ({ x: Math.sin(a) * R, z: Math.cos(a) * R }), dep = dalles[0] || bord(angle + Math.PI), fin = bord(angle), mi = { x: (dep.x + fin.x) / 2 + (hash(t.c, 3) - .5) * R * .7, z: (dep.z + fin.z) / 2 + (hash(t.r, 5) - .5) * R * .7 };
   const chemin = Array.from({ length: 21 }, (_, n) => { const u = n / 20, v = 1 - u; return { x: v * v * dep.x + 2 * u * v * mi.x + u * u * fin.x, z: v * v * dep.z + 2 * u * v * mi.z + u * u * fin.z }; });
-  // Relief qui s'efface au bord et sous les dalles : les maquettes restent posées et les flancs raccordés
-  const ampleur = R * (.13 + .55 * Math.min(1, t.alt / 1800)), sol = (x, z) => { const a = lisse(.8, 1, horsHex(x, z)), b = Math.min(1, ...dalles.map(d => lisse(d.r, d.r * 1.45, Math.hypot(x - d.x, z - d.z)))); return H + ampleur * (ondule(x / R * 1.7 + t.c, z / R * 1.7 + t.r) - .42) * (1 - a) * b; };
-  const dessus = new THREE.PlaneGeometry(2 * R, 2 * R, 84, 84); dessus.rotateX(-Math.PI / 2); const p = dessus.attributes.position, uv = dessus.attributes.uv;
-  for (let n = 0; n < p.count; n++) { let x = p.getX(n), z = p.getZ(n); const s = horsHex(x, z); if (s > 1) { x /= s; z /= s; } p.setXYZ(n, x, sol(x, z), z); uv.setXY(n, x / (2 * R) + .5, .5 - z / (2 * R)); }
-  dessus.computeVertexNormals();
-  const peinture = solTuile(t, dalles, chemin), plateau = new THREE.Mesh(dessus, new THREE.MeshStandardMaterial({ map: peinture, roughness: .95 })); plateau.receiveShadow = true; decor.add(plateau);
-  // Dessous en îlot : le modèle descend de 1,3 sous le dessus, étiré jusqu'à la pointe
-  const ilot = new THREE.Group(); ilot.position.y = H; ilot.scale.set(R, (H + .18 * R) / 1.3, R); decor.add(ilot); tuile3d.jetables.push(dessus, peinture);
-  for (const { teinte, geo } of PIECES.get("ilot")) { const m = new THREE.Mesh(geo, roche(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, ...(teinte === "accent" && { color: t.biome }) }), 6)); m.receiveShadow = true; ilot.add(m); }
-  const feuilles = [], sapins = [], cailloux = [], libre = (x, z) => horsHex(x, z) < .93 && dalles.every(d => Math.hypot(x - d.x, z - d.z) > d.r * 1.08) && chemin.every(q => Math.hypot(x - q.x, z - q.z) > .09 * R);
+  return { portees, dalles, chemin }; }
+function vegetationTuile(t, dalles, chemin, sol) {
+  const feuilles = [], sapins = [], cailloux = [], libre = (x, z) => horsHex(x, z) < (avecAdresse.has(t.i) ? .8 : .93) && dalles.every(d => Math.hypot(x - d.x, z - d.z) > d.r * 1.08) && chemin.every(q => Math.hypot(x - q.x, z - q.z) > .09 * R);
   const haut = t.alt > 900, garrigue = MEDITERRANEE.has(t.dep);
   for (let n = 0, poses = 0; n < 260 && poses < (t.alt > 1700 ? 12 : garrigue ? 22 : 46); n++) { const a = hash(n * .73 + t.c, t.r) * 6.283, d = Math.sqrt(hash(t.c, n * 1.31 + t.r)) * R, x = Math.sin(a) * d, z = Math.cos(a) * d;
     if (!libre(x, z) || bruit(x / R * 2.4 + t.r, z / R * 2.4 + t.c) < .42) continue; poses++;
@@ -1664,12 +1579,36 @@ function montrerTuile(t) {
     if (haut || (!garrigue && hash(n, 11) < .16)) sapins.push({ x, y, z, sol: y, sx: s * .95, sy: s * 1.2, ry: hash(n, 2) * 6, c: teinte });
     else feuilles.push({ x, y, z, sol: y, sx: s * 1.05, sy: s * 1.05, ry: hash(n, 2) * 6, c: teinte }); }
   for (let n = 0; n < (t.alt >= 600 ? 26 : 7); n++) { const a = hash(n, t.c) * 6.283, d = Math.sqrt(hash(t.r, n)) * R * .9, x = Math.sin(a) * d, z = Math.cos(a) * d; if (!libre(x, z)) continue; const s = (.035 + hash(n, 4) * .06) * R; cailloux.push({ x, y: sol(x, z), z, sx: s, sy: s * .7, ry: hash(n, 5) * 6, c: col("#8b877c").offsetHSL(0, 0, (hash(n, 6) - .5) * .1) }); }
+  return { feuilles, sapins, cailloux, garrigue }; }
+const peinturesAdresses = new Map();
+const peintureAdresse = t => { if (!peinturesAdresses.has(t.i)) { const { dalles, chemin } = planTuile(t); peinturesAdresses.set(t.i, solTuile(t, dalles, chemin)); } return peinturesAdresses.get(t.i); };
+// Le décor de la tuile de l'adresse, posé sur sa case : le sol épouse le relief, les arbres suivent la case
+function decorerCase(t) { const { dalles, chemin } = planTuile(t), sol = new THREE.PlaneGeometry(2 * R, 2 * R, 48, 48), p = sol.attributes.position, uv = sol.attributes.uv; sol.rotateX(-Math.PI / 2);
+  for (let n = 0; n < p.count; n++) { let x = p.getX(n), z = p.getZ(n); const s = horsHex(x, z) / .985; if (s > 1) { x /= s; z /= s; } p.setXYZ(n, x, 0, z); uv.setXY(n, x / (2 * R) + .5, .5 - z / (2 * R)); }
+  const m = new THREE.Mesh(sol, new THREE.MeshStandardMaterial({ map: peintureAdresse(t), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.receiveShadow = true; m.frustumCulled = false; m.position.set(t.x, 0, t.z); m.userData = { i: t.i, dy: .012, anneau: true }; markers.terrain.add(m); followers.push(m);
+  const g = new THREE.Group(), v = vegetationTuile(t, dalles, chemin, () => 0); g.position.set(t.x, 0, t.z); g.userData = { i: t.i }; markers.terrain.add(g); followers.push(g);
+  for (const [geo, liste] of [[CONIFERE.pres, v.sapins], [(v.garrigue ? OLIVIER : FEUILLU).pres, v.feuilles], [ROCHER.pres, v.cailloux]]) { const lot = instanced(geo, null, liste, g); lot.material.vertexColors = true; lot.receiveShadow = true; } }
+function montrerTuile(t) {
+  if (!tuile3d.renderer) { tuile3d.renderer = new THREE.WebGLRenderer({ canvas: tuile3d.el, antialias: true, alpha: true }); tuile3d.renderer.setClearColor(0, 0); tuile3d.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); tuile3d.renderer.shadowMap.enabled = true; tuile3d.renderer.shadowMap.type = THREE.PCFShadowMap; }
+  if (tuile3d.groupe) { tuile3d.scene.remove(tuile3d.groupe); tuile3d.jetables.forEach(o => o.dispose()); tuile3d.jetables = []; tuile3d.decor.traverse(o => { if (o.material) o.material.dispose(); }); }
+  const g = tuile3d.groupe = new THREE.Group(), decor = tuile3d.decor = new THREE.Group(), H = R * 1.05 + t.baseH * .2; g.add(decor);
+  const { portees, dalles, chemin } = planTuile(t), adresse = avecAdresse.has(t.i);
+  for (const o of portees) { const c = copie(o); c.position.set(o.position.x - t.x, H + (o.userData.levee || 0) * o.scale.y, o.position.z - t.z); c.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); g.add(c); }
+  // Relief qui s'efface au bord et sous les dalles : les maquettes restent posées et les flancs raccordés
+  const ampleur = adresse ? 0 : R * (.13 + .55 * Math.min(1, t.alt / 1800)), sol = (x, z) => { const a = lisse(.8, 1, horsHex(x, z)), b = Math.min(1, ...dalles.map(d => lisse(d.r, d.r * 1.45, Math.hypot(x - d.x, z - d.z)))); return H + ampleur * (ondule(x / R * 1.7 + t.c, z / R * 1.7 + t.r) - .42) * (1 - a) * b; };
+  const dessus = new THREE.PlaneGeometry(2 * R, 2 * R, 84, 84); dessus.rotateX(-Math.PI / 2); const p = dessus.attributes.position, uv = dessus.attributes.uv;
+  for (let n = 0; n < p.count; n++) { let x = p.getX(n), z = p.getZ(n); const s = horsHex(x, z); if (s > 1) { x /= s; z /= s; } p.setXYZ(n, x, sol(x, z), z); uv.setXY(n, x / (2 * R) + .5, .5 - z / (2 * R)); }
+  dessus.computeVertexNormals();
+  const peinture = adresse ? peintureAdresse(t) : solTuile(t, dalles, chemin), plateau = new THREE.Mesh(dessus, new THREE.MeshStandardMaterial({ map: peinture, roughness: .95 })); plateau.receiveShadow = true; decor.add(plateau);
+  // Dessous en îlot : le modèle descend de 1,3 sous le dessus, étiré jusqu'à la pointe
+  const ilot = new THREE.Group(); ilot.position.y = H; ilot.scale.set(R, (H + .18 * R) / 1.3, R); decor.add(ilot); tuile3d.jetables.push(dessus, ...(adresse ? [] : [peinture]));
+  for (const { teinte, geo } of PIECES.get("ilot")) { const m = new THREE.Mesh(geo, roche(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, ...(teinte === "accent" && { color: t.biome }) }), 6)); m.receiveShadow = true; ilot.add(m); }
+  const { feuilles, sapins, cailloux, garrigue } = vegetationTuile(t, dalles, chemin, sol);
   // Les arbres poussent depuis le centre à l'ouverture, le sol sec reverdit sous eux
   const semis = (geo, liste) => { const m = instanced(geo, null, liste, decor); m.material.vertexColors = true; return [m, liste]; };
   tuile3d.pousse = [semis(CONIFERE.pres, sapins), semis((garrigue ? OLIVIER : FEUILLU).pres, feuilles)]; semis(ROCHER.pres, cailloux);
   tuile3d.plateau = plateau; tuile3d.t0 = performance.now() / 1000; tuile3d.fini = REDUCED; if (!REDUCED) animerPousse(0);
   const pollen = tuile3d.pollen = nuagePollen(46, R * .95, R * .95, .07); pollen.position.y = H + .05; decor.add(pollen); tuile3d.jetables.push(pollen.geometry);
-  for (const { t: z } of zoneObjs) if (z === t) { const a = new THREE.Mesh(new THREE.RingGeometry(R * .86, R * .98, 6), new THREE.MeshBasicMaterial({ color: col(CHARTE("encre")), side: THREE.DoubleSide })); a.rotation.x = -Math.PI / 2; a.rotation.z = Math.PI / 6; a.position.y = H + .02; decor.add(a); tuile3d.jetables.push(a.geometry); }
   for (const { geo, poses } of MASSIFS) for (const o of poses) if (o.t === t) { const m = new THREE.Mesh(geo, roche(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), 7)), e = nCase[t.i] ? 1 : .72; m.position.set(o.x - t.x, H, o.z - t.z); m.rotation.y = o.ry; m.scale.set(o.sx * e, o.sy * e, o.sx * e); m.castShadow = m.receiveShadow = true; decor.add(m); }
   tuile3d.mobiles = []; g.traverse(o => { if (o.name === "mobile") tuile3d.mobiles.push(o); });
   tuile3d.scene.add(g); g.rotation.y = 0; soleilTuile.target.position.set(0, H * .7, 0);
@@ -1695,6 +1634,8 @@ function sortirTuile() { if (!adresseTile) return; if (tuileLevee !== adresseTil
   if (REDUCED) return;
   tuile3d.el.style.transform = `translate(${cx - b.left - b.width / 2}px, ${cy - b.top - b.height / 2}px) scale(.16)`; tuile3d.el.style.opacity = .4; tuile3d.el.getBoundingClientRect();
   tuile3d.el.style.transition = "transform 1s cubic-bezier(.2,.8,.2,1), opacity .4s"; tuile3d.el.style.transform = "none"; tuile3d.el.style.opacity = 1; }
+
+for (const t of tuilesAdresses) if (t.land) decorerCase(t);
 
 // Boucle de rendu
 const barre = document.querySelector(".topbar");
@@ -1730,17 +1671,22 @@ function tick(ms) {
   const tg = controls.target; tg.x = Math.max(bounds.x0, Math.min(bounds.x1, tg.x)); tg.z = Math.max(bounds.z0, Math.min(bounds.z1, tg.z));
   if (tuilesHoraire.length && !(imageHoraire++ & 7)) { const v = !GR[carte].code && tuilesHoraire.some(t => t.g === carte && Math.hypot(t.x - tg.x, t.z - tg.z) < 12);
     if (v !== corseVue) { corseVue = v; soleil(...soleilXZ); poserTuiles(); } }
-  controls.update(); const dist = camera.position.distanceTo(tg); cadrer(dist); cadrerOmbres(tg, dist); choisirDetail(); renderer.render(scene, camera);
+  controls.update(); const dist = camera.position.distanceTo(tg); cadrer(dist); cadrerOmbres(tg, dist); choisirDetail(); for (const l of liens) l.geometry = l.userData.vues[Math.max(0, Math.min(4, Math.round(Math.log2(dist / 26))))]; renderer.render(scene, camera);
   const monde = dist > SEUIL_MONDE; if (monde !== vueMonde) { vueMonde = monde; majLegende(); }
   if (!monde) { const gi = emprises.findIndex(e => tg.x >= e.x0 && tg.x <= e.x1 && tg.z >= e.z0 && tg.z <= e.z1); if (gi >= 0) suivreCarte(gi); }
   for (const E of etiquettesMonde) { E.el.hidden = !monde || !MONDE.length; if (E.el.hidden) continue; v3.set(E.x, 2, E.z).project(camera); E.el.style.left = (v3.x + 1) / 2 * innerWidth + "px"; E.el.style.top = (1 - v3.y) / 2 * innerHeight + "px"; }
   animerTuile(t);
-  for (const L of labels) { if (monde || (L.pres && dist > 60) || L.g !== carte || !L.lenses.includes(lens)) { L.el.hidden = true; continue; }
+  // Une étiquette qui en recouvrirait une plus importante attend que l'on se rapproche
+  const r = cityEl.getBoundingClientRect(), prises = r.width && !cityEl.hidden ? [[r.left, r.top, r.right, r.bottom]] : [], hautBarre = barre.offsetHeight;
+  for (const L of labels) { if (monde || dist > (L.max || Infinity) || L.g !== carte || !L.lenses.includes(lens)) { L.el.hidden = true; continue; }
     v3.set(L.x, (L.i != null ? curH[L.i] : 1) + L.y, L.z).project(camera);
     if (v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1) { L.el.hidden = true; continue; }
-    L.el.hidden = false; L.el.style.left = (v3.x + 1) / 2 * innerWidth + "px"; L.el.style.top = (1 - v3.y) / 2 * innerHeight + "px"; }
+    L.el.hidden = false; if (!L.w) { L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; } const x = (v3.x + 1) / 2 * innerWidth, y = (1 - v3.y) / 2 * innerHeight, x0 = x - L.w / 2, y0 = y - L.h;
+    if (y0 < hautBarre || prises.some(q => x0 < q[2] && x0 + L.w > q[0] && y0 < q[3] && y0 + L.h > q[1])) { L.el.hidden = true; continue; }
+    prises.push([x0, y0, x0 + L.w, y0 + L.h]); L.el.style.left = x + "px"; L.el.style.top = y + "px"; }
   requestAnimationFrame(tick);
 }
+labels.sort((a, b) => (a.rang ?? 3) - (b.rang ?? 3));
 setLens(lens); secherTerre();
 // Ouverture sur le monde ; avec une adresse, plongée jusqu'à sa case
 montrerMonde(true); cadrer(DISTANCE_MONDE);
@@ -1776,8 +1722,8 @@ function ficheSansWebGL(source) {
   document.body.classList.add("sans-webgl");
   document.getElementById("city").innerHTML = adresses.length
     ? `<header><h2>${adresses.length > 1 ? `Vos ${adresses.length} adresses` : "Brancher ici ?"}</h2><div class="sub">La carte 3D demande WebGL, absent de ce navigateur : voici la fiche, sans la carte.</div></header>`
-      + adresses.map((a, k) => `<div class="avis"><b>${adresses.length > 1 ? k + 1 + ". " : ""}${esc(a.libelle)}</b><br>${esc(a.verdict.phrase)}</div>
-        <ul class="criteres">${a.verdict.criteres.map(c => `<li><span class="s ${esc(c.etat)}">${SYMBOLE[c.etat] || "i"}</span><span><b>${esc(c.nom)}</b> · ${esc(c.valeur)}<small>${esc(c.detail)}</small></span></li>`).join("")}</ul>`).join("")
+      + adresses.map((a, k) => `<div class="avis"><b>${adresses.length > 1 ? k + 1 + ". " : ""}${esc(a.libelle)}</b><br>${esc(sansNonLus(a.verdict.phrase))}</div>
+        <ul class="criteres">${a.verdict.criteres.filter(c => c.etat !== "inconnu").map(c => `<li><span class="s ${esc(c.etat)}">${SYMBOLE[c.etat] || "i"}</span><span><b>${esc(c.nom)}</b> · ${esc(c.valeur)}<small>${esc(c.detail)}</small></span></li>`).join("")}</ul>`).join("")
       + `<div class="avis">${esc(limite)}</div>`
     : `<header><h2>Carte indisponible</h2></header><div class="vide">La carte 3D demande WebGL, absent de ce navigateur, et aucune adresse n'est épinglée : <code>python -m ingestion.cli essentiel --adresse "…"</code> donne la réponse en texte.</div>`; }
 // En script classique, ses fonctions restent globales

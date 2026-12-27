@@ -177,10 +177,17 @@ diplômés et les habitants de 15 ans ou plus qu'elle compte, et place l'entrée
 (centrale, port, gare, montagne…) ; le bouton « Son » le coupe. Un curseur horaire suit le carbone des îles.
 Touche 0 : le monde en tuiles.
 
-La tuile de l'adresse, le bâtiment de l'entreprise, les massifs, la végétation, les véhicules, les
-bâtiments et les sites sont modélisés dans [Blender](https://www.blender.org) 4.5 LTS par un script,
-`infra/modeliser_carte.py`, qui écrit `reporting/modeles/carte.glb`. Les sols, les routes, l'eau et les fumées
-sont dessinés par la carte.
+Chaque type de tuile (filières de production, ports, aéroports, chantiers rail-route, autoroute, formation, sites clés
+en main, friches, zones d'activité, Seveso et critères de l'adresse) a trois niveaux d'importance : le socle gagne un
+gradin par niveau et des balises, la tuile grandit et son contenu s'étoffe. Les seuils, pris dans la répartition des
+données, sont des repères de lecture sans valeur officielle ; la légende les donne. Sur la case de l'adresse, chaque critère
+évalué a sa tuile (raccordement, plan de prévention, compétences, prix des locaux, tissu économique, trafic, restriction
+d'eau) ; un critère non évalué n'en a pas. Les pointillés mènent au pôle de fret le plus proche de chaque mode et à
+l'entrée d'autoroute : ils disent vers où, pas par où.
+
+Les pièces et les tuiles sont modélisées dans [Blender](https://www.blender.org) 4.5 LTS par deux scripts :
+`infra/modeliser_carte.py` fait les pièces, `infra/tuiles_carte.py` en compose les tuiles, et le premier écrit
+`reporting/modeles/carte.glb`. La carte ne calcule que les mouvements, l'eau et le terrain.
 Blender ne sert qu'à changer ces modèles ; le fichier `.blend` en option permet de les ouvrir :
 
 ```powershell
@@ -251,7 +258,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (980 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (986 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

@@ -301,7 +301,7 @@ def test_couches_rangees_par_case(monkeypatch: pytest.MonkeyPatch) -> None:
 
     # Le port est hors des cases de la carte : il tombe ; le reste prend sa case
     monkeypatch.setattr(
-        carte, "reperer", lambda g, lon, lat, dep: [0, 1, 2] if lon > 5.22 else None
+        carte, "reperer", lambda g, lon, lat, dep, borne: [0, 1, 2] if lon > 5.22 else None
     )
     verdict = carte._verdict_sur_cases([], {"phrase": "a", "couches": couches}, "69")
     assert verdict["phrase"] == "a"
@@ -490,3 +490,59 @@ def test_commande_carte(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> 
 
     monkeypatch.setattr(cli, "geocode", introuvable)
     assert cli.main(["carte", "--adresse", "nulle part", "--sans-ouvrir"]) == 1
+
+
+# Un pôle de fret d'un autre département garde sa vraie case : borné au département de l'adresse,
+# il glisserait vers elle
+def test_reperer_hors_du_departement() -> None:
+    demandes = []
+
+    def case_terrestre(lon: float, lat: float, departement: str | None = None) -> SimpleNamespace:
+        demandes.append(departement)
+        return SimpleNamespace(c=1 if departement else 2, r=0)
+
+    grilles = [SimpleNamespace(code=None, case_terrestre=case_terrestre)]
+    assert carte.reperer(grilles, 2.5, 49.0, "59") == [0, 1, 0]
+    assert carte.reperer(grilles, 2.5, 49.0, "59", borne=False) == [0, 2, 0]
+    assert demandes == ["59", None]
+
+
+def _facteurs(monkeypatch: pytest.MonkeyPatch, etats: dict[str, str], **mesures: object) -> dict:
+    criteres = [SimpleNamespace(nom=n, etat=e, valeur=f"mot {n}") for n, e in etats.items()]
+    monkeypatch.setattr(carte, "verdict", lambda _: criteres)
+    vide = dict.fromkeys(
+        ("seuil", "urbanisme", "plans_prevention", "main_oeuvre", "prix_locaux", "tissu")
+    )
+    d = SimpleNamespace(**{**vide, "trafic": None, "eau": None, **mesures})
+    return {f["t"]: (f["v"], f["mot"]) for f in carte.facteurs_carte(d)}
+
+
+def test_facteurs_non_evalues_absents(monkeypatch: pytest.MonkeyPatch) -> None:
+    prix = SimpleNamespace(prix_m2_median=976)
+    lus = {"Prix des locaux": "ok", "Raccordement": "ok"}
+    seuil = SimpleNamespace(domaine_tension="HTA")
+    facteurs = _facteurs(monkeypatch, lus, prix_locaux=prix, seuil=seuil)
+    assert facteurs == {
+        "locaux": (976, "mot Prix des locaux"),
+        "reseau": (1, "mot Raccordement"),
+    }
+    assert _facteurs(monkeypatch, {"Prix des locaux": "inconnu"}, prix_locaux=prix) == {}
+
+
+@pytest.mark.parametrize(
+    ("distance", "niveau"),
+    [(0, 3), (120, 2)],
+)
+def test_facteur_risques_selon_le_perimetre(
+    monkeypatch: pytest.MonkeyPatch, distance: int, niveau: int
+) -> None:
+    plan = SimpleNamespace(touches=[SimpleNamespace(distance_m=distance)])
+    facteurs = _facteurs(monkeypatch, {"Risques": "attention"}, urbanisme=plan)
+    assert facteurs["risques"][0] == niveau
+
+
+def test_facteur_eau_seulement_si_restriction(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _facteurs(monkeypatch, {}, eau=SimpleNamespace(niveau_max=None)) == {}
+    crise = carte.NIVEAUX[-1]
+    facteurs = _facteurs(monkeypatch, {}, eau=SimpleNamespace(niveau_max=crise))
+    assert facteurs["eau"][0] == 3
