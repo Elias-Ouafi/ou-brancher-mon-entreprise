@@ -718,11 +718,16 @@ const poser = g => { g.updateMatrixWorld(true); g.traverse(o => { if (o.lot) o.l
 function enLot(calque, sujet) { const pieces = []; for (const g of maquettes[calque]) g.traverse(o => { if (o.isMesh) pieces.push(o); });
   // Ce qui bouge a son lot, sans ombre : la carte des ombres n'est pas refaite à chaque image, l'ombre resterait sur place
   for (const bouge of [false, true]) { const ps = pieces.filter(o => (o.parent.name === "mobile") === bouge); if (!ps.length) continue;
-    const geos = [...new Set(ps.map(o => o.geometry))], lot = new THREE.BatchedMesh(ps.length, geos.reduce((n, g) => n + g.attributes.position.count, 0), 0, PEINTURE), ids = new Map(geos.map(g => [g, lot.addGeometry(g)]));
+    const geos = [...new Set(ps.flatMap(o => [o.geometry, o.geometry.userData.loin || o.geometry]))], lot = new THREE.BatchedMesh(ps.length, geos.reduce((n, g) => n + g.attributes.position.count, 0), 0, PEINTURE), ids = new Map(geos.map(g => [g, lot.addGeometry(g)]));
     lot.sortObjects = false; lot.castShadow = !bouge; lot.receiveShadow = true; lot.sujets = [];
-    for (const o of ps) { o.lot = lot; o.idLot = lot.addInstance(ids.get(o.geometry)); lot.sujets[o.idLot] = o.userData[sujet]; }
+    for (const o of ps) { o.lot = lot; o.idLot = lot.addInstance(ids.get(o.geometry)); o.details = [o.geometry, o.geometry.userData.loin || o.geometry].map(g => ids.get(g)); lot.sujets[o.idLot] = o.userData[sujet]; }
     markers[calque].add(lot); }
   for (const g of maquettes[calque]) { g.userData.calque = markers[calque]; poserAuSol(g); g.position.y = g.userData.y; poser(g); } }
+// Sous cette taille à l'écran, en pixels, une maquette prend sa version lointaine ; la marge évite qu'elle hésite entre les deux
+const TAILLE_LOIN = 70;
+function choisirDetail() { const parPixel = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+  for (const calque of Object.keys(maquettes)) if (markers[calque].visible) for (const g of maquettes[calque]) { const u = g.userData, loin = g.scale.x * parPixel / camera.position.distanceTo(g.position) < TAILLE_LOIN * (u.loin ? 1.1 : 1);
+    if (loin === !!u.loin) continue; u.loin = loin; g.traverse(o => { if (o.lot) o.lot.setGeometryIdAt(o.idLot, o.details[+loin]); }); } }
 const boite = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(.5, .5, 1, 20), cone = new THREE.ConeGeometry(.5, 1, 5), fut = new THREE.CylinderGeometry(.3, .5, 1, 20);
 const dome = new THREE.SphereGeometry(.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), bulle = new THREE.IcosahedronGeometry(.5, 0);
 [boite, cyl, cone, fut].forEach(g => g.translate(0, .5, 0)); TAILLEES.add(cone).add(bulle);
@@ -747,13 +752,22 @@ const [pignon, dent] = (() => { const A = [-.5, 0, .5], B = [.5, 0, .5], C = [.5
 const voute = new THREE.CylinderGeometry(.5, .5, 1, 18, 1, false, 0, Math.PI); voute.rotateZ(Math.PI / 2);
 const mature = new THREE.CylinderGeometry(.18, .5, 1, 4), sapinGeo = new THREE.ConeGeometry(.5, 1, 7), volute = new THREE.IcosahedronGeometry(.5, 1), sphere = new THREE.SphereGeometry(.5, 18, 12), palme = new THREE.CylinderGeometry(.12, .5, 1, 5);
 mature.translate(0, .5, 0); sapinGeo.translate(0, .5, 0); palme.translate(0, .5, 0); TAILLEES.add(mature).add(sapinGeo).add(palme);
+const GROSSIERES = (() => { const bas = g => g.translate(0, .5, 0), v = new THREE.CylinderGeometry(.5, .5, 1, 6, 1, false, 0, Math.PI), o = new THREE.OctahedronGeometry(.5); v.rotateZ(Math.PI / 2); TAILLEES.add(o);
+  return new Map([[cyl, bas(new THREE.CylinderGeometry(.5, .5, 1, 8))], [fut, bas(new THREE.CylinderGeometry(.3, .5, 1, 6))], [dome, new THREE.SphereGeometry(.5, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2)], [sphere, new THREE.SphereGeometry(.5, 6, 4)],
+    [voute, v], [bulle, o]]); })();
 // Toute une maquette en un maillage : des centaines de pièces pour un seul appel de dessin. Le pied des murs est assombri,
 // comme sous une lumière diffuse, et chaque pièce varie un peu de teinte
-function fondre(g) { g.updateMatrixWorld(true); const inverse = g.matrixWorld.clone().invert(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3(), pos = [], nor = [], cl = [], ef = []; let rang = 0;
+// `loin` : la même maquette vue de loin, arrondis à peu de facettes, sans les pièces ni les tranches plus petites qu'un pixel.
+// La vapeur garde ses volutes : simplifiées, elles maigrissent à vue d'œil
+const PIECE_MIN = .02, FACE_MIN = 1e-4;
+function fondre(g, loin = false) { g.updateMatrixWorld(true); const inverse = g.matrixWorld.clone().invert(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3(), pos = [], nor = [], cl = [], ef = [], tri = new THREE.Triangle(); let rang = 0;
   const visiter = o => { if (o !== g && o.name === "mobile") return; for (const e of o.children) visiter(e); if (!o.isMesh) return;
-    const geo = plate(o.geometry), gp = geo.attributes.position, gn = geo.attributes.normal, c = o.material.emissive.clone().multiplyScalar(o.material.emissiveIntensity).add(o.material.color), nuance = .95 + .1 * hash(++rang, 3), effet = o.material.userData.effet || [0, 0, 0, 0];
+    const geo = plate(loin && GROSSIERES.get(o.geometry) || o.geometry), gp = geo.attributes.position, gn = geo.attributes.normal, c = o.material.emissive.clone().multiplyScalar(o.material.emissiveIntensity).add(o.material.color), nuance = .95 + .1 * hash(++rang, 3), effet = o.material.userData.effet || [0, 0, 0, 0];
     m.multiplyMatrices(inverse, o.matrixWorld); nm.getNormalMatrix(m);
-    for (let k = 0; k < gp.count; k++) { p.fromBufferAttribute(gp, k).applyMatrix4(m); n.fromBufferAttribute(gn, k).applyMatrix3(nm).normalize(); const pied = nuance * (g.name === "mobile" || effet[3] ? 1 : .7 + .3 * Math.min(1, Math.max(0, p.y - SOL) / .13 + Math.max(0, n.y)));
+    if (loin) { if (!geo.boundingBox) geo.computeBoundingBox(); if (geo.boundingBox.getSize(p).multiply(n.setFromMatrixScale(m)).length() < PIECE_MIN) return; }
+    for (let k = 0; k < gp.count; k++) {
+      if (loin && o.geometry === boite && k % 3 === 0 && tri.set(...[0, 1, 2].map(j => new THREE.Vector3().fromBufferAttribute(gp, k + j).applyMatrix4(m))).getArea() < FACE_MIN) { k += 2; continue; }
+      p.fromBufferAttribute(gp, k).applyMatrix4(m); n.fromBufferAttribute(gn, k).applyMatrix3(nm).normalize(); const pied = nuance * (g.name === "mobile" || effet[3] ? 1 : .7 + .3 * Math.min(1, Math.max(0, p.y - SOL) / .13 + Math.max(0, n.y)));
       pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); cl.push(c.r * pied, c.g * pied, c.b * pied); ef.push(...effet); } };
   visiter(g); const geo = new THREE.BufferGeometry(); for (const [nom, v] of [["position", pos], ["normal", nor], ["color", cl]]) geo.setAttribute(nom, new THREE.Float32BufferAttribute(v, 3)); geo.setAttribute("effet", new THREE.Float32BufferAttribute(ef, 4)); return geo; }
 const PEINTURE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 }), modeles = new Map(), TEMPS = { value: 0 };
@@ -779,7 +793,8 @@ const assiseGeo = (() => { const g = new THREE.Group(), geo = new THREE.Cylinder
 function mobile(g, x, y, z, mouvement) { const o = new THREE.Group(); o.name = "mobile"; o.position.set(x, y, z); o.mouvement = mouvement; g.add(o); return o; }
 const mouvoir = (o, t) => o.mouvement(o, t, o.origine);
 function installer(cle, bord, faire) { if (!modeles.has(cle)) { const g = new THREE.Group(); g.add(piece(socleGeo, mat(bord), 0, 0, 0)); faire(g);
-    modeles.set(cle, { geo: fondre(g), mobiles: g.children.filter(o => o.name === "mobile").map(o => [o.position.clone(), o.mouvement, fondre(o)]) }); }
+    const deux = o => { const geo = fondre(o); geo.userData.loin = fondre(o, true); return geo; };
+    modeles.set(cle, { geo: deux(g), mobiles: g.children.filter(o => o.name === "mobile").map(o => [o.position.clone(), o.mouvement, deux(o)]) }); }
   const { geo, mobiles } = modeles.get(cle), g = new THREE.Group(), assise = new THREE.Mesh(assiseGeo, PEINTURE); assise.name = "assise"; g.add(new THREE.Mesh(geo, PEINTURE), assise); g.userData = { assise, mobiles: [] };
   for (const [p, m, r] of mobiles) { const o = mobile(g, p.x, p.y, p.z, m); o.origine = p; o.add(new THREE.Mesh(r, PEINTURE)); mouvoir(o, 0); g.userData.mobiles.push(o); }
   g.traverse(o => { o.castShadow = o.receiveShadow = o.parent === null || o.parent.name !== "mobile"; }); return g; }
@@ -1436,7 +1451,7 @@ function enregistrer(blob, nom) { const lien = document.createElement("a"); lien
   document.body.appendChild(lien); lien.click(); lien.remove(); setTimeout(() => URL.revokeObjectURL(lien.href), 5000); }
 // Image : la vue rendue en haute définition, ses étiquettes d'adresse redessinées, sous un cartouche (adresses, date, sources)
 function exporterImage() {
-  const pr = renderer.getPixelRatio(); renderer.setPixelRatio(Math.max(2, pr)); renderer.setSize(innerWidth, innerHeight); renderer.render(scene, camera);
+  const pr = renderer.getPixelRatio(); renderer.setPixelRatio(Math.max(2, pr)); renderer.setSize(innerWidth, innerHeight); choisirDetail(); renderer.render(scene, camera);
   const W = renderer.domElement.width, H = renderer.domElement.height, e = W / innerWidth, pas = 19 * e, marge = 18 * e, lignes = ADRESSES.length;
   const bande = marge * 2 + pas * (2 + lignes) + 6 * e, cv = document.createElement("canvas"); cv.width = W; cv.height = H + bande;
   const c = cv.getContext("2d"), police = (px, gras) => `${gras ? 700 : 400} ${px * e}px ${getComputedStyle(document.body).fontFamily}`;
@@ -1712,7 +1727,7 @@ function tick(ms) {
   const tg = controls.target; tg.x = Math.max(bounds.x0, Math.min(bounds.x1, tg.x)); tg.z = Math.max(bounds.z0, Math.min(bounds.z1, tg.z));
   if (tuilesHoraire.length && !(imageHoraire++ & 7)) { const v = !GR[carte].code && tuilesHoraire.some(t => t.g === carte && Math.hypot(t.x - tg.x, t.z - tg.z) < 12);
     if (v !== corseVue) { corseVue = v; soleil(...soleilXZ); poserTuiles(); } }
-  controls.update(); const dist = camera.position.distanceTo(tg); cadrer(dist); cadrerOmbres(tg, dist); renderer.render(scene, camera);
+  controls.update(); const dist = camera.position.distanceTo(tg); cadrer(dist); cadrerOmbres(tg, dist); choisirDetail(); renderer.render(scene, camera);
   const monde = dist > SEUIL_MONDE; if (monde !== vueMonde) { vueMonde = monde; majLegende(); }
   if (!monde) { const gi = emprises.findIndex(e => tg.x >= e.x0 && tg.x <= e.x1 && tg.z >= e.z0 && tg.z <= e.z1); if (gi >= 0) suivreCarte(gi); }
   for (const E of etiquettesMonde) { E.el.hidden = !monde || !MONDE.length; if (E.el.hidden) continue; v3.set(E.x, 2, E.z).project(camera); E.el.style.left = (v3.x + 1) / 2 * innerWidth + "px"; E.el.style.top = (1 - v3.y) / 2 * innerHeight + "px"; }
