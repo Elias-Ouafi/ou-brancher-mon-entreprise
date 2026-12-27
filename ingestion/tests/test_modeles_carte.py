@@ -24,7 +24,12 @@ def glb() -> dict:
 
 @pytest.fixture(scope="module")
 def modeles(glb: dict) -> dict[str, list[dict]]:
-    return {m["name"]: m["primitives"] for m in glb["meshes"]}
+    # Les planches d'échantillons ne portent que les textures : la carte ne les pose pas
+    return {
+        m["name"]: m["primitives"]
+        for m in glb["meshes"]
+        if not m["name"].startswith("echantillon_")
+    }
 
 
 def _triangles(glb: dict, primitives: list[dict]) -> int:
@@ -49,6 +54,20 @@ def _descendants(glb: dict, noeud: dict) -> list[dict]:
     return enfants + [n for e in enfants for n in _descendants(glb, e)]
 
 
+# Un nœud instancié pose sa pièce plusieurs fois
+def _poses(glb: dict, noeuds: list[dict], piece: str) -> int:
+    total = 0
+    for n in noeuds:
+        if "mesh" in n and glb["meshes"][n["mesh"]]["name"] == piece:
+            instances = n.get("extensions", {}).get("EXT_mesh_gpu_instancing")
+            total += (
+                glb["accessors"][instances["attributes"]["TRANSLATION"]]["count"]
+                if instances
+                else 1
+            )
+    return total
+
+
 # Chaque type de tuile de la carte a ses trois niveaux dans le fichier Blender, le socle gagne un
 # gradin par niveau et ce qu'elle porte s'étoffe ; le lecteur connaît chaque mouvement qu'elle nomme
 def test_trois_niveaux_par_type_de_tuile(glb: dict) -> None:
@@ -64,9 +83,8 @@ def test_trois_niveaux_par_type_de_tuile(glb: dict) -> None:
     for t in types:
         pieces = [_descendants(glb, tuiles[f"{t}_{n}"]) for n in (1, 2, 3)]
         for niveau, ps in enumerate(pieces, 1):
-            noms = [re.sub(r"\.\d+$", "", p["name"]) for p in ps]
-            assert noms.count("socle_gradin") == niveau - 1, t
-            assert noms.count("balise") == (0, 3, 6)[niveau - 1], t
+            assert _poses(glb, ps, "socle_gradin") == niveau - 1, t
+            assert _poses(glb, ps, "balise") == (0, 3, 6)[niveau - 1], t
             nommes = {p["extras"]["mouvement"] for p in ps if "mouvement" in p.get("extras", {})}
             assert nommes <= connus, t
 
@@ -74,11 +92,14 @@ def test_trois_niveaux_par_type_de_tuile(glb: dict) -> None:
 # Le lecteur de carte.html ne lit que ces attributs, sans entrelacement
 def test_format_lu_par_la_carte(glb: dict, modeles: dict) -> None:
     assert not any("byteStride" in vue for vue in glb["bufferViews"])
+    matieres = {m["name"][8:] for m in glb["materials"] if m["name"].startswith("matiere_")}
     for nom, primitives in modeles.items():
         for p in primitives:
             assert {"POSITION", "NORMAL", "COLOR_0"} <= set(p["attributes"]), nom
             teinte = glb["materials"][p["material"]]["name"]
-            assert re.fullmatch(r"accent|[*%]?#[0-9a-f]{6}", teinte), (nom, teinte)
+            couleur, _, matiere = teinte.partition("@")
+            assert re.fullmatch(r"accent|[*%]?#[0-9a-f]{6}", couleur), (nom, teinte)
+            assert "@" not in teinte or matiere in matieres, (nom, teinte)
 
 
 def test_version_lointaine_plus_legere(glb: dict, modeles: dict) -> None:

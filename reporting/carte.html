@@ -486,7 +486,12 @@ for (const t of land) {
 
 // Scène
 const host = document.getElementById("scene");
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+// Étalonnage ASC CDL réglé dans Blender (pente, décalage, puissance, saturation), appliqué par chaque matière en fin de calcul :
+// pas de seconde passe d'image. Un genou garde le détail des blancs. L'exposition de three.js y sert de dose : 0 dans « Raccorder »
+{ const e = MATIERES.etalonnage, v = c => `vec3(${e["etalonnage_" + c].map(x => x.toFixed(4))})`;
+  THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace("vec3 CustomToneMapping( vec3 color ) { return color; }", `vec3 CustomToneMapping(vec3 color) { vec3 c = pow(max(color * ${v("pente")} + ${v("decalage")}, 0.), ${v("puissance")});
+  c = max(mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, ${e.etalonnage_saturation.toFixed(4)}), 0.); vec3 haut = max(c - .8, 0.); c = min(c, .8) + .2 * (1. - exp(-haut / .2)); return mix(color, c, toneMappingExposure); }`); }
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.toneMapping = THREE.CustomToneMapping;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 // Les ombres ne se recalculent que si le relief ou le soleil bougent : leur carte, refaite à chaque image, coûtait un tiers du débit.
@@ -507,10 +512,10 @@ controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 const OR_SOLEIL = "#fff0da";
 // « Raccorder » garde une lumière neutre, sans reflets : la couleur d'une case y est une note.
 // « Territoire » creuse l'écart entre un soleil franc et l'ombre bleutée du ciel
-const LUMIERES = { raccordement: { ciel: .7, teinte: "#eef3ee", soleil: .95, reflets: 0, grain: .3 }, territoire: { ciel: .4, teinte: "#dbe8f0", soleil: 1.2, reflets: .22, grain: 1 } };
+const LUMIERES = { raccordement: { ciel: .7, teinte: "#eef3ee", soleil: .95, reflets: 0, grain: .3, etalon: 0 }, territoire: { ciel: .4, teinte: "#dbe8f0", soleil: 1.2, reflets: .22, grain: 1, etalon: 1 } };
 let lumiere = LUMIERES.territoire;
 const cielDiffus = new THREE.HemisphereLight(col("#eef3ee"), col("#5a5348")); scene.add(cielDiffus);
-const eclairer = l => { lumiere = l; cielDiffus.intensity = l.ciel * Math.PI; cielDiffus.color.set(l.teinte); soleil(...soleilXZ); };
+const eclairer = l => { lumiere = l; cielDiffus.intensity = l.ciel * Math.PI; cielDiffus.color.set(l.teinte); renderer.toneMappingExposure = l.etalon; soleil(...soleilXZ); };
 // Ciel peint que reflètent les maquettes et le verre, du sol brun au zénith bleu. Le sol, la mer et la roche, mats, s'en passent :
 // ils couvrent l'écran, et le reflet y coûtait un tiers du débit
 const CIEL = (() => { const L = 256, H = 128, d = new Uint8Array(L * H * 4), paliers = [[0, "#6b5b45"], [.46, "#8f8064"], [.52, "#fff4e2"], [.68, "#b9d8ee"], [1, "#6fa9dc"]].map(([h, c]) => [h, new THREE.Color(c)]);
@@ -529,9 +534,34 @@ const grainer = (materiau, pas, point, calcul) => { materiau.onBeforeCompile = s
   sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPoint;").replace("#include <begin_vertex>", `#include <begin_vertex>\nvPoint = ${point};`);
   sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nuniform float temps, fort, pas; varying vec3 vPoint;\n${BRUIT}`).replace("#include <color_fragment>", `#include <color_fragment>\n${calcul}`); };
   materiau.customProgramCacheKey = () => point + calcul; return materiau; };
+// Textures PBR faites dans Blender, une seule lecture par pixel : la face choisit son plan de projection, comme la projection en
+// boîte de Blender, sans dépliage. `tissu` est une position à l'échelle de la maquette, `couche` la matière
+const TISSUS = { value: null }, REGLAGES = { value: MATIERES.reglages.map(([pas, metal]) => new THREE.Vector2(pas, metal)) };
+{ const { data, cote, reglages } = MATIERES, t = TISSUS.value = new THREE.DataArrayTexture(data, cote, cote, reglages.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; }
+const TISSER_SOMMET = `mat4 pose = modelMatrix;
+#ifdef USE_BATCHING
+pose = pose * batchingMatrix;
+#endif
+#ifdef USE_INSTANCING
+pose = pose * instanceMatrix;
+#endif
+vTissu = position * vec3(length(pose[0].xyz), length(pose[1].xyz), length(pose[2].xyz)) / ${(.76 * HW).toFixed(4)}; vFace = abs(normal);`;
+const TISSER = `uniform highp sampler2DArray tissus; uniform vec2 reglages[${MATIERES.reglages.length}]; varying vec3 vTissu, vFace;
+void tisser(int couche, float dose, inout vec3 teinte, inout float rugosite, inout float metal, inout vec3 n) {
+  vec3 q = vTissu / reglages[couche].x, dx = dFdx(q), dy = dFdy(q), ox = dFdx(vViewPosition), oy = dFdy(vViewPosition); if (couche == 0) return;
+  bool haut = vFace.y >= max(vFace.x, vFace.z), cote = vFace.x > vFace.z; vec2 uv = haut ? q.xz : cote ? q.zy : q.xy, ux = haut ? dx.xz : cote ? dx.zy : dx.xy, uy = haut ? dy.xz : cote ? dy.zy : dy.xy;
+  vec4 t = textureGrad(tissus, vec3(uv, couche), ux, uy); vec2 pente = (t.rg - .502) * 2. * dose;
+  vec3 a = cross(n, oy), b = cross(ox, n), T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float d = max(dot(T, T), dot(B, B));
+  if (d > 0.) n = normalize(n + (T * pente.x + B * pente.y) * inversesqrt(d));
+  teinte *= mix(1., t.a * 1.992, dose); rugosite = mix(rugosite, t.b, dose); metal = max(metal, reglages[couche].y * dose); }`;
+// Une matière unie qui prend la texture nommée, en plus de ce que ses autres retouches calculent
+const texturer = (materiau, nom, force = "dose") => { const avant = materiau.onBeforeCompile, cle = materiau.customProgramCacheKey(), couche = MATIERES.rangs[nom] || 0; materiau.onBeforeCompile = (sh, r) => { avant.call(materiau, sh, r); Object.assign(sh.uniforms, { tissus: TISSUS, reglages: REGLAGES, dose: GRAIN });
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vTissu, vFace;").replace("#include <begin_vertex>", `#include <begin_vertex>\n${TISSER_SOMMET}`);
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nuniform float dose;`).replace("#include <normal_pars_fragment>", `#include <normal_pars_fragment>\n${TISSER}`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\ntisser(${couche}, ${force}, diffuseColor.rgb, roughnessFactor, metalnessFactor, normal);`); };
+  materiau.customProgramCacheKey = () => cle + "tissu" + couche; return materiau; };
 // Roche : larges taches chaudes et froides, strates couchées, grain fin ; la neige, claire, n'en garde qu'un tiers
-const roche = (materiau, pas) => grainer(materiau, pas, "position", `{ vec3 q = vPoint * pas + 200.; vec2 a = q.xz + q.y * vec2(.6, -.8), b = vec2(q.y * 4., (q.x + q.z) * .5), c = a * 4.3; float na = net(a), nb = net(b), nc = net(c);
-  if (na > 0.) { float k = fort * mix(1., .35, smoothstep(.45, .75, diffuseColor.b)), tache = grain(a) - .5; diffuseColor.rgb *= 1. + k * (na * tache * vec3(.75, .62, .42) + nb * (grain(b + tache) - .5) * .5 + nc * (grain(c) - .5) * .4); } }`);
+const roche = (materiau, pas) => texturer(grainer(materiau, pas, "position", `{ vec3 q = vPoint * pas + 200.; vec2 a = q.xz + q.y * vec2(.6, -.8), b = vec2(q.y * 4., (q.x + q.z) * .5), c = a * 4.3; float na = net(a), nb = net(b), nc = net(c);
+  if (na > 0.) { float k = fort * mix(1., .35, smoothstep(.45, .75, diffuseColor.b)), tache = grain(a) - .5; diffuseColor.rgb *= 1. + k * (na * tache * vec3(.75, .62, .42) + nb * (grain(b + tache) - .5) * .5 + nc * (grain(c) - .5) * .4); } }`), "roche", "dose * mix(1., .3, smoothstep(.45, .75, diffuseColor.b))");
 // Mer : deux houles croisées qui dérivent lentement, obliques car le bruit aligné sur les axes dessine un tissu
 const houle = materiau => grainer(materiau, 1, "(modelMatrix * vec4(position, 1.)).xyz", `{ vec2 p = vPoint.xz, a = vec2(dot(p, vec2(.8, .6)), dot(p, vec2(-1.1, 1.5))) + vec2(temps * .06, temps * .1) + 400., b = vec2(dot(p, vec2(1.5, -1.1)), dot(p, vec2(1.7, 2.3))) - vec2(temps * .09, temps * .05) + 900.; float na = net(a), nb = net(b);
   if (na > 0.) { float v = na * (grain(a) - .5) + nb * .7 * (grain(b) - .5); diffuseColor.rgb *= 1. + fort * .34 * v; } }`);
@@ -782,31 +812,34 @@ const TAILLE_LOIN = 70, ARBRE_LOIN = 8;
 function choisirDetail() { const parPixel = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   for (const calque of Object.keys(maquettes)) if (markers[calque].visible) for (const g of maquettes[calque]) { const u = g.userData, loin = g.scale.x * parPixel / camera.position.distanceTo(g.position) < TAILLE_LOIN * (u.loin ? 1.1 : 1);
     if (loin === !!u.loin) continue; u.loin = loin; g.traverse(o => { if (o.lot) o.lot.setGeometryIdAt(o.idLot, o.details[+loin]); }); }
-  if (markers.vegetation.visible) for (const m of markers.vegetation.children) { const v = m.userData.vues; m.geometry = v.taille * parPixel / camera.position.distanceTo(v.centre) < ARBRE_LOIN * (m.geometry === v.loin ? 1.1 : 1) ? v.loin : v.pres; } }
+  if (markers.vegetation.visible) for (const m of markers.vegetation.children) { const v = m.userData.vues; m.geometry = v.taille * parPixel / camera.position.distanceTo(v.centre) < ARBRE_LOIN * (m.geometry === v.loin ? 1.1 : 1) ? v.loin : v.pres; }
+  semer(parPixel); }
 // Pièce posée sur le parvis (SOL), teinte seule : `fondre` range ensuite la couleur dans les sommets
-// Une teinte peut porter un effet : « ~ » eau qui coule (direction et écume), « * » lueur, « % » verre qui prend le ciel
+// Une teinte peut finir par une texture (« @roche ») et commencer par un effet : « ! » accent d'une pièce instanciée, « ~ » eau qui coule (direction et écume), « * » lueur, « % » verre qui prend le ciel
 const SOL = .046, peints = new Map(), EAUX = { "~chute": ["#bfe6ee", 0, -.55, 0, 1], "~riviere": ["#2f93b8", 0, 0, .16, .5], "~lac": ["#2380a6", .012, 0, .03, .12], "~bassin": ["#25789f", .03, 0, .012, .14] };
-const peint = c => { if (!peints.has(c)) { const eau = EAUX[c], m = mat(eau ? eau[0] : c.replace(/^[*%]/, "")); m.userData.effet = eau ? eau.slice(1) : c[0] === "*" ? [0, 0, 0, 2] : c[0] === "%" ? [0, 0, 0, 3] : [0, 0, 0, 0]; peints.set(c, m); } return peints.get(c); };
+const peint = c => { if (!peints.has(c)) { const [nom, tissu] = c.split("@"), eau = EAUX[nom], m = mat(eau ? eau[0] : nom === "!" ? "#ffffff" : nom.replace(/^[*%]/, "")); m.userData.effet = eau ? eau.slice(1) : c[0] === "*" ? [0, 0, 0, 2] : c[0] === "%" ? [0, 0, 0, 3] : [+(nom === "!"), 0, 0, -(MATIERES.rangs[tissu] || 0)]; peints.set(c, m); } return peints.get(c); };
 const pose = (g, geo, c, x, y, z, sx, sy, sz, ry = 0) => { const o = piece(geo, peint(c), x, SOL + y, z, sx, sy, sz); o.rotation.y = ry; g.add(o); return o; };
 // Modèles faits dans Blender (`infra/modeliser_carte.py`) : une géométrie par matière, dont le nom est une teinte de `peint` ;
 // `accent` prend la couleur demandée, `<nom>_loin` est la version lointaine. TUILES : les nœuds `tuile_<type>_<niveau>` et leurs pièces
-const [PIECES, TUILES] = (() => { const vue = new DataView(GLB), json = vue.getUint32(12, true), doc = JSON.parse(new TextDecoder().decode(new Uint8Array(GLB, 20, json))), TABLEAUX = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, TAILLES = { SCALAR: 1, VEC3: 3, VEC4: 4 };
+const [PIECES, TUILES, LIRE] = (() => { const vue = new DataView(GLB), json = vue.getUint32(12, true), doc = JSON.parse(new TextDecoder().decode(new Uint8Array(GLB, 20, json))), TABLEAUX = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, TAILLES = { SCALAR: 1, VEC3: 3, VEC4: 4 };
   const lire = i => { const a = doc.accessors[i], v = doc.bufferViews[a.bufferView], n = TAILLES[a.type]; return new THREE.BufferAttribute(new TABLEAUX[a.componentType](GLB, 28 + json + (v.byteOffset || 0) + (a.byteOffset || 0), a.count * n), n, !!a.normalized); };
-  const lus = new Map(doc.meshes.map(m => [m.name, m.primitives.map(p => { const geo = new THREE.BufferGeometry(); for (const [nom, cle] of [["position", "POSITION"], ["normal", "NORMAL"], ["color", "COLOR_0"]]) geo.setAttribute(nom, lire(p.attributes[cle])); geo.setIndex(lire(p.indices)); return { teinte: doc.materials[p.material].name, geo }; })]));
+  const lus = new Map(doc.meshes.filter(m => !m.name.startsWith("echantillon_")).map(m => [m.name, m.primitives.map(p => { const geo = new THREE.BufferGeometry(); for (const [nom, cle] of [["position", "POSITION"], ["normal", "NORMAL"], ["color", "COLOR_0"]]) geo.setAttribute(nom, lire(p.attributes[cle])); geo.setIndex(lire(p.indices)); return { teinte: doc.materials[p.material].name, geo }; })]));
   for (const [nom, ps] of lus) if (lus.has(nom + "_loin")) for (const p of ps) { const l = lus.get(nom + "_loin").find(q => q.teinte === p.teinte); p.geo.userData.loin = l ? l.geo : null; }
-  return [lus, new Map(doc.nodes.filter(n => n.name.startsWith("tuile_")).map(n => [n.name.slice(6), { doc, noeuds: n.children }]))]; })();
-const modele = (g, nom, x, y, z, s = 1, ry = 0, accent = null, sy = s, sz = s) => { const o = new THREE.Group(); o.position.set(x, SOL + y, z); o.rotation.y = ry; o.scale.set(s, sy, sz); for (const { teinte, geo } of PIECES.get(nom)) o.add(piece(geo, peint(teinte === "accent" ? accent : teinte), 0, 0, 0)); g.add(o); return o; };
+  return [lus, new Map(doc.nodes.filter(n => n.name.startsWith("tuile_")).map(n => [n.name.slice(6), { doc, noeuds: n.children }])), lire]; })();
+const teindre = (teinte, accent) => teinte.replace(/^accent/, () => accent);
+const modele = (g, nom, x, y, z, s = 1, ry = 0, accent = null, sy = s, sz = s) => { const o = new THREE.Group(); o.position.set(x, SOL + y, z); o.rotation.y = ry; o.scale.set(s, sy, sz); for (const { teinte, geo } of PIECES.get(nom)) o.add(piece(geo, peint(teindre(teinte, accent)), 0, 0, 0)); g.add(o); return o; };
 // Toute une maquette en un maillage : des centaines de pièces pour un seul appel de dessin. Le pied des murs est assombri,
 // comme sous une lumière diffuse, et chaque pièce varie un peu de teinte
 // `loin` : la même maquette vue de loin, arrondis à peu de facettes, sans les pièces plus petites qu'un pixel
 const PIECE_MIN = .02;
-function fondre(g, loin = false) { g.updateMatrixWorld(true); const inverse = g.matrixWorld.clone().invert(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3(), pos = [], nor = [], cl = [], ef = []; let rang = 0;
+// `sol` : la pièce touche le sol, son pied s'assombrit
+function fondre(g, loin = false, sol = true) { g.updateMatrixWorld(true); const inverse = g.matrixWorld.clone().invert(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3(), pos = [], nor = [], cl = [], ef = []; let rang = 0;
   const visiter = o => { if (o !== g && o.name === "mobile") return; for (const e of o.children) visiter(e); if (!o.isMesh || (loin && o.geometry.userData.loin === null)) return;
     const geo = plate(loin && o.geometry.userData.loin || o.geometry), gc = geo.attributes.color, gp = geo.attributes.position, gn = geo.attributes.normal, c = o.material.emissive.clone().multiplyScalar(o.material.emissiveIntensity).add(o.material.color), nuance = .95 + .1 * hash(++rang, 3), effet = o.material.userData.effet || [0, 0, 0, 0];
     m.multiplyMatrices(inverse, o.matrixWorld); nm.getNormalMatrix(m);
     if (loin) { if (!geo.boundingBox) geo.computeBoundingBox(); if (geo.boundingBox.getSize(p).multiply(n.setFromMatrixScale(m)).length() < PIECE_MIN) return; }
     for (let k = 0; k < gp.count; k++) {
-      p.fromBufferAttribute(gp, k).applyMatrix4(m); n.fromBufferAttribute(gn, k).applyMatrix3(nm).normalize(); const pied = nuance * (g.name === "mobile" || effet[3] ? 1 : .7 + .3 * Math.min(1, Math.max(0, p.y - SOL) / .13 + Math.max(0, n.y)));
+      p.fromBufferAttribute(gp, k).applyMatrix4(m); n.fromBufferAttribute(gn, k).applyMatrix3(nm).normalize(); const pied = nuance * (!sol || g.name === "mobile" || effet[3] > 0 ? 1 : .7 + .3 * Math.min(1, Math.max(0, p.y - SOL) / .13 + Math.max(0, n.y)));
       pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); cl.push(c.r * pied * (gc ? gc.getX(k) : 1), c.g * pied * (gc ? gc.getY(k) : 1), c.b * pied * (gc ? gc.getZ(k) : 1)); ef.push(...effet); } };
   visiter(g); const geo = new THREE.BufferGeometry(); for (const [nom, v] of [["position", pos], ["normal", nor], ["color", cl]]) geo.setAttribute(nom, new THREE.Float32BufferAttribute(v, 3)); geo.setAttribute("effet", new THREE.Float32BufferAttribute(ef, 4)); return geo; }
 const PEINTURE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, envMap: CIEL, shadowSide: THREE.DoubleSide }), modeles = new Map();
@@ -814,15 +847,16 @@ const PEINTURE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness:
 // La matière est partagée avec la tuile de l'encart, qui a sa propre lumière
 scene.onBeforeRender = () => { PEINTURE.envMapIntensity = lumiere.reflets; GRAIN.value = lumiere.grain; };
 // Eau, lueurs et verre dans la matière commune : l'eau coule sans déplacer un seul objet
-PEINTURE.onBeforeCompile = sh => { sh.uniforms.temps = TEMPS; sh.uniforms.fort = GRAIN;
-  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 effet; varying vec4 vEffet; varying vec3 vLocal;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvEffet = effet; vLocal = position;");
+PEINTURE.onBeforeCompile = sh => { Object.assign(sh.uniforms, { temps: TEMPS, fort: GRAIN, tissus: TISSUS, reglages: REGLAGES });
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 effet; varying vec4 vEffet; varying vec3 vLocal, vTissu, vFace;")
+    // La couleur d'une instance ne teinte que l'accent de sa pièce : un tronc reste brun sous un feuillage vert
+    .replace("#include <color_vertex>", THREE.ShaderChunk.color_vertex.replace("vColor.rgb *= instanceColor.rgb;", "if (effet.w <= 0. && effet.x > .5) vColor.rgb *= instanceColor.rgb;"))
+    .replace("#include <begin_vertex>", `#include <begin_vertex>\nvEffet = effet; vLocal = position;\n${TISSER_SOMMET}`);
   sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
 uniform float temps, fort; varying vec4 vEffet; varying vec3 vLocal;
-${BRUIT}`)
+${BRUIT}`).replace("#include <normal_pars_fragment>", `#include <normal_pars_fragment>\n${TISSER}`)
     .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-// Usure des surfaces mates : taches à peine teintées, puis grain fin de près
-vec2 ga = vLocal.xz * 24. + vLocal.y * vec2(19., -23.) + 300., gb = ga * 3.7; float na = net(ga), nb = net(gb);
-if (vEffet.w < .01 && na > 0.) { float tache = grain(ga) - .5; diffuseColor.rgb *= 1. + fort * (na * tache * vec3(.24, .2, .14) + nb * (grain(gb) - .5) * .14); }
+tisser(int(max(.5 - vEffet.w, 0.)), fort, diffuseColor.rgb, roughnessFactor, metalnessFactor, normal);
 if (vEffet.w > .01 && vEffet.w < 1.5) { float v = length(vEffet.xyz); vec3 d = vEffet.xyz / max(v, .001), c = abs(d.y) > .5 ? vec3(1, 0, 0) : vec3(-d.z, 0, d.x); float le = dot(vLocal, d) - temps * v, tr = dot(vLocal, c);
   float vague = grain(vec2(tr * 70. + 200., le * 26. + 900.)) * .65 + grain(vec2(tr * 150. + 400., le * 60. + 700.)) * .35;
   diffuseColor.rgb = mix(diffuseColor.rgb * (.82 + .36 * vague), vec3(.93, .98, 1.), smoothstep(.56, .78, vague) * vEffet.w); roughnessFactor = .3; }
@@ -858,16 +892,40 @@ const MOUVEMENTS = {
   levage_pince: (o, t, b, [zMer, yMer, zQuai, duree, depart]) => { const [z, y] = levee((t / duree + depart) % 1, zMer, yMer, zQuai); o.position.set(b.x, b.y + y + .025, z); },
   levage_cable: (o, t, b, [zMer, yMer, zQuai, duree, depart]) => { const [z, y] = levee((t / duree + depart) % 1, zMer, yMer, zQuai); o.position.set(b.x, b.y + y + .03, z); o.scale.set(1, Math.max(.001, .22 - y - .03), 1); } };
 // Pièces d'une tuile telles que Blender les a posées ; l'accent `bord` est la couleur du type
-function monter(g, noeuds, doc, bord) { for (const i of noeuds) { const n = doc.nodes[i], { accent, mouvement, p } = n.extras || {}, o = new THREE.Group();
+// Un nœud peut porter plusieurs fois son maillage (EXT_mesh_gpu_instancing) ; l'accent vient du parent, un par couleur.
+// `semis` reçoit les pièces que la carte dessine en instances, avec leur place dans la maquette ; les autres se fondent en un maillage
+function monter(g, noeuds, doc, bord, semis, accentParent) { for (const i of noeuds) { const n = doc.nodes[i], { accent = accentParent, mouvement, p } = n.extras || {}, o = new THREE.Group(), instances = n.extensions && n.extensions.EXT_mesh_gpu_instancing;
     if (n.translation) o.position.fromArray(n.translation); if (n.rotation) o.quaternion.fromArray(n.rotation); if (n.scale) o.scale.fromArray(n.scale);
     if (mouvement) { o.name = "mobile"; o.mouvement = (m, t, b) => MOUVEMENTS[mouvement](m, t, b, p); }
-    if (n.mesh != null) for (const { teinte, geo } of PIECES.get(doc.meshes[n.mesh].name)) o.add(piece(geo, peint(teinte === "accent" ? accent === "bord" ? bord : accent : teinte), 0, 0, 0));
-    g.add(o); if (n.children) monter(o, n.children, doc, bord); } }
+    if (n.mesh != null) { const nom = doc.meshes[n.mesh].name, couleur = accent === "bord" ? bord : accent, lus = instances && ["TRANSLATION", "ROTATION", "SCALE"].map(c => LIRE(instances.attributes[c]));
+      for (let k = 0; k < (lus ? lus[0].count : 1); k++) { const q = lus ? new THREE.Group() : o; if (lus) { q.position.fromBufferAttribute(lus[0], k); q.quaternion.fromBufferAttribute(lus[1], k); q.scale.fromBufferAttribute(lus[2], k); o.add(q); }
+        if (semis && !mouvement && INSTANCIEES.has(nom)) { q.updateMatrix(); semis.push({ nom, matrice: q.matrix.clone(), couleur: col(couleur).multiplyScalar(.95 + .1 * hash(semis.length + 1, 3)) }); }
+        else for (const { teinte, geo } of PIECES.get(nom)) q.add(piece(geo, peint(teindre(teinte, couleur)), 0, 0, 0)); } }
+    g.add(o); if (n.children) monter(o, n.children, doc, bord, mouvement ? null : semis, accent); } }
+// Les pièces les plus répétées ne se fondent pas : un maillage par modèle et par niveau de détail pour toute la carte, une matrice et
+// une couleur par exemplaire. Seules les maquettes à l'écran y versent leurs pièces, plus leurs voisines quand les ombres se refont ; sous
+// TAILLE_SEMIS pixels, une maquette n'en montre plus
+const INSTANCIEES = new Set(["feuillu", "conifere", "buisson", "conteneur", "balise", "arbre_solaire", "halle_mur", "halle_voute", "halle_pignon", "etage", "etage_plante"]);
+const porteurs = [], lotsSemis = new Map(), TAILLE_SEMIS = 24, champVu = new THREE.Frustum(), matriceVue = new THREE.Matrix4(), boulePorteur = new THREE.Sphere(), matriceSemis = new THREE.Matrix4();
+const pieceSeule = nom => { const g = new THREE.Group(), sol = !/^(etage|halle_voute)/.test(nom); modele(g, nom, 0, -SOL, 0, 1, 0, "!"); return [fondre(g, true, sol), fondre(g, false, sol)]; };
+const lotSemis = (geo, n) => { const m = new THREE.InstancedMesh(geo, PEINTURE, n); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => {}; return m; };
+function preparerSemis() { const n = new Map(); for (const g of porteurs) for (const { nom } of g.userData.semis) n.set(nom, (n.get(nom) || 0) + 1);
+  for (const [nom, total] of n) { const lots = pieceSeule(nom).map(geo => lotSemis(geo, total)); lotsSemis.set(nom, lots); scene.add(...lots); }
+  // De loin, une pièce plus petite qu'un pixel disparaît, comme dans les maquettes fondues
+  const taille = new THREE.Vector3(), echelle = new THREE.Vector3(); for (const { semis } of modeles.values()) for (const p of semis) { const [{ boundingBox }] = lotsSemis.get(p.nom).map(m => (m.geometry.computeBoundingBox(), m.geometry)); p.minuscule = boundingBox.getSize(taille).multiply(echelle.setFromMatrixScale(p.matrice)).length() < PIECE_MIN; } }
+function semer(parPixel) { camera.updateMatrixWorld(); champVu.setFromProjectionMatrix(matriceVue.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); let change = false;
+  for (const g of porteurs) { const u = g.userData, s = g.scale.x; boulePorteur.center.copy(g.position); boulePorteur.center.y += s * .3; boulePorteur.radius = s * .75;
+    const vu = u.calque.visible && s * parPixel / camera.position.distanceTo(g.position) > TAILLE_SEMIS && (champVu.intersectsSphere(boulePorteur) || (renderer.shadowMap.needsUpdate && ombre.d < 130 && Math.hypot(g.position.x - ombre.x, g.position.z - ombre.z) < ombre.d * 1.3));
+    const etat = vu ? (u.loin ? "l" : "p") + g.position.y : ""; if (etat !== u.seme) { u.seme = etat; change = true; } }
+  if (!change) return;
+  for (const lots of lotsSemis.values()) for (const m of lots) m.count = 0;
+  for (const g of porteurs) if (g.userData.seme) { g.updateMatrix(); for (const { nom, matrice, couleur, minuscule } of g.userData.semis) { if (minuscule && g.userData.loin) continue; const m = lotsSemis.get(nom)[g.userData.loin ? 0 : 1]; m.setMatrixAt(m.count, matriceSemis.multiplyMatrices(g.matrix, matrice)); m.setColorAt(m.count++, couleur); } }
+  for (const lots of lotsSemis.values()) for (const m of lots) for (const [a, n] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { a.clearUpdateRanges(); if (m.count) { a.addUpdateRange(0, m.count * n); a.needsUpdate = true; } } }
 // Trois niveaux par type de tuile : le socle gagne un gradin par niveau et des balises, la tuile sa taille et son contenu
 const GRADIN = .075, TAILLE_NIVEAU = [.66, .83, 1];
-function installer(type, bord, niveau = 1) { const cle = `${type}_${niveau}`, levee = GRADIN * (niveau - 1); if (!modeles.has(cle + bord)) { const g = new THREE.Group(), { doc, noeuds } = TUILES.get(cle); monter(g, noeuds, doc, bord);
-    modeles.set(cle + bord, { geo: deuxVues(g), mobiles: g.children.filter(o => o.name === "mobile").map(o => [o.position.clone(), o.mouvement, deuxVues(o)]) }); }
-  const { geo, mobiles } = modeles.get(cle + bord), g = new THREE.Group(), assise = new THREE.Mesh(assiseGeo, PEINTURE); assise.name = "assise"; assise.position.y = -levee; g.add(new THREE.Mesh(geo, PEINTURE), assise); g.userData = { assise, levee, mobiles: [] };
+function installer(type, bord, niveau = 1) { const cle = `${type}_${niveau}`, levee = GRADIN * (niveau - 1); if (!modeles.has(cle + bord)) { const g = new THREE.Group(), { doc, noeuds } = TUILES.get(cle), semis = []; monter(g, noeuds, doc, bord, semis);
+    modeles.set(cle + bord, { semis, geo: deuxVues(g), mobiles: g.children.filter(o => o.name === "mobile").map(o => [o.position.clone(), o.mouvement, deuxVues(o)]) }); }
+  const { geo, mobiles, semis } = modeles.get(cle + bord), g = new THREE.Group(), assise = new THREE.Mesh(assiseGeo, PEINTURE); assise.name = "assise"; assise.position.y = -levee; g.add(new THREE.Mesh(geo, PEINTURE), assise); g.userData = { assise, levee, semis, mobiles: [] }; porteurs.push(g);
   for (const [p, m, r] of mobiles) { const o = mobile(g, p.x, p.y, p.z, m); o.origine = p; o.add(new THREE.Mesh(r, PEINTURE)); mouvoir(o, 0); g.userData.mobiles.push(o); }
   g.traverse(o => { o.castShadow = o.receiveShadow = o.parent === null || o.parent.name !== "mobile"; }); return g; }
 const choix = (l, h) => l[Math.floor(h * l.length) % l.length];
@@ -951,7 +1009,7 @@ function poserEntreprise(t, teinte) { const or = col(teinte), { d: e, x, z } = p
   // Matières propres au bâtiment ; les autres prennent la teinte de leur nom. L'accent dit de quelle adresse il s'agit
   const matieres = { accent: mat(teinte, { emissive: or, emissiveIntensity: .5 }), "%#2f6f8f": mat("#2f6f8f", { metalness: .55, roughness: .16, envMap: CIEL }), "%#bfe6f2": mat("#bfe6f2", { metalness: .2, roughness: .08, transparent: true, opacity: .42, envMap: CIEL }),
     "#2f5f8f": mat("#2f5f8f", { metalness: .35, roughness: .4, envMap: CIEL }), "#2c86b4": mat("#2c86b4", { roughness: .15, metalness: .2, envMap: CIEL }) };
-  const batir = (nom, dans) => { for (const { teinte: n, geo } of PIECES.get(nom)) { const m = matieres[n] ||= mat(n); m.vertexColors = true; dans.add(piece(geo, m, 0, 0, 0)); } };
+  const texturees = new Set(), batir = (nom, dans) => { for (const { teinte, geo } of PIECES.get(nom)) { const [n, tissu] = teinte.split("@"), m = matieres[n] ||= mat(n); m.vertexColors = true; if (tissu && !texturees.has(m)) texturees.add(texturer(m, tissu)); dans.add(piece(geo, m, 0, 0, 0)); } };
   batir("entreprise", g);
   // Le halo tourne autour de la verticale, sur l'axe de la tour ; son ombre ne suivrait pas, il n'en porte pas sur la carte
   const halo = new THREE.Group(); halo.position.set(-.13, .7079, -.1); halo.rotation.x = -Math.PI / 2; batir("entreprise_halo", halo); halo.children.forEach(o => { o.castShadow = false; }); halo.name = "mobile"; halo.mouvement = (o, t) => { o.rotation.z = t * 1.6; }; g.add(halo);
@@ -981,10 +1039,10 @@ for (const { geo, poses } of MASSIFS) for (const zone of parZone(poses, 24)) { c
 // aucun sur une case qui porte une maquette, pour ne rien masquer
 markers.vegetation = new THREE.Group(); scene.add(markers.vegetation);
 // Feuillage blanc : chaque arbre y met sa teinte. Allégés sur la carte, qui en porte des milliers ; détaillés sur la tuile seule
-const vegetal = nom => { const g = new THREE.Group(); modele(g, nom, 0, -SOL, 0, 1, 0, "#ffffff"); return { pres: fondre(g), loin: fondre(g, true) }; };
+const vegetal = nom => { const g = new THREE.Group(); modele(g, nom, 0, -SOL, 0, 1, 0, "!"); return { pres: fondre(g), loin: fondre(g, true) }; };
 // Sous quelques pixels, un arbre n'est plus qu'une tache : un volume de quatre ou huit faces, au gabarit du modèle allégé
 const silhouette = ({ loin }, forme, large, bas) => { loin.computeBoundingBox(); TAILLEES.add(forme); const { min, max } = loin.boundingBox, h = max.y - min.y, g = new THREE.Group();
-  pose(g, forme, "#ffffff", 0, min.y + h * bas - SOL, 0, (max.x - min.x) * large, h * (1 - bas), (max.z - min.z) * large); return fondre(g); };
+  pose(g, forme, "!@feuillage", 0, min.y + h * bas - SOL, 0, (max.x - min.x) * large, h * (1 - bas), (max.z - min.z) * large); return fondre(g); };
 const boule = new THREE.OctahedronGeometry(.5), cone = new THREE.ConeGeometry(.5, 1, 4, 1, true); boule.translate(0, .5, 0); cone.translate(0, .5, 0);
 const FEUILLU = vegetal("feuillu"), CONIFERE = vegetal("conifere"), OLIVIER = vegetal("olivier"), ROCHER = vegetal("rocher");
 const feuillus = [], coniferes = [], oliviers = [], enForet = new Set();
@@ -1061,6 +1119,7 @@ ADRESSES.forEach((A, k) => { const B = A.verdict && A.verdict.bassin; if (!B || 
   for (const c of B.contour) for (const [demi, dy, teinte] of [[.075 * PS, .05, "encre"], [.045 * PS, .07, TEINTE_RANG[k]]]) { const m = rubanAuSol(c, demi, dy, new THREE.MeshBasicMaterial({ color: col(CHARTE(teinte)), side: THREE.DoubleSide })); m.renderOrder = teinte === "encre" ? 2 : 3; markers.terrain.add(m); followers.push(m); }
   const [x, z] = B.contour.flat().reduce((s, p) => p[1] > s[1] ? p : s), i = procheTerre(x, z);
   addLabel(`${ADRESSES.length > 1 ? rang(k) : ""}<span>À ${B.min} min en voiture</span><span class="by">${fmt(B.sup)} diplômés du supérieur · ${fmt(B.hab)} hab. de 15 ans et plus</span>`, "banner prod", { g: A.tile.g, i, x, z, y: .5 * PS, max: 60, rang: 2 }, ["territoire"]); });
+preparerSemis();
 function legendeBassin() { const zones = ADRESSES.map((A, k) => [A, k, A.verdict && A.verdict.bassin]).filter(([A, , B]) => B && A.tile && A.tile.g === carte);
   if (!zones.length) return "";
   return `<h3>Zone à ${zones[0][2].min} min</h3>${zones.map(([, k, B]) => `<div class="filieres"><span><i style="background:${CHARTE(TEINTE_RANG[k])}"></i>Diplômés du supérieur</span><span>${fmt(B.sup)}</span><span>CAP-BEP ou bac</span><span>${fmt(B.cap)}</span><span>Habitants de 15 ans ou plus</span><span>${fmt(B.hab)}</span></div>`).join("")}<p>D'où l'on rejoint l'adresse en ${zones[0][2].min} min en voiture, sans embouteillage (IGN), hors enclaves mal desservies ; le tracé s'arrête à la frontière. Habitants non scolarisés, retraités compris, des communes dont le centre est dans la zone (Insee, recensement ${esc(zones[0][2].an)}) : ni des actifs disponibles, ni une clientèle mesurée.</p>`; }
@@ -1337,7 +1396,7 @@ renderer.domElement.addEventListener("pointerleave", () => { tip.hidden = true; 
 renderer.domElement.addEventListener("pointerdown", e => { document.querySelector(".hint").classList.add("vu"); down = [e.clientX, e.clientY]; if (vol) { const f = vol.fait ? null : vol.apres; vol = null; if (f) f(); } });
 renderer.domElement.addEventListener("pointerup", e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6 || e.button !== 0) return; const i = pick(e); if (i < 0) return;
   if (vueMonde) return montrerCarte(land[i].g);
-  jouerSon(sonPrincipal(land[i])); const k = ADRESSES.findIndex(a => a.tile === land[i] && a.verdict); if (k >= 0) return showVerdict(false, k); showDep(land[i].dep, land[i]); });
+  v3.set(land[i].x, curH[i], land[i].z).project(camera); jouerSon(sonPrincipal(land[i]), v3.x); const k = ADRESSES.findIndex(a => a.tile === land[i] && a.verdict); if (k >= 0) return showVerdict(false, k); showDep(land[i].dep, land[i]); });
 document.querySelectorAll(".lens").forEach(b => b.onclick = () => setLens(b.dataset.lens));
 const changerHeure = h => { heure = h; soleil(...soleilXZ); poserTuiles(); };
 document.getElementById("heureCurseur").oninput = e => changerHeure(+e.target.value);
@@ -1499,38 +1558,27 @@ const tuile3d = { el: $("tuile3d"), renderer: null, scene: new THREE.Scene(), ca
 tuile3d.scene.add(new THREE.HemisphereLight(col("#dcebf3"), col("#6a5a42"), .5 * Math.PI)); tuile3d.scene.onBeforeRender = () => { PEINTURE.envMapIntensity = .25; GRAIN.value = 1; };
 const soleilTuile = new THREE.DirectionalLight(col("#ffe8c4"), 1.3 * Math.PI); soleilTuile.position.set(-3 * R, 6 * R, 3.4 * R); soleilTuile.castShadow = true; soleilTuile.shadow.mapSize.set(2048, 2048); soleilTuile.shadow.radius = 2.5; soleilTuile.shadow.normalBias = .006 * R; soleilTuile.shadow.bias = -.0001;
 Object.assign(soleilTuile.shadow.camera, { left: -2 * R, right: 2 * R, top: 2.4 * R, bottom: -2.4 * R, near: .1, far: 14 * R }); tuile3d.scene.add(soleilTuile, soleilTuile.target);
-const copie = g => { const c = new THREE.Group(); c.position.copy(g.position); c.rotation.copy(g.rotation); c.scale.copy(g.scale); for (const o of g.children) if (o.name !== "assise") { const d = o.clone(); d.mouvement = o.mouvement; d.origine = o.origine; c.add(d); } return c; };
+const copie = g => { const c = new THREE.Group(); c.position.copy(g.position); c.rotation.copy(g.rotation); c.scale.copy(g.scale); for (const o of g.children) if (o.name !== "assise") { const d = o.clone(); d.mouvement = o.mouvement; d.origine = o.origine; c.add(d); }
+  const parPiece = new Map(); for (const s of g.userData.semis || []) parPiece.set(s.nom, [...(parPiece.get(s.nom) || []), s]);
+  for (const [nom, liste] of parPiece) { const m = lotSemis(lotsSemis.get(nom)[1].geometry, liste.length); m.count = liste.length; liste.forEach((s, k) => { m.setMatrixAt(k, s.matrice); m.setColorAt(k, s.couleur); }); tuile3d.jetables.push(m); c.add(m); } return c; };
 function cacherTuile() { tuile3d.el.hidden = true; tuile3d.active = false; }
 // Au clic sur une case, un son bref évoque son attrait principal : la filière la plus puissante, sinon le pôle de fret,
-// sinon le vent en montagne et les oiseaux ailleurs. Synthétisé, sans fichier ni requête ; ce n'est jamais une information
+// sinon le vent en montagne et les oiseaux ailleurs. Enregistrements libres (CC0) taillés par
+// `infra/preparer_sons.py` et embarqués dans la page ; ce n'est jamais une information
 const SON_FILIERE = { "Eolien": "vent", "Hydraulique": "eau", "Energies Marines": "ressac" }, SON_FRET = { port: "port", aeroport: "avion", rail: "train" };
 function sonPrincipal(t) { const parF = {}; for (const { p } of prodObjs.filter(o => o.t === t)) parF[p.f] = (parF[p.f] || 0) + p.mw;
   const [f] = Object.entries(parF).sort((a, b) => b[1] - a[1])[0] || [], fret = fretObjs.find(o => o.t === t);
-  return f ? SON_FILIERE[f] || "bourdonnement" : fret ? SON_FRET[fret.p.m] : t.alt >= 900 ? "vent" : "oiseaux"; }
-const son = { el: $("son"), ctx: null, actif: true, sortie: null }, DUREE_SON = 2.8;
-// `courbe` : niveaux [seconde, valeur] reliés en ligne droite
-const VOIX = {
-  // 100 Hz et ses harmoniques, le ronflement d'un transformateur ; le 50 Hz seul ne sort pas d'un ordinateur portable
-  bourdonnement: s => { for (const [hz, a] of [[100, .5], [200, .4], [300, .22], [400, .12]]) s.note("sine", hz, [[0, a], [DUREE_SON, a]]); },
-  vent: s => s.bruit("bandpass", [[0, 380], [1.2, 760], [DUREE_SON, 420]], [[0, .8], [1.2, 2.6], [DUREE_SON, .6]]),
-  eau: s => { s.bruit("bandpass", [[0, 900], [DUREE_SON, 1100]], [[0, 1.3], [DUREE_SON, 1.3]]); s.bruit("highpass", [[0, 2400], [DUREE_SON, 2400]], [[0, .8], [DUREE_SON, .8]]); },
-  ressac: s => s.bruit("lowpass", [[0, 300], [1.1, 1300], [DUREE_SON, 350]], [[0, .2], [1.1, 1.2], [DUREE_SON, .1]]),
-  port: s => { VOIX.ressac(s); for (const hz of [146, 185, 220]) s.note("triangle", hz, [[0, 0], [.35, 0], [.5, .42], [1.8, .42], [2.2, 0]]); },
-  avion: s => { s.bruit("bandpass", [[0, 300], [1.4, 1500], [DUREE_SON, 350]], [[0, .1], [1.4, 2], [DUREE_SON, .1]]); s.note("sawtooth", 120, [[0, 0], [1.4, .12], [DUREE_SON, 0]]); },
-  train: s => { for (const t of [.1, .28, .9, 1.08, 1.7, 1.88]) { s.bruit("bandpass", [[0, 700], [DUREE_SON, 700]], [[0, 0], [t, 0], [t + .01, 3], [t + .12, 0]]); s.note("triangle", 95, [[0, 0], [t, 0], [t + .01, .6], [t + .14, 0]]); } },
-  oiseaux: s => { for (const [t, hz] of [[.1, 2900], [.3, 3300], [.5, 2900], [1.25, 3600], [1.42, 3200], [2, 3000], [2.18, 3500]]) s.note("sine", hz, [[0, 0], [t, 0], [t + .03, .7], [t + .13, 0]], [[0, hz], [t, hz], [t + .13, hz * 1.22]]); } };
-function jouerSon(nom) { son.el.dataset.son = nom; if (!son.actif) return; const ctx = son.ctx ||= new AudioContext(), t0 = ctx.currentTime + .03;
+  return f ? SON_FILIERE[f] || "bourdonnement" : fret ? SON_FRET[fret.p.m] : t.alt >= 900 ? "montagne" : "oiseaux"; }
+const son = { el: $("son"), ctx: null, actif: true, sortie: null, demande: 0 }, SONS = JSON.parse($("sons").textContent), sonsLus = new Map();
+// Le son vient du côté de l'écran où se trouve la case ; `cote` va de -1 à 1
+async function jouerSon(nom, cote = 0) { son.el.dataset.son = nom; const demande = ++son.demande; if (!son.actif) return; const ctx = son.ctx ||= new AudioContext();
   if (ctx.state === "suspended") ctx.resume();
   // Un nouveau clic coupe le son précédent, sans claquement
-  if (son.sortie) son.sortie.gain.setTargetAtTime(0, ctx.currentTime, .04);
-  const sortie = son.sortie = ctx.createGain(), courbe = (param, pts) => pts.forEach(([s, v], k) => param[k ? "linearRampToValueAtTime" : "setValueAtTime"](v, t0 + s));
-  courbe(sortie.gain, [[0, 0], [.08, .36], [DUREE_SON - .8, .36], [DUREE_SON, 0]]); sortie.connect(ctx.destination);
-  const brancher = (source, niveaux, filtre) => { const g = ctx.createGain(); courbe(g.gain, niveaux); (filtre ? source.connect(filtre) : source).connect(g).connect(sortie); source.start(t0); source.stop(t0 + DUREE_SON); };
-  VOIX[nom]({
-    note(forme, hz, niveaux, glisse) { const o = ctx.createOscillator(); o.type = forme; courbe(o.frequency, glisse || [[0, hz]]); brancher(o, niveaux); },
-    bruit(type, hz, niveaux) { const n = Math.ceil(ctx.sampleRate * DUREE_SON), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let brun = 0;
-      for (let k = 0; k < n; k++) { const blanc = Math.random() * 2 - 1; brun = (brun + .06 * blanc) / 1.06; d[k] = brun * 1.6 + blanc * .12; }
-      const source = ctx.createBufferSource(), f = ctx.createBiquadFilter(); source.buffer = b; f.type = type; f.Q.value = .8; courbe(f.frequency, hz); brancher(source, niveaux, f); } }); }
+  if (son.sortie) son.sortie.gain.setTargetAtTime(0, ctx.currentTime, .06);
+  if (!sonsLus.has(nom)) sonsLus.set(nom, ctx.decodeAudioData(Uint8Array.from(atob(SONS[nom]), c => c.charCodeAt(0)).buffer));
+  const lu = await sonsLus.get(nom); if (demande !== son.demande || !son.actif) return;
+  const source = ctx.createBufferSource(), pan = ctx.createStereoPanner(); son.sortie = ctx.createGain(); son.sortie.gain.value = .7; pan.pan.value = Math.max(-.6, Math.min(.6, cote * .6));
+  source.buffer = lu; source.connect(pan).connect(son.sortie).connect(ctx.destination); source.start(); }
 son.el.addEventListener("click", () => { son.actif = !son.actif; son.el.setAttribute("aria-pressed", son.actif); son.el.textContent = son.actif ? "Son" : "Son coupé";
   if (!son.actif && son.sortie) son.sortie.gain.setTargetAtTime(0, son.ctx.currentTime, .04); });
 const ondule = (x, z) => bruit(x, z) * .6 + bruit(x * 2.1 + 7, z * 2.1 + 3) * .28 + bruit(x * 4.3 + 1, z * 4.3 + 9) * .12;
@@ -1587,10 +1635,10 @@ function decorerCase(t) { const { dalles, chemin } = planTuile(t), sol = new THR
   for (let n = 0; n < p.count; n++) { let x = p.getX(n), z = p.getZ(n); const s = horsHex(x, z) / .985; if (s > 1) { x /= s; z /= s; } p.setXYZ(n, x, 0, z); uv.setXY(n, x / (2 * R) + .5, .5 - z / (2 * R)); }
   const m = new THREE.Mesh(sol, new THREE.MeshStandardMaterial({ map: peintureAdresse(t), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.receiveShadow = true; m.frustumCulled = false; m.position.set(t.x, 0, t.z); m.userData = { i: t.i, dy: .012, anneau: true }; markers.terrain.add(m); followers.push(m);
   const g = new THREE.Group(), v = vegetationTuile(t, dalles, chemin, () => 0); g.position.set(t.x, 0, t.z); g.userData = { i: t.i }; markers.terrain.add(g); followers.push(g);
-  for (const [geo, liste] of [[CONIFERE.pres, v.sapins], [(v.garrigue ? OLIVIER : FEUILLU).pres, v.feuilles], [ROCHER.pres, v.cailloux]]) { const lot = instanced(geo, null, liste, g); lot.material.vertexColors = true; lot.receiveShadow = true; } }
+  for (const [geo, liste] of [[CONIFERE.pres, v.sapins], [(v.garrigue ? OLIVIER : FEUILLU).pres, v.feuilles], [ROCHER.pres, v.cailloux]]) { const lot = instanced(geo, null, liste, g); lot.material = PEINTURE; lot.receiveShadow = true; } }
 function montrerTuile(t) {
-  if (!tuile3d.renderer) { tuile3d.renderer = new THREE.WebGLRenderer({ canvas: tuile3d.el, antialias: true, alpha: true }); tuile3d.renderer.setClearColor(0, 0); tuile3d.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); tuile3d.renderer.shadowMap.enabled = true; tuile3d.renderer.shadowMap.type = THREE.PCFShadowMap; }
-  if (tuile3d.groupe) { tuile3d.scene.remove(tuile3d.groupe); tuile3d.jetables.forEach(o => o.dispose()); tuile3d.jetables = []; tuile3d.decor.traverse(o => { if (o.material) o.material.dispose(); }); }
+  if (!tuile3d.renderer) { tuile3d.renderer = new THREE.WebGLRenderer({ canvas: tuile3d.el, antialias: true, alpha: true }); tuile3d.renderer.toneMapping = THREE.CustomToneMapping; tuile3d.renderer.setClearColor(0, 0); tuile3d.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); tuile3d.renderer.shadowMap.enabled = true; tuile3d.renderer.shadowMap.type = THREE.PCFShadowMap; }
+  if (tuile3d.groupe) { tuile3d.scene.remove(tuile3d.groupe); tuile3d.jetables.forEach(o => o.dispose()); tuile3d.jetables = []; tuile3d.decor.traverse(o => { if (o.material && o.material !== PEINTURE) o.material.dispose(); }); }
   const g = tuile3d.groupe = new THREE.Group(), decor = tuile3d.decor = new THREE.Group(), H = R * 1.05 + t.baseH * .2; g.add(decor);
   const { portees, dalles, chemin } = planTuile(t), adresse = avecAdresse.has(t.i);
   for (const o of portees) { const c = copie(o); c.position.set(o.position.x - t.x, H + (o.userData.levee || 0) * o.scale.y, o.position.z - t.z); c.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); g.add(c); }
@@ -1602,10 +1650,10 @@ function montrerTuile(t) {
   const peinture = adresse ? peintureAdresse(t) : solTuile(t, dalles, chemin), plateau = new THREE.Mesh(dessus, new THREE.MeshStandardMaterial({ map: peinture, roughness: .95 })); plateau.receiveShadow = true; decor.add(plateau);
   // Dessous en îlot : le modèle descend de 1,3 sous le dessus, étiré jusqu'à la pointe
   const ilot = new THREE.Group(); ilot.position.y = H; ilot.scale.set(R, (H + .18 * R) / 1.3, R); decor.add(ilot); tuile3d.jetables.push(dessus, ...(adresse ? [] : [peinture]));
-  for (const { teinte, geo } of PIECES.get("ilot")) { const m = new THREE.Mesh(geo, roche(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, ...(teinte === "accent" && { color: t.biome }) }), 6)); m.receiveShadow = true; ilot.add(m); }
+  for (const { teinte, geo } of PIECES.get("ilot")) { const m = new THREE.Mesh(geo, roche(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, ...(teinte.startsWith("accent") && { color: t.biome }) }), 6)); m.receiveShadow = true; ilot.add(m); }
   const { feuilles, sapins, cailloux, garrigue } = vegetationTuile(t, dalles, chemin, sol);
   // Les arbres poussent depuis le centre à l'ouverture, le sol sec reverdit sous eux
-  const semis = (geo, liste) => { const m = instanced(geo, null, liste, decor); m.material.vertexColors = true; return [m, liste]; };
+  const semis = (geo, liste) => { const m = instanced(geo, null, liste, decor); m.material = PEINTURE; return [m, liste]; };
   tuile3d.pousse = [semis(CONIFERE.pres, sapins), semis((garrigue ? OLIVIER : FEUILLU).pres, feuilles)]; semis(ROCHER.pres, cailloux);
   tuile3d.plateau = plateau; tuile3d.t0 = performance.now() / 1000; tuile3d.fini = REDUCED; if (!REDUCED) animerPousse(0);
   const pollen = tuile3d.pollen = nuagePollen(46, R * .95, R * .95, .07); pollen.position.y = H + .05; decor.add(pollen); tuile3d.jetables.push(pollen.geometry);
@@ -1701,6 +1749,17 @@ requestAnimationFrame(tick);
 // embarqué en texte devient une URL blob:, ses imports réécrits vers l'URL du module dont il dépend
 const texte = id => document.getElementById(id).textContent;
 const module = code => URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+// Les trois images d'une matière de Blender (normale, teinte, rugosité) tiennent en une couche : pente en rouge et vert, rugosité
+// en bleu, teinte en alpha, ramenée à sa moyenne (128) pour qu'une texture ne change pas la couleur d'une pièce. La couche 0 est neutre
+async function lireMatieres(glb) { const taille = new DataView(glb).getUint32(12, true), doc = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, taille))), cote = 256;
+  const source = t => doc.images[doc.textures[t.index].extensions.EXT_texture_webp.source], toile = new OffscreenCanvas(cote, cote).getContext("2d", { willReadFrequently: true });
+  const pixels = async t => { const image = source(t), v = doc.bufferViews[image.bufferView]; toile.drawImage(await createImageBitmap(new Blob([new Uint8Array(glb, 28 + taille + (v.byteOffset || 0), v.byteLength)], { type: image.mimeType })), 0, 0); return toile.getImageData(0, 0, cote, cote).data; };
+  const matieres = doc.materials.filter(m => m.extras && m.extras.rang), n = cote * cote, data = new Uint8Array(n * 4 * (matieres.length + 1)).fill(128), rangs = {}, reglages = [[1, 0]];
+  for (const m of matieres) { const { rang, pas, metal } = m.extras, pbr = m.pbrMetallicRoughness, [relief, teinte, rugosite] = [await pixels(m.normalTexture), await pixels(pbr.baseColorTexture), await pixels(pbr.metallicRoughnessTexture)];
+    const clarte = Float32Array.from({ length: n }, (_, k) => (teinte[k * 4] / 255) ** 2.2), moyenne = clarte.reduce((a, b) => a + b) / n;
+    for (let k = 0; k < n; k++) data.set([relief[k * 4], 255 - relief[k * 4 + 1], rugosite[k * 4 + 1], Math.min(255, 128 * clarte[k] / moyenne)], (rang * n + k) * 4);
+    rangs[m.name.replace("matiere_", "")] = rang; reglages[rang] = [pas, metal]; }
+  return { data, cote, rangs, reglages, etalonnage: doc.scenes[0].extras }; }
 try {
   const coeur = module(texte("three-core"));
   const three = module(texte("three-module").replaceAll("'./three.core.js'", `'${coeur}'`));
@@ -1708,6 +1767,7 @@ try {
   window.THREE = { ...await import(three), ...await import(orbite) };
   const glb = new Blob([Uint8Array.from(atob(texte("glb").trim()), c => c.charCodeAt(0))]);
   window.GLB = await new Response(glb.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  window.MATIERES = await lireMatieres(window.GLB);
 } catch (e) {
   console.error(e);
   document.body.insertAdjacentHTML("beforeend", '<div class="erreur frame">Affichage 3D indisponible : ouvrir la carte dans un navigateur récent.</div>');

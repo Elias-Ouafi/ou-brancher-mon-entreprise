@@ -63,6 +63,7 @@ GABARIT = Path(__file__).with_name("carte.html")
 VENDOR = Path(__file__).with_name("vendor")
 # Exporté de Blender par infra/modeliser_carte.py
 MODELES = Path(__file__).with_name("modeles") / "carte.glb"
+SONS = Path(__file__).with_name("sons")
 # Identifiant lu par l'amorce de carte.html, fichier dont le nom fige la version
 MODULES = {
     "three-core": "three-r186.core.js",
@@ -556,6 +557,8 @@ def rendre_html(donnees: dict[str, Any]) -> str:
     )
     glb = base64.b64encode(gzip.compress(MODELES.read_bytes(), mtime=0)).decode()
     scripts += f'\n<script type="text/plain" id="glb">{glb}</script>'
+    sons = {p.stem: base64.b64encode(p.read_bytes()).decode() for p in sorted(SONS.glob("*.mp3"))}
+    scripts += f'\n<script type="text/plain" id="sons">{json.dumps(sons)}</script>'
     gabarit = GABARIT.read_text(encoding="utf-8")
     html = gabarit.replace(MARQUEUR_SCRIPTS, scripts).replace(MARQUEUR_DONNEES, _json(donnees))
     html = html.replace(MARQUEUR_CHARTE, charte.css())
@@ -653,7 +656,7 @@ def generer_carte(
 def carte_a_jour(path: Path, settings: Settings) -> bool:
     if not path.exists() or MARQUEUR_ADRESSE not in path.read_text(encoding="utf-8"):
         return False
-    sources = [Path(settings.duckdb_path), GABARIT, MODELES]
+    sources = [Path(settings.duckdb_path), GABARIT, MODELES, *SONS.glob("*.mp3")]
     sources += (VENDOR / nom for nom in MODULES.values())
     sources += [Path(charte.__file__), *(charte.police(f, g) for f, g in charte.FICHIERS)]
     jeux = (CONTOURS_JEU, TERRES_JEU, PAYS_JEU)

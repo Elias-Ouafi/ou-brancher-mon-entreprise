@@ -17,7 +17,7 @@ ne change pas cette décision passe après les étapes du plan.
   `duckdb` ouverte pendant un `refresh` (une demi-heure environ) ou un `dbt build`.
 - L'application Windows se construit par `infra/construire_windows.py` ; `build/` et `dist/` ne sont
   pas versionnés. Elle n'embarque ni PySpark ni dbt : `app` ne doit jamais les importer.
-- `reporting/modeles/carte.glb` sort de Blender 4.5 LTS : modifier `infra/modeliser_carte.py` (pièces) ou `infra/tuiles_carte.py` (tuiles) et relancer le premier (commande
+- `reporting/modeles/carte.glb` sort de Blender 4.5 LTS : modifier `infra/modeliser_carte.py` (pièces), `infra/tuiles_carte.py` (tuiles) ou `infra/matieres_carte.py` (textures, étalonnage) et relancer le premier (commande
   dans « La carte » du README), jamais le fichier à la main. Ni les tests ni l'application n'ont besoin de Blender.
 - `identifiants.local.txt` et `.env` ne se lisent pas et ne se citent jamais.
 - `prive/` est ignoré par git : rien n'en sort vers README, PLAN ou un commit.
@@ -27,7 +27,7 @@ ne change pas cette décision passe après les étapes du plan.
 `python .claude/scripts/verifier.py` joue dans l'ordre ce que la CI joue, puis l'essai réel :
 
 1. `ruff check .` et `ruff format --check .`
-2. `pytest` (995 tests sans réseau, couverture mesurée, plancher 92,5 %, dont un `dbt build` sur base synthétique ;
+2. `pytest` (997 tests sans réseau, couverture mesurée, plancher 92,5 %, dont un `dbt build` sur base synthétique ;
    sorties de référence réécrites par `pytest ingestion/tests/test_references.py --maj-references`)
 3. essai réel, cinq cas avec leur attendu (warehouse et réseau requis) : `essentiel` à
    Dunkerque (12 MW et 70 000 MWh), `diagnose` à 45 MW, `compare`, Ajaccio, `/api/analyse`

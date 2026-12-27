@@ -12,12 +12,13 @@ from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).parent))
-from tuiles_carte import SOL, composer
+from matieres_carte import etalonner, habiller, planche
+from tuiles_carte import DALLE, PAVE, QUAI, SOL, composer
 
 SORTIE = Path(__file__).resolve().parents[1] / "reporting" / "modeles" / "carte.glb"
 
 # Le nom d'une matière est la teinte que lit `peint` dans carte.html : « * » lueur, « % » verre.
-# `accent` y prend la couleur demandée à la pose
+# `accent` y prend la couleur demandée à la pose. « @roche » à la fin nomme la texture
 COQUE, OMBRE, GRIS, SOMBRE = "#f3f4f0", "#8b989e", "#d4dbdc", "#2b3338"
 VERRE, LUEUR, AMBRE, ACCENT = "%#1f6484", "*#35d3ee", "*#ff9d3a", "accent"
 # Matière blanche : la couleur vient des sommets
@@ -2315,11 +2316,44 @@ def ciel(arbre, point, normale, portee):
     return 1 - 0.6 * bouche / sum(h for _, h, _ in RAYONS)
 
 
-def matiere(teinte):
-    if teinte in bpy.data.materials:
-        return bpy.data.materials[teinte]
-    m = bpy.data.materials.new(teinte)
-    m.diffuse_color = (*lineaire(teinte[-7:] if "#" in teinte else "#e8843a"), 1)
+VEGETAUX = ("feuillu", "conifere", "olivier", "buisson")
+ROCHES_NUES = ("rocher", "massif", "ilot", "assise", "piton")
+METALLIQUES = ("conteneur", "camion", "wagon", "motrice", "avion", "voiture", "cuve", "portique")
+METALLIQUES += ("pylone", "porte_conteneurs", "remorqueur", "halle_voute", "halle_dent", "drapeau")
+METALLIQUES += ("eolienne", "rotor", "seveso", "hydrolienne", "maree", "balise")
+SANS_TEXTURE = ("volute", "flamme", "passant", "salarie", "panneau", "enseigne", "toque")
+BOIS = ("#8a6a48", "#7d6a52", "#5b4632", "#c9a86a", "#6b4a2a", "#5e4338", "#b08a5a", "#6b4f2a")
+BOIS += ("#c9a06a", "#b98a55", "#4b3a2c")
+VERDURE = ("#6faa48", "#5f9a3c", "#3f8a3f", "#4f9a45", "#5d8f3a", "#6f9f3f", "#3b7f4a", "#7d8a45")
+MACONNERIE = ("#9a5a44", "#7d4736", "#77695a", "#8b8271")
+
+
+# Texture d'une face : ce qu'est la pièce d'abord, sa couleur ensuite, un enduit sinon
+def texture(nom, teinte):
+    if teinte[0] in "*%" or nom.startswith(SANS_TEXTURE):
+        return None
+    if teinte in BOIS:
+        return "bois"
+    if teinte in VERDURE:
+        return "feuillage"
+    if nom.startswith(VEGETAUX):
+        return "feuillage"
+    if nom.startswith(ROCHES_NUES):
+        return "herbe" if (nom, teinte) == ("ilot", ACCENT) else "roche"
+    if nom.startswith(METALLIQUES):
+        return "tole"
+    return "pave" if teinte in MACONNERIE else "enduit"
+
+
+def matiere(teinte, tissu=None):
+    nom = f"{teinte}@{tissu}" if tissu else teinte
+    if nom in bpy.data.materials:
+        return bpy.data.materials[nom]
+    m = bpy.data.materials.new(nom)
+    couleur = lineaire(teinte[-7:] if "#" in teinte else "#e8843a")
+    m.diffuse_color = (*couleur, 1)
+    if tissu:
+        habiller(m, tissu, couleur)
     return m
 
 
@@ -2330,7 +2364,7 @@ def construire(nom, modeler, lissage, triangles, loin=False):
     maille.from_pydata(f.sommets, [], f.faces)
     teintes = list(dict.fromkeys(f.teintes))
     for teinte in teintes:
-        maille.materials.append(matiere(teinte))
+        maille.materials.append(matiere(teinte, texture(nom, teinte)))
     maille.polygons.foreach_set("material_index", [teintes.index(t) for t in f.teintes])
     bm = bmesh.new()
     bm.from_mesh(maille)
@@ -2359,7 +2393,7 @@ def construire(nom, modeler, lissage, triangles, loin=False):
     normales = [n.vector.copy() for n in maille.corner_normals]
     portee = max(objet.dimensions) * 0.3 or 1
     for p in maille.polygons:
-        teinte = maille.materials[p.material_index].name
+        teinte = maille.materials[p.material_index].name.split("@")[0]
         fond = (
             f.peinture(p.center, p.normal) if teinte == PEINT and f.peinture else Vector((1, 1, 1))
         )
@@ -2390,6 +2424,11 @@ def poser_objet(nom, donnees, matrice, parent, **reglages):
     return objet
 
 
+# Un sol peint est un pré ou un champ, sauf ces teintes de dalles, de quais et de chaussées
+SOLS = dict.fromkeys((PAVE, DALLE, "#e4dfd0"), "pave")
+SOLS |= dict.fromkeys((QUAI, "#ece7da", "#4d565c"), "enduit")
+
+
 # Sol d'une tuile ou plan d'eau : des contours à plat, tournés vers le ciel, sans épaisseur
 def surface(nom, contours):
     sommets, faces, teintes = [], [], []
@@ -2402,10 +2441,10 @@ def surface(nom, contours):
         teintes.append(teinte)
     maille = bpy.data.meshes.new(nom)
     maille.from_pydata(sommets, [], faces)
-    matieres = [t if t[0] in "a*%" else PEINT for t in teintes]
+    matieres = [(t if t[0] in "a*%" else PEINT, SOLS.get(t, "herbe")) for t in teintes]
     noms = list(dict.fromkeys(matieres))
-    for m in noms:
-        maille.materials.append(matiere(m))
+    for teinte, tissu in noms:
+        maille.materials.append(matiere(teinte, tissu if teinte == PEINT else None))
     maille.polygons.foreach_set("material_index", [noms.index(m) for m in matieres])
     couleurs = maille.color_attributes.new("Color", "BYTE_COLOR", "CORNER")
     for p, teinte in zip(maille.polygons, teintes, strict=True):
@@ -2415,6 +2454,16 @@ def surface(nom, contours):
     maille.color_attributes.active_color = couleurs
     maille.transform(VERS_BLENDER)
     return maille
+
+
+# L'export écrit en instances (EXT_mesh_gpu_instancing) les pièces d'un même parent qui partagent un
+# maillage, et perd leurs propriétés : l'accent est donc porté par un parent, un par couleur
+def poser_pieces(pieces, parent):
+    groupes = {}
+    for nom, matrice, accent in pieces:
+        if accent not in groupes:
+            groupes[accent] = poser_objet("accent", None, Matrix(), parent, accent=accent)
+        poser_objet(nom, bpy.data.meshes[nom], matrice, groupes[accent])
 
 
 # Une tuile est un objet vide et ses pièces, qui partagent les maillages des modèles : le fichier
@@ -2429,14 +2478,12 @@ def assembler(tuile, place):
     for k, (genre, contour, y) in enumerate(tuile.eaux):
         maille = surface(f"eau_{tuile.nom}_{k}", [(ACCENT, contour, y)])
         poser_objet("eau", maille, sol, racine, accent=genre)
-    for nom, matrice, accent in tuile.pieces:
-        poser_objet(nom, bpy.data.meshes[nom], matrice, racine, accent=accent)
+    poser_pieces(tuile.pieces, racine)
     for mouvement, reglages, matrice, pieces in tuile.mobiles:
         pivot = poser_objet(
             "mobile", None, matrice, racine, mouvement=mouvement, p=[float(v) for v in reglages]
         )
-        for nom, m, accent in pieces:
-            poser_objet(nom, bpy.data.meshes[nom], m, pivot, accent=accent)
+        poser_pieces(pieces, pivot)
 
 
 def main():
@@ -2453,6 +2500,8 @@ def main():
         print(nom, [len(o.data.polygons) for o in paire], "triangles")
     for rang, tuile in enumerate(composer()):
         assembler(tuile, (rang % 3 * 1.3 + 13, -(rang // 3) * 1.3, 0))
+    planche((13, 3))
+    etalonner(bpy.context.scene)
     if "--" in sys.argv:
         bpy.ops.wm.save_as_mainfile(
             filepath=str(Path(sys.argv[sys.argv.index("--") + 1]).resolve())
@@ -2465,6 +2514,9 @@ def main():
         export_vertex_color="ACTIVE",
         export_animations=False,
         export_extras=True,
+        export_gpu_instances=True,
+        export_image_format="WEBP",
+        export_image_quality=90,
         export_yup=True,
     )
     print(SORTIE, SORTIE.stat().st_size, "octets")

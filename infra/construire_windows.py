@@ -44,7 +44,7 @@ def compiler() -> Path:
     options += ["--workpath", str(TRAVAIL / "travail")]
     for module in EXCLUS:
         options += ["--exclude-module", module]
-    for ressource in ("carte.html", "vendor", "polices", "modeles"):
+    for ressource in ("carte.html", "vendor", "polices", "modeles", "sons"):
         source = RACINE / "reporting" / ressource
         cible = f"reporting/{ressource}" if source.is_dir() else "reporting"
         options += ["--add-data", f"{source}:{cible}"]
