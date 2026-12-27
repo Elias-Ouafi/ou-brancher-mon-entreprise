@@ -42,6 +42,7 @@ from ingestion.diagnostic.lignes_facture import (
 )
 from ingestion.diagnostic.lignes_site import (
     ligne_acces,
+    ligne_aires,
     ligne_diplomes_par_poste,
     ligne_eau,
     ligne_friches,
@@ -576,6 +577,11 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
         texte(s, f"Recharge : {ligne_recharge(d.recharge, d.trafic)}")
         limite(s, "bornes_recharge")
         limite(s, "trafic_routier")
+    if d.aires is not None:
+        texte(s, f"Aires de repos ou de service : {ligne_aires(d.aires)}")
+        limite(s, "aires_autoroutieres")
+    elif d.aires_erreur is not None:
+        texte(s, f"Aires de repos ou de service non consultées : {d.aires_erreur}")
     if d.reseaux_chaleur is not None:
         texte(s, f"Réseaux de chaleur : {ligne_reseaux_chaleur(d.reseaux_chaleur)}")
         limite(s, "reseaux_chaleur")

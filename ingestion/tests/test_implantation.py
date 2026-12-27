@@ -83,6 +83,7 @@ def _lyon(medallion_db: Path) -> Diagnostic:
         eau=SituationEau([]),
         voisinage=Voisinage(None, 0, [], 0, 0, [], 0, 0, 0),
         nb_zones_activite=0,
+        aires=[],
         acces_routier=[],
         productible=Productible(1100.0, None, None),
         solaire_consulte=True,

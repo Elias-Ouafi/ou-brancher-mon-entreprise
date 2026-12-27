@@ -9,8 +9,10 @@ import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
+from ingestion.comparaison import lignes
 from ingestion.config import Settings
 from ingestion.diagnostic import (
+    completer_aires,
     completer_zones_activite,
     essentiel_en_dict,
     formater_diagnostic,
@@ -20,6 +22,7 @@ from ingestion.diagnostic import (
 from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
 from ingestion.zones_activite import (
+    COUCHE_AIRES,
     ZoneActivite,
     ZonesActiviteError,
     lire_zones,
@@ -140,3 +143,75 @@ def test_diagnosis_lists_the_nearest_zones_and_the_address_inside_one(medallion_
 
     aucune = replace(base, nb_zones_activite=0)
     assert "aucune zone d'activité ou industrielle à moins de 5 km" in formater_diagnostic(aucune)
+
+
+# La couche des équipements de transport publie l'altitude, celle des zones d'activité non
+def test_points_with_an_altitude_are_read() -> None:
+    aire = carre("Aire de Service du Lac", -1, -1, 2)
+    [[anneau]] = aire["geometry"]["coordinates"]
+    aire["geometry"]["coordinates"] = [[[[x, y, 212.5] for x, y in anneau]]]
+
+    [lue] = lire_zones(collection(aire), latitude=LAT, longitude=LON)
+
+    assert lue.contient_adresse and lue.surface_ha == pytest.approx(400, rel=0.01)
+
+
+@avec_dbt
+def test_rest_areas_are_read_for_a_charging_project_only(
+    httpx_mock: HTTPXMock, reglages: Settings, medallion_db: Path
+) -> None:
+    lyon = territoire("69123", "Lyon", latitude=LAT, longitude=LON)
+    ajaccio = territoire("2A004", "Ajaccio", departement="Corse-du-Sud", region="Corse")
+    httpx_mock.add_response(json=collection(carre("Aire de Service du Lac", 2, 0, 1)))
+
+    def lire(lieu: Any, activite: str) -> Any:
+        d = lire_diagnostic(lieu, database=medallion_db, puissance_mw=2, activite=activite)
+        return completer_aires(d, settings=reglages)
+
+    assert lire(lyon, "logistique").aires is None
+    assert lire(ajaccio, "irve").aires is None
+    recharge = lire(lyon, "irve")
+
+    # Une seule requête : ni la logistique ni la Corse n'interrogent la couche
+    [requete] = httpx_mock.get_requests()
+    assert requete.url.params["typeNames"] == COUCHE_AIRES
+    assert "nature='Aire de repos ou de service'" in requete.url.params["cql_filter"]
+    texte = formater_diagnostic(recharge)
+    assert "Aire de Service du Lac (à 2 km). Si le projet est sur l'une d'elles" in texte
+    assert "seule la société d'autoroute demande le raccordement" in texte
+    sortie = essentiel_en_dict(recharge)
+    assert sortie["aires"]["plus_proches"][0]["nom"] == "Aire de Service du Lac"
+    assert "aires_autoroutieres" in sortie["limites"]
+    trafic = next(c for c in verdict(recharge) if c.nom == "Trafic")
+    assert "Aire la plus proche : Aire de Service du Lac" in trafic.detail
+    comparee = {x.indicateur: x.valeurs for x in lignes([recharge, replace(recharge, aires=[])])}
+    assert comparee["Aire la plus proche"] == [
+        "Aire de Service du Lac (à 2 km)",
+        "aucune à moins de 5 km",
+    ]
+
+
+@avec_dbt
+def test_address_inside_a_rest_area_none_nearby_and_failure_are_told(
+    httpx_mock: HTTPXMock, reglages: Settings, medallion_db: Path
+) -> None:
+    base = lire_diagnostic(
+        territoire("69123", "Lyon"), database=medallion_db, puissance_mw=2, activite="irve"
+    )
+    dedans = replace(base, aires=[ZoneActivite("Aire du Lac", 0.0, 4.0, True)])
+    assert "l'adresse est sur : Aire du Lac ; sur une autoroute concédée" in formater_diagnostic(
+        dedans
+    )
+    assert "Aires de repos ou de service : aucune à moins de 5 km" in formater_diagnostic(
+        replace(base, aires=[])
+    )
+
+    httpx_mock.add_response(status_code=400, is_reusable=True)
+    en_panne = completer_aires(base, settings=reglages)
+    assert en_panne.aires is None and en_panne.aires_erreur
+    assert "Aires de repos ou de service non consultées" in formater_diagnostic(en_panne)
+    comparee = {x.indicateur: x.valeurs for x in lignes([dedans, en_panne])}
+    assert comparee["Aire la plus proche"] == [
+        "Aire du Lac (adresse dedans)",
+        "non consultée (BD TOPO injoignable)",
+    ]

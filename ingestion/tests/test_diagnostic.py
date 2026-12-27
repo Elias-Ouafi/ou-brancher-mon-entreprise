@@ -573,6 +573,7 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
         eau=SituationEau([]),
         voisinage=Voisinage(None, 0, [], 0, 0, [], 0, 0, 0),
         nb_zones_activite=0,
+        aires=[],
         acces_routier=[],
         productible=Productible(1100.0, None, None),
         solaire_consulte=True,
@@ -584,7 +585,7 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
     limites = [
         limite for (limite,) in _rows(warehouse, "SELECT limite FROM gold.limites_methodologiques")
     ]
-    assert len(limites) == 47
+    assert len(limites) == 48
     for limite in limites:
         assert limite in texte
 
