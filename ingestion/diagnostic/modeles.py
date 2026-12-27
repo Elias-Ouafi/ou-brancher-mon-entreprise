@@ -51,7 +51,7 @@ ACTIVITES: dict[str, Activite] = {
         None,
         "centres de stockage de données (E16, CIBS L312-64 et L312-70) : tarif réduit sur la"
         " fraction au-delà de 1 GWh par an, sous huit conditions cumulatives attestées au"
-        " fournisseur, dont l'électro-sensibilité (2,25 % de la valeur ajoutée : voir --va),"
+        " fournisseur, dont l'électro-sensibilité (2,25 % de la valeur ajoutée),"
         " la valorisation de la chaleur fatale et la limitation de l'eau de refroidissement",
     ),
     "irve": Activite(
@@ -67,7 +67,7 @@ ACTIVITES: dict[str, Activite] = {
         "activité industrielle (CIBS L312-65 et L312-71) : grande consommatrice (E23) dès 0,5 %"
         " d'électro-intensité, électro-sensible (E24) dès 2,25 %, électro-intensive (E25) dès"
         " 6,75 %, ou exposée à la concurrence internationale (E30, L312-72, secteurs fixés par"
-        " arrêté) : palier et taux selon --va",
+        " arrêté) : palier et taux selon la valeur ajoutée",
     ),
     "logistique": Activite(
         "logistique",
@@ -689,7 +689,7 @@ class Diagnostic:
             return []
         p, locaux = self.prix, self.prix_locaux
         if self.conso_mwh is None:
-            energie = PosteCout("énergie", None, True, "préciser --conso")
+            energie = PosteCout("énergie", None, True, "préciser la consommation")
         elif p is None or p.conso_mwh is None:
             energie = PosteCout("énergie", None, True, "prix non publié pour cette consommation")
         else:
@@ -698,7 +698,7 @@ class Diagnostic:
                 "énergie", facture, True, "acheminement compris, prix moyen national"
             )
         if self.surface_m2 is None:
-            achat = PosteCout("achat des locaux", None, False, "préciser --surface")
+            achat = PosteCout("achat des locaux", None, False, "préciser la surface")
         elif locaux is None:
             achat = PosteCout("achat des locaux", None, False, "trop peu de ventes publiées")
         else:

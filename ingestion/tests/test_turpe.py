@@ -201,7 +201,7 @@ def test_low_voltage_version_follows_hours_of_use(
     ("puissance", "conso", "message"),
     [
         (0.03, 100, None),
-        (1, None, "préciser --conso (MWh par an) pour le chiffrer"),
+        (1, None, "préciser la consommation (en MWh par an) pour le chiffrer"),
     ],
 )
 def test_routing_cost_is_only_computed_on_the_distribution_grid(

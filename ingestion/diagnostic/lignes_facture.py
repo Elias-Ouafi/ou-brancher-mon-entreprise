@@ -370,7 +370,10 @@ def part_ca(part: PartChiffreAffaires) -> str:
         )
     # Une facture au-delà du chiffre d'affaires trahit presque toujours une erreur d'unité
     if part.part > 1:
-        phrase += ". Facture supérieure au chiffre d'affaires : --ca est en euros, --conso en MWh"
+        phrase += (
+            ". Facture supérieure au chiffre d'affaires : le saisir en euros,"
+            " et la consommation en MWh"
+        )
     return phrase
 
 
@@ -386,7 +389,7 @@ def prix_court(d: Diagnostic) -> str:
     if p.conso_mwh is None:
         return (
             f"{prix} pour une petite entreprise (tranche {p.code_tranche}, {p.libelle_tranche} ;"
-            f" Eurostat, {periode}). Préciser --conso pour la tranche et la facture de"
+            f" Eurostat, {periode}). Préciser la consommation pour la tranche et la facture de"
             " l'entreprise"
         )
     return (
@@ -491,7 +494,7 @@ def cout_raccordement_court(d: Diagnostic) -> str:
             f"quote-part {q.zone} : environ {euros_arrondis(q.htb1_eur_mw * d.seuil.puissance_mw)}"
             " en 63 ou 90 kV, si un poste de la zone le raccorde"
         )
-    return (ligne_cout_raccordement(d) or "préciser --puissance").split(", seule")[0]
+    return (ligne_cout_raccordement(d) or "préciser la puissance").split(", seule")[0]
 
 
 def duree_delai(delai: Delai) -> str:

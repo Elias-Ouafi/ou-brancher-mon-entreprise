@@ -464,7 +464,9 @@ def test_sans_conso_le_prix_est_celui_de_la_tranche_ia_sans_facture(medallion_db
     texte = formater_diagnostic(diagnostic)
     bloc = texte[texte.index("4. Prix") : texte.index("5. Carbone")]
     assert "Consommation non précisée → tranche IA (moins de 20 MWh par an)" in bloc
-    assert "Préciser --conso" in bloc
+    assert "Préciser la consommation" in bloc
+    # Le rapport se lit aussi dans l'application : aucune option de ligne de commande
+    assert "--" not in bloc
     assert "12 derniers mois (S1 2025 – S2 2025) : 0,2500 €/kWh HTVA" in bloc
     assert "→ facture" not in bloc
     with pytest.raises(ValueError, match="facture inconnue"):
