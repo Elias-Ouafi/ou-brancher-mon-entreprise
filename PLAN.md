@@ -407,7 +407,8 @@ modèle apprend où les permis sont accordés.
 - Zone à 45 min : contour de l'IGN, enclaves non tracées, arrêté à la frontière ; il ne sort que sur la carte, pas en JSON.
   La clientèle n'est pas mesurée : les habitants de la zone n'en sont qu'un repère.
 - Maquettes : un maillage par variante, partagé ; chacune se pose sur le point le plus haut du sol qu'elle couvre, son assise
-  descend au plus bas. Architecture futuriste commune (coques blanches, verre, liserés lumineux), sauf les friches.
+  descend au plus bas. Sous 70 pixels à l'écran, une version lointaine la remplace : moins de facettes, sans les pièces minuscules.
+  Architecture futuriste commune (coques blanches, verre, liserés lumineux), sauf les friches.
   Parcelles, arbres, détail des bâtiments et mouvements sont un décor, et la légende le dit.
 - Animations : chaque pièce mobile suit une fonction du temps, sans état ; l'eau coule dans la matière. Seules les maquettes
   proches du regard s'animent, sans ombre portée, et rien ne bouge si le système demande moins d'animations.
