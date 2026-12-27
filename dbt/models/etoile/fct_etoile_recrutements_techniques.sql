@@ -1,4 +1,3 @@
--- Grain : un département, à l'année de l'enquête BMO
 select
     code_departement,
     make_date(annee::integer, 1, 1) as jour_reference,

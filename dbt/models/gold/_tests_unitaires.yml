@@ -1,0 +1,144 @@
+version: 2
+
+# Une règle de calcul par test, sur quelques lignes inventées dont le résultat se vérifie de tête.
+# Le TURPE se calcule en Python (`ingestion/turpe.py`) : ses tests sont dans `test_turpe.py`.
+unit_tests:
+  - name: prix_hors_tva_et_taxes_non_recuperables
+    model: prix_entreprises
+    description: Le prix payé est hors TVA ; un semestre sans ce prix est écarté.
+    given:
+      - input: source('bronze', 'eurostat_nrg_pc_205')
+        rows:
+          - {semestre: 2024-S2, tranche: IF, fiscalite: X_TAX, prix_eur_kwh: 0.10}
+          - {semestre: 2024-S2, tranche: IF, fiscalite: X_VAT, prix_eur_kwh: 0.125}
+          - {semestre: 2025-S1, tranche: IF, fiscalite: X_TAX, prix_eur_kwh: 0.09}
+    expect:
+      rows:
+        - {semestre: 2024-S2, debut_semestre: 2024-07-01, rang_semestre: 4049, prix_ht_eur_kwh: 0.10, prix_htva_eur_kwh: 0.125}
+
+  - name: eventail_de_prix_garde_le_statu_quo
+    model: fct_prix_entreprise_eventails
+    description: >
+      Prix doublant chaque année, donc méthode sans erreur passée. Sans la règle, le bas vaudrait
+      le central (6) ; il descend au prix de référence (3), pour ne pas exclure un prix inchangé.
+      Sans erreur passée connue, aucun prix n'est publié.
+    overrides:
+      vars: {prix_nb_variations_min: 1, prix_nb_erreurs_min: 1}
+    given:
+      - input: ref('prix_entreprises')
+        rows:
+          - {tranche: IF, semestre: 2020-S1, rang_semestre: 0, prix_htva_eur_kwh: 1}
+          - {tranche: IF, semestre: 2020-S2, rang_semestre: 1, prix_htva_eur_kwh: 1}
+          - {tranche: IF, semestre: 2021-S1, rang_semestre: 2, prix_htva_eur_kwh: 2}
+          - {tranche: IF, semestre: 2021-S2, rang_semestre: 3, prix_htva_eur_kwh: 2}
+          - {tranche: IF, semestre: 2022-S1, rang_semestre: 4, prix_htva_eur_kwh: 4}
+    expect:
+      rows:
+        - {rang_origine: 2, horizon_annees: 1, nb_erreurs_observees: 0, prix_bas_eur_kwh: null, prix_central_eur_kwh: null, prix_haut_eur_kwh: null}
+        - {rang_origine: 3, horizon_annees: 1, nb_erreurs_observees: 0, prix_bas_eur_kwh: null, prix_central_eur_kwh: null, prix_haut_eur_kwh: null}
+        - {rang_origine: 4, horizon_annees: 1, nb_erreurs_observees: 1, prix_bas_eur_kwh: 3, prix_central_eur_kwh: 6, prix_haut_eur_kwh: 6}
+        - {rang_origine: 4, horizon_annees: 2, nb_erreurs_observees: 0, prix_bas_eur_kwh: null, prix_central_eur_kwh: null, prix_haut_eur_kwh: null}
+
+  - name: prix_des_locaux_sur_cinq_ans
+    model: fct_prix_locaux
+    description: Une vente de plus de cinq ans ne compte pas ; sous le minimum de ventes, non fiable.
+    overrides:
+      vars: {locaux_min_ventes: 3}
+    given:
+      - input: ref('ventes_locaux')
+        rows:
+          - {code_insee_commune: '59183', code_departement: '59', date_mutation: 2025-06-30, prix_m2: 1000}
+          - {code_insee_commune: '59183', code_departement: '59', date_mutation: 2024-01-01, prix_m2: 2000}
+          - {code_insee_commune: '59350', code_departement: '59', date_mutation: 2023-01-01, prix_m2: 3000}
+          - {code_insee_commune: '59350', code_departement: '59', date_mutation: 2020-06-30, prix_m2: 9000}
+    expect:
+      rows:
+        - {niveau: commune, code_zone: '59183', nb_ventes: 2, prix_m2_median: 1500, fiable: false}
+        - {niveau: commune, code_zone: '59350', nb_ventes: 1, prix_m2_median: 3000, fiable: false}
+        - {niveau: departement, code_zone: '59', nb_ventes: 3, prix_m2_median: 2000, fiable: true}
+
+  - name: cout_horaire_au_tarif_du_jour
+    model: fct_cout_horaire_profil
+    description: >
+      Prix hors TVA = hors taxes + accise. Le jour de `date_fin` relève déjà du tarif suivant ; hors
+      grille, le coût reste nul au lieu de valoir zéro.
+    given:
+      - input: ref('fct_creneau_horaire')
+        rows:
+          - {heure_utc: 2026-07-31 10:00:00+00, jour: 2026-07-31, heure_locale: 12, jour_semaine: 5, periode_tarifaire: hp, taux_co2_g_kwh: 50}
+          - {heure_utc: 2026-08-03 10:00:00+00, jour: 2026-08-03, heure_locale: 12, jour_semaine: 1, periode_tarifaire: hp, taux_co2_g_kwh: 50}
+          - {heure_utc: 2026-01-05 11:00:00+00, jour: 2026-01-05, heure_locale: 12, jour_semaine: 1, periode_tarifaire: hp, taux_co2_g_kwh: 50}
+          - {heure_utc: 2026-08-02 10:00:00+00, jour: 2026-08-02, heure_locale: 12, jour_semaine: 7, periode_tarifaire: hp, taux_co2_g_kwh: 50}
+      - input: ref('tarifs_hphc')
+        rows:
+          - {date_debut: 2026-02-01, date_fin: 2026-08-03, periode: hp, prix_ht_eur_kwh: 0.125, accise_eur_kwh: 0.125}
+          - {date_debut: 2026-08-03, date_fin: null, periode: hp, prix_ht_eur_kwh: 0.25, accise_eur_kwh: 0.125}
+      - input: ref('profils_consommation')
+        rows:
+          - {profil: usine, type_jour: ouvre, heure_debut: 8, heure_fin: 18, puissance_kw: 1000, puissance_flexible_kw: 0}
+      - input: ref('profils_charge_reels')
+        rows: []
+    expect:
+      rows:
+        - {jour: 2026-07-31, prix_htva_eur_kwh: 0.25, cout_htva_eur: 250, emissions_kgco2: 50}
+        - {jour: 2026-08-03, prix_htva_eur_kwh: 0.375, cout_htva_eur: 375, emissions_kgco2: 50}
+        - {jour: 2026-01-05, prix_htva_eur_kwh: null, cout_htva_eur: null, emissions_kgco2: 50}
+
+  - name: carbone_territoire_seuil_strict
+    model: fct_carbone_territoire
+    description: >
+      À 100 g, le territoire n'est pas décarboné. L'intensité mesurée par RTE, pondérée par la
+      production, ne vaut que pour le continent ; un jour incomplet n'y entre pas.
+    given:
+      - input: ref('fct_mix_journalier')
+        rows:
+          - {jour: 2026-01-01, est_complet: true, taux_co2_moyen_g_kwh: 10, production_gwh: 1}
+          - {jour: 2026-01-02, est_complet: true, taux_co2_moyen_g_kwh: 30, production_gwh: 3}
+          - {jour: 2026-01-03, est_complet: false, taux_co2_moyen_g_kwh: 900, production_gwh: 1}
+      - input: ref('dim_region')
+        rows:
+          - {code_insee_region: '32', region: Hauts-de-France, est_zni: false}
+          - {code_insee_region: '94', region: Corse, est_zni: true}
+      - input: ref('facteurs_carbone_territoire')
+        rows:
+          - {zone_carbone: continent, territoire: Continent, intensite_acv_g_co2e_kwh: 50}
+          - {zone_carbone: '94', territoire: Corse, intensite_acv_g_co2e_kwh: 100}
+    expect:
+      rows:
+        - {code_insee_region: '32', est_decarbone: true, intensite_directe_rte_g_co2_kwh: 25, rte_nb_jours: 2}
+        - {code_insee_region: '94', est_decarbone: false, intensite_directe_rte_g_co2_kwh: null, rte_nb_jours: null}
+
+  - name: carbone_horaire_des_iles_cale_sur_le_facteur_annuel
+    model: fct_carbone_horaire_zni
+    description: >
+      Production constante, thermique pour moitié avant midi (heure locale) et en totalité ensuite :
+      500 puis 1 000 g, dont la moyenne redonne le facteur annuel de 750 g.
+    given:
+      - input: source('bronze', 'edf_sei_production')
+        format: sql
+        rows: |
+          select
+              'Guadeloupe' as territoire,
+              t.date_heure,
+              100.0 as production_totale_mw,
+              case when hour(timezone('America/Guadeloupe', t.date_heure)) < 12 then 50.0 else 100.0 end
+                  as thermique_mw,
+              null::double as bagasse_charbon_mw
+          from generate_series(
+              timestamptz '2025-01-01 04:00:00+00', timestamptz '2026-01-01 03:00:00+00', interval 1 hour
+          ) as t(date_heure)
+      - input: ref('fct_carbone_territoire')
+        rows:
+          - {code_insee_region: '01', systeme_electrique: Guadeloupe, intensite_acv_g_co2e_kwh: 750}
+    expect:
+      format: sql
+      rows: |
+        select
+            '01' as code_insee_region,
+            'Guadeloupe' as systeme_electrique,
+            2025 as annee,
+            h::integer as heure_locale,
+            case when h < 12 then 0.5 else 1.0 end as part_fossile,
+            case when h < 12 then 500.0 else 1000.0 end as intensite_estimee_g_co2e_kwh,
+            36500.0 as production_mwh
+        from range(24) as t(h)

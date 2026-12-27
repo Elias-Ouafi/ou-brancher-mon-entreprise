@@ -87,6 +87,10 @@ models:
     description: >
       Consommation des entreprises par commune en vigueur, année et secteur (Enedis), les communes
       fusionnées étant sommées.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [annee, code_insee_commune, grand_secteur, code_naf2]
     columns:
       - name: code_insee_commune
         data_tests:
@@ -119,6 +123,10 @@ models:
         data_tests: [unique, not_null]
   - name: recrutements_departement
     description: Projets de recrutement par département et métier BMO (France Travail).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_departement, code_metier]
     columns:
       - name: code_departement
         data_tests: [not_null]
@@ -144,6 +152,10 @@ models:
                 values: [vert, orange, rouge]
   - name: profils_charge_sup36
     description: Demi-heures dont la courbe n'est pas masquée par le secret statistique, en kW.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_region, secteur, profil, date_heure]
     columns:
       - name: puissance_moyenne_kw
         data_tests:

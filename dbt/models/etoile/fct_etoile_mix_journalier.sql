@@ -1,4 +1,3 @@
--- Grain : un jour civil (heure de Paris), national
 select
     jour,
     est_complet,

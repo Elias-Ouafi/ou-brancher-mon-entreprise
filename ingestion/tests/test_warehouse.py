@@ -4,7 +4,6 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-import duckdb
 import pyarrow as pa
 import pytest
 
@@ -82,17 +81,24 @@ def test_counters_are_safe_before_the_first_load(loader: DuckDBLoader) -> None:
     assert loader.latest_timestamp() is None
 
 
-# L'unicité est structurelle, pas seulement procédurale
-def test_primary_key_forbids_duplicate_keys(loader: DuckDBLoader) -> None:
+# L'index d'une clé primaire pèserait près d'un tiers de la base : un test dbt contrôle l'unicité
+def test_bronze_has_no_index(loader: DuckDBLoader) -> None:
     loader.ensure_table()
-    insert = (
-        "INSERT INTO bronze.national_tr (date_heure, ingested_at_utc, source_dataset) "
-        "VALUES (TIMESTAMPTZ '2026-09-07 03:00:00+00', TIMESTAMPTZ '2026-09-07 06:00:00+00', 'ds')"
-    )
-    loader.connection.execute(insert)
 
-    with pytest.raises(duckdb.ConstraintException):
-        loader.connection.execute(insert)
+    assert loader.connection.execute(
+        "SELECT count(*) FROM duckdb_constraints() WHERE constraint_type = 'PRIMARY KEY'"
+    ).fetchone() == (0,)
+
+
+# Contenu inchangé : le Parquet est l'ancien, mais la source a bien été relue aujourd'hui
+def test_merge_can_date_the_load_later_than_the_file(loader: DuckDBLoader, make_parquet) -> None:
+    parquet = make_parquet(([{"date_heure": T0, "consommation": 42000}], utc(2026, 9, 7, 6, 0)))
+
+    loader.merge_parquet(parquet, ingested_at=utc(2026, 10, 1, 6, 0))
+
+    assert loader.connection.execute(
+        "SELECT ingested_at_utc FROM bronze.national_tr"
+    ).fetchone() == (utc(2026, 10, 1, 6, 0),)
 
 
 def test_merge_inserts_new_rows(loader: DuckDBLoader, make_parquet) -> None:

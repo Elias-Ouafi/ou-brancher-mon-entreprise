@@ -105,6 +105,7 @@ class ExtractionOutcome:
     # Bornes de la fenêtre, absentes lors d'une extraction intégrale
     window_start: str | None
     window_end: str | None
+    ingested_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,6 +210,7 @@ def extract_to_parquet(
         api_calls=api_calls,
         window_start=None if window is None else window.start.isoformat(),
         window_end=None if window is None else window.end.isoformat(),
+        ingested_at=ingested_at,
     )
 
 
@@ -249,6 +251,7 @@ def extract_tempo_to_parquet(
         api_calls=api_calls,
         window_start=days.start.isoformat(),
         window_end=days.end.isoformat(),
+        ingested_at=ingested_at,
     )
 
 
@@ -269,12 +272,13 @@ def load_to_warehouse(
     *,
     settings: Settings | None = None,
     spec: DatasetSpec = NATIONAL_TR,
+    ingested_at: datetime | None = None,
 ) -> LoadResult:
     settings = settings or get_settings()
     ensure_bronze_tables(settings=settings)
     loader = build_loader(settings, spec=spec)
     try:
-        return loader.merge_parquet(parquet_path)
+        return loader.merge_parquet(parquet_path, ingested_at=ingested_at)
     finally:
         loader.close()
 
@@ -388,7 +392,9 @@ def run_ingestion(
     outcome = extract_to_parquet(
         settings=settings, spec=spec, window=window, run_id=run_id, now=now
     )
-    result = load_to_warehouse(outcome.parquet_path, settings=settings, spec=spec)
+    result = load_to_warehouse(
+        outcome.parquet_path, settings=settings, spec=spec, ingested_at=outcome.ingested_at
+    )
     return outcome, result
 
 
@@ -401,7 +407,9 @@ def run_tempo_ingestion(
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     outcome = extract_tempo_to_parquet(days, settings=settings, run_id=run_id, now=now)
-    result = load_to_warehouse(outcome.parquet_path, settings=settings, spec=RTE_TEMPO)
+    result = load_to_warehouse(
+        outcome.parquet_path, settings=settings, spec=RTE_TEMPO, ingested_at=outcome.ingested_at
+    )
     return outcome, result
 
 
@@ -443,7 +451,9 @@ def run_prix_entreprises_ingestion(
         window_start=None,
         window_end=None,
     )
-    result = load_to_warehouse(path, settings=settings, spec=EUROSTAT_PRIX_ENTREPRISES)
+    result = load_to_warehouse(
+        path, settings=settings, spec=EUROSTAT_PRIX_ENTREPRISES, ingested_at=ingested_at
+    )
     return outcome, result
 
 
@@ -467,7 +477,7 @@ def _charger_fichier(
         window_start=None,
         window_end=None,
     )
-    return outcome, load_to_warehouse(path, settings=settings, spec=spec)
+    return outcome, load_to_warehouse(path, settings=settings, spec=spec, ingested_at=ingested_at)
 
 
 def run_gaspar_ingestion(

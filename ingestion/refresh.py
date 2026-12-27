@@ -9,6 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from ingestion.compactage import compacter
 from ingestion.config import Settings, get_settings
 from ingestion.datasets import NATIONAL_CONS_DEF, NATIONAL_TR, TERRITORIAL_SPECS
 from ingestion.extract_geo import run_geo_ingestion
@@ -77,7 +78,7 @@ def dbt_build(settings: Settings) -> None:
         raise RuntimeError(f"dbt build en echec : {derniere_ligne}")
 
 
-# Toutes les extractions, puis dbt ; une étape en échec n'arrête pas les suivantes
+# Toutes les extractions, puis dbt et le compactage ; une étape en échec n'arrête pas les suivantes
 def run_refresh(
     *, settings: Settings | None = None, months: int | None = None, run_id: str = "refresh"
 ) -> list[Etape]:
@@ -144,6 +145,7 @@ def run_refresh(
             lambda: run_continuite_ingestion(settings=settings, run_id=run_id),
         ),
         ("dbt-build", lambda: dbt_build(settings)),
+        ("compactage", lambda: compacter(Path(settings.duckdb_path))),
     ]
     bilan = []
     for nom, executer in etapes:

@@ -322,6 +322,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--months", type=int, help="profondeur relue dans l'éCO2mix consolidé (180 : depuis 2012)"
     )
 
+    subparsers.add_parser(
+        "compacter", help="réécrit le warehouse sans ses lignes mortes (fait par refresh)"
+    )
+
     load = subparsers.add_parser("load", help="charge un Parquet déjà extrait")
     load.add_argument("parquet_path", help="chemin du fichier Parquet")
     _add_dataset_option(load, NATIONAL_TR.dataset_id)
@@ -563,6 +567,10 @@ def main(argv: list[str] | None = None) -> int:
             if echecs:
                 logger.error("refresh incomplet : %s", ", ".join(e.nom for e in echecs))
                 return 1
+        case "compacter":
+            from ingestion.compactage import compacter
+
+            compacter(Path(settings.duckdb_path))
         case "load":
             result = load_to_warehouse(args.parquet_path, settings=settings, spec=spec)
             logger.info("chargement %s", result)

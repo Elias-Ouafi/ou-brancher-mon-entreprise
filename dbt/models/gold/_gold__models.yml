@@ -511,11 +511,19 @@ models:
         data_tests: [not_null]
   - name: fct_bornes_recharge
     description: Bornes de recharge autour de l'adresse (base nationale IRVE).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [site_id]
     columns:
       - name: latitude
         data_tests: [not_null]
   - name: fct_trafic_routier
     description: Trafic du réseau routier national, pour la section la plus proche de l'adresse.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [troncon_id]
     columns:
       - name: vehicules_par_jour
         data_tests: [not_null]
@@ -523,6 +531,10 @@ models:
     description: >
       Réseaux de chaleur de France Chaleur Urbaine, un point tous les 100 m de tracé ; le
       diagnostic cherche le plus proche de l'adresse, débouché possible de la chaleur fatale.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [reseau_id, rang]
     columns:
       - name: reseau_id
         data_tests: [not_null]

@@ -1,4 +1,3 @@
--- Grain : un département desservi par Enedis, à sa dernière année publiée
 select
     code_departement,
     make_date(derniere_annee, 1, 1) as jour_reference,

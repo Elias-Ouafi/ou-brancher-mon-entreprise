@@ -1,0 +1,21 @@
+version: 2
+
+# Historique des barèmes : les seeds se recréent à chaque `dbt build`, une valeur corrigée y
+# disparaîtrait. `dbt_valid_from` est la date du chargement local, pas celle du barème
+# (`date_debut`). L'historique vit dans le warehouse : effacer celui-ci le perd.
+snapshots:
+  - name: snap_turpe_soutirage
+    description: "Grain : une ligne de la grille de soutirage du TURPE et une version chargée."
+    relation: ref('turpe_soutirage')
+    config:
+      unique_key: [date_debut, domaine_turpe, utilisation, classe]
+  - name: snap_turpe_gestion_comptage
+    description: "Grain : un domaine de tension, sa date de début et une version chargée."
+    relation: ref('turpe_gestion_comptage')
+    config:
+      unique_key: [date_debut, domaine_turpe]
+  - name: snap_accise_electricite
+    description: "Grain : une catégorie d'accise, sa date de début et une version chargée."
+    relation: ref('accise_electricite')
+    config:
+      unique_key: [date_debut, categorie]

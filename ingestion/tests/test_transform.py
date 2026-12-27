@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
@@ -179,16 +180,14 @@ def test_write_parquet_creates_hive_partition(tmp_path) -> None:
 
 # Le bronze garde chaque extraction : un même run_id le même jour n'écrase pas la précédente
 def test_write_parquet_never_overwrites_an_earlier_run(tmp_path) -> None:
-    table = records_to_table(
-        [{"date_heure": "2026-09-07T03:00:00+00:00", "consommation": 42000}],
-        spec=NATIONAL_TR,
-        ingested_at=INGESTED_AT,
-    )
     chemins = [
         write_parquet(
-            table, dataset_dir=tmp_path / "rte_tempo", run_id="manual", ingest_date=date(2026, 9, 7)
+            _lot(consommation, 7),
+            dataset_dir=tmp_path / "rte_tempo",
+            run_id="manual",
+            ingest_date=date(2026, 9, 7),
         )
-        for _ in range(3)
+        for consommation in (42000, 42100, 42200)
     ]
 
     assert [c.name for c in chemins] == [
@@ -197,3 +196,28 @@ def test_write_parquet_never_overwrites_an_earlier_run(tmp_path) -> None:
         "part-manual-3.parquet",
     ]
     assert all(pq.read_table(c).num_rows == 1 for c in chemins)
+
+
+def _lot(consommation: int, jour: int) -> pa.Table:
+    return records_to_table(
+        [{"date_heure": "2026-09-07T03:00:00+00:00", "consommation": consommation}],
+        spec=NATIONAL_TR,
+        ingested_at=datetime(2026, 9, jour, 6, 30, tzinfo=UTC),
+    )
+
+
+# Relire une source inchangée ne stocke pas une copie de plus ; une révision, elle, s'écrit
+def test_write_parquet_reuses_the_file_of_an_unchanged_source(tmp_path) -> None:
+    chemins = [
+        write_parquet(
+            _lot(consommation, jour),
+            dataset_dir=tmp_path,
+            run_id="refresh",
+            ingest_date=date(2026, 9, jour),
+        )
+        for consommation, jour in [(42000, 7), (42000, 8), (42500, 9), (42000, 10)]
+    ]
+
+    assert chemins[1] == chemins[0]
+    assert len(set(chemins)) == 3
+    assert len(list(tmp_path.rglob("*.parquet"))) == 3

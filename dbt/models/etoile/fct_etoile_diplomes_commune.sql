@@ -1,4 +1,3 @@
--- Grain : une commune, au dernier millésime du recensement
 select
     code_insee_commune,
     make_date(millesime::integer, 1, 1) as jour_reference,

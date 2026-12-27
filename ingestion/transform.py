@@ -27,6 +27,8 @@ logger = logging.getLogger(__name__)
 PARIS_TZ = ZoneInfo("Europe/Paris")
 PARIS = "Europe/Paris"
 ORDRE = "_ordre"
+# Au-delà de 9, l'écriture ralentit beaucoup pour quelques pour cent de moins
+NIVEAU_ZSTD = 9
 
 
 class NonExistentLocalTimeError(ValueError):
@@ -154,7 +156,22 @@ def to_utc(raw: str) -> datetime:
     return normalize_datetimes([raw])[0]
 
 
-# Bronze immuable : un fichier par exécution, partitionné par date d'ingestion
+# Même contenu que le dernier fichier du jeu, date de chargement mise à part
+def _deja_ecrit(table: pa.Table, dataset_dir: Path) -> Path | None:
+    fichiers = dataset_dir.glob("ingest_date=*/*.parquet")
+    dernier = max(fichiers, key=lambda f: (f.parent.name, f.stat().st_mtime_ns), default=None)
+    if dernier is None or pq.read_metadata(dernier).num_rows != table.num_rows:
+        return None
+    # Lu comme fichier isolé : le dossier `ingest_date=…` ajouterait sinon une colonne
+    ancien = pq.ParquetFile(dernier).read()
+    if ancien.schema.names != table.schema.names:
+        return None
+    colonnes = [nom for nom in table.schema.names if nom != INGESTED_AT_COLUMN]
+    return dernier if ancien.select(colonnes).equals(table.select(colonnes)) else None
+
+
+# Bronze immuable : un fichier par contenu nouveau, partitionné par date d'ingestion. Une source
+# relue sans changement rend le fichier déjà écrit
 def write_parquet(
     table: pa.Table,
     *,
@@ -162,6 +179,9 @@ def write_parquet(
     run_id: str,
     ingest_date: date,
 ) -> Path:
+    if (existant := _deja_ecrit(table, dataset_dir)) is not None:
+        logger.info("contenu inchange, parquet reutilise path=%s", existant)
+        return existant
     partition = dataset_dir / f"ingest_date={ingest_date.isoformat()}"
     partition.mkdir(parents=True, exist_ok=True)
     nom = f"part-{safe_run_id(run_id)}"
@@ -171,6 +191,6 @@ def write_parquet(
     while path.exists():
         path = partition / f"{nom}-{rang}.parquet"
         rang += 1
-    pq.write_table(table, path, compression="zstd")
+    pq.write_table(table, path, compression="zstd", compression_level=NIVEAU_ZSTD)
     logger.info("parquet ecrit rows=%d path=%s", table.num_rows, path)
     return path

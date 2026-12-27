@@ -1,4 +1,3 @@
--- Grain : une commune ; le repli sur le département reste dans fct_prix_locaux
 select
     code_zone as code_insee_commune,
     derniere_vente as jour_derniere_vente,
