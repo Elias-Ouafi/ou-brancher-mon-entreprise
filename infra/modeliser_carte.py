@@ -1,0 +1,821 @@
+"""Modèles 3D de la carte. À lancer dans Blender 4.5 LTS :
+blender --background --factory-startup --python infra/modeliser_carte.py [-- fichier.blend]"""
+
+import math
+import sys
+from itertools import pairwise
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector, noise
+from mathutils.bvhtree import BVHTree
+
+SORTIE = Path(__file__).resolve().parents[1] / "reporting" / "modeles" / "carte.glb"
+
+# Le nom d'une matière est la teinte que lit `peint` dans carte.html : « * » lueur, « % » verre.
+# `accent` y prend la couleur demandée à la pose
+COQUE, OMBRE, GRIS, SOMBRE = "#f3f4f0", "#8b989e", "#d4dbdc", "#2b3338"
+VERRE, LUEUR, AMBRE, ACCENT = "%#1f6484", "*#35d3ee", "*#ff9d3a", "accent"
+# Matière blanche : la couleur vient des sommets
+PEINT = "#ffffff"
+TAU = math.tau
+
+
+def lineaire(teinte):
+    canaux = [int(teinte[k : k + 2], 16) / 255 for k in (1, 3, 5)]
+    return Vector([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in canaux])
+
+
+def pose(x=0.0, y=0.0, z=0.0, rx=0.0, ry=0.0, rz=0.0):
+    tours = Matrix.Rotation(ry, 4, "Y") @ Matrix.Rotation(rz, 4, "Z") @ Matrix.Rotation(rx, 4, "X")
+    return Matrix.Translation((x, y, z)) @ tours
+
+
+class Forme:
+    """Repère de la carte : y vers le haut ; un camion avance vers z, le reste vers x."""
+
+    def __init__(self, loin):
+        self.loin, self.sommets, self.faces, self.teintes = loin, [], [], []
+        self.peinture = None
+
+    def ajouter(self, sommets, faces, teinte, ou=None):
+        depart = len(self.sommets)
+        self.sommets += [(ou @ Vector(s)) if ou else Vector(s) for s in sommets]
+        self.faces += [[depart + k for k in f] for f in faces]
+        self.teintes += [teinte] * len(faces)
+
+    def boite(self, teinte, x, y, z, sx, sy, sz, biseau=0.0, **tours):
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1)
+        for s in bm.verts:
+            s.co = Vector((s.co.x * sx, (s.co.y + 0.5) * sy, s.co.z * sz))
+        if biseau and not self.loin:
+            bmesh.ops.bevel(
+                bm, geom=bm.edges[:], offset=biseau, segments=1, affect="EDGES", profile=0.5
+            )
+        bm.verts.index_update()
+        faces = [[s.index for s in f.verts] for f in bm.faces]
+        self.ajouter([s.co.copy() for s in bm.verts], faces, teinte, pose(x, y, z, **tours))
+        bm.free()
+
+    # Peau tendue entre des contours de même nombre de points, fermée aux deux bouts
+    def peau(self, teinte, contours, ou=None, bouts=True):
+        n = len(contours[0])
+        sommets = [p for c in contours for p in c]
+        faces = [
+            [i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k]
+            for i in range(len(contours) - 1)
+            for k in range(n)
+        ]
+        if bouts:
+            faces += [list(range(n)), list(range(len(sommets) - n, len(sommets)))]
+        self.ajouter(sommets, faces, teinte, ou)
+
+    # Profil [rayon, y] tourné autour de y ; `ferme` relie la fin au début (paroi creuse)
+    def tour(self, teinte, profil, x=0.0, y=0.0, z=0.0, n=16, ferme=False, ex=1.0, ez=1.0, **tours):
+        n = max(5, round(n * 0.45)) if self.loin else n
+        profil = [(max(r, 1e-4), h) for r, h in profil]
+        contours = [
+            [(math.sin(k * TAU / n) * r * ex, h, math.cos(k * TAU / n) * r * ez) for k in range(n)]
+            for r, h in (profil + profil[:1] if ferme else profil)
+        ]
+        self.peau(teinte, contours, pose(x, y, z, **tours), bouts=not ferme)
+
+    def barre(self, teinte, a, b, r, n=6):
+        a, b = Vector(a), Vector(b)
+        axe = Vector((0, 1, 0)).rotation_difference(b - a).to_matrix().to_4x4()
+        n = 3 if self.loin else n
+        cercle = [(math.sin(k * TAU / n) * r, math.cos(k * TAU / n) * r) for k in range(n)]
+        longueur = (b - a).length
+        self.peau(
+            teinte,
+            [[(u, h, v) for u, v in cercle] for h in (0, longueur)],
+            Matrix.Translation(a) @ axe,
+        )
+
+    # Boule taillée : icosaèdre bosselé, la graine change la silhouette
+    def boule(self, teinte, x, y, z, rx, ry, rz, graine, finesse=1, bosses=0.22):
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=1 if self.loin else finesse, radius=1)
+        for s in bm.verts:
+            s.co *= 1 + bosses * noise.noise(s.co * 1.7 + Vector((graine * 3.1, graine, 0)))
+        bm.verts.index_update()
+        faces = [[s.index for s in f.verts] for f in bm.faces]
+        echelle = Matrix.Diagonal((rx, ry, rz, 1))
+        self.ajouter(
+            [s.co.copy() for s in bm.verts], faces, teinte, pose(x, y, z, ry=graine) @ echelle
+        )
+        bm.free()
+
+    # Vu de loin, un tronc n'est plus qu'une pointe à trois faces
+    def tronc(self, teinte, r, haut):
+        if self.loin:
+            pied = [(math.sin(k * TAU / 3) * r, 0, math.cos(k * TAU / 3) * r) for k in range(3)]
+            self.ajouter(
+                [*pied, (0, haut * 1.5, 0)], [[k, (k + 1) % 3, 3] for k in range(3)], teinte
+            )
+        else:
+            self.tour(teinte, [(r, 0), (r * 0.62, haut)], n=6)
+
+    def roue(self, x, y, z, r, large, axe="x"):
+        tours = {"rz": math.pi / 2} if axe == "x" else {"rx": math.pi / 2}
+        profil = [(r, -large / 2), (r, large / 2)]
+        self.tour(SOMBRE, profil, x, y, z, n=10, **tours)
+
+
+# --- Tuile et nature ---------------------------------------------------------------------------
+
+
+def feuillu(f):
+    f.tronc("#8a6a48", 0.075, 0.62)
+    if f.loin:
+        f.boule(ACCENT, 0, 0.86, 0, 0.42, 0.42, 0.42, 1)
+        f.boule(ACCENT, -0.16, 1.1, 0.1, 0.27, 0.26, 0.27, 2)
+        return
+    f.boule(ACCENT, 0, 0.86, 0, 0.4, 0.37, 0.4, 1, finesse=2, bosses=0.24)
+    f.boule(ACCENT, 0.27, 0.74, 0.14, 0.24, 0.21, 0.24, 2)
+    f.boule(ACCENT, -0.1, 1.13, 0.04, 0.27, 0.23, 0.27, 3)
+
+
+# Jupes en étoile qui retombent : la silhouette se découpe au lieu d'un cône lisse
+def conifere(f):
+    f.tronc("#8a6a48", 0.07, 0.45)
+    etages = [(0.22, 0.42, 0.62), (0.62, 0.33, 0.6), (1.05, 0.23, 0.62)]
+    if not f.loin:
+        etages = [(0.2, 0.43, 0.55), (0.5, 0.36, 0.54), (0.82, 0.28, 0.5), (1.14, 0.19, 0.56)]
+    n = 6 if f.loin else 12
+    for etage, (y, r, h) in enumerate(etages):
+        bord = []
+        for k in range(n):
+            pointe = k % 2 == 0
+            a, e = k * TAU / n + etage * 0.55, r * (1 if pointe or f.loin else 0.68)
+            creux = 0 if pointe else 0.05
+            bord.append((math.sin(a) * e, y + creux, math.cos(a) * e))
+        faces = [[k, (k + 1) % n, n] for k in range(n)]
+        if not f.loin:
+            faces += [[(k + 1) % n, k, n + 1] for k in range(n)]
+        f.ajouter([*bord, (0, y + h, 0), (0, y + 0.12, 0)][: n + 2 - f.loin], faces, ACCENT)
+
+
+# Tronc fourchu, houppier bas et large
+def olivier(f):
+    if f.loin:
+        f.tronc("#7d6a52", 0.07, 0.5)
+    else:
+        f.barre("#7d6a52", (0, 0, 0), (-0.1, 0.5, 0.03), 0.06, 5)
+        f.barre("#7d6a52", (0, 0.12, 0), (0.17, 0.52, -0.05), 0.045, 5)
+        f.boule(ACCENT, 0.05, 0.92, 0.16, 0.26, 0.17, 0.24, 6)
+    f.boule(ACCENT, -0.17, 0.68, 0.03, 0.35, 0.24, 0.33, 4)
+    f.boule(ACCENT, 0.24, 0.7, -0.07, 0.31, 0.22, 0.3, 5)
+
+
+def rocher(f):
+    f.boule(ACCENT, 0, 0.16, 0, 0.5, 0.4, 0.44, 7, finesse=2, bosses=0.75)
+    f.boule(ACCENT, 0.36, 0.07, 0.24, 0.25, 0.2, 0.22, 8, bosses=0.6)
+
+
+ROCHES = [lineaire(c) for c in ("#87796a", "#9b958d")]
+NEIGE, PRE, ALPAGE = lineaire("#f7fafc"), lineaire("#6f7a4c"), lineaire("#8d877b")
+
+
+# Disque de rayon 1, sommet vers y = 1. Le pied passe sous le sol, qui le découpe
+def massif(graine, neige):
+    def modeler(f):
+        anneaux, tranches = 34, 84
+        tourne = Matrix.Rotation(graine * 1.9, 2)
+        pics = [(0, 0, 1, 0.98), (0.42, 0.2, 0.68, 0.55), (-0.36, 0.3, 0.58, 0.55)]
+        pics.append((0.05, -0.45, 0.62, 0.5))
+        pics = [(tourne @ Vector((x, z)), h, r) for x, z, h, r in pics]
+
+        def point(n, k):
+            e, a = n / anneaux, k * TAU / tranches
+            p = Vector((math.sin(a) * e, math.cos(a) * e))
+            pli = noise.noise_vector(Vector((p.x * 1.6, p.y * 1.6, graine * 5))) * 0.16
+            q = Vector((p.x + pli.x, p.y + pli.y))
+            # Contreforts : le pied avance ou recule selon la direction, au lieu d'un rond
+            eperon = noise.noise(Vector((math.sin(a) * 2.4, math.cos(a) * 2.4, graine * 9)))
+            eperon += 0.6 * abs(math.sin(a * 3.5 + graine * 2)) - 0.3
+            portee = 0.84 + 0.3 * eperon * min(1, e * 2)
+            masse = max(h * max(0, 1 - (q - c).length / (r * portee)) ** 1.1 for c, h, r in pics)
+            aretes = noise.ridged_multi_fractal(
+                Vector((q.x * 2.1, q.y * 2.1, graine * 3.7)), 0.9, 2.1, 4, 1.0, 2.0
+            )
+            grain = noise.noise(Vector((p.x * 9, p.y * 9, graine))) * 0.05
+            return (p.x, masse * (0.45 + 0.36 * min(aretes, 2.2)) + grain * min(1, masse * 5), p.y)
+
+        sommets = [point(0, 0)]
+        sommets += [point(n, k) for n in range(1, anneaux + 1) for k in range(tranches)]
+        haut = max(y for _, y, _ in sommets)
+        sommets = [(x, y / haut * 1.17 - 0.17, z) for x, y, z in sommets]
+        rang = [[0] * tranches]
+        rang += [[1 + n * tranches + k for k in range(tranches)] for n in range(anneaux)]
+        faces = [[0, rang[1][k], rang[1][(k + 1) % tranches]] for k in range(tranches)]
+        for n in range(1, anneaux):
+            for k in range(tranches):
+                j = (k + 1) % tranches
+                a, b, c, d = rang[n][k], rang[n + 1][k], rang[n + 1][j], rang[n][j]
+                faces += [[a, b, c], [a, c, d]]
+        f.ajouter(sommets, faces, PEINT)
+
+        # La neige tient sur les replats, la roche perce dans les pentes raides
+        def peinture(centre, normale):
+            h, b = centre.y, noise.noise(centre * 6 + Vector((graine, 0, 0)))
+            c = (ALPAGE if neige else PRE).lerp(ROCHES[0], min(1, max(0, h * 3.4 + b * 0.4)))
+            c = c.lerp(ROCHES[1], min(1, max(0, h * 1.6 - 0.4 + b * 0.3)))
+            c = c * (1 + 0.14 * noise.noise(Vector((b, h * 16, graine))))
+            if neige and h + b * 0.2 > 0.23 and normale.y > 0.4 - 0.3 * h:
+                c = c.lerp(NEIGE, 0.94)
+            return c
+
+        f.peinture = peinture
+
+    return modeler
+
+
+STRATES = [(0.0, "#5e4a31"), (0.16, "#7a5b3a"), (0.36, "#94714a"), (0.5, "#b3a288")]
+STRATES += [(0.62, "#8f8172"), (0.85, "#7f776c"), (1.4, "#5f5a53")]
+
+
+# Dessous de la tuile soulevée : dessus à y = 0 sur l'hexagone exact, pointe à y = -1.3
+def ilot(f):
+    cote = 10
+    n = 6 * cote
+
+    def rive(k):
+        k %= n
+        a = (k // cote) * TAU / 6
+        u = k % cote / cote
+        debut, fin = (math.sin(a), math.cos(a)), (math.sin(a + TAU / 6), math.cos(a + TAU / 6))
+        return Vector([d * (1 - u) + e * u for d, e in zip(debut, fin, strict=True)])
+
+    profil = [(0, 0.985), (0.1, 0.985), (0.2, 0.975), (0.33, 0.93), (0.45, 0.86), (0.56, 0.8)]
+    profil += [(0.68, 0.66), (0.82, 0.5), (0.97, 0.34), (1.12, 0.17), (1.3, 0.02)]
+    contours = []
+    for rang, (bas, e) in enumerate(profil):
+        contour = []
+        for k in range(n):
+            r = rive(k)
+            place = Vector((r.x * 2.6, bas * 2.2, r.y * 2.6))
+            jeu = noise.noise(place) + 0.5 * noise.noise(place * 2.7)
+            force = min(1, max(0, rang - 1) / 3) * 0.2
+            large = e * (1 + jeu * force)
+            contour.append((r.x * large, -bas + jeu * 0.09 * (0 < rang < 10), r.y * large))
+        contours.append(contour)
+    f.peau(PEINT, contours, bouts=False)
+    f.ajouter(contours[-1], [list(range(n))], PEINT)
+    # Aiguilles de roche accrochées sous l'îlot
+    for k, (r, haut, long, gros) in enumerate(
+        [
+            (0.55, 0.5, 0.42, 0.17),
+            (0.5, 0.52, 0.34, 0.14),
+            (0.62, 0.42, 0.36, 0.15),
+            (0.36, 0.7, 0.44, 0.13),
+            (0.58, 0.46, 0.3, 0.13),
+            (0.4, 0.66, 0.36, 0.12),
+        ]
+    ):
+        a = k * 2.39996
+        etages = []
+        for u, e in ((0, 1), (0.35, 0.86), (0.7, 0.45), (1, 0.03)):
+            etages.append(
+                [
+                    (
+                        math.sin(a) * r + math.sin(j * TAU / 7 + k) * gros * e,
+                        -haut - long * u,
+                        math.cos(a) * r
+                        + math.cos(j * TAU / 7 + k) * gros * e * (0.8 + 0.3 * math.sin(j * 5 + k)),
+                    )
+                    for j in range(7)
+                ]
+            )
+        f.peau(PEINT, etages)
+    # Frange d'herbe qui déborde, au bas irrégulier
+    haut = [(rive(k).x, 0, rive(k).y) for k in range(n)]
+    bas = []
+    for k in range(n):
+        r = rive(k) * 1.018
+        bas.append((r.x, -0.055 - 0.075 * abs(noise.noise(Vector((k * 0.83, 2, 0)))) * 1.6, r.y))
+    f.peau(ACCENT, [haut, bas], bouts=False)
+
+    def peinture(centre, _):
+        b = noise.noise(centre * 3.3)
+        bas = -centre.y + b * 0.09
+        for (d0, c0), (d1, c1) in pairwise(STRATES):
+            if bas < d1:
+                u = max(0, (bas - d0) / (d1 - d0))
+                return lineaire(c0).lerp(lineaire(c1), u) * (1 + 0.2 * noise.noise(centre * 11))
+        return lineaire(STRATES[-1][1])
+
+    f.peinture = peinture
+
+
+# --- Pièces animées : l'origine est le pivot de leur mouvement --------------------------------
+
+
+# Mât de 0,5 ; le moyeu du rotor se place en (0 ; 0,504 ; 0,028)
+def eolienne(f):
+    f.tour("#b4b2a9", [(0.03, 0), (0.03, 0.006), (0.022, 0.011)], n=16)
+    f.tour("#eef0ee", [(0.0165, 0.008), (0.0125, 0.25), (0.0095, 0.492)], n=16)
+    f.tour("#b8432f", [(0.0158, 0.076), (0.0155, 0.09)], n=16)
+    f.boite("#7e858a", 0, 0.012, 0.0145, 0.008, 0.02, 0.005)
+    coupe = [(-0.011, -0.009), (0.011, -0.009), (0.013, 0), (0.01, 0.012), (-0.01, 0.012)]
+    coupe += [(-0.013, 0)]
+    f.peau(
+        "#dfe3e3",
+        [
+            [(x * e, 0.504 + y * e, z) for x, y in coupe]
+            for z, e in ((-0.044, 0.62), (-0.036, 0.92), (0.008, 1), (0.018, 0.84))
+        ],
+    )
+    f.boite(OMBRE, 0, 0.515, -0.03, 0.012, 0.004, 0.014)
+    f.boite(AMBRE, 0, 0.516, -0.012, 0.005, 0.005, 0.005)
+
+
+# Tourne autour de z. Pale profilée : corde large près du moyeu, vrillée puis effilée
+def rotor(f):
+    f.tour(
+        "#cfd4d4", [(0.0115, -0.009), (0.012, 0.002), (0.008, 0.011), (0, 0.015)], n=14, rx=TAU / 4
+    )
+    rayons = [(0.006, 0.007, 0.007, 0.5), (0.03, 0.0085, 0.006, 0.45), (0.058, 0.021, 0.0045, 0.34)]
+    rayons += [(0.13, 0.015, 0.003, 0.16), (0.2, 0.009, 0.002, 0.06), (0.232, 0.003, 0.001, 0)]
+    if f.loin:
+        rayons = [rayons[0], rayons[2], rayons[5]]
+    for pale in range(3):
+        contours = []
+        for r, corde, epais, vrille in rayons:
+            profil = [(-0.32, 0), (-0.1, 0.5), (0.25, 0.36), (0.68, 0), (0.25, -0.3), (-0.1, -0.4)]
+            if f.loin:
+                profil = [(-0.32, 0), (0, 0.5), (0.68, 0), (0, -0.4)]
+            contour = []
+            for u, v in profil:
+                x, z = u * corde, v * epais
+                contour.append(
+                    (
+                        x * math.cos(vrille) - z * math.sin(vrille),
+                        r,
+                        x * math.sin(vrille) + z * math.cos(vrille),
+                    )
+                )
+            contours.append(contour)
+        f.peau("#f4f6f4", contours, pose(rz=pale * TAU / 3))
+
+
+# Avant vers z, posé sur la route
+def camion(f):
+    f.boite(SOMBRE, 0, 0.0055, -0.002, 0.02, 0.005, 0.08)
+    f.boite(ACCENT, 0, 0.0115, -0.012, 0.027, 0.033, 0.064, 0.0016)
+    f.boite(COQUE, 0, 0.0435, -0.012, 0.02, 0.002, 0.056)
+    f.boite(GRIS, 0, 0.0135, -0.0445, 0.022, 0.028, 0.0015)
+    cote = [(0.022, 0.0065), (0.044, 0.0065), (0.0455, 0.018), (0.04, 0.034), (0.034, 0.039)]
+    cote += [(0.022, 0.039)]
+    f.peau(COQUE, [[(x, y, z) for z, y in cote] for x in (-0.013, 0.013)])
+    f.boite(VERRE, 0, 0.0192, 0.0449, 0.0225, 0.0135, 0.0015, rx=-0.33)
+    for s in (-1, 1):
+        f.boite(VERRE, s * 0.0131, 0.021, 0.0345, 0.001, 0.0105, 0.009)
+        f.boite(LUEUR, s * 0.009, 0.0105, 0.0452, 0.0045, 0.0022, 0.0015)
+        f.boite(AMBRE, s * 0.0095, 0.0085, -0.0445, 0.005, 0.0022, 0.002)
+        for z in (0.034, -0.017, -0.031):
+            f.roue(s * 0.0108, 0.0058, z, 0.0058, 0.0042)
+    if not f.loin:
+        for k in range(6):
+            for s in (-1, 1):
+                f.boite(ACCENT, s * 0.0137, 0.0145, -0.038 + k * 0.0104, 0.0012, 0.026, 0.0024)
+
+
+# Avant vers x, roues au sol
+def avion(f):
+    n = 8 if f.loin else 14
+    fuseau = [(-0.106, 0.002, 0.031), (-0.085, 0.0065, 0.0285), (-0.055, 0.0115, 0.025)]
+    fuseau += [(-0.02, 0.013, 0.0235), (0.06, 0.013, 0.0235), (0.08, 0.0112, 0.0228)]
+    fuseau += [(0.093, 0.0072, 0.0214), (0.1, 0.0015, 0.0204)]
+    f.peau(
+        COQUE,
+        [
+            [(x, y + math.cos(k * TAU / n) * r, math.sin(k * TAU / n) * r) for k in range(n)]
+            for x, r, y in fuseau
+        ],
+    )
+    f.boite(VERRE, 0.0862, 0.0245, 0, 0.007, 0.004, 0.0145, rz=-0.5)
+    for s in (-1, 1):
+        f.boite(VERRE, 0.008, 0.0252, s * 0.0127, 0.118, 0.0022, 0.0008)
+        f.boite(ACCENT, 0.004, 0.0215, s * 0.0128, 0.13, 0.0022, 0.0008)
+
+        def aile(teinte, plan, epais, s=s):
+            contours = [
+                [
+                    (avant, y, z * s),
+                    (milieu, y + epais * e, z * s),
+                    (arriere, y, z * s),
+                    (milieu, y - epais * e * 0.6, z * s),
+                ]
+                for z, avant, arriere, y, e in plan
+                for milieu in [avant * 0.62 + arriere * 0.38]
+            ]
+            f.peau(teinte, contours)
+
+        voilure = [(0.006, 0.026, -0.03, 0.0175, 1), (0.042, 0.001, -0.026, 0.0195, 0.7)]
+        aile(GRIS, [*voilure, (0.092, -0.03, -0.041, 0.0235, 0.3)], 0.0032)
+        aile(
+            ACCENT,
+            [(0.092, -0.03, -0.041, 0.0235, 0.5), (0.095, -0.037, -0.045, 0.033, 0.2)],
+            0.0018,
+        )
+        aile(GRIS, [(0.002, -0.08, -0.101, 0.032, 1), (0.036, -0.098, -0.108, 0.0345, 0.4)], 0.0016)
+        nacelle = [(0.0042, -0.013), (0.0062, -0.002), (0.0066, 0.008), (0.0056, 0.0125)]
+        f.tour(COQUE, nacelle, 0.012, 0.0105, s * 0.04, n=12, rz=-TAU / 4)
+        f.tour(
+            SOMBRE, [(0.0046, 0.0126), (0.0046, 0.0132)], 0.012, 0.0105, s * 0.04, n=12, rz=-TAU / 4
+        )
+        f.barre(OMBRE, (-0.012, 0.004, s * 0.013), (-0.012, 0.015, s * 0.011), 0.0011, 4)
+        f.roue(-0.012, 0.0036, s * 0.013, 0.0036, 0.004, "z")
+    derive = [((-0.076, 0.033), (-0.102, 0.034), 0.0016), ((-0.1, 0.066), (-0.111, 0.066), 0.0007)]
+    f.peau(
+        ACCENT,
+        [
+            [
+                (a[0], a[1], 0),
+                (sum(q[0] for q in (a, b)) / 2, a[1], e),
+                (b[0], b[1], 0),
+                (sum(q[0] for q in (a, b)) / 2, a[1], -e),
+            ]
+            for a, b, e in derive
+        ],
+    )
+    f.barre(OMBRE, (0.07, 0.004, 0), (0.07, 0.014, 0), 0.0011, 4)
+    f.roue(0.07, 0.003, 0, 0.003, 0.004, "z")
+
+
+# Coque en sections : étrave élancée et évasée, tableau droit
+def coque(f, teinte, couples, pont, etages, ou=None):
+    contours = []
+    for x, large, avance in couples:
+        contour = [(x + avance * y / pont, y, large * e) for y, e in etages]
+        contours.append(contour + [(px, y, -z) for px, y, z in reversed(contour)])
+    f.peau(teinte, contours, ou)
+
+
+# Étrave vers x, flottaison à y = 0. Le pont, à 0,045, reçoit les conteneurs posés par la carte
+def porte_conteneurs(f):
+    couples = [(-0.25, 0.038, -0.004), (-0.235, 0.044, 0), (0.12, 0.045, 0), (0.175, 0.038, 0.003)]
+    couples += [(0.215, 0.022, 0.012), (0.238, 0.004, 0.026)]
+    fond = [(x, large * 1.012, 0) for x, large, _ in couples]
+    coque(f, "#e06a3a", fond, 0.045, [(0, 0.9), (0.013, 0.95)])
+    coque(f, "#eef1ef", couples, 0.045, [(0.012, 0.94), (0.03, 0.98), (0.0445, 1)])
+    coque(
+        f,
+        LUEUR,
+        [(x, w * 1.012, a) for x, w, a in couples],
+        0.045,
+        [(0.0315, 0.98), (0.0345, 0.99)],
+    )
+    coque(f, OMBRE, [(x, w * 0.95, a) for x, w, a in couples], 0.045, [(0.044, 1), (0.0462, 1)])
+    # Gaillard d'avant et son mât
+    proue = [(0.178, 0.0365, 0.003), (0.215, 0.022, 0.012), (0.238, 0.004, 0.026)]
+    coque(f, "#eef1ef", proue, 0.045, [(0.044, 1), (0.055, 1.06)])
+    f.barre(COQUE, (0.215, 0.055, 0), (0.215, 0.085, 0), 0.0017)
+    f.boite(AMBRE, 0.215, 0.085, 0, 0.004, 0.004, 0.004)
+    # Château en gradins, passerelle débordante, cheminée
+    f.boite(COQUE, -0.203, 0.046, 0, 0.046, 0.022, 0.078, 0.002)
+    f.boite(COQUE, -0.205, 0.068, 0, 0.038, 0.034, 0.066, 0.002)
+    for y in (0.052, 0.074, 0.088):
+        f.boite(
+            VERRE, -0.2045 + 0.002 * (y < 0.06), y, 0, 0.0475 if y < 0.06 else 0.0385, 0.006, 0.058
+        )
+    f.boite(COQUE, -0.2, 0.102, 0, 0.034, 0.004, 0.092, 0.001)
+    f.boite(VERRE, -0.2, 0.106, 0, 0.03, 0.01, 0.078)
+    f.boite(COQUE, -0.2, 0.116, 0, 0.034, 0.003, 0.084, 0.001)
+    f.barre(GRIS, (-0.2, 0.118, 0), (-0.2, 0.142, 0), 0.0015)
+    f.boite(GRIS, -0.2, 0.134, 0, 0.003, 0.0025, 0.022)
+    f.tour("#e06a3a", [(0.0085, 0.046), (0.007, 0.112)], -0.237, 0, 0, n=12, ez=1.5)
+    f.tour(SOMBRE, [(0.0074, 0.112), (0.0066, 0.121)], -0.237, 0, 0, n=12, ez=1.5)
+    f.boite(AMBRE, -0.2, 0.142, 0, 0.005, 0.005, 0.005)
+
+
+def remorqueur(f):
+    couples = [(-0.024, 0.0085, -0.001), (-0.012, 0.0105, 0), (0.01, 0.0105, 0.001)]
+    couples += [(0.02, 0.007, 0.003), (0.026, 0.0012, 0.005)]
+    coque(f, ACCENT, couples, 0.012, [(0, 0.86), (0.006, 0.95), (0.012, 1)])
+    coque(f, SOMBRE, [(x, w * 1.06, a) for x, w, a in couples], 0.012, [(0.0085, 1), (0.0105, 1)])
+    coque(
+        f, "#c9a86a", [(x, w * 0.88, a) for x, w, a in couples], 0.012, [(0.0115, 1), (0.0125, 1)]
+    )
+    f.boite(COQUE, 0.002, 0.012, 0, 0.022, 0.0075, 0.013, 0.001)
+    f.boite(VERRE, 0.0045, 0.0195, 0, 0.0125, 0.0055, 0.0112)
+    f.boite(COQUE, 0.0045, 0.025, 0, 0.0145, 0.0018, 0.0132, 0.0006)
+    f.tour(ACCENT, [(0.0026, 0.0195), (0.0022, 0.0285)], -0.0055, 0, 0, n=8)
+    f.barre(GRIS, (0.004, 0.0265, 0), (0.004, 0.036, 0), 0.0007, 4)
+    f.boite(AMBRE, 0.004, 0.036, 0, 0.0024, 0.0024, 0.0024)
+
+
+# Rame symétrique, axe x, roues sur le rail
+def motrice(f):
+    demi = [(0.0, 1, 1), (0.042, 1, 1), (0.056, 0.94, 0.9), (0.067, 0.76, 0.62), (0.074, 0.5, 0.3)]
+    demi = [demi[0], demi[2], demi[4]] if f.loin else demi
+
+    def corps(teinte, section):
+        rives = [(-x, w, h) for x, w, h in reversed(demi[1:])] + demi
+        f.peau(
+            teinte,
+            [[(x, 0.013 + (y - 0.013) * h, z * w) for z, y in section] for x, w, h in rives],
+        )
+
+    corps(
+        COQUE,
+        [
+            (-0.0159, 0.035),
+            (-0.013, 0.047),
+            (-0.007, 0.0525),
+            (0.007, 0.0525),
+            (0.013, 0.047),
+            (0.0159, 0.035),
+        ],
+    )
+    corps(ACCENT, [(-0.0155, 0.0135), (-0.0162, 0.034), (0.0162, 0.034), (0.0155, 0.0135)])
+    corps(LUEUR, [(-0.0164, 0.0335), (-0.0164, 0.036), (0.0164, 0.036), (0.0164, 0.0335)])
+    for s in (-1, 1):
+        f.boite(VERRE, 0, 0.038, s * 0.0153, 0.082, 0.0065, 0.0012, rx=-s * 0.24)
+        f.boite(VERRE, s * 0.0615, 0.0335, 0, 0.0125, 0.007, 0.0205, rz=-s * 0.95)
+        f.boite(AMBRE, s * 0.0738, 0.0165, 0, 0.0015, 0.0022, 0.013)
+        f.boite(SOMBRE, s * 0.035, 0.01, 0, 0.032, 0.005, 0.026)
+        for x in (-0.009, 0.009):
+            for z in (-0.012, 0.012):
+                f.roue(s * 0.035 + x, 0.0125, z, 0.0045, 0.003, "z")
+    f.boite(OMBRE, 0, 0.052, 0, 0.05, 0.003, 0.012, 0.0008)
+
+
+# Plateau à conteneurs, axe x
+def wagon(f):
+    f.boite("#3a3d42", 0, 0.0165, 0, 0.125, 0.0055, 0.006)
+    for s in (-1, 1):
+        f.boite("#3a3d42", 0, 0.0185, s * 0.0135, 0.125, 0.0045, 0.0035)
+        f.boite("#3a3d42", s * 0.0605, 0.0165, 0, 0.004, 0.0068, 0.031)
+        f.boite(SOMBRE, s * 0.043, 0.0105, 0, 0.026, 0.0055, 0.018)
+        for x in (-0.0085, 0.0085):
+            for z in (-0.012, 0.012):
+                f.roue(s * 0.043 + x, 0.0125, z, 0.0045, 0.003, "z")
+
+
+# --- Pièces fixes ------------------------------------------------------------------------------
+
+
+# Diamètre 0,22 et hauteur 0,35 : coque hyperbolique sur ses poteaux en X, bassin dessous
+def tour_refrigerante(f):
+    col, bas, haut = 0.0655, 0.03, 0.35
+    niveaux = [bas + (haut - bas) * k / 9 for k in range(10)]
+    if f.loin:
+        niveaux = niveaux[::3]
+
+    def rayon(y):
+        return col * math.sqrt(1 + ((y - 0.265) / (0.215 if y < 0.265 else 0.2)) ** 2)
+
+    dehors = [(rayon(y), y) for y in niveaux]
+    dedans = [(rayon(y) - 0.0045, y) for y in reversed(niveaux)]
+    f.tour("#eef0ec", dehors + dedans, n=28, ferme=True)
+    f.tour(OMBRE, [(0.122, 0), (0.122, 0.009), (0.113, 0.009), (0.113, 0)], n=28, ferme=True)
+    f.tour("#2380a6", [(0.114, 0), (0.114, 0.006)], n=28)
+    bouche = [(rayon(haut) + d, y) for d, y in ((0.002, 0.342), (0.002, 0.351), (-0.0055, 0.351))]
+    f.tour(LUEUR, bouche, n=28, ferme=True)
+    f.tour("#7f8b90", [(rayon(0.3) - 0.003, 0.3), (rayon(0.3) - 0.003, 0.304)], n=24)
+    poteaux, r0, r1 = (6 if f.loin else 14), 0.108, rayon(bas) - 0.002
+    for k in range(poteaux):
+        a = k * TAU / poteaux
+        for s in (-1, 1):
+            b = a + s * TAU / poteaux / 2
+            f.barre(
+                "#c3ccd0",
+                (math.sin(a) * r0, 0.004, math.cos(a) * r0),
+                (math.sin(b) * r1, bas + 0.002, math.cos(b) * r1),
+                0.0026,
+                4,
+            )
+
+
+# Enceinte de diamètre 0,115 : dôme surbaissé, contreforts, sas et cheminée de ventilation
+def reacteur(f):
+    f.tour(OMBRE, [(0.069, 0), (0.069, 0.01), (0.063, 0.014)], n=24)
+    dome = [
+        (0.0575 * math.cos(a), 0.122 + 0.05 * math.sin(a)) for a in (0, 0.25, 0.55, 0.85, 1.15, 1.4)
+    ]
+    f.tour(COQUE, [(0.0575, 0.012), (0.0575, 0.122), *dome[1:], (0, 0.172)], n=24)
+    f.tour(VERRE, [(0.0585, 0.052), (0.0585, 0.07)], n=24)
+    f.tour(LUEUR, [(0.0598, 0.117), (0.0598, 0.122)], n=24)
+    for k in range(8):
+        a = (k + 0.5) * TAU / 8
+        x, z = math.sin(a) * 0.0585, math.cos(a) * 0.0585
+        f.boite(GRIS, x, 0.008, z, 0.009, 0.116, 0.008, 0.0015, ry=a)
+    f.boite(COQUE, 0, 0, 0.066, 0.032, 0.034, 0.024, 0.002)
+    f.boite(VERRE, 0, 0.006, 0.0785, 0.018, 0.016, 0.001)
+    f.tour(COQUE, [(0.008, 0), (0.0055, 0.03), (0.0045, 0.172)], 0.066, 0, 0.04, n=12)
+    f.tour(AMBRE, [(0.0052, 0.158), (0.0052, 0.163)], 0.066, 0, 0.04, n=12)
+    f.tour(GRIS, [(0.004, 0.168), (0.004, 0.178)], n=8)
+
+
+# Portique de quai : la flèche, vers z, passe entre y = 0,215 et 0,24 au-dessus du chariot animé
+def portique(f):
+    for x in (-0.034, 0.034):
+        for z in (-0.05, 0.05):
+            f.boite(COQUE, x, 0.008, z, 0.012, 0.215, 0.015, 0.0015)
+            f.boite(SOMBRE, x, 0, z, 0.014, 0.009, 0.028)
+        f.boite(COQUE, x, 0.1, 0, 0.009, 0.012, 0.1)
+        f.boite(AMBRE, x + math.copysign(0.005, x), 0.104, 0, 0.0014, 0.0035, 0.09)
+        f.barre(GRIS, (x, 0.108, -0.046), (x, 0.212, 0.046), 0.0026, 5)
+        f.boite(COQUE, x, 0.212, 0, 0.009, 0.01, 0.112)
+    for z in (-0.05, 0.05):
+        f.boite(COQUE, 0, 0.212, z, 0.074, 0.01, 0.01)
+        f.barre(COQUE, (-0.03, 0.22, z), (0, 0.285, 0.045), 0.0028, 5)
+        f.barre(COQUE, (0.03, 0.22, z), (0, 0.285, 0.045), 0.0028, 5)
+    for x in (-0.018, 0.018):
+        f.boite(COQUE, x, 0.218, 0.082, 0.007, 0.007, 0.29)
+        f.boite(COQUE, x, 0.236, 0.082, 0.0045, 0.0045, 0.29)
+        if not f.loin:
+            for k in range(12):
+                z = -0.06 + k * 0.0238
+                sens = k % 2 * 0.0238
+                f.barre(GRIS, (x, 0.223, z + sens), (x, 0.236, z + 0.0238 - sens), 0.001, 3)
+        f.barre(OMBRE, (0, 0.285, 0.045), (x, 0.236, 0.215), 0.001, 4)
+        f.barre(OMBRE, (0, 0.285, 0.045), (x, 0.236, 0.13), 0.001, 4)
+    for z in (-0.058, 0.08, 0.15, 0.225):
+        f.boite(GRIS, 0, 0.236, z, 0.036, 0.003, 0.004)
+    f.boite(COQUE, 0, 0.224, -0.04, 0.03, 0.024, 0.036, 0.002)
+    f.boite(VERRE, 0.026, 0.2, 0.062, 0.013, 0.014, 0.014, 0.001)
+    f.boite(AMBRE, 0, 0.239, 0.226, 0.03, 0.004, 0.004)
+
+
+# Habitat capsule : socle, baie vitrée en retrait, toit planté qui déborde
+def maison(f):
+    f.tour(OMBRE, [(0.0385, 0), (0.0385, 0.004)], n=16, ez=0.78)
+    f.tour(COQUE, [(0.032, 0.003), (0.0345, 0.007), (0.0345, 0.0125)], n=16, ez=0.77)
+    f.tour(VERRE, [(0.0318, 0.012), (0.0318, 0.027)], n=16, ez=0.77)
+    f.tour(
+        COQUE, [(0.0335, 0.026), (0.0375, 0.0285), (0.0375, 0.0325), (0.034, 0.0365)], n=16, ez=0.78
+    )
+    f.tour(LUEUR, [(0.0379, 0.0295), (0.0379, 0.0312)], n=16, ez=0.78)
+    f.tour(
+        "#6faa48", [(0.0325, 0.036), (0.029, 0.043), (0.018, 0.0485), (0, 0.0505)], n=16, ez=0.78
+    )
+    for k in range(7):
+        a = k * TAU / 7 + 0.4
+        x, z = math.sin(a) * 0.0325, math.cos(a) * 0.0325 * 0.77
+        f.boite(COQUE, x, 0.011, z, 0.0028, 0.017, 0.0028, ry=a)
+    f.boite("#c9a86a", 0, 0, 0.034, 0.022, 0.004, 0.018)
+    f.tour(COQUE, [(0.004, 0.04), (0.0034, 0.056)], -0.012, 0, -0.006, n=8)
+
+
+# Mât unique de 0,17, bras en V, isolateurs lumineux
+def pylone(f):
+    f.tour(OMBRE, [(0.014, 0), (0.014, 0.004)], n=12)
+    f.tour(COQUE, [(0.0105, 0.003), (0.0062, 0.05), (0.0042, 0.13), (0.002, 0.172)], n=12)
+    for y, large in ((0.108, 0.048), (0.143, 0.062)):
+        for s in (-1, 1):
+            bout = (s * large, y + large * 0.33, 0)
+            f.barre(GRIS, (0, y, 0), bout, 0.0026, 5)
+            f.barre(GRIS, (0, y + 0.02, 0), bout, 0.0014, 4)
+            f.barre(OMBRE, bout, (bout[0], bout[1] - 0.014, 0), 0.0012, 4)
+            for k in range(2):
+                f.tour(
+                    LUEUR,
+                    [(0.0042, 0), (0.0042, 0.0028)],
+                    bout[0],
+                    bout[1] - 0.007 - k * 0.0055,
+                    0,
+                    n=8,
+                )
+
+
+# Nom, forme, angle sous lequel une arête s'adoucit (0 : facettes), triangles après simplification
+MODELES = [
+    ("feuillu", feuillu, 0, None),
+    ("conifere", conifere, 0, None),
+    ("olivier", olivier, 0, None),
+    ("rocher", rocher, 0, None),
+    *((f"massif_{k}", massif(k, False), 0, 1250) for k in (1, 2, 3)),
+    *((f"massif_neige_{k}", massif(k, True), 0, 1250) for k in (1, 2, 3)),
+    ("ilot", ilot, 0, None),
+    *(
+        (forme.__name__, forme, 38, None)
+        for forme in (
+            eolienne,
+            rotor,
+            camion,
+            avion,
+            porte_conteneurs,
+            remorqueur,
+            motrice,
+            wagon,
+            tour_refrigerante,
+            reacteur,
+            portique,
+            maison,
+            pylone,
+        )
+    ),
+]
+SANS_LOIN = ("massif", "ilot")
+
+# Rayons de l'ombre portée des creux, répartis sur la demi-sphère
+RAYONS = [(math.sqrt(1 - ((k + 0.5) / 40) ** 2), (k + 0.5) / 40, k * 2.39996) for k in range(40)]
+
+
+# Part du ciel que voit un coin de face : les creux et les dessous s'assombrissent
+def ciel(arbre, point, normale, portee):
+    cote = normale.orthogonal().normalized()
+    autre = normale.cross(cote)
+    depart, bouche = point + normale * portee * 0.004, 0.0
+    for r, h, a in RAYONS:
+        sens = cote * (r * math.cos(a)) + autre * (r * math.sin(a)) + normale * h
+        distance = arbre.ray_cast(depart, sens, portee)[3]
+        if distance is not None:
+            bouche += h * (1 - distance / portee)
+    return 1 - 0.6 * bouche / sum(h for _, h, _ in RAYONS)
+
+
+def matiere(teinte):
+    if teinte in bpy.data.materials:
+        return bpy.data.materials[teinte]
+    m = bpy.data.materials.new(teinte)
+    m.diffuse_color = (*lineaire(teinte[-7:] if "#" in teinte else "#e8843a"), 1)
+    return m
+
+
+def construire(nom, modeler, lissage, triangles, loin=False):
+    f = Forme(loin)
+    modeler(f)
+    maille = bpy.data.meshes.new(nom + ("_loin" if loin else ""))
+    maille.from_pydata(f.sommets, [], f.faces)
+    teintes = list(dict.fromkeys(f.teintes))
+    for teinte in teintes:
+        maille.materials.append(matiere(teinte))
+    maille.polygons.foreach_set("material_index", [teintes.index(t) for t in f.teintes])
+    bm = bmesh.new()
+    bm.from_mesh(maille)
+    if f.peinture is None or nom == "ilot":
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.to_mesh(maille)
+    bm.free()
+    objet = bpy.data.objects.new(maille.name, maille)
+    bpy.context.collection.objects.link(objet)
+    if triangles:
+        reduction = objet.modifiers.new("Simplifier", "DECIMATE")
+        reduction.ratio = triangles / len(maille.polygons)
+        with bpy.context.temp_override(object=objet, active_object=objet):
+            bpy.ops.object.modifier_apply(modifier=reduction.name)
+        maille = objet.data
+
+    maille.polygons.foreach_set("use_smooth", [lissage > 0] * len(maille.polygons))
+    if lissage:
+        maille.set_sharp_from_angle(angle=math.radians(lissage))
+    arbre = BVHTree.FromPolygons(
+        [s.co for s in maille.vertices], [p.vertices[:] for p in maille.polygons]
+    )
+    couleurs = maille.color_attributes.new("Color", "BYTE_COLOR", "CORNER")
+    normales = [n.vector.copy() for n in maille.corner_normals]
+    portee = max(objet.dimensions) * 0.3 or 1
+    for p in maille.polygons:
+        teinte = maille.materials[p.material_index].name
+        fond = (
+            f.peinture(p.center, p.normal) if teinte == PEINT and f.peinture else Vector((1, 1, 1))
+        )
+        for coin in p.loop_indices:
+            point = maille.vertices[maille.loops[coin].vertex_index].co
+            vu = 1 if teinte[0] in "*%" else ciel(arbre, point, normales[coin], portee)
+            couleurs.data[coin].color = (*(min(1, max(0, c * vu)) for c in fond), 1)
+    maille.color_attributes.active_color = couleurs
+    # Blender a z vers le haut ; l'export remet y vers le haut
+    maille.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+    # Coordonnées au 1/65 536 : même forme à l'œil, fichier bien mieux compressé
+    for s in maille.vertices:
+        s.co = [round(c * 65536) / 65536 for c in s.co]
+    return objet
+
+
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for rang, (nom, modeler, lissage, triangles) in enumerate(MODELES):
+        paire = [construire(nom, modeler, lissage, triangles)]
+        if not nom.startswith(SANS_LOIN):
+            paire.append(construire(nom, modeler, lissage, None, loin=True))
+        # Rangés en planche dans le .blend ; la carte ne lit que les maillages, pas ces places
+        taille = max(max(o.dimensions) for o in paire) or 1
+        for ligne, objet in enumerate(paire):
+            objet.scale = (1 / taille,) * 3
+            objet.location = (rang % 8 * 1.4, -(rang // 8) * 3 - ligne * 1.4, 0)
+        print(nom, [len(o.data.polygons) for o in paire], "triangles")
+    if "--" in sys.argv:
+        bpy.ops.wm.save_as_mainfile(
+            filepath=str(Path(sys.argv[sys.argv.index("--") + 1]).resolve())
+        )
+    SORTIE.parent.mkdir(exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=str(SORTIE),
+        export_format="GLB",
+        export_texcoords=False,
+        export_vertex_color="ACTIVE",
+        export_animations=False,
+        export_yup=True,
+    )
+    print(SORTIE, SORTIE.stat().st_size, "octets")
+
+
+main()

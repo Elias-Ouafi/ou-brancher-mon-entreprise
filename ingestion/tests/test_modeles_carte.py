@@ -1,0 +1,82 @@
+"""Les modèles Blender de la carte : ce que carte.html attend de reporting/modeles/carte.glb."""
+
+import base64
+import gzip
+import json
+import re
+import struct
+
+import pytest
+
+from reporting import carte
+
+GABARIT = carte.GABARIT.read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def glb() -> dict:
+    octets = carte.MODELES.read_bytes()
+    assert octets[:4] == b"glTF"
+    (longueur,) = struct.unpack_from("<I", octets, 12)
+    return json.loads(octets[20 : 20 + longueur])
+
+
+@pytest.fixture(scope="module")
+def modeles(glb: dict) -> dict[str, list[dict]]:
+    return {m["name"]: m["primitives"] for m in glb["meshes"]}
+
+
+def _triangles(glb: dict, primitives: list[dict]) -> int:
+    return sum(glb["accessors"][p["indices"]]["count"] for p in primitives) // 3
+
+
+def _bornes(glb: dict, primitives: list[dict]) -> tuple[list[float], list[float]]:
+    positions = [glb["accessors"][p["attributes"]["POSITION"]] for p in primitives]
+    bas = [min(p["min"][axe] for p in positions) for axe in range(3)]
+    return bas, [max(p["max"][axe] for p in positions) for axe in range(3)]
+
+
+def test_chaque_modele_pose_existe(modeles: dict) -> None:
+    poses = set(re.findall(r'(?:modele\([\w]+, |vegetal\(|PIECES\.get\()"(\w+)"', GABARIT))
+    assert {"rotor", "camion", "avion", "porte_conteneurs", "motrice", "ilot"} <= poses
+    assert poses <= set(modeles)
+    assert {f"massif_{n}{k}" for n in ("", "neige_") for k in (1, 2, 3)} <= set(modeles)
+
+
+# Le lecteur de carte.html ne lit que ces attributs, sans entrelacement
+def test_format_lu_par_la_carte(glb: dict, modeles: dict) -> None:
+    assert not any("byteStride" in vue for vue in glb["bufferViews"])
+    for nom, primitives in modeles.items():
+        for p in primitives:
+            assert {"POSITION", "NORMAL", "COLOR_0"} <= set(p["attributes"]), nom
+            teinte = glb["materials"][p["material"]]["name"]
+            assert re.fullmatch(r"accent|[*%]?#[0-9a-f]{6}", teinte), (nom, teinte)
+
+
+def test_version_lointaine_plus_legere(glb: dict, modeles: dict) -> None:
+    for nom in {n for n in modeles if n + "_loin" in modeles}:
+        assert _triangles(glb, modeles[nom + "_loin"]) < 0.75 * _triangles(glb, modeles[nom]), nom
+    # Des milliers d'arbres sur la carte : chaque triangle y compte
+    for arbre in ("feuillu", "conifere", "olivier"):
+        assert _triangles(glb, modeles[arbre + "_loin"]) <= 50
+
+
+# Une origine hors du pivot ferait osciller le rotor et déraper les véhicules
+def test_pieces_animees_centrees_sur_leur_pivot(glb: dict, modeles: dict) -> None:
+    bas, haut = _bornes(glb, modeles["rotor"])
+    rayon = haut[1]
+    assert bas[1] == pytest.approx(-rayon / 2, rel=0.1)
+    assert -bas[0] == pytest.approx(haut[0], rel=0.1)
+    for vehicule in ("camion", "avion", "porte_conteneurs", "remorqueur", "motrice", "wagon"):
+        bas, haut = _bornes(glb, modeles[vehicule])
+        travers, long = (0, 2) if vehicule == "camion" else (2, 0)
+        assert -bas[travers] == pytest.approx(haut[travers], rel=0.02), vehicule
+        # L'étrave du remorqueur dépasse un peu : 15 % de jeu en long
+        assert abs(bas[long] + haut[long]) < 0.15 * (haut[long] - bas[long]), vehicule
+        assert bas[1] > -0.001, vehicule
+
+
+def test_modeles_embarques_dans_la_page() -> None:
+    html = carte.rendre_html({"cases": []})
+    [texte] = re.findall(r'<script type="text/plain" id="glb">([^<]+)</script>', html)
+    assert gzip.decompress(base64.b64decode(texte)) == carte.MODELES.read_bytes()
