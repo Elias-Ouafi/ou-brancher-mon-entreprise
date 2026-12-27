@@ -51,7 +51,7 @@ def _empreinte() -> str:
         racine / "ingestion" / "datasets.py",
         racine / "ingestion" / "tests" / "medallion.py",
     ]
-    for dossier in ("macros", "models", "seeds"):
+    for dossier in ("macros", "models", "seeds", "snapshots"):
         fichiers += (f for f in (racine / "dbt" / dossier).rglob("*") if f.is_file())
     condense = hashlib.sha256()
     for fichier in sorted(fichiers):

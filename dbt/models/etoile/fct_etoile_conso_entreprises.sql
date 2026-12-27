@@ -1,4 +1,3 @@
--- Grain : une commune et une année publiée par Enedis
 select
     code_insee_commune,
     make_date(annee::integer, 1, 1) as jour_reference,

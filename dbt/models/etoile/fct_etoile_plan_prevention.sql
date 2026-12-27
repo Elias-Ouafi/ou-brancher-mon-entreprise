@@ -1,4 +1,3 @@
--- Grain : une commune et une procédure de plan de prévention en vigueur (dernier export GASPAR)
 select
     code_insee_commune,
     code_procedure,

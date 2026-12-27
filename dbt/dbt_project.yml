@@ -9,6 +9,7 @@ model-paths: ["models"]
 seed-paths: ["seeds"]
 macro-paths: ["macros"]
 test-paths: ["tests"]
+snapshot-paths: ["snapshots"]
 clean-targets: ["target", "logs"]
 
 flags:
@@ -21,12 +22,29 @@ models:
     # reconstruction complète à chaque run coûte quelques secondes et reste
     # plus simple à raisonner qu'un modèle incrémental.
     +materialized: table
+    # Nettoyage sans calcul lourd : une vue évite de stocker la donnée une fois de plus, sans
+    # allonger la construction
     silver:
       +schema: silver
+      +materialized: view
+      # Copiée telle quelle dans l'application Windows (`export_app.py`)
+      prix_entreprises:
+        +materialized: table
+    intermediaire:
+      +schema: intermediaire
+      +materialized: view
     gold:
       +schema: gold
     etoile:
       +schema: etoile
+
+snapshots:
+  eco2mix:
+    +schema: historique
+    +strategy: check
+    +check_cols: all
+    # Une ligne retirée du seed est close, pas effacée
+    +hard_deletes: invalidate
 
 seeds:
   eco2mix:

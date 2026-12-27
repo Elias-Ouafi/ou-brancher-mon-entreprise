@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -7,15 +8,18 @@ from typing import Any
 
 import duckdb
 import pytest
+import yaml
 
 from ingestion.config import Settings
 from ingestion.datasets import NATIONAL_TR
 from ingestion.pipeline import ensure_bronze_tables
 from ingestion.tests.medallion import (
     DBT_BIN,
+    DBT_DIR,
     JOUR_25H,
     PRODUCTION_BAS_CARBONE,
     PRODUCTION_TOTALE,
+    dbt,
     dbt_build,
     load_bronze,
     temps_reel,
@@ -222,3 +226,47 @@ def test_etoile_facts_join_their_dimensions(warehouse: duckdb.DuckDBPyConnection
         " JOIN etoile.dim_departement_region d USING (code_departement)"
         " WHERE code_departement = '69'",
     ) == [("Auvergne-Rhône-Alpes", 400.0)]
+
+
+# Chaque table a un grain écrit et testé : sans lui, une jointure qui duplique passe inaperçue
+def test_chaque_modele_et_source_teste_son_unicite() -> None:
+    sans_test = []
+    for fichier in (DBT_DIR / "models").rglob("*.yml"):
+        contenu = yaml.safe_load(fichier.read_text(encoding="utf-8"))
+        tables = contenu.get("models", []) + [
+            table for source in contenu.get("sources", []) for table in source["tables"]
+        ]
+        for table in tables:
+            combinaison = any("unique_combination" in t for t in table.get("data_tests", []))
+            colonne = any("unique" in c.get("data_tests", []) for c in table.get("columns", []))
+            if not (combinaison or colonne):
+                sans_test.append(table["name"])
+            if fichier.parent.name in {"etoile", "intermediaire"}:
+                assert table["description"].startswith("Grain : "), table["name"]
+    assert sans_test == []
+
+
+# Un barème corrigé dans son seed garde sa valeur d'avant, close à la date du nouveau chargement
+def test_bareme_corrige_garde_son_ancienne_valeur(medallion_db: Path, tmp_path: Path) -> None:
+    base = tmp_path / "eco2mix.duckdb"
+    shutil.copy2(medallion_db, base)
+    with duckdb.connect(str(base)) as connection:
+        (avant,) = connection.execute(
+            "select count(*) from historique.snap_accise_electricite"
+        ).fetchone()
+        connection.execute(
+            "update gold.accise_electricite set tarif_eur_mwh = 9"
+            " where categorie = 'electro_sensible'"
+        )
+
+    dbt("snapshot", base, tmp_path)
+
+    with duckdb.connect(str(base), read_only=True) as connection:
+        versions = connection.execute(
+            "select tarif_eur_mwh, dbt_valid_to is null from historique.snap_accise_electricite"
+            " where categorie = 'electro_sensible' order by dbt_valid_from"
+        ).fetchall()
+        assert versions == [(3.0, False), (9.0, True)]
+        assert connection.execute(
+            "select count(*) from historique.snap_accise_electricite"
+        ).fetchone() == (avant + 1,)

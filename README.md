@@ -140,7 +140,8 @@ Toutes s'écrivent `.\.venv\Scripts\python.exe -m ingestion.cli <commande>` ; `-
 | `app` | Application locale dans le navigateur |
 | `carte` | Carte 3D autonome (`data/reports/carte.html`) |
 | `demo` | `essentiel` et la carte sur une base synthétique |
-| `refresh` | Met à jour toutes les sources, puis `dbt build` |
+| `refresh` | Met à jour toutes les sources, puis `dbt build` et compactage du warehouse |
+| `compacter` | Réécrit le warehouse sans ses lignes mortes ; `refresh` le fait déjà |
 | `europe` | Prix et carbone du pays, dans l'UE |
 | `tempo`, `ecowatt`, `report` | Rapport mensuel carbone et créneaux Tempo (comptes RTE requis) |
 
@@ -222,21 +223,52 @@ Le diagnostic complet de l'exemple tient en trois pages :
 flowchart LR
     SRC[("Sources publiques<br>RTE · Enedis · Eurostat · ADEME<br>GASPAR · DVF · IGN · …")] -->|"ingestion/ (PySpark)"| B["Bronze<br>Parquet + DuckDB (MERGE)"]
     B -->|dbt| S["Silver<br>nettoyé, codes INSEE"]
+    S -->|dbt| I["Intermédiaire<br>calculs isolés"]
+    I --> G
     S -->|dbt| G["Gold<br>prix, carbone, risques, diagnostic"]
     SEEDS[("Seeds<br>tarifs, barèmes, limites")] --> G
+    SEEDS -->|snapshots| H["Historique<br>versions des barèmes"]
     G --> ETOILE["Étoile<br>dimensions et faits"]
+    ETOILE --> SEM["Sémantique<br>métriques MetricFlow"]
     G --> OUT(["essentiel · diagnose · compare · carte · app"])
     API[("À la demande<br>BAN · Géorisques · Urbanisme · Réseau HTA · BD TOPO · VigiEau · PVGIS")] --> OUT
 ```
 
 - **Bronze** : chaque lot est typé par PySpark, écrit en Parquet immuable
-  (`data/bronze/<jeu>/ingest_date=…/`), puis fusionné par `MERGE` dans DuckDB : relancer ne duplique rien.
-- **Silver et gold** : dbt-duckdb (`dbt/`), reconstruits à chaque `refresh`. Les barèmes datés
+  (`data/bronze/<jeu>/ingest_date=…/`), puis fusionné par `MERGE` dans DuckDB : relancer ne duplique rien. Une source
+  relue sans changement réutilise le Parquet déjà écrit ; seule sa date de chargement avance.
+- **Silver** : dbt-duckdb (`dbt/`), en vues : la donnée nettoyée n'est pas stockée une fois de plus.
+- **Intermédiaire** : étapes isolées d'un modèle gold trop long pour se lire d'une traite (`int_*`).
+- **Gold** : tables reconstruites à chaque `refresh`. Les barèmes datés
   (TURPE, accise, facteurs ADEME) sont des seeds ; `limites_methodologiques` porte la limite de chaque indicateur.
+- **Historique** : snapshots des grilles du TURPE et de l'accise. Une valeur corrigée dans un seed garde sa version d'avant,
+  datée du chargement local ; effacer le warehouse efface cet historique.
 - **Étoile** : `dbt/models/etoile/` (dimensions `dim_*`, faits `fct_etoile_*` tirés des `fct_*` de gold), pour l'analyse en SQL ou en outil de BI.
+- **Sémantique** : `dbt/models/semantique/`, sept métriques sur l'étoile (consommation, production, émissions, intensité
+  carbone, part de l'industrie). Aucune sortie du projet ne passe par elles.
 - **À la demande** : ce qui dépend du point et change sans prévenir (urbanisme, réseau HTA, eau, solaire, itinéraires)
   est appelé au moment de la question, jamais stocké ; une source en panne est signalée dans sa section
   sans bloquer le reste.
+
+### Stockage
+
+DuckDB ne rend jamais la place libérée, et chaque fusion laisse des lignes mortes. À la fin de `refresh`, le compactage recopie
+les lignes vivantes dans une base neuve, compare le nombre de lignes de chaque table, puis remplace l'ancienne ; en cas d'échec,
+l'ancienne reste en place. Fermer l'application avant : Windows refuse de remplacer un fichier ouvert.
+
+Les tables bronze n'ont pas de clé primaire, dont l'index pesait près d'un tiers de la base : la fusion garantit l'unicité et un test dbt la
+contrôle sur chaque table. Avec 41 tables bronze chargées, le warehouse occupe 672 Mo.
+
+### Interroger les métriques
+
+`mf` s'installe à part et se lance depuis `dbt/` :
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install "dbt-metricflow>=0.16"
+$env:ECO2MIX_DUCKDB_PATH = "$PWD\data\warehouse\eco2mix.duckdb"; $env:PYTHONUTF8 = 1; cd dbt
+..\.venv\Scripts\dbt.exe parse --profiles-dir .
+..\.venv\Scripts\mf.exe query --metrics intensite_carbone_g_kwh --group-by metric_time__year
+```
 
 ### Où lire le code
 
@@ -246,7 +278,7 @@ flowchart LR
 | `ingestion/diagnostic/` | `requetes` et `lecture` (warehouse), `modeles`, `lignes_*` (une ligne de sortie par indicateur), `verdict` (critères et conclusion), `essentiel`, `sections`, `completer` (sources à la demande) |
 | `reporting/` | Carte 3D (`carte.py`, `carte.html`), application (`app.py` ; `lanceur.py` pour Windows), PDF, Markdown, charte graphique |
 | `infra/` | Construction de l'application Windows (`construire_windows.py`), notice et licences livrées avec elle |
-| `dbt/` | Modèles bronze, silver, gold, étoile ; seeds et leurs tests |
+| `dbt/` | Modèles silver, intermédiaires, gold, étoile et sémantiques ; seeds, snapshots, tests de données et tests unitaires |
 | `ingestion/tests/` | Tests sans réseau et base synthétique (`medallion.py`) |
 
 Ajouter une source : producteur officiel, licence ouverte, extraction vers un Parquet bronze, `MERGE`,
@@ -258,7 +290,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (986 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (995 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

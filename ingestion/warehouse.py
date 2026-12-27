@@ -52,7 +52,9 @@ class WarehouseLoader(Protocol):
 
     def ensure_table(self) -> None: ...
 
-    def merge_parquet(self, parquet_path: Path | str) -> LoadResult: ...
+    def merge_parquet(
+        self, parquet_path: Path | str, *, ingested_at: datetime | None = None
+    ) -> LoadResult: ...
 
     def latest_timestamp(self, *, measure: str | None = None) -> datetime | None: ...
 
@@ -154,6 +156,8 @@ class DuckDBLoader:
     def __exit__(self, *exc_info: object) -> None:
         self.close()
 
+    # Sans clé primaire, dont l'index pèserait près d'un tiers de la base : la fusion garantit
+    # l'unicité et un test dbt la contrôle sur chaque table du bronze
     def ensure_table(self) -> None:
         columns = ",\n    ".join(
             f"{field.name} {_duckdb_type(field.type)}" + ("" if field.nullable else " NOT NULL")
@@ -161,14 +165,14 @@ class DuckDBLoader:
         )
         self.connection.execute(f"CREATE SCHEMA IF NOT EXISTS {self.schema}")
         self.connection.execute(
-            f"CREATE TABLE IF NOT EXISTS {self.qualified_table} (\n"
-            f"    {columns},\n"
-            f"    PRIMARY KEY ({self._key_list})\n"
-            f")"
+            f"CREATE TABLE IF NOT EXISTS {self.qualified_table} (\n    {columns}\n)"
         )
 
-    # Fusionne le Parquet sur `date_heure` (idempotent, révisions écrasées)
-    def merge_parquet(self, parquet_path: Path | str) -> LoadResult:
+    # Fusionne le Parquet sur la clé (idempotent, révisions écrasées). `ingested_at` prime sur la
+    # date du fichier : un contenu inchangé réutilise le Parquet d'un chargement plus ancien
+    def merge_parquet(
+        self, parquet_path: Path | str, *, ingested_at: datetime | None = None
+    ) -> LoadResult:
         self.ensure_table()
         source = str(parquet_path)
         connection = self.connection
@@ -202,6 +206,8 @@ class DuckDBLoader:
                 WHERE EXISTS (SELECT 1 FROM _batch b WHERE {self._key_join("b", "t")})
                 """
             )
+            if ingested_at is not None:
+                connection.execute("UPDATE _batch SET ingested_at_utc = $t", {"t": ingested_at})
             connection.execute(f"INSERT INTO {self.qualified_table} BY NAME SELECT * FROM _batch")
             connection.execute("COMMIT")
         except Exception:

@@ -1,0 +1,52 @@
+version: 2
+
+# Couche intermédiaire : jointures et calculs isolés d'un modèle gold trop long pour se lire d'une
+# traite. Aucune sortie ne la lit ; en vues, sauf le voisinage, lu plusieurs fois.
+models:
+  - name: int_implantation_fenetres
+    description: "Grain : une fenêtre de 3 ans (`annee_debut`), cible du modèle d'implantation."
+    columns:
+      - name: annee_debut
+        data_tests: [unique, not_null]
+
+  - name: int_implantation_communes
+    description: "Grain : une commune continentale, avec son centre."
+    columns:
+      - name: code_insee_commune
+        data_tests: [unique, not_null]
+
+  - name: int_implantation_voisinage
+    description: >
+      Grain : une commune et une autre commune à 15 km au plus, de centre à centre.
+    config:
+      materialized: table
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, code_voisine]
+
+  - name: int_implantation_permis
+    description: >
+      Grain : une commune et une fenêtre. Grands et petits permis des 4 et 7 années précédentes,
+      dans la commune et à 15 km ; 7 ans vides pour 2017, Sitadel débutant en 2013.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, annee_debut]
+
+  - name: int_implantation_activite
+    description: >
+      Grain : une commune et une fenêtre. Surfaces d'activité des 15 années précédentes et salariés
+      au 31 décembre précédent, dans la commune et à 15 km.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, annee_debut]
+
+  - name: int_implantation_distances
+    description: >
+      Grain : une commune. Distance à la route nationale et au pôle de fret les plus proches, à leur
+      état actuel.
+    columns:
+      - name: code_insee_commune
+        data_tests: [unique, not_null]

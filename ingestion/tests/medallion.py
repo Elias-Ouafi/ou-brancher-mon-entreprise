@@ -1111,11 +1111,11 @@ def load_bronze(
         loader.merge_parquet(path)
 
 
-def dbt_build(database: Path, tmp_path: Path) -> None:
+def dbt(commande: str, database: Path, tmp_path: Path) -> None:
     assert DBT_BIN is not None, "dbt non installé"
     result = subprocess.run(
         [
-            DBT_BIN, "build",
+            DBT_BIN, commande,
             "--project-dir", str(DBT_DIR),
             "--profiles-dir", str(DBT_DIR),
             "--target-path", str(tmp_path / "target"),
@@ -1127,7 +1127,11 @@ def dbt_build(database: Path, tmp_path: Path) -> None:
         encoding="utf-8",
         check=False,
     )  # fmt: skip
-    assert result.returncode == 0, f"dbt build en échec :\n{result.stdout}\n{result.stderr}"
+    assert result.returncode == 0, f"dbt {commande} en échec :\n{result.stdout}\n{result.stderr}"
+
+
+def dbt_build(database: Path, tmp_path: Path) -> None:
+    dbt("build", database, tmp_path)
 
 
 # Bronze chargé par l'ingestion, silver et gold construits par `dbt build`

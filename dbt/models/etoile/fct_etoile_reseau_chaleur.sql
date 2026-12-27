@@ -1,4 +1,3 @@
--- Grain : un réseau dans un département ; un réseau qui en traverse plusieurs les nomme tous
 with reseaux as (
     select distinct
         reseau_id,

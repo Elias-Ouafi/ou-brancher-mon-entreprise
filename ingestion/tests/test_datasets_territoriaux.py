@@ -223,20 +223,6 @@ def test_composite_merge_revises_only_the_matching_key(tmp_path: Path) -> None:
         assert rows == {"11": 5000.0, "84": 4200.0}
 
 
-# La clé primaire composite rend l'unicité structurelle, pas seulement procédurale
-def test_primary_key_covers_the_whole_tuple(tmp_path: Path) -> None:
-    with DuckDBLoader(":memory:", spec=EQUILIBRE_REGIONAL) as loader:
-        loader.ensure_table()
-        keys = loader.connection.execute(
-            "SELECT constraint_text FROM duckdb_constraints() "
-            "WHERE table_name = 'equilibre_regional_mensuel_prod_conso_brute' "
-            "AND constraint_type = 'PRIMARY KEY'"
-        ).fetchone()
-
-        assert keys is not None
-        assert "mois" in keys[0] and "code_insee_region" in keys[0]
-
-
 # ODRÉ publie parfois un doublon dont toutes les mesures sont nulles
 @pytest.mark.parametrize("ordre", [("pleine", "vide"), ("vide", "pleine")])
 def test_duplicate_key_keeps_the_most_complete_row(tmp_path: Path, ordre: tuple[str, str]) -> None:

@@ -1,0 +1,104 @@
+version: 2
+
+# Couche sémantique (MetricFlow) sur l'étoile : chaque métrique se définit une fois et s'interroge
+# avec `mf query`. Aucune sortie du projet ne passe par elle.
+semantic_models:
+  - name: mix_journalier
+    description: Bilan électrique national par jour civil complet ou partiel (`est_complet`).
+    model: ref('fct_etoile_mix_journalier')
+    defaults:
+      agg_time_dimension: jour
+    primary_entity: jour_national
+    dimensions:
+      - name: jour
+        type: time
+        type_params:
+          time_granularity: day
+      - name: est_complet
+        type: categorical
+    measures:
+      - name: consommation_gwh
+        agg: sum
+      - name: production_gwh
+        agg: sum
+      - name: emissions_tco2
+        agg: sum
+
+  - name: conso_entreprises
+    description: Consommation des entreprises raccordées à Enedis, par commune.
+    model: ref('fct_etoile_conso_entreprises')
+    defaults:
+      agg_time_dimension: jour_reference
+    entities:
+      - name: commune
+        type: primary
+        expr: code_insee_commune
+    dimensions:
+      - name: jour_reference
+        type: time
+        type_params:
+          time_granularity: day
+    measures:
+      - name: consommation_mwh
+        agg: sum
+      - name: consommation_industrie_mwh
+        agg: sum
+
+  - name: communes
+    description: Territoire de chaque commune, pour découper les mesures.
+    model: ref('dim_commune')
+    entities:
+      - name: commune
+        type: primary
+        expr: code_insee_commune
+    dimensions:
+      - name: code_departement
+        type: categorical
+
+metrics:
+  - name: consommation_nationale_gwh
+    label: Consommation nationale (GWh)
+    description: Électricité consommée en France continentale (éCO2mix, RTE).
+    type: simple
+    type_params:
+      measure: consommation_gwh
+  - name: production_nationale_gwh
+    label: Production nationale (GWh)
+    description: Électricité produite en France continentale (éCO2mix, RTE).
+    type: simple
+    type_params:
+      measure: production_gwh
+  - name: emissions_nationales_tco2
+    label: Émissions de la production (tCO₂)
+    description: Émissions directes de la production, hors amont et réseau (RTE).
+    type: simple
+    type_params:
+      measure: emissions_tco2
+  - name: intensite_carbone_g_kwh
+    label: Intensité carbone directe (gCO₂/kWh)
+    description: >
+      Émissions directes ÷ production ; une tonne par GWh vaut un gramme par kWh. Se recalcule à
+      chaque maille de temps au lieu de moyenner des taux.
+    type: ratio
+    type_params:
+      numerator: emissions_nationales_tco2
+      denominator: production_nationale_gwh
+  - name: consommation_entreprises_mwh
+    label: Consommation des entreprises (MWh)
+    description: Entreprises raccordées à Enedis seulement ; ni clients de RTE, ni réseaux locaux.
+    type: simple
+    type_params:
+      measure: consommation_mwh
+  - name: consommation_industrie_mwh
+    label: Consommation de l'industrie (MWh)
+    description: Industrie raccordée à Enedis seulement.
+    type: simple
+    type_params:
+      measure: consommation_industrie_mwh
+  - name: part_industrie
+    label: Part de l'industrie dans la consommation des entreprises
+    description: Industrie ÷ toutes les entreprises raccordées à Enedis.
+    type: ratio
+    type_params:
+      numerator: consommation_industrie_mwh
+      denominator: consommation_entreprises_mwh

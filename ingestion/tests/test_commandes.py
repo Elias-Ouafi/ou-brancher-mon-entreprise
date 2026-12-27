@@ -207,7 +207,8 @@ def test_chaine_de_chargement_idempotente(
         assert 0 < premier[spec.table_name] <= len(lignes())
         assert _lignes(settings, spec) == premier[spec.table_name]
         fichiers = list(spec.bronze_dataset_dir(settings.bronze_dir).rglob("*.parquet"))
-        assert len(fichiers) == 2
+        # Source inchangée : le second passage réutilise le Parquet du premier
+    assert len(fichiers) == 1
 
 
 def test_chaine_tempo(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:

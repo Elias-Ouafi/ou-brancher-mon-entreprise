@@ -37,6 +37,10 @@ dev = [
 dbt = [
     "dbt-duckdb>=1.10,<2",
 ]
+# Interroger la couche sémantique (`mf query`) ; ni l'ingestion ni les tests n'en ont besoin
+semantique = [
+    "dbt-metricflow>=0.16",
+]
 # Rapports PDF et graphiques
 report = [
     "matplotlib>=3.8",

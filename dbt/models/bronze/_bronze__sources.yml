@@ -261,6 +261,10 @@ sources:
         description: >
           Fusions et changements de code des communes depuis 1943 (Insee, code officiel
           géographique, Licence Ouverte 2.0).
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [type_mouvement, date_effet, type_avant, code_avant, type_apres, code_apres]
         columns:
           - name: code_avant
             data_tests: [not_null]
@@ -292,6 +296,10 @@ sources:
           Réseaux de chaleur recensés par France Chaleur Urbaine (Licence Ouverte 2.0), un point
           tous les 100 m de tracé (Lambert-93 converti en WGS84) ; un réseau sans tracé publié
           n'a qu'un point, au centre de sa commune.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [reseau_id, rang]
         columns:
           - name: reseau_id
             data_tests: [not_null]

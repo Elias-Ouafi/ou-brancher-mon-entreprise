@@ -28,7 +28,7 @@ Modèle à suivre : le commit `a0a1e48` (DVF), `git show a0a1e48`.
 | Extraction | `ingestion/extract_<source>.py` (httpx + tenacity, HTTPS seulement) |
 | Chargement bronze (Parquet immuable puis `MERGE`) | `ingestion/pipeline.py` |
 | Intégration au `refresh` | `ingestion/refresh.py` |
-| Source dbt | `dbt/models/bronze/_bronze__sources.yml` |
+| Source dbt et test d'unicité sur la clé (aucune clé primaire en base) | `dbt/models/bronze/_bronze__sources.yml` |
 | Silver nettoyé (codes INSEE en texte) | `dbt/models/silver/<jeu>.sql` + `_silver__models.yml` |
 | Gold | `dbt/models/gold/fct_<indicateur>.sql` + `_gold__models.yml` (tests de données) |
 | Limite de l'indicateur | `dbt/seeds/limites_methodologiques.csv` (chiffres de `diagnose` seulement) |
