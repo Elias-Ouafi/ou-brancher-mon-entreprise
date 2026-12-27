@@ -1,7 +1,7 @@
 # Où brancher mon entreprise
 
-> **Un projet de 1 à 50 MW peut-il se brancher à cette adresse ? Qui le raccorde, dans quel délai,
-> à quel coût ? Réponse en une commande, à partir des seules données publiques.**
+> **Ouvrir une antenne ou déplacer ses locaux à cette adresse : bonne idée ? Ce qui peut bloquer, ce qui
+> départage et la démarche suivante, en une commande, à partir des seules données publiques.**
 
 ![La carte 3D plonge du monde vers une adresse de Dunkerque, reverdit autour du site, donne la conclusion « Brancher ici ? » et la démarche suivante, lit les critères un par un, puis montre le port et les centrales animés en vue Territoire](docs/exemples/carte_demo.gif)
 
@@ -10,6 +10,10 @@
 ## Pourquoi
 
 Aider à la prise de décision si c'est une bonne idée de placer son entreprise à cette adresse.
+
+L'outil s'adresse à toute personne qui a un pouvoir de décision dans une entreprise qui veut ouvrir une nouvelle
+antenne ou déplacer ses locaux : dirigeant, direction financière, des ressources humaines, immobilière ou des
+opérations, quels que soient la taille et le secteur. Qui décide et sur quoi : [PLAN.md](PLAN.md#persona).
 
 ## Ce que l'outil répond
 
