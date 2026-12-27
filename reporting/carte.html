@@ -410,8 +410,8 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
     <div class="vues"><button type="button" id="image" title="Enregistre la vue en image PNG, avec un cartouche : adresses, date et sources">Image</button><button type="button" id="son" aria-pressed="true" title="Au clic sur une case, un son bref évoque ce qu'elle porte">Son</button></div>
   </div></details>
   <div class="lensbar" role="toolbar" aria-label="Lentilles">
-    <button class="lens" data-lens="raccordement" aria-pressed="true"><span class="disc"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill="#e3b341"/></svg></span>Raccorder</button>
-    <button class="lens" data-lens="territoire" aria-pressed="false"><span class="disc"><svg viewBox="0 0 24 24"><path d="M2 20 9 7l4 7 2-3 7 9H2Z" fill="#8b877c"/><path d="m9 7 2 3.6-2-1-2 1L9 7Z" fill="#f1f3f4"/><path d="M18 20v-3" stroke="#6b4f2a" stroke-width="1.6"/><path d="m18 8-3.5 6h2l-2 3h7l-2-3h2L18 8Z" fill="#5f8f3e"/></svg></span>Territoire</button>
+    <button class="lens" data-lens="raccordement" aria-pressed="false"><span class="disc"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill="#e3b341"/></svg></span>Raccorder</button>
+    <button class="lens" data-lens="territoire" aria-pressed="true"><span class="disc"><svg viewBox="0 0 24 24"><path d="M2 20 9 7l4 7 2-3 7 9H2Z" fill="#8b877c"/><path d="m9 7 2 3.6-2-1-2 1L9 7Z" fill="#f1f3f4"/><path d="M18 20v-3" stroke="#6b4f2a" stroke-width="1.6"/><path d="m18 8-3.5 6h2l-2 3h7l-2-3h2L18 8Z" fill="#5f8f3e"/></svg></span>Territoire</button>
   </div>
 </div>
 <div class="tip frame" id="tip" hidden></div>
@@ -1183,7 +1183,7 @@ function legendeFret() { const ps = fretObjs.filter(o => o.t.g === carte).map(o 
   const lignes = Object.keys(FRET).map(m => [m, ps.filter(p => p.m === m)]).filter(([, l]) => l.length)
     .map(([m, l]) => `<span><i style="background:${FRET[m]}"></i>${esc(NOM_FRET[m])}</span><span>${l.length}</span>`).join("");
   return `<h3>Fret</h3>${lignes ? `<div class="filieres">${lignes}</div>` : "<p>Aucun pôle de fret au-dessus du seuil sur cette carte.</p>"}<p>Ports d'au moins ${zni ? "0,5" : "5"} Mt de marchandises par an hors tare (SDES${zni ? "" : " ; 0,5 Mt en Corse"}), aéroports d'au moins ${zni ? "3 000" : "20 000"} t de fret et de poste (DGAC${zni ? "" : " ; 3 000 t en Corse"}), dernière année publiée. Chantiers rail-route de SNCF Réseau (liste de 2022) d'au moins 2 km de voies de manutention : repère de capacité, aucun tonnage n'étant publié. HAROPA (Le Havre, Rouen, Paris) est publié d'un bloc et placé au Havre ; ports et aéroports au centre de leur commune.</p>`; }
-let lens = "raccordement", animating = true, relief = true, vueMonde = false, tuileLevee = null;
+let lens = "territoire", animating = true, relief = true, vueMonde = false, tuileLevee = null;
 const legendeMonde = () => `<h3>Le monde en tuiles</h3><div class="teintes"><span><i class="monde" style="background:${NOTE[4]}"></i>pays étudié : données, relief, maquettes</span><span><i class="monde" style="background:${TERNE_MONDE}"></i>autre pays : pas encore de données</span></div><p>Étudiés aujourd'hui : France métropolitaine, Corse et les cinq départements d'outre-mer, agrandis à leur place. Les collectivités d'outre-mer n'ont pas de données et restent ternes. Contours des pays : Natural Earth (domaine public), frontières de fait. Une tuile ≈ ${fmt(2 * (DATA.monde ? DATA.monde.rayon * 10 : 0))} km.</p>`;
 // La légende se lit en couleurs et en repères ; ses explications restent à un clic
 const majLegende = () => { const L = LENS[lens], el = document.getElementById("legend"); el.innerHTML = vueMonde && DATA.monde ? legendeMonde() : typeof L.legend === "function" ? L.legend() : L.legend;
@@ -1723,7 +1723,7 @@ function tick(ms) {
     L.el.hidden = false; L.el.style.left = (v3.x + 1) / 2 * innerWidth + "px"; L.el.style.top = (1 - v3.y) / 2 * innerHeight + "px"; }
   requestAnimationFrame(tick);
 }
-setLens("raccordement"); secherTerre();
+setLens(lens); secherTerre();
 // Ouverture sur le monde ; avec une adresse, plongée jusqu'à sa case
 montrerMonde(true); cadrer(DISTANCE_MONDE);
 if (!adresseTile) { ficheVide(); setTimeout(() => lancerVague(mondeCentre.x, mondeCentre.z), 400); }
