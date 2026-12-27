@@ -126,7 +126,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence et moyenne de trois modèles (logistique, arbres boostés, forêt) évaluées ; conditions d'arrêt non tenues, donc rien d'affiché ; lien avec la consommation électrique mesuré | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py`, `lien_electricite.py` |
 | Données | Médaillon bronze Parquet + `MERGE`, silver et gold dbt, étoile (5 dimensions `dim_*`, 9 faits `fct_etoile_*`) ; `refresh` charge tout | `ingestion/`, `dbt/` |
 | Carte 3D | Deux vues (Raccorder, Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, pôles de formation, zone à 45 min et entrée d'autoroute de l'adresse, curseur horaire des îles, comparaison épinglée, 60 images/s, son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
-| Modèles Blender de la carte, premier lot | Tuile de l'adresse, massifs, arbres, rochers, éolienne, véhicules (camion, avion, navires, train), tour aéroréfrigérante, réacteur, portique, maison, pylône ; versions détaillée et lointaine | `infra/modeliser_carte.py`, `reporting/modeles/carte.glb` |
+| Modèles Blender de la carte | Tuile de l'adresse, bâtiment de l'entreprise et son halo, massifs, arbres, rochers, éolienne, véhicules (camion, avion, navires, train), tour aéroréfrigérante, réacteur, portique, maison, pylône ; versions détaillée et lointaine | `infra/modeliser_carte.py`, `reporting/modeles/carte.glb` |
 | Application | Fenêtre d'accueil (type de projet, jauge de puissance), une ou deux adresses, courbe de charge, parcours des critères en deux temps, rapport PDF, comparaison en CSV | `reporting/app.py` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
@@ -162,7 +162,6 @@ source » : skill `nouvelle-source`). Aucune n'est commencée.
 
 | Lot | Contenu |
 |---|---|
-| Entreprise | Le bâtiment de l'adresse et son halo animé, la serre, les arbres solaires |
 | Bâtiments communs | Halle, immeuble, cuve, cheminée, poste électrique, socle hexagonal |
 | Sites | Barrage, centrale thermique, solaire, bioénergies, énergies marines, campus, friche, Seveso, autoroute |
 

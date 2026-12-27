@@ -683,6 +683,282 @@ def pylone(f):
                 )
 
 
+# --- Entreprise du visiteur ---------------------------------------------------------------------
+
+BLANC, FACADE, SERRE, JARDIN = "#f6f3ea", "%#2f6f8f", "%#bfe6f2", "#5f9a3c"
+TOUR = (-0.13, -0.1)
+PIED, ETAGE, ETAGES = 0.047, 0.082, 13
+
+
+# Hexagone aux angles abattus, élargi à mi-hauteur et tourné de 5° par étage
+def plan_de_tour(niveau, y, marge=0.0):
+    r = (0.27 + 0.07 * math.sin(math.pi * min(1, niveau / (ETAGES - 1)))) / 2 + marge
+    points = []
+    for k in range(6):
+        for biais in (-0.13, 0.13):
+            a = k * TAU / 6 + biais + niveau * 0.087
+            points.append((TOUR[0] + math.sin(a) * r, y, TOUR[1] + math.cos(a) * r))
+    return points
+
+
+def arbre_rond(f, x, y, z, e, graine):
+    f.barre("#6b4f2a", (x, y, z), (x, y + 0.07 * e, z), 0.007 * e, 5)
+    f.boule("#3f8a3f", x, y + 0.095 * e, z, 0.046 * e, 0.043 * e, 0.046 * e, graine)
+    f.boule("#4f9a45", x + 0.026 * e, y + 0.08 * e, z + 0.016 * e, 0.03 * e, 0.027 * e, 0.03 * e, 3)
+
+
+# y = 0 sous le socle ; le halo se place à part, sur l'axe de la tour
+def entreprise(f):
+    f.tour(ACCENT, [(0.5, 0), (0.5, 0.029), (0.488, 0.035)], n=6)
+    # Des anneaux dans le disque : sans eux, l'ombre du bord s'étale jusqu'au centre
+    parvis = [(0.45, 0.034), *((r, 0.047) for r in (0.45, 0.43, 0.34, 0.22, 0.1))]
+    f.tour("#e6e1d2", parvis, n=36)
+    f.tour(
+        BLANC, [(0.464, 0.034), (0.464, 0.056), (0.446, 0.056), (0.446, 0.034)], n=36, ferme=True
+    )
+    for r in (0.34, 0.25):
+        f.tour(
+            "#cfc8b4",
+            [(r, 0.047), (r, 0.0485), (r - 0.006, 0.0485), (r - 0.006, 0.047)],
+            n=36,
+            ferme=True,
+        )
+
+    # Façade continue d'un étage à l'autre, dalles débordantes, montants qui suivent la vrille
+    x0, z0 = TOUR
+    for k in range(ETAGES):
+        y = PIED + k * ETAGE
+        f.peau(FACADE, [plan_de_tour(k, y), plan_de_tour(k + 1, y + ETAGE - 0.014)])
+        terrasse = k % 4 == 3
+        marge = 0.03 if terrasse else 0.018
+        haut = y + ETAGE
+        f.peau(
+            BLANC,
+            [
+                plan_de_tour(k + 1, haut - 0.015, marge - 0.006),
+                plan_de_tour(k + 1, haut - 0.01, marge),
+                plan_de_tour(k + 1, haut - 0.002, marge),
+            ],
+        )
+        if terrasse:
+            niveaux = ((haut - 0.003, 0.003), (haut + 0.006, 0.005))
+            f.peau(JARDIN, [plan_de_tour(k + 1, v, marge - m) for v, m in niveaux])
+            for j in range(6):
+                a = j * TAU / 6 + (k + 1) * 0.087 + 0.52
+                r = 0.158
+                f.boule(
+                    JARDIN,
+                    x0 + math.sin(a) * r,
+                    haut + 0.01,
+                    z0 + math.cos(a) * r,
+                    0.017,
+                    0.016,
+                    0.017,
+                    j + k,
+                )
+        bas, dessus = plan_de_tour(k, y, 0.003), plan_de_tour(k + 1, haut - 0.014, 0.003)
+        for j in range(0, 12, 2):
+            for a, b in ((bas[j], dessus[j]), (bas[j + 1], dessus[j + 1])):
+                f.barre(BLANC, a, b, 0.0034, 3)
+    # Entrée : auvent et portes vers le bassin
+    f.boite(BLANC, x0, 0.047, z0 + 0.135, 0.085, 0.052, 0.045, 0.004)
+    f.boite(FACADE, x0, 0.05, z0 + 0.158, 0.062, 0.04, 0.002)
+    f.boite(ACCENT, x0, 0.098, z0 + 0.15, 0.105, 0.007, 0.075, 0.002)
+
+    # Couronne, flèche et feu de sommet
+    toit = PIED + ETAGES * ETAGE
+    f.tour(
+        ACCENT,
+        [(0.1, toit - 0.002), (0.1, toit + 0.018), (0.09, toit + 0.022)],
+        x0,
+        0,
+        z0,
+        n=6,
+        ry=1.13,
+    )
+    f.tour(
+        BLANC,
+        [(0.06, toit + 0.02), (0.052, toit + 0.06), (0.03, toit + 0.07)],
+        x0,
+        0,
+        z0,
+        n=6,
+        ry=1.13,
+    )
+    cercle = [(0.107, 0.043), (0.107, 0.055), (0.098, 0.055), (0.098, 0.043)]
+    f.tour(ACCENT, [(r, toit + y) for r, y in cercle], x0, 0, z0, n=30, ferme=True)
+    for k in range(6):
+        a = k * TAU / 6 + 1.13
+        s, c = math.sin(a), math.cos(a)
+        f.barre(
+            BLANC,
+            (x0 + s * 0.09, toit + 0.018, z0 + c * 0.09),
+            (x0 + s * 0.102, toit + 0.046, z0 + c * 0.102),
+            0.003,
+            4,
+        )
+    f.tour(
+        BLANC, [(0.022, toit + 0.068), (0.009, toit + 0.17), (0.002, toit + 0.36)], x0, 0, z0, n=10
+    )
+    f.tour(ACCENT, [(0.0145, toit + 0.15), (0.0145, toit + 0.158)], x0, 0, z0, n=12)
+    f.boule(ACCENT, x0, toit + 0.37, z0, 0.018, 0.018, 0.018, 1, finesse=2, bosses=0)
+
+    # Serre : verrière sur nervures, jardin dedans
+    x1, z1 = 0.22, 0.14
+    f.tour(BLANC, [(0.2, 0.046), (0.2, 0.07), (0.194, 0.077)], x1, 0, z1, n=36)
+    f.tour(JARDIN, [(0.18, 0.076), (0.18, 0.083)], x1, 0, z1, n=30)
+    couronne = [(0.202, 0.074), (0.202, 0.085), (0.187, 0.085), (0.187, 0.074)]
+    f.tour(ACCENT, couronne, x1, 0, z1, n=36, ferme=True)
+    arc = [
+        (0.19 * math.cos(a), 0.078 + 0.17 * math.sin(a)) for a in (k * TAU / 20 for k in range(6))
+    ]
+    f.tour(SERRE, arc, x1, 0, z1, n=28)
+    for k in range(8):
+        s, c = math.sin(k * TAU / 8), math.cos(k * TAU / 8)
+        for (r, y), (r2, y2) in pairwise(arc):
+            f.barre(BLANC, (x1 + s * r, y, z1 + c * r), (x1 + s * r2, y2, z1 + c * r2), 0.0028, 3)
+    f.tour(ACCENT, [(0.022, 0.244), (0.022, 0.25), (0.012, 0.256)], x1, 0, z1, n=12)
+    for x, z, e, graine in (
+        (-0.05, 0.02, 1.1, 2),
+        (0.06, -0.04, 0.85, 4),
+        (0.03, 0.07, 0.7, 6),
+        (-0.04, -0.09, 0.6, 8),
+    ):
+        arbre_rond(f, x1 + x, 0.082, z1 + z, e, graine)
+
+    # Passerelle vitrée entre la tour et la serre
+    dx, dz = x1 - x0, z1 - z0
+    angle, milieu, long = (
+        -math.atan2(dz, dx),
+        ((x0 + x1) / 2, (z0 + z1) / 2),
+        math.hypot(dx, dz) - 0.2,
+    )
+    f.boite(FACADE, milieu[0], 0.212, milieu[1], long, 0.026, 0.031, ry=angle)
+    for y in (0.205, 0.237):
+        f.boite(BLANC, milieu[0], y, milieu[1], long + 0.004, 0.007, 0.04, 0.0015, ry=angle)
+    for k in range(6):
+        u = (k / 5 - 0.5) * long
+        f.boite(
+            BLANC,
+            milieu[0] + u * math.cos(angle),
+            0.211,
+            milieu[1] - u * math.sin(angle),
+            0.004,
+            0.027,
+            0.034,
+            ry=angle,
+        )
+
+    # Arbres solaires : corolles tournées chacune vers son côté
+    for x, z, h in ((0.3, -0.24, 0.3), (0.13, -0.34, 0.22)):
+        f.tour(BLANC, [(0.016, 0.046), (0.008, 0.075), (0.006, 0.047 + h)], x, 0, z, n=10)
+        for k in range(3):
+            a = k * TAU / 3 + x * 9
+            c, s, y = math.cos(a), math.sin(a), 0.047 + h - k * 0.03
+            penche = pose(x + c * 0.045, y, z + s * 0.045, ry=-a) @ Matrix.Rotation(-0.35, 4, "Z")
+            for teinte, r, bas, haut in (
+                (BLANC, 0.057, -0.004, 0.002),
+                ("#2f5f8f", 0.052, 0.001, 0.004),
+            ):
+                f.peau(
+                    teinte,
+                    [
+                        [
+                            (math.sin(j * TAU / 8) * r, v, math.cos(j * TAU / 8) * r)
+                            for j in range(8)
+                        ]
+                        for v in (bas, haut)
+                    ],
+                    penche,
+                )
+            f.barre(BLANC, (x, y - 0.035, z), (x + c * 0.045, y - 0.003, z + s * 0.045), 0.0035, 4)
+
+    # Aire de drones et son drone posé
+    x, z = -0.35, 0.16
+    f.tour(BLANC, [(0.02, 0.046), (0.009, 0.075), (0.009, 0.21), (0.03, 0.245)], x, 0, z, n=12)
+    f.tour(BLANC, [(0.07, 0.243), (0.076, 0.257), (0.064, 0.257), (0.03, 0.257)], x, 0, z, n=28)
+    bord = [(0.078, 0.25), (0.078, 0.263), (0.07, 0.263), (0.07, 0.25)]
+    f.tour(ACCENT, bord, x, 0, z, n=28, ferme=True)
+    f.tour(
+        ACCENT,
+        [(0.04, 0.256), (0.04, 0.2585), (0.035, 0.2585), (0.035, 0.256)],
+        x,
+        0,
+        z,
+        n=20,
+        ferme=True,
+    )
+    f.boite(BLANC, x, 0.265, z, 0.026, 0.011, 0.016, 0.003)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            f.barre(OMBRE, (x, 0.272, z), (x + sx * 0.024, 0.274, z + sz * 0.02), 0.0016, 4)
+            f.tour(
+                SOMBRE, [(0.0115, 0.2745), (0.0115, 0.2765)], x + sx * 0.024, 0, z + sz * 0.02, n=10
+            )
+
+    # Bassin, bancs et arbres du parvis
+    f.tour(
+        "#2c86b4",
+        [(0.098, 0.046), *((r, 0.054) for r in (0.098, 0.088, 0.04))],
+        -0.12,
+        0,
+        0.32,
+        n=28,
+    )
+    margelle = [(0.108, 0.046), (0.108, 0.061), (0.096, 0.061), (0.096, 0.046)]
+    f.tour(BLANC, margelle, -0.12, 0, 0.32, n=28, ferme=True)
+    for k in range(4):
+        a = -0.6 + k * 0.4
+        f.boite(
+            "#c9a86a",
+            0.03 + math.sin(a) * 0.05,
+            0.047,
+            0.27 + math.cos(a) * 0.05 - 0.03 * k,
+            0.03,
+            0.009,
+            0.01,
+            0.0015,
+            ry=a,
+        )
+    for x, z, e, graine in (
+        (-0.3, 0.3, 1.05, 2),
+        (0.05, 0.38, 0.85, 4),
+        (-0.4, -0.12, 0.95, 6),
+        (0.41, -0.05, 0.85, 8),
+        (-0.3, -0.3, 0.9, 10),
+    ):
+        f.tour("#cfc8b4", [(0.022 * e, 0.046), (0.022 * e, 0.053)], x, 0, z, n=10)
+        arbre_rond(f, x, 0.05, z, e, graine)
+
+
+# Tourne autour de z, comme le rotor. Trois nacelles rendent la rotation lisible
+def entreprise_halo(f):
+    incline = Matrix.Rotation(0.2, 4, "X")
+    n = 48
+    coupe = [(0.249, -0.0065), (0.267, -0.0065), (0.271, 0), (0.267, 0.0065), (0.249, 0.0065)]
+    contours = [
+        [(math.cos(k * TAU / n) * r, math.sin(k * TAU / n) * r, z) for r, z in coupe]
+        for k in range(n + 1)
+    ]
+    f.peau(ACCENT, contours, incline, bouts=False)
+    for k in range(3):
+        nacelle = incline @ Matrix.Rotation(k * TAU / 3, 4, "Z") @ Matrix.Translation((0.26, 0, 0))
+        etapes = [(-0.034, 0.005), (-0.024, 0.0125), (0.024, 0.0125), (0.034, 0.005)]
+        for teinte, e in ((BLANC, 1.0), (FACADE, 1.04)):
+            choix = etapes if teinte == BLANC else [(-0.018, 0.0125), (0.018, 0.0125)]
+            f.peau(
+                teinte,
+                [
+                    [
+                        (math.cos(j * TAU / 8) * r * e, y, math.sin(j * TAU / 8) * r * e)
+                        for j in range(8)
+                    ]
+                    for y, r in choix
+                ],
+                nacelle,
+            )
+
+
 # Nom, forme, angle sous lequel une arête s'adoucit (0 : facettes), triangles après simplification
 MODELES = [
     ("feuillu", feuillu, 0, None),
@@ -692,6 +968,8 @@ MODELES = [
     *((f"massif_{k}", massif(k, False), 0, 1250) for k in (1, 2, 3)),
     *((f"massif_neige_{k}", massif(k, True), 0, 1250) for k in (1, 2, 3)),
     ("ilot", ilot, 0, None),
+    ("entreprise", entreprise, 38, None),
+    ("entreprise_halo", entreprise_halo, 38, None),
     *(
         (forme.__name__, forme, 38, None)
         for forme in (
@@ -711,7 +989,7 @@ MODELES = [
         )
     ),
 ]
-SANS_LOIN = ("massif", "ilot")
+SANS_LOIN = ("massif", "ilot", "entreprise")
 
 # Rayons de l'ombre portée des creux, répartis sur la demi-sphère
 RAYONS = [(math.sqrt(1 - ((k + 0.5) / 40) ** 2), (k + 0.5) / 40, k * 2.39996) for k in range(40)]

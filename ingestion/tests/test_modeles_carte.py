@@ -37,8 +37,8 @@ def _bornes(glb: dict, primitives: list[dict]) -> tuple[list[float], list[float]
 
 
 def test_chaque_modele_pose_existe(modeles: dict) -> None:
-    poses = set(re.findall(r'(?:modele\([\w]+, |vegetal\(|PIECES\.get\()"(\w+)"', GABARIT))
-    assert {"rotor", "camion", "avion", "porte_conteneurs", "motrice", "ilot"} <= poses
+    poses = set(re.findall(r'(?:modele\([\w]+, |vegetal\(|batir\(|PIECES\.get\()"(\w+)"', GABARIT))
+    assert {"rotor", "camion", "avion", "motrice", "ilot", "entreprise", "entreprise_halo"} <= poses
     assert poses <= set(modeles)
     assert {f"massif_{n}{k}" for n in ("", "neige_") for k in (1, 2, 3)} <= set(modeles)
 
@@ -67,6 +67,9 @@ def test_pieces_animees_centrees_sur_leur_pivot(glb: dict, modeles: dict) -> Non
     rayon = haut[1]
     assert bas[1] == pytest.approx(-rayon / 2, rel=0.1)
     assert -bas[0] == pytest.approx(haut[0], rel=0.1)
+    bas, haut = _bornes(glb, modeles["entreprise_halo"])
+    assert -bas[0] == pytest.approx(haut[0], rel=0.05)
+    assert -bas[1] == pytest.approx(haut[1], rel=0.05)
     for vehicule in ("camion", "avion", "porte_conteneurs", "remorqueur", "motrice", "wagon"):
         bas, haut = _bornes(glb, modeles[vehicule])
         travers, long = (0, 2) if vehicule == "camion" else (2, 0)

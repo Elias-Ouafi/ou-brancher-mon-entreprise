@@ -177,8 +177,8 @@ diplômés et les habitants de 15 ans ou plus qu'elle compte, et place l'entrée
 (centrale, port, gare, montagne…) ; le bouton « Son » le coupe. Un curseur horaire suit le carbone des îles.
 Touche 0 : le monde en tuiles.
 
-La tuile de l'adresse, les massifs, la végétation, les véhicules et une partie des ouvrages sont modélisés dans
-[Blender](https://www.blender.org) 4.5 LTS par un script, `infra/modeliser_carte.py`, qui écrit `reporting/modeles/carte.glb`.
+La tuile de l'adresse, le bâtiment de l'entreprise, les massifs, la végétation, les véhicules et une partie
+des ouvrages sont modélisés dans [Blender](https://www.blender.org) 4.5 LTS par un script, `infra/modeliser_carte.py`, qui écrit `reporting/modeles/carte.glb`.
 Blender ne sert qu'à changer ces modèles ; le fichier `.blend` en option permet de les ouvrir :
 
 ```powershell
