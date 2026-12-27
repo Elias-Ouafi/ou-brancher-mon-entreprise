@@ -502,7 +502,7 @@ controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 const OR_SOLEIL = "#fff0da";
 // « Raccorder » garde une lumière neutre, sans reflets : la couleur d'une case y est une note.
 // « Territoire » creuse l'écart entre un soleil franc et l'ombre bleutée du ciel
-const LUMIERES = { raccordement: { ciel: .7, teinte: "#eef3ee", soleil: .95, reflets: 0 }, territoire: { ciel: .4, teinte: "#dbe8f0", soleil: 1.2, reflets: .22 } };
+const LUMIERES = { raccordement: { ciel: .7, teinte: "#eef3ee", soleil: .95, reflets: 0, grain: .3 }, territoire: { ciel: .4, teinte: "#dbe8f0", soleil: 1.2, reflets: .22, grain: 1 } };
 let lumiere = LUMIERES.territoire;
 const cielDiffus = new THREE.HemisphereLight(col("#eef3ee"), col("#5a5348")); scene.add(cielDiffus);
 const eclairer = l => { lumiere = l; cielDiffus.intensity = l.ciel * Math.PI; cielDiffus.color.set(l.teinte); soleil(...soleilXZ); };
@@ -514,8 +514,26 @@ const CIEL = (() => { const L = 256, H = 128, d = new Uint8Array(L * H * 4), pal
   const t = new THREE.DataTexture(d, L, H); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
 const sun = new THREE.DirectionalLight(col(OR_SOLEIL)); sun.position.set(-45, 90, 35); sun.target.position.set(-45, 0, 0); scene.add(sun.target);
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); scene.add(sun);
-const seabed = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000), new THREE.MeshStandardMaterial({ color: col(MER), roughness: .9 }));
+// Bruit commun aux matières, calculé sans texture. `net` l'efface dès que ses taches descendent sous deux pixels : il scintillerait
+const BRUIT = `float alea(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(alea(i), alea(i + vec2(1, 0)), f.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), f.x), f.y); }
+float net(vec2 p) { vec2 d = fwidth(p); return 1. - smoothstep(.25, .6, max(d.x, d.y)); }`;
+const TEMPS = { value: 0 }, GRAIN = { value: 1 };
+// Grain d'une matière dont `calcul` retouche la couleur ; `point` est la position dans le modèle, ou sur la carte pour la mer
+const grainer = (materiau, pas, point, calcul) => { materiau.onBeforeCompile = sh => { Object.assign(sh.uniforms, { temps: TEMPS, fort: GRAIN, pas: { value: pas } });
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPoint;").replace("#include <begin_vertex>", `#include <begin_vertex>\nvPoint = ${point};`);
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nuniform float temps, fort, pas; varying vec3 vPoint;\n${BRUIT}`).replace("#include <color_fragment>", `#include <color_fragment>\n${calcul}`); };
+  materiau.customProgramCacheKey = () => point + calcul; return materiau; };
+// Roche : larges taches chaudes et froides, strates couchées, grain fin ; la neige, claire, n'en garde qu'un tiers
+const roche = (materiau, pas) => grainer(materiau, pas, "position", `{ vec3 q = vPoint * pas + 200.; vec2 a = q.xz + q.y * vec2(.6, -.8), b = vec2(q.y * 4., (q.x + q.z) * .5), c = a * 4.3; float na = net(a), nb = net(b), nc = net(c);
+  if (na > 0.) { float k = fort * mix(1., .35, smoothstep(.45, .75, diffuseColor.b)), tache = grain(a) - .5; diffuseColor.rgb *= 1. + k * (na * tache * vec3(.75, .62, .42) + nb * (grain(b + tache) - .5) * .5 + nc * (grain(c) - .5) * .4); } }`);
+// Mer : deux houles croisées qui dérivent lentement, obliques car le bruit aligné sur les axes dessine un tissu
+const houle = materiau => grainer(materiau, 1, "(modelMatrix * vec4(position, 1.)).xyz", `{ vec2 p = vPoint.xz, a = vec2(dot(p, vec2(.8, .6)), dot(p, vec2(-1.1, 1.5))) + vec2(temps * .06, temps * .1) + 400., b = vec2(dot(p, vec2(1.5, -1.1)), dot(p, vec2(1.7, 2.3))) - vec2(temps * .09, temps * .05) + 900.; float na = net(a), nb = net(b);
+  if (na > 0.) { float v = na * (grain(a) - .5) + nb * .7 * (grain(b) - .5); diffuseColor.rgb *= 1. + fort * .34 * v; } }`);
+const seabed = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000), houle(new THREE.MeshStandardMaterial({ color: col(MER), roughness: .9 })));
 seabed.rotation.x = -Math.PI / 2; seabed.position.y = -.05; seabed.receiveShadow = true; scene.add(seabed);
+// La mer passe après la terre : seule l'eau visible est calculée
+seabed.renderOrder = 2;
 // Le soleil et ses ombres suivent la carte affichée
 // Avec le curseur horaire (Corse et outre-mer), il suit l'heure : levé à l'est vers 6 h, couché à l'ouest vers 18 h, pâle et bleuté la nuit
 let soleilXZ = [0, 0], soleilDir = [-45, 90, 35], ombre = { x: 0, z: 0, d: 0 };
@@ -566,14 +584,13 @@ landMesh.material.onBeforeCompile = sh => { sh.uniforms.peint = PEINT;
   sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vSol; attribute float champ; varying float vChamp, vPente;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSol = position.xz; vChamp = champ; vPente = 1. - normal.y;");
   sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
 uniform float peint; varying vec2 vSol; varying float vChamp, vPente;
-float alea(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(alea(i), alea(i + vec2(1, 0)), f.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), f.x), f.y); }
+${BRUIT}
 vec3 parcelle(vec2 p, vec3 fond) { vec2 i = floor(p), ici = vec2(0); float d1 = 9., d2 = 9.;
   for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 c = i + vec2(a, b), q = c + .15 + .7 * vec2(alea(c + 31.), alea(c + 77.)) - p; float d = abs(q.x) + abs(q.y) * 1.15; if (d < d1) { d2 = d1; d1 = d; ici = c; } else d2 = min(d2, d); }
   float h = alea(ici + 11.), an = alea(ici + 5.) * 3.14, net = 1. - smoothstep(.02, .12, fwidth(p.x) + fwidth(p.y));
   vec3 c = h < .24 ? vec3(.62, .46, .1) : h < .36 ? vec3(.33, .19, .075) : h < .62 ? vec3(.2, .36, .06) : h < .8 ? vec3(.36, .46, .09) : fond;
   c *= 1. + .16 * net * sin(dot(p, vec2(cos(an), sin(an))) * 62.); return mix(vec3(.07, .15, .035), c, mix(1., smoothstep(.03, .1, d2 - d1), .4 + .6 * net)); }`)
-    .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= 1. + peint * ((grain(vSol * 1.7 + 500.) - .5) * .34 + (grain(vSol * 6. + 900.) - .5) * .24);\nif (peint > .5) { diffuseColor.rgb = mix(diffuseColor.rgb, parcelle(vSol * 3. + 300., diffuseColor.rgb), .68 * smoothstep(.5, .75, vChamp + (grain(vSol * 5. + 40.) - .5) * .3));\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .25, .17) * (.7 + .6 * grain(vSol * 14. + 70.)), .75 * smoothstep(.1, .4, vPente)); }"); };
+    .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= 1. + peint * ((grain(vSol * 1.7 + 500.) - .5) * .34 + (grain(vSol * 6. + 900.) - .5) * .24);\nif (peint > .5) { vec2 fin = mat2(23., 14., -14., 23.) * vSol + 1300.; float lu = net(fin); if (lu > 0.) diffuseColor.rgb *= 1. + lu * (grain(fin) - .5) * .22;\n  diffuseColor.rgb = mix(diffuseColor.rgb, parcelle(vSol * 3. + 300., diffuseColor.rgb), .68 * smoothstep(.5, .75, vChamp + (grain(vSol * 5. + 40.) - .5) * .3));\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .25, .17) * (.7 + .6 * grain(vSol * 14. + 70.)), .75 * smoothstep(.1, .4, vPente)); }"); };
 landMesh.castShadow = landMesh.receiveShadow = true; landMesh.frustumCulled = false; scene.add(landMesh);
 // Filet des cases : chaque arête une fois, posée sur le relief
 const aretes = []; { const vues = new Set(); for (let i = 0; i < land.length; i++) for (let k = 0; k < 6; k++) { const a = coinDe[i * 6 + k], b = coinDe[i * 6 + (k + 1) % 6], cle = Math.min(a, b) * 1e6 + Math.max(a, b); if (!vues.has(cle)) { vues.add(cle); aretes.push(a, b); } } }
@@ -586,7 +603,7 @@ const geoFlancs = new THREE.BufferGeometry(), posFlancs = new Float32Array(bords
 for (let e = 0; e < bords.length; e += 2) { const [ax, az] = coinXZ[bords[e]], [bx, bz] = coinXZ[bords[e + 1]], l = Math.hypot(bx - ax, bz - az);
   [[ax, az], [ax, az], [bx, bz], [bx, bz], [ax, az], [bx, bz]].forEach(([x, z], v) => { const o = (e * 3 + v) * 3; posFlancs[o] = x; posFlancs[o + 1] = -.05; posFlancs[o + 2] = z; norFlancs[o] = -(bz - az) / l; norFlancs[o + 2] = (bx - ax) / l; }); }
 geoFlancs.setAttribute("position", new THREE.BufferAttribute(posFlancs, 3)); geoFlancs.setAttribute("normal", new THREE.BufferAttribute(norFlancs, 3));
-const flancsMesh = new THREE.Mesh(geoFlancs, new THREE.MeshStandardMaterial({ color: col("#a8946c"), roughness: .95, side: THREE.DoubleSide })); flancsMesh.frustumCulled = false; scene.add(flancsMesh);
+const flancsMesh = new THREE.Mesh(geoFlancs, roche(new THREE.MeshStandardMaterial({ color: col("#a8946c"), roughness: .95, side: THREE.DoubleSide }), 5)); flancsMesh.frustumCulled = false; scene.add(flancsMesh);
 function majRelief() {
   for (let i = 0; i < land.length; i++) { const v = voisines[i]; for (let k = 0; k < 6; k++) hCoin[coinDe[i * 6 + k]] = (curH[i] + hVoisine(v[(k + 5) % 6]) + hVoisine(v[k])) / 3; }
   nCoin.fill(0);
@@ -638,7 +655,7 @@ for (const t of water) { const proche = n => !n ? 3 : n.land || n.fog ? 0 : Math
   for (let k = 0; k < 6; k++) { posMer.push(t.x, .01, t.z); centreMer.toArray(teinteMer, teinteMer.length); normaleMer.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
     for (const c of [k, k + 1]) { const a = Math.PI / 3 * c; posMer.push(t.x + R * Math.sin(a), .01, t.z + R * Math.cos(a)); fondMer(v[(c + 5) % 6] && v[c % 6] ? (t.dist + proche(v[(c + 5) % 6]) + proche(v[c % 6])) / 3 : 3).toArray(teinteMer, teinteMer.length); } } }
 const geoMer = new THREE.BufferGeometry(); for (const [n, l] of [["position", posMer], ["color", teinteMer], ["normal", normaleMer]]) geoMer.setAttribute(n, new THREE.Float32BufferAttribute(l, 3));
-const waterMesh = new THREE.Mesh(geoMer, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 })); waterMesh.receiveShadow = true; scene.add(waterMesh);
+const waterMesh = new THREE.Mesh(geoMer, houle(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }))); waterMesh.receiveShadow = true; waterMesh.renderOrder = 1; scene.add(waterMesh);
 
 // Pays voisins en gris papier, hors de la lecture ; plus sombre que le filet, que la lumière dorée brûlerait en jaune.
 // Le monde, lui, y virait au sable : son gris tire vers le bleu pour rester neutre à l'écran
@@ -747,10 +764,11 @@ function enLot(calque, sujet) { const pieces = []; for (const g of maquettes[cal
   const contacts = new THREE.InstancedMesh(contactGeo, OMBRE_CONTACT, maquettes[calque].length); contacts.frustumCulled = false; contacts.raycast = () => {}; markers[calque].add(contacts); maquettes[calque].forEach((g, rang) => { g.userData.contact = { lot: contacts, rang }; });
   for (const g of maquettes[calque]) { g.userData.calque = markers[calque]; poserAuSol(g); g.position.y = g.userData.y; poser(g); } }
 // Sous cette taille à l'écran, en pixels, une maquette prend sa version lointaine ; la marge évite qu'elle hésite entre les deux
-const TAILLE_LOIN = 70;
+const TAILLE_LOIN = 70, ARBRE_LOIN = 8;
 function choisirDetail() { const parPixel = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   for (const calque of Object.keys(maquettes)) if (markers[calque].visible) for (const g of maquettes[calque]) { const u = g.userData, loin = g.scale.x * parPixel / camera.position.distanceTo(g.position) < TAILLE_LOIN * (u.loin ? 1.1 : 1);
-    if (loin === !!u.loin) continue; u.loin = loin; g.traverse(o => { if (o.lot) o.lot.setGeometryIdAt(o.idLot, o.details[+loin]); }); } }
+    if (loin === !!u.loin) continue; u.loin = loin; g.traverse(o => { if (o.lot) o.lot.setGeometryIdAt(o.idLot, o.details[+loin]); }); }
+  if (markers.vegetation.visible) for (const m of markers.vegetation.children) { const v = m.userData.vues; m.geometry = v.taille * parPixel / camera.position.distanceTo(v.centre) < ARBRE_LOIN * (m.geometry === v.loin ? 1.1 : 1) ? v.loin : v.pres; } }
 const boite = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(.5, .5, 1, 20), fut = new THREE.CylinderGeometry(.3, .5, 1, 20);
 const dome = new THREE.SphereGeometry(.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
 [boite, cyl, fut].forEach(g => g.translate(0, .5, 0));
@@ -794,18 +812,20 @@ function fondre(g, loin = false) { g.updateMatrixWorld(true); const inverse = g.
       p.fromBufferAttribute(gp, k).applyMatrix4(m); n.fromBufferAttribute(gn, k).applyMatrix3(nm).normalize(); const pied = nuance * (g.name === "mobile" || effet[3] ? 1 : .7 + .3 * Math.min(1, Math.max(0, p.y - SOL) / .13 + Math.max(0, n.y)));
       pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); cl.push(c.r * pied * (gc ? gc.getX(k) : 1), c.g * pied * (gc ? gc.getY(k) : 1), c.b * pied * (gc ? gc.getZ(k) : 1)); ef.push(...effet); } };
   visiter(g); const geo = new THREE.BufferGeometry(); for (const [nom, v] of [["position", pos], ["normal", nor], ["color", cl]]) geo.setAttribute(nom, new THREE.Float32BufferAttribute(v, 3)); geo.setAttribute("effet", new THREE.Float32BufferAttribute(ef, 4)); return geo; }
-const PEINTURE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, envMap: CIEL, shadowSide: THREE.DoubleSide }), modeles = new Map(), TEMPS = { value: 0 };
+const PEINTURE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, envMap: CIEL, shadowSide: THREE.DoubleSide }), modeles = new Map();
 // Arbres et massifs sont des volumes ouverts : sans leurs deux faces dans la carte d'ombre, l'ombre serait trouée.
 // La matière est partagée avec la tuile de l'encart, qui a sa propre lumière
-scene.onBeforeRender = () => { PEINTURE.envMapIntensity = lumiere.reflets; };
+scene.onBeforeRender = () => { PEINTURE.envMapIntensity = lumiere.reflets; GRAIN.value = lumiere.grain; };
 // Eau, lueurs et verre dans la matière commune : l'eau coule sans déplacer un seul objet
-PEINTURE.onBeforeCompile = sh => { sh.uniforms.temps = TEMPS;
+PEINTURE.onBeforeCompile = sh => { sh.uniforms.temps = TEMPS; sh.uniforms.fort = GRAIN;
   sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 effet; varying vec4 vEffet; varying vec3 vLocal;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvEffet = effet; vLocal = position;");
   sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-uniform float temps; varying vec4 vEffet; varying vec3 vLocal;
-float alea(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(alea(i), alea(i + vec2(1, 0)), f.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), f.x), f.y); }`)
+uniform float temps, fort; varying vec4 vEffet; varying vec3 vLocal;
+${BRUIT}`)
     .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+// Usure des surfaces mates : taches à peine teintées, puis grain fin de près
+vec2 ga = vLocal.xz * 24. + vLocal.y * vec2(19., -23.) + 300., gb = ga * 3.7; float na = net(ga), nb = net(gb);
+if (vEffet.w < .01 && na > 0.) { float tache = grain(ga) - .5; diffuseColor.rgb *= 1. + fort * (na * tache * vec3(.24, .2, .14) + nb * (grain(gb) - .5) * .14); }
 if (vEffet.w > .01 && vEffet.w < 1.5) { float v = length(vEffet.xyz); vec3 d = vEffet.xyz / max(v, .001), c = abs(d.y) > .5 ? vec3(1, 0, 0) : vec3(-d.z, 0, d.x); float le = dot(vLocal, d) - temps * v, tr = dot(vLocal, c);
   float vague = grain(vec2(tr * 70. + 200., le * 26. + 900.)) * .65 + grain(vec2(tr * 150. + 400., le * 60. + 700.)) * .35;
   diffuseColor.rgb = mix(diffuseColor.rgb * (.82 + .36 * vague), vec3(.93, .98, 1.), smoothstep(.56, .78, vague) * vEffet.w); roughnessFactor = .3; }
@@ -1030,7 +1050,7 @@ if (siteCible) lienVers(caseDe(siteCible.case), CHARTE("soleil"), .5);
 
 // Massifs de la vue Territoire : six modèles, étirés à la hauteur de l'altitude maximale, enneigés dès 2 300 m.
 // À côté d'une maquette, un petit massif au fond de la case ; aucun sur celle d'une adresse, qui se soulève
-const MASSIFS = [0, 1, 2, 3, 4, 5].map(k => ({ geo: PIECES.get(`massif_${k > 2 ? "neige_" : ""}${k % 3 + 1}`)[0].geo, poses: [] })), massifMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, shadowSide: THREE.DoubleSide });
+const MASSIFS = [0, 1, 2, 3, 4, 5].map(k => ({ geo: PIECES.get(`massif_${k > 2 ? "neige_" : ""}${k % 3 + 1}`)[0].geo, poses: [] })), massifMat = roche(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, shadowSide: THREE.DoubleSide }), 7);
 for (const t of land) { if ((t.alt < 900 && t.altMax < 1700) || avecAdresse.has(t.i)) continue;
   const m = MASSIFS[Math.floor(hash(t.c, t.r) * 3) + (t.altMax >= 2300 ? 3 : 0)], e = nCase[t.i] ? .42 : 1;
   m.poses.push({ t, x: t.x, y: t.baseH - .06 * PS, z: t.z - (e < 1 ? .58 * R : 0), ry: hash(t.r, t.c) * 6.283, sx: R * (e < 1 ? .45 : voisines[t.i].every(n => n && n.land) ? 1.04 : .84), sy: (.55 + 2.7 * Math.pow(t.altMax / 4800, .75)) * PS * (e < 1 ? .55 : 1) }); }
@@ -1041,6 +1061,10 @@ for (const { geo, poses } of MASSIFS) for (const zone of parZone(poses, 24)) { c
 markers.vegetation = new THREE.Group(); scene.add(markers.vegetation);
 // Feuillage blanc : chaque arbre y met sa teinte. Allégés sur la carte, qui en porte des milliers ; détaillés sur la tuile seule
 const vegetal = nom => { const g = new THREE.Group(); modele(g, nom, 0, -SOL, 0, 1, 0, "#ffffff"); return { pres: fondre(g), loin: fondre(g, true) }; };
+// Sous quelques pixels, un arbre n'est plus qu'une tache : un volume de quatre ou huit faces, au gabarit du modèle allégé
+const silhouette = ({ loin }, forme, large, bas) => { loin.computeBoundingBox(); TAILLEES.add(forme); const { min, max } = loin.boundingBox, h = max.y - min.y, g = new THREE.Group();
+  pose(g, forme, "#ffffff", 0, min.y + h * bas - SOL, 0, (max.x - min.x) * large, h * (1 - bas), (max.z - min.z) * large); return fondre(g); };
+const boule = new THREE.OctahedronGeometry(.5), cone = new THREE.ConeGeometry(.5, 1, 4, 1, true); boule.translate(0, .5, 0); cone.translate(0, .5, 0);
 const FEUILLU = vegetal("feuillu"), CONIFERE = vegetal("conifere"), OLIVIER = vegetal("olivier"), ROCHER = vegetal("rocher");
 const feuillus = [], coniferes = [], oliviers = [], enForet = new Set();
 const casesTerrain = new Set(ADRESSES.flatMap(a => Object.values((a.verdict && a.verdict.couches) || {}).flat()).map(e => caseDe(e.case)));
@@ -1051,7 +1075,8 @@ for (const t of land) { if (nCase[t.i] || casesTerrain.has(t) || t.alt > 1700) c
     const s = (.23 + .13 * hash(j, t.c + t.r)) * PS, y = solEn(t, x, z) - .02 * PS, resineux = haut || (t.alt > 500 && hash(j, t.r) < .45);
     const teinte = col(resineux ? "#3c6b3c" : MEDITERRANEE.has(t.dep) ? "#94a053" : choix(["#4f8a3a", "#5f963d", "#437a38", "#7a9c3e"], hash(j * 3, t.c))).offsetHSL(0, 0, (hash(x, z) - .5) * .07);
     (resineux ? coniferes : MEDITERRANEE.has(t.dep) ? oliviers : feuillus).push({ x, y, z, ry: a, sx: s, sy: s * (resineux ? 1.15 : 1), c: teinte }); } }
-for (const [geo, tous] of [[CONIFERE.loin, coniferes], [FEUILLU.loin, feuillus], [OLIVIER.loin, oliviers]]) for (const zone of parZone(tous, 16)) { const m = instanced(geo, null, zone, markers.vegetation); m.material = PEINTURE; m.receiveShadow = true; }
+for (const [geo, loin, tous] of [[CONIFERE.loin, silhouette(CONIFERE, cone, 1.1, .08), coniferes], [FEUILLU.loin, silhouette(FEUILLU, boule, 1.3, .12), feuillus], [OLIVIER.loin, silhouette(OLIVIER, boule, 1.3, .12), oliviers]])
+  for (const zone of parZone(tous, 16)) { const m = instanced(geo, null, zone, markers.vegetation), s = zone.reduce((n, o) => n + o.sy, 0) / zone.length; m.material = PEINTURE; m.receiveShadow = true; m.computeBoundingSphere(); m.userData.vues = { pres: geo, loin, taille: s, centre: m.boundingSphere.center }; }
 // Parcelles : en plaine, hors des bois, de la garrigue et du rivage
 land.forEach((t, i) => { const plaine = u => u && u.land && u.alt < 300 && !enForet.has(u.i) && !MEDITERRANEE.has(u.dep) ? 1 : 0, ici = plaine(t);
   for (let k = 0; k < 6; k++) for (let v = 0; v < 9; v++) { const [d, part] = SOMMET[v], q = (k + d) % 6; champs[i * FLOTS / 3 + k * 9 + v] = part === 1 ? (ici + plaine(voisines[i][(q + 5) % 6]) + plaine(voisines[i][q])) / 3 : ici; } });
@@ -1544,7 +1569,7 @@ const v3 = new THREE.Vector3();
 // La tuile de l'encart : un îlot détaillé calculé pour cette seule case à l'ouverture, jamais pour toute la carte.
 // Le décor (parcelles, chemin, arbres) est figuratif ; couleur, relief et maquettes viennent des données de la case
 const tuile3d = { el: $("tuile3d"), renderer: null, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(26, 1, .1, 200), groupe: null, jetables: [], decor: null, mobiles: [], taille: 0, active: false };
-tuile3d.scene.add(new THREE.HemisphereLight(col("#dcebf3"), col("#6a5a42"), .5 * Math.PI)); tuile3d.scene.onBeforeRender = () => { PEINTURE.envMapIntensity = .25; };
+tuile3d.scene.add(new THREE.HemisphereLight(col("#dcebf3"), col("#6a5a42"), .5 * Math.PI)); tuile3d.scene.onBeforeRender = () => { PEINTURE.envMapIntensity = .25; GRAIN.value = 1; };
 const soleilTuile = new THREE.DirectionalLight(col("#ffe8c4"), 1.3 * Math.PI); soleilTuile.position.set(-3 * R, 6 * R, 3.4 * R); soleilTuile.castShadow = true; soleilTuile.shadow.mapSize.set(2048, 2048); soleilTuile.shadow.radius = 2.5; soleilTuile.shadow.normalBias = .006 * R; soleilTuile.shadow.bias = -.0001;
 Object.assign(soleilTuile.shadow.camera, { left: -2 * R, right: 2 * R, top: 2.4 * R, bottom: -2.4 * R, near: .1, far: 14 * R }); tuile3d.scene.add(soleilTuile, soleilTuile.target);
 const copie = g => { const c = new THREE.Group(); c.position.copy(g.position); c.rotation.copy(g.rotation); c.scale.copy(g.scale); for (const o of g.children) if (o.name !== "assise") { const d = o.clone(); d.mouvement = o.mouvement; d.origine = o.origine; c.add(d); } return c; };
@@ -1630,7 +1655,7 @@ function montrerTuile(t) {
   const peinture = solTuile(t, dalles, chemin), plateau = new THREE.Mesh(dessus, new THREE.MeshStandardMaterial({ map: peinture, roughness: .95 })); plateau.receiveShadow = true; decor.add(plateau);
   // Dessous en îlot : le modèle descend de 1,3 sous le dessus, étiré jusqu'à la pointe
   const ilot = new THREE.Group(); ilot.position.y = H; ilot.scale.set(R, (H + .18 * R) / 1.3, R); decor.add(ilot); tuile3d.jetables.push(dessus, peinture);
-  for (const { teinte, geo } of PIECES.get("ilot")) { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, ...(teinte === "accent" && { color: t.biome }) })); m.receiveShadow = true; ilot.add(m); }
+  for (const { teinte, geo } of PIECES.get("ilot")) { const m = new THREE.Mesh(geo, roche(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, ...(teinte === "accent" && { color: t.biome }) }), 6)); m.receiveShadow = true; ilot.add(m); }
   const feuilles = [], sapins = [], cailloux = [], libre = (x, z) => horsHex(x, z) < .93 && dalles.every(d => Math.hypot(x - d.x, z - d.z) > d.r * 1.08) && chemin.every(q => Math.hypot(x - q.x, z - q.z) > .09 * R);
   const haut = t.alt > 900, garrigue = MEDITERRANEE.has(t.dep);
   for (let n = 0, poses = 0; n < 260 && poses < (t.alt > 1700 ? 12 : garrigue ? 22 : 46); n++) { const a = hash(n * .73 + t.c, t.r) * 6.283, d = Math.sqrt(hash(t.c, n * 1.31 + t.r)) * R, x = Math.sin(a) * d, z = Math.cos(a) * d;
@@ -1645,7 +1670,7 @@ function montrerTuile(t) {
   tuile3d.plateau = plateau; tuile3d.t0 = performance.now() / 1000; tuile3d.fini = REDUCED; if (!REDUCED) animerPousse(0);
   const pollen = tuile3d.pollen = nuagePollen(46, R * .95, R * .95, .07); pollen.position.y = H + .05; decor.add(pollen); tuile3d.jetables.push(pollen.geometry);
   for (const { t: z } of zoneObjs) if (z === t) { const a = new THREE.Mesh(new THREE.RingGeometry(R * .86, R * .98, 6), new THREE.MeshBasicMaterial({ color: col(CHARTE("encre")), side: THREE.DoubleSide })); a.rotation.x = -Math.PI / 2; a.rotation.z = Math.PI / 6; a.position.y = H + .02; decor.add(a); tuile3d.jetables.push(a.geometry); }
-  for (const { geo, poses } of MASSIFS) for (const o of poses) if (o.t === t) { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 })), e = nCase[t.i] ? 1 : .72; m.position.set(o.x - t.x, H, o.z - t.z); m.rotation.y = o.ry; m.scale.set(o.sx * e, o.sy * e, o.sx * e); m.castShadow = m.receiveShadow = true; decor.add(m); }
+  for (const { geo, poses } of MASSIFS) for (const o of poses) if (o.t === t) { const m = new THREE.Mesh(geo, roche(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), 7)), e = nCase[t.i] ? 1 : .72; m.position.set(o.x - t.x, H, o.z - t.z); m.rotation.y = o.ry; m.scale.set(o.sx * e, o.sy * e, o.sx * e); m.castShadow = m.receiveShadow = true; decor.add(m); }
   tuile3d.mobiles = []; g.traverse(o => { if (o.name === "mobile") tuile3d.mobiles.push(o); });
   tuile3d.scene.add(g); g.rotation.y = 0; soleilTuile.target.position.set(0, H * .7, 0);
   const boite3 = new THREE.Box3().setFromObject(g), c = boite3.getCenter(new THREE.Vector3()), r = boite3.getBoundingSphere(new THREE.Sphere()).radius;
