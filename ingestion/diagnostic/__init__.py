@@ -4,6 +4,7 @@ from ingestion.diagnostic.chargements import ligne_chargements, lire_chargements
 from ingestion.diagnostic.completer import (
     avec_risques_locaux,
     completer_acces_routier,
+    completer_aires,
     completer_eau,
     completer_en_ligne,
     completer_essentiel,
@@ -101,6 +102,7 @@ __all__ = [
     "code_commune_parent",
     "code_departement",
     "completer_acces_routier",
+    "completer_aires",
     "completer_eau",
     "completer_en_ligne",
     "completer_essentiel",

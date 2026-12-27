@@ -74,6 +74,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Terrain et plans de prévention à l'adresse | Zone d'urbanisme au point et périmètres des plans de prévention (servitudes PM1 et PM3) à 250 m, lus à la demande ; sur 80 friches de communes à plan approuvé : zonage obtenu pour 75, 0,64 s de temps médian | `ingestion/urbanisme.py` |
 | Foncier et site | Friches, zones d'activité, réseaux de chaleur, prix des locaux (DVF), bâtiment et solaire, obligations de solarisation, vue aérienne datée, accès routier (entrée d'autoroute comprise) | `ingestion/zones_activite.py`, `solaire.py`, `image_site.py`, `acces_routier.py`, `extract_*.py` |
 | Demande de recharge | Points de charge ouverts au public à 10 km, trafic de la section du réseau national la plus proche (`diagnose`) | `ingestion/extract_mobilite.py` |
+| Aires de repos ou de service | Pour un projet de recharge, sur le continent : les trois plus proches à moins de 5 km (BD TOPO) et la procédure de raccordement d'Enedis propre aux autoroutes concédées (`diagnose`, `compare`, critère Trafic) | `ingestion/zones_activite.py`, `ligne_aires` dans `ingestion/diagnostic/lignes_site.py` |
 | Recherche de sites | `sites` : friches et sites clés en main d'un département compatibles avec le projet, sans classement | `ingestion/sites.py` |
 | Eau et main-d'œuvre | Arrêtés VigiEau, zones de répartition des eaux ; diplômés dans l'isochrone de 45 min, rapportés aux postes du projet avec `--postes` (`diagnose`, `compare`), recrutements techniques | `ingestion/eau.py`, `main_oeuvre.py` |
 | Pôles de formation | Étudiants inscrits par commune (universités, écoles, lycées) à la dernière rentrée, d'au moins 3 000 sur le continent et 1 000 en Corse et outre-mer ; carte seulement | `ingestion/extract_main_oeuvre.py`, `fct_poles_formation` |
@@ -91,7 +92,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 969 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 972 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
@@ -113,9 +114,9 @@ source » : skill `nouvelle-source`). Aucune n'est commencée.
 | Piste | Ce qu'elle apporterait | Condition |
 |---|---|---|
 | Distance au poste source | Dire si le barème d'Enedis s'applique à la puissance du projet, et le coût d'un départ dédié | Position des postes sources publiée par Enedis ; elle ne l'est pas |
-| Délai observé par zone | Remplacerait la fourchette de 2 à 7 ans du seed `seuils_raccordement` | Séries publiées de délais réels ; sinon garder la fourchette et sa limite |
+| Délai observé par zone | Remplacerait la fourchette de 2 à 7 ans du seed `seuils_raccordement` | Séries publiées de délais réels par zone ; aucune trouvée chez Enedis, RTE, la CRE ni sur data.gouv.fr : la fourchette et sa limite restent |
 | Intensité carbone horaire du continent | Courbe horaire comme pour les îles | éCO2mix (RTE, officiel) ; ajouterait une source à la demande ou un bronze, jamais un fournisseur privé |
-| Aires autoroutières | Dire si l'adresse est sur une aire du réseau national, où Enedis applique une procédure de raccordement accélérée (septembre 2026) | Texte de la procédure Enedis et liste des aires ; ne vaut pas pour un site logistique privé |
+| Puissance visée par aire | Dire, pour un hub de recharge, la puissance et le nombre de bornes que l'État prévoit en 2027, 2030 et 2035 sur les aires proches, et si l'autoroute est concédée | Tableaux du [schéma directeur](https://www.ecologie.gouv.fr/presse/plan-electrification-bornes-tous-grands-trajets-dici-2035) (917 aires, avril 2026) ; le PDF n'a pas de texte exploitable : obtenir un fichier de données, et vérifier sa licence |
 
 **Modélisation dbt, pistes** (conventions de la communauté dbt et du guide dbt sur Kimball ; aucune n'est une exigence) :
 
@@ -347,6 +348,8 @@ modèle apprend où les permis sont accordés.
 - Coût du site : postes chiffrés et postes manquants côte à côte, sans total tant que le raccordement complet n'est pas connu ;
   coût annuel et achat jamais additionnés.
 - Coût du retard : mois de retard × marge déclarée, sans total ni prévision ; aucun montant sur un délai sans durée attendue.
+- Aires de repos ou de service : pour la recharge seulement, hors verdict. Une aire a rarement une adresse à elle : les plus
+  proches sont citées avec la règle à suivre, sans conclure que le projet y est, sauf si le point tombe dans le contour.
 - Trafic : autoroutes concédées au dernier millésime, reste du réseau national au dernier millésime complet (2019).
 - Site « compatible » : au moins 1 ha (ou `--surface`), non reconverti, hors zone A ou N, sans reconversion en
   logements ou renaturation ; rien sur la capacité au poste.

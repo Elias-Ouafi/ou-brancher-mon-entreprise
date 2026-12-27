@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 COUCHE = "BDTOPO_V3:zone_d_activite_ou_d_interet"
 NATURE = "Zone industrielle"
+COUCHE_AIRES = "BDTOPO_V3:equipement_de_transport"
+NATURE_AIRES = "Aire de repos ou de service"
 RAYON_KM = 5
 NB_AFFICHEES = 3
 KM_PAR_DEGRE = 111.32
@@ -67,11 +69,12 @@ def lire_zones(payload: dict[str, Any], *, latitude: float, longitude: float) ->
         geometrie = feature.get("geometry") or {}
         if geometrie.get("type") != "MultiPolygon":
             continue
-        polygones = geometrie["coordinates"]
+        # La couche des équipements de transport ajoute l'altitude à chaque point
+        polygones = [[[p[:2] for p in a] for a in poly] for poly in geometrie["coordinates"]]
         contour = polygones[0][0]
         distance, surface_km2 = math.inf, 0.0
         for anneaux in polygones:
-            plans = [[_plan(x, y, longitude, latitude) for x, y, *_ in a] for a in anneaux]
+            plans = [[_plan(x, y, longitude, latitude) for x, y in a] for a in anneaux]
             for anneau in plans:
                 distance = min(
                     distance,
@@ -85,8 +88,8 @@ def lire_zones(payload: dict[str, Any], *, latitude: float, longitude: float) ->
                 distance_km=0.0 if dedans else distance,
                 surface_ha=surface_km2 * 100,
                 contient_adresse=dedans,
-                latitude=sum(y for _, y, *_ in contour) / len(contour),
-                longitude=sum(x for x, *_ in contour) / len(contour),
+                latitude=sum(y for _, y in contour) / len(contour),
+                longitude=sum(x for x, _ in contour) / len(contour),
             )
         )
     return sorted(zones, key=lambda z: z.distance_km)
@@ -96,6 +99,8 @@ def lire_zones_activite(
     *,
     latitude: float,
     longitude: float,
+    couche: str = COUCHE,
+    nature: str = NATURE,
     settings: Settings | None = None,
     client: httpx.Client | None = None,
 ) -> tuple[int, list[ZoneActivite]]:
@@ -109,11 +114,11 @@ def lire_zones_activite(
         "service": "WFS",
         "version": "2.0.0",
         "request": "GetFeature",
-        "typeNames": COUCHE,
+        "typeNames": couche,
         "outputFormat": "application/json",
         "count": TAILLE_MAX,
         "propertyName": "toponyme,geometrie",
-        "cql_filter": f"nature='{NATURE}' AND BBOX(geometrie,{boite},'EPSG:4326')",
+        "cql_filter": f"nature='{nature}' AND BBOX(geometrie,{boite},'EPSG:4326')",
     }
     proprietaire = client is None
     http = client or httpx.Client(

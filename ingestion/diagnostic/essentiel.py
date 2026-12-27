@@ -266,6 +266,13 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
             "trafic": None if d.trafic is None else asdict(d.trafic),
             "source": "base nationale IRVE et trafic du réseau national",
         },
+        "aires": None
+        if d.aires is None
+        else {
+            "rayon_km": RAYON_ZONES_ACTIVITE_KM,
+            "plus_proches": [asdict(a) for a in d.aires],
+            "source": "BD TOPO (IGN)",
+        },
         "reseaux_chaleur": None
         if d.reseaux_chaleur is None
         else {
@@ -304,6 +311,7 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
                 ("raccordement_flexible", ligne_flexible(d) is not None),
                 ("bornes_recharge", d.recharge is not None),
                 ("trafic_routier", d.recharge is not None),
+                ("aires_autoroutieres", d.aires is not None),
                 ("reseaux_chaleur", d.reseaux_chaleur is not None),
                 ("acces_routier", d.acces_routier is not None),
                 ("solaire", d.solaire_consulte and d.productible is not None),

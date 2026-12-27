@@ -452,6 +452,10 @@ def _critere_trafic(d: Diagnostic) -> Critere:
         else f"{nombre_fr(t.vehicules_par_jour)} véhicules par jour, {t.route}"
     )
     detail = ligne_recharge(d.recharge, t)
+    if d.aires:
+        a = d.aires[0]
+        lieu = "l'adresse est dedans" if a.contient_adresse else distance_fr(a.distance_km)
+        detail += f" Aire la plus proche : {a.nom} ({lieu})."
     return Critere("Trafic", "info", valeur, f"{detail[0].upper()}{detail[1:]}", "departage")
 
 

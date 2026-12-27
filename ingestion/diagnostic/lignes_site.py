@@ -523,6 +523,27 @@ def ligne_image_site(image: ImageSite) -> str:
     )
 
 
+PROCEDURE_AIRES = (
+    "sur une autoroute concédée, seule la société d'autoroute demande le raccordement des bornes à"
+    " Enedis, pour une aire inscrite au schéma directeur de l'État (procédure Enedis-NMO-RAC_017E,"
+    " septembre 2026)"
+)
+
+
+# Une aire a rarement une adresse à elle : le point tombe à côté, d'où la règle dite aussi de loin
+def ligne_aires(aires: list[ZoneActivite]) -> str:
+    if not aires:
+        return f"aucune à moins de {RAYON_ZONES_ACTIVITE_KM} km."
+    if aires[0].contient_adresse:
+        return f"l'adresse est sur : {aires[0].nom} ; {PROCEDURE_AIRES}."
+    proches = ", ".join(f"{a.nom} ({distance_fr(a.distance_km)})" for a in aires)
+    return (
+        f"{proches}. Si le projet est sur l'une d'elles : {PROCEDURE_AIRES}. Sinon, la procédure"
+        " ordinaire s'applique ; l'État prévoit d'équiper 917 aires du réseau national d'ici 2035,"
+        " des bornes peuvent donc s'y ajouter."
+    )
+
+
 def ligne_recharge(r: Recharge | None, t: Trafic | None) -> str:
     morceaux = []
     if r is not None:

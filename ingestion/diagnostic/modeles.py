@@ -620,6 +620,9 @@ class Diagnostic:
     nb_zones_activite: int | None = None
     zones_activite: list[ZoneActivite] = field(default_factory=list)
     zones_activite_erreur: str | None = None
+    # Aires de repos ou de service proches, pour la recharge seulement ; `None` si non lues
+    aires: list[ZoneActivite] | None = None
+    aires_erreur: str | None = None
     # Pôle de fret le plus proche de chaque mode (type, nom, latitude, longitude) ; l'accès routier
     # (`completer_acces_routier`) en calcule les temps de trajet
     poles_proches: list[tuple[str, str, float, float]] = field(default_factory=list)

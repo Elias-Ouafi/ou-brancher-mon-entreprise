@@ -41,7 +41,12 @@ from ingestion.solaire import (
     lire_productible_pvgis,
 )
 from ingestion.urbanisme import UrbanismeError, lire_urbanisme
-from ingestion.zones_activite import ZonesActiviteError, lire_zones_activite
+from ingestion.zones_activite import (
+    COUCHE_AIRES,
+    NATURE_AIRES,
+    ZonesActiviteError,
+    lire_zones_activite,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -226,6 +231,25 @@ def completer_zones_activite(
     return replace(diagnostic, nb_zones_activite=nb, zones_activite=zones)
 
 
+# La procédure propre aux aires est celle d'Enedis : sans objet en Corse et outre-mer
+def completer_aires(diagnostic: Diagnostic, *, settings: Settings | None = None) -> Diagnostic:
+    t, seuil = diagnostic.territoire, diagnostic.seuil
+    if diagnostic.activite != "irve" or (seuil is not None and seuil.est_zni):
+        return diagnostic
+    try:
+        _, aires = lire_zones_activite(
+            latitude=t.latitude,
+            longitude=t.longitude,
+            couche=COUCHE_AIRES,
+            nature=NATURE_AIRES,
+            settings=settings,
+        )
+    except ZonesActiviteError as error:
+        logger.warning("aires non consultees : %s", error)
+        return replace(diagnostic, aires_erreur=str(error))
+    return replace(diagnostic, aires=aires)
+
+
 def completer_main_oeuvre(
     diagnostic: Diagnostic, *, settings: Settings | None = None
 ) -> Diagnostic:
@@ -293,6 +317,7 @@ def completer_en_ligne(diagnostic: Diagnostic, *, settings: Settings | None = No
         completer_image_site,
         completer_acces_routier,
         completer_zones_activite,
+        completer_aires,
         completer_main_oeuvre,
     ):
         diagnostic = completer(diagnostic, settings=settings)

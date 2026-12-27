@@ -248,6 +248,7 @@
     },
     "source": "base nationale IRVE et trafic du réseau national"
   },
+  "aires": null,
   "reseaux_chaleur": {
     "rayon_km": 10,
     "plus_proches": [

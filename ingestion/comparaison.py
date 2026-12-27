@@ -231,6 +231,18 @@ def _zones_activite(d: Diagnostic) -> str:
     return f"{d.nb_zones_activite} {rayon} ; {proche.nom} ({lieu})"
 
 
+def _aires(d: Diagnostic) -> str:
+    if d.aires_erreur is not None:
+        return "non consultée (BD TOPO injoignable)"
+    if d.aires is None:
+        return "—"
+    if not d.aires:
+        return f"aucune à moins de {RAYON_ZONES_ACTIVITE_KM} km"
+    proche = d.aires[0]
+    lieu = "adresse dedans" if proche.contient_adresse else distance_fr(proche.distance_km)
+    return f"{proche.nom} ({lieu})"
+
+
 def _friches(d: Diagnostic) -> str:
     if d.nb_friches is None:
         return "—"
@@ -336,7 +348,7 @@ LIGNES_CRITERE = {
     "Prix des locaux": ("Locaux d'activité (vente DVF)",),
     "Accès": ("Accès routier (voiture)",),
     "Tissu économique": ("Tissu économique (Flores)", "Même secteur que le projet"),
-    "Trafic": ("Trafic à proximité",),
+    "Trafic": ("Trafic à proximité", "Aire la plus proche"),
     "Carbone": ("Électricité décarbonée",),
 }
 
@@ -397,6 +409,8 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
             resultat.append(ligne("Même secteur que le projet", _meme_secteur, "tissu_economique"))
     if any(d.activite == "irve" for d in diagnostics):
         resultat.append(ligne("Trafic à proximité", _trafic, "trafic_routier"))
+    if consultee("aires", "aires_erreur"):
+        resultat.append(ligne("Aire la plus proche", _aires, "aires_autoroutieres"))
     if any(d.solaire_consulte for d in diagnostics) or consultee("solaire_erreur"):
         resultat.append(ligne("Bâtiment et solaire (PVGIS)", _solaire, "solaire"))
     resultat.append(ligne("Parking à solariser (APER)", _parking, "obligations_solaires"))
