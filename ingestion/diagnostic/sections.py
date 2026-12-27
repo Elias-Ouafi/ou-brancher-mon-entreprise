@@ -210,7 +210,7 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
                 f" {euros_arrondis(a.gestion_comptage_eur)} de gestion et comptage par an",
             )
         elif d.seuil.domaine_turpe in DOMAINES_TURPE:
-            texte(s, "Acheminement : préciser --conso (MWh par an) pour le chiffrer.")
+            texte(s, "Acheminement : préciser la consommation (en MWh par an) pour le chiffrer.")
         if (souscription := ligne_souscription(d)) is not None:
             texte(s, f"Puissance à souscrire : {souscription}")
             limite(s, "puissance_souscrite")
@@ -235,7 +235,7 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
         for ligne in lignes_franchissements(d):
             texte(s, ligne)
     else:
-        texte(s, "Préciser --puissance (en MW) pour connaître le domaine de tension.")
+        texte(s, "Préciser la puissance du projet (en MW) pour connaître le domaine de tension.")
     if couts := lignes_cout_retard(d):
         for ligne in couts:
             texte(s, ligne)
@@ -318,7 +318,7 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
                 s,
                 f"Consommation non précisée → tranche {p.code_tranche} ({p.libelle_tranche}),"
                 " celle des TPE et des commerces, prix moyen constaté par Eurostat. Préciser"
-                " --conso (consommation annuelle en MWh, lue sur la facture) pour la tranche de"
+                " la consommation annuelle (en MWh, lue sur la facture) pour la tranche de"
                 " l'entreprise et sa facture.",
             )
         else:

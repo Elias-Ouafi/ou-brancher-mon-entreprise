@@ -91,7 +91,7 @@ def _critere_raccordement(d: Diagnostic) -> Critere:
             "Raccordement",
             "inconnu",
             "puissance non précisée",
-            "Préciser --puissance (en MW) pour savoir qui raccorde : Enedis ou RTE.",
+            "Préciser la puissance du projet (en MW) pour savoir qui raccorde : Enedis ou RTE.",
             demarche="préciser la puissance du projet, puis demander une étude au gestionnaire",
         )
     demarche = (
@@ -241,7 +241,7 @@ def _critere_facture(d: Diagnostic) -> Critere:
             "Facture",
             "info",
             prix,
-            "Préciser --conso (MWh par an) pour la facture annuelle.",
+            "Préciser la consommation (en MWh par an) pour la facture annuelle.",
             "commun",
         )
     detail = f"{prix}, identique partout en France."

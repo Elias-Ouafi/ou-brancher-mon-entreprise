@@ -56,7 +56,7 @@ Site clé en main (France   | Salaise-sur-Sanne, à 46 km ; prêt en 2026 -  | a
 Coût du site, sans total   | aucun poste chiffré. Non chiffrés, donc pas  | aucun poste chiffré. Non chiffrés, donc pas
                            | de total : énergie (prix non publié pour     | de total : énergie (prix non publié pour
                            | cette consommation), achat des locaux        | cette consommation), achat des locaux
-                           | (préciser --surface), raccordement (une      | (préciser --surface), raccordement (connu à
+                           | (préciser la surface), raccordement (une     | (préciser la surface), raccordement (connu à
                            | partie seulement se chiffre avant l'étude du | l'étude du gestionnaire), transport (dépend
                            | gestionnaire), transport (dépend des flux du | des flux du projet), fiscalité locale
                            | projet), fiscalité locale (aucune source     | (aucune source chargée), salaires (aucune

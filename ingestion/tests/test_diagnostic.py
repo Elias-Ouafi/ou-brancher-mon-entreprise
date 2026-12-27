@@ -546,9 +546,9 @@ def test_site_cost_says_which_option_or_source_is_missing(medallion_db: Path) ->
     assert lire_diagnostic(lyon, database=medallion_db).couts_site == []
 
     surface = lire_diagnostic(lyon, surface_m2=1000, database=medallion_db)
-    assert surface.couts_site[0].detail == "préciser --conso"
+    assert surface.couts_site[0].detail == "préciser la consommation"
     conso = lire_diagnostic(lyon, conso_mwh=350, database=medallion_db)
-    assert conso.couts_site[1].detail == "préciser --surface"
+    assert conso.couts_site[1].detail == "préciser la surface"
     sans_source = replace(surface, conso_mwh=350, prix=None, prix_locaux=None)
     assert "Coût du site : aucun poste chiffré" in formater_diagnostic(sans_source)
 
