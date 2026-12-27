@@ -728,9 +728,9 @@ const TAILLE_LOIN = 70;
 function choisirDetail() { const parPixel = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   for (const calque of Object.keys(maquettes)) if (markers[calque].visible) for (const g of maquettes[calque]) { const u = g.userData, loin = g.scale.x * parPixel / camera.position.distanceTo(g.position) < TAILLE_LOIN * (u.loin ? 1.1 : 1);
     if (loin === !!u.loin) continue; u.loin = loin; g.traverse(o => { if (o.lot) o.lot.setGeometryIdAt(o.idLot, o.details[+loin]); }); } }
-const boite = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(.5, .5, 1, 20), cone = new THREE.ConeGeometry(.5, 1, 5), fut = new THREE.CylinderGeometry(.3, .5, 1, 20);
+const boite = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(.5, .5, 1, 20), fut = new THREE.CylinderGeometry(.3, .5, 1, 20);
 const dome = new THREE.SphereGeometry(.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), bulle = new THREE.IcosahedronGeometry(.5, 0);
-[boite, cyl, cone, fut].forEach(g => g.translate(0, .5, 0)); TAILLEES.add(cone).add(bulle);
+[boite, cyl, fut].forEach(g => g.translate(0, .5, 0)); TAILLEES.add(bulle);
 // Prisme vertical tiré d'un contour au sol [x, z] : barrage et retenue fermés de tous côtés
 const prisme = (pts, h) => { const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: h, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); return geo; };
 const arc = (cx, cz, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, k) => { const a = a0 + (a1 - a0) * k / n; return [cx + r * Math.sin(a), cz - r * Math.cos(a)]; });
@@ -975,7 +975,6 @@ const siteClesEnMain = g => { quartier(g, "#8aa850", (x, z, h) => z > .06 && x <
   immeuble(g, .23, -.12, .1, 5, .1, 0); route(g, 0, .1, .74, .046); navette(g, .1, -.32, .32, 18, 0, "#4aa36a"); navette(g, .1, -.32, .32, 18, .4, "#e06a3a"); route(g, .15, .22, .26, .022, 1.57); for (const [x, c] of [[-.22, "#3b7f4a"], [-.1, "#2f6fa8"], [.02, "#d9a733"]]) camion(g, x, .045, 0, c); voitures(g, -.27, .165, 8); voitures(g, -.27, .215, 8);
   for (const [x, z] of [[.02, .27], [.27, .2]]) { pose(g, boite, "#c9a86a", x, 0, z, .14, .005, .1); for (const a of [-1, 1]) for (const b of [-1, 1]) pose(g, cyl, "#c9702b", x + a * .066, 0, z + b * .046, .005, .024, .005); }
   poste(g, -.18, .29, .1); pylone(g, -.07, .37, .16); pose(g, cyl, "#e4dfd0", .15, 0, .02, .011, .36, .011); pose(g, boite, "#f1c040", .2, .3, .02, .1, .055, .005); pose(g, sphere, "#f1c040", .15, .365, .02, .018, .018, .018); semer(g, 17, (x, z) => z < -.25 || !dansHexa(x, z, .36)); };
-const SITE = { pv: mat("#2f5f8f", { metalness: .35, roughness: .4 }) };
 for (const s of DATA.sites) { const t = caseDe(s.case); if (!t || !t.land) continue; const { d, x, z } = place(t), g = installer("site", "#f1c040", siteClesEnMain), e = d * .85; g.scale.set(e, e, e);
   g.position.set(x, 0, z); g.rotation.y = hash(t.r, t.c) * .8 - .4;
   Object.assign(g.userData, { i: t.i, pied: e * .5 }); g.traverse(o => o.userData.site = s); maquettes.sites.push(g); followers.push(g); }
@@ -990,39 +989,22 @@ function nuagePollen(n, rayon, haut, taille) { const pos = [], cl = [], TEINTES_
 
 // L'entreprise du visiteur, seule maquette à liseré doré, au centre de sa case : tour hexagonale vrillée ceinte d'un halo
 // qui tourne, serre sous dôme de verre reliée par une passerelle, arbres solaires, aire de drones, parvis rond et son bassin
-const hexa = new THREE.CylinderGeometry(.5, .5, 1, 6), anneau = new THREE.TorusGeometry(.5, .035, 6, 30); hexa.translate(0, .5, 0);
 let batimentAdresse = null, hautBatiment = 0;
 function poserEntreprise(t, teinte) { const or = col(teinte), { d: e, x, z } = place(t, true), g = new THREE.Group();
-  const blanc = mat("#f6f3ea"), verre = mat("#2f6f8f", { metalness: .55, roughness: .16 }), dore = mat(teinte, { emissive: or, emissiveIntensity: .5 }), bulleVerre = mat("#bfe6f2", { metalness: .2, roughness: .08, transparent: true, opacity: .42 });
-  const jardin = mat(CHARTE("feuille")), feuillage = mat("#3f8a3f"), tronc = mat("#6b4f2a"), parvis = mat("#e6e1d2"), eau = mat("#2c86b4", { roughness: .15, metalness: .2 });
-  const aPlat = (m, px, py, pz, r) => { const o = piece(anneau, m, px, py, pz, r, r, r); o.rotation.x = Math.PI / 2; return o; };
-  g.add(piece(socleGeo, dore, 0, 0, 0), piece(cyl, parvis, 0, .035, 0, .9, .012, .9), aPlat(blanc, 0, .05, 0, .9));
-  // Chaque étage tourne de 5° sur le précédent et la tour s'élargit à mi-hauteur : les arêtes dessinent une vrille
-  const tx = -.13, tz = -.1, etages = 13, pas = .082; let y = .047;
-  for (let k = 0; k < etages; k++, y += pas) { const l = .27 + .07 * Math.sin(Math.PI * k / (etages - 1)), tour = k * .087, plancher = k % 4 === 3 ? jardin : blanc;
-    const vitre = piece(hexa, verre, tx, y, tz, l, pas - .016, l), dalle = piece(hexa, plancher, tx, y + pas - .016, tz, l + .035, .016, l + .035); vitre.rotation.y = dalle.rotation.y = tour; g.add(vitre, dalle); }
-  const sommet = y + .05;
-  g.add(piece(hexa, dore, tx, y, tz, .2, .02, .2), aPlat(dore, tx, y + .05, tz, .2), piece(cone, blanc, tx, y + .02, tz, .05, .34, .05), piece(bulle, dore, tx, y + .37, tz, .04, .04, .04));
-  // Halo doré incliné : le groupe tourne autour de la verticale, comme le rotor d'une éolienne autour de son axe
-  const halo = new THREE.Group(), cercle = piece(anneau, dore, 0, 0, 0, .52, .52, .4); halo.position.set(tx, .047 + etages * pas * .62, tz); halo.rotation.x = -Math.PI / 2; cercle.rotation.x = .2; halo.add(cercle); halo.name = "mobile"; halo.mouvement = (o, t) => { o.rotation.z = t * 1.6; }; g.add(halo);
-  // Serre : dôme de verre sur sa couronne, un bosquet dedans
-  const sx = .22, sz = .14;
-  g.add(piece(cyl, blanc, sx, .047, sz, .4, .03, .4), piece(cyl, jardin, sx, .077, sz, .36, .006, .36), piece(dome, bulleVerre, sx, .077, sz, .38, .34, .38), aPlat(dore, sx, .08, sz, .39));
-  for (const [ax, az, as] of [[-.05, .02, 1], [.06, -.04, .75], [.03, .07, .6]]) g.add(piece(cyl, tronc, sx + ax, .08, sz + az, .012, .05 * as, .012), piece(bulle, feuillage, sx + ax, .08 + .085 * as, sz + az, .09 * as, .1 * as, .09 * as));
-  const passerelle = piece(boite, verre, (tx + sx) / 2, .21, (tz + sz) / 2, Math.hypot(sx - tx, sz - tz) - .2, .03, .035); passerelle.rotation.y = -Math.atan2(sz - tz, sx - tx); g.add(passerelle);
-  // Arbres solaires : trois corolles photovoltaïques par mât
-  for (const [ax, az, h] of [[.3, -.24, .3], [.13, -.34, .22]]) { g.add(piece(cyl, blanc, ax, .047, az, .016, h, .016));
-    for (let k = 0; k < 3; k++) { const a = k * 2.094 + ax * 9, f = piece(cyl, SITE.pv, ax + Math.cos(a) * .045, .047 + h - k * .03, az + Math.sin(a) * .045, .11, .008, .11); f.rotation.set(Math.sin(a) * .35, 0, -Math.cos(a) * .35); g.add(f); } }
-  g.add(piece(cyl, blanc, -.35, .047, .16, .02, .2, .02), piece(cyl, blanc, -.35, .247, .16, .15, .012, .15), aPlat(dore, -.35, .262, .16, .15), piece(bulle, blanc, -.35, .29, .16, .05, .03, .05));
-  g.add(piece(cyl, eau, -.12, .047, .32, .2, .008, .2), aPlat(blanc, -.12, .055, .32, .2));
-  for (const [ax, az, as] of [[-.3, .3, 1], [.05, .37, .8], [-.4, -.12, .9], [.4, -.05, .8]]) g.add(piece(cyl, tronc, ax, .047, az, .014 * as, .06 * as, .014 * as), piece(bulle, feuillage, ax, .047 + .09 * as, az, .09 * as, .09 * as, .09 * as));
-  const assise = piece(assiseGeo, PEINTURE, 0, 0, 0); g.add(assise); assise.name = "assise"; for (const m of g.children) m.castShadow = m !== g.children[0];
+  // Matières propres au bâtiment ; les autres prennent la teinte de leur nom. L'accent dit de quelle adresse il s'agit
+  const matieres = { accent: mat(teinte, { emissive: or, emissiveIntensity: .5 }), "%#2f6f8f": mat("#2f6f8f", { metalness: .55, roughness: .16 }), "%#bfe6f2": mat("#bfe6f2", { metalness: .2, roughness: .08, transparent: true, opacity: .42 }),
+    "#2f5f8f": mat("#2f5f8f", { metalness: .35, roughness: .4 }), "#2c86b4": mat("#2c86b4", { roughness: .15, metalness: .2 }) };
+  const batir = (nom, dans) => { for (const { teinte: n, geo } of PIECES.get(nom)) { const m = matieres[n] ||= mat(n); m.vertexColors = true; dans.add(piece(geo, m, 0, 0, 0)); } };
+  batir("entreprise", g);
+  // Le halo tourne autour de la verticale, sur l'axe de la tour ; son ombre ne suivrait pas, il n'en porte pas sur la carte
+  const halo = new THREE.Group(); halo.position.set(-.13, .7079, -.1); halo.rotation.x = -Math.PI / 2; batir("entreprise_halo", halo); halo.children.forEach(o => { o.castShadow = false; }); halo.name = "mobile"; halo.mouvement = (o, t) => { o.rotation.z = t * 1.6; }; g.add(halo);
+  const assise = piece(assiseGeo, PEINTURE, 0, 0, 0); g.add(assise); assise.name = "assise";
   g.scale.set(e, e, e); g.position.set(x, 0, z); g.userData = { i: t.i, mobiles: [halo], ph: 0, assise, pied: e * .5 }; scene.add(g); followers.push(g);
   // Anneau doré qui pulse sur la case et liseré autour d'elle : la lecture se fait de loin
   const onde = anneauAuSol(R * .95, R * 1.05, new THREE.MeshBasicMaterial({ color: or, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false }));
   onde.position.set(t.x, 0, t.z); onde.userData = { i: t.i, dy: .05, ring: true, anneau: true }; scene.add(onde); followers.push(onde);
   const pollen = nuagePollen(70, R * 1.5, R * 2.1, .17); pollen.position.set(t.x, 0, t.z); pollen.userData = { i: t.i, pollen: true }; scene.add(pollen); followers.push(pollen);
-  return { g, haut: sommet * e, lisere: ringOf([t], .1 * PS, or) }; }
+  return { g, haut: 1.163 * e, lisere: ringOf([t], .1 * PS, or) }; }
 // La seconde adresse a le même bâtiment, au liseré vert : on distingue les deux sans légende
 { const poses = ADRESSES.map((a, k) => [a, TEINTE_RANG[k]]).filter(([a]) => a.tile && a.tile.land && !a.rangDansCase).map(([a, n]) => [a.tile, poserEntreprise(a.tile, CHARTE(n))]);
   for (const [t, b] of poses) { ADRESSES.find(a => a.tile === t).batiment = b.g; if (t === adresseTile) { batimentAdresse = b.g; hautBatiment = b.haut; } }
