@@ -40,6 +40,7 @@ def test_chaque_modele_pose_existe(modeles: dict) -> None:
     poses = set(re.findall(r'(?:modele\([\w]+, |vegetal\(|batir\(|PIECES\.get\()"(\w+)"', GABARIT))
     assert {"rotor", "camion", "avion", "motrice", "ilot", "entreprise", "entreprise_halo"} <= poses
     assert poses <= set(modeles)
+    assert {"etage", "etage_plante", "etage_rez"} <= set(modeles)
     assert {f"massif_{n}{k}" for n in ("", "neige_") for k in (1, 2, 3)} <= set(modeles)
 
 
@@ -77,6 +78,30 @@ def test_pieces_animees_centrees_sur_leur_pivot(glb: dict, modeles: dict) -> Non
         # L'étrave du remorqueur dépasse un peu : 15 % de jeu en long
         assert abs(bas[long] + haut[long]) < 0.15 * (haut[long] - bas[long]), vehicule
         assert bas[1] > -0.001, vehicule
+
+
+# Étirés à la pose : un module qui n'est plus à l'unité laisse un jour entre deux travées ou décolle
+# un toit, ou la fumée de sa cheminée
+def test_modules_a_l_unite(glb: dict, modeles: dict) -> None:
+    for module in ("halle_mur", "halle_voute", "halle_dent"):
+        for version in (module, module + "_loin"):
+            bas, haut = _bornes(glb, modeles[version])
+            assert haut[0] - bas[0] == pytest.approx(1, abs=0.06), version
+            assert bas[1] == pytest.approx(0, abs=0.001), version
+    # La rampe de l'escalier dépasse de la cuve : seule sa version lointaine s'arrête à la virole
+    for version in (
+        "halle_mur",
+        "halle_mur_loin",
+        "etage",
+        "etage_loin",
+        "cheminee",
+        "cuve_corps_loin",
+    ):
+        assert _bornes(glb, modeles[version])[1][1] == pytest.approx(1, abs=0.01), version
+    for nom, y in (("socle", 0), ("assise", -1), ("assise_loin", -1)):
+        bas, haut = _bornes(glb, modeles[nom])
+        assert haut[2] == pytest.approx(0.5, abs=0.001), nom
+        assert bas[1] == pytest.approx(y, abs=0.001), nom
 
 
 def test_modeles_embarques_dans_la_page() -> None:
