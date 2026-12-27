@@ -136,42 +136,27 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 
 ## Prochaines étapes
 
-Aucune étape n'est engagée : la prochaine se choisit parmi les pistes ci-dessous.
+Une seule liste, dans l'ordre où la prendre. « À faire » : décidé ; « Piste » : à retenir si la condition est remplie ;
+« En attente » : ne pas reprendre sans décision. Aucune étape n'est engagée. Une nouvelle donnée n'entre que si sa source
+existe en open data officiel (skill `nouvelle-source`) ; les pistes dbt suivent les conventions de la communauté, sans être une exigence.
 
-**Mis en attente** :
-
-- Modèle d'implantation : aucun essai de plus. Son gain n'est pas établi et il dit où les projets vont, pas si
-  l'adresse convient.
-- Extension internationale (il manque un jeton ENTSO-E et les contours des zones de prix) : zones de prix (Italie,
-  pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas,
-  Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie.
-
-### Pistes
-
-À ne retenir que si la source existe en open data officiel (règle « Nouvelle
-source » : skill `nouvelle-source`). Aucune n'est commencée.
-
-| Piste | Ce qu'elle apporterait | Condition |
-|---|---|---|
-| Distance au poste source | Dire si le barème d'Enedis s'applique à la puissance du projet, et le coût d'un départ dédié | Position des postes sources publiée par Enedis ; elle ne l'est pas |
-| Délai observé par zone | Remplacerait la fourchette de 2 à 7 ans du seed `seuils_raccordement` | Séries publiées de délais réels par zone ; aucune trouvée chez Enedis, RTE, la CRE ni sur data.gouv.fr : la fourchette et sa limite restent |
-| Intensité carbone horaire du continent | Courbe horaire comme pour les îles | éCO2mix (RTE, officiel) ; ajouterait une source à la demande ou un bronze, jamais un fournisseur privé |
-| Puissance visée par aire | Dire, pour un hub de recharge, la puissance et le nombre de bornes que l'État prévoit en 2027, 2030 et 2035 sur les aires proches, et si l'autoroute est concédée | Tableaux du [schéma directeur](https://www.ecologie.gouv.fr/presse/plan-electrification-bornes-tous-grands-trajets-dici-2035) (917 aires, avril 2026) ; le PDF n'a pas de texte exploitable : obtenir un fichier de données, et vérifier sa licence |
-
-**Modélisation dbt, pistes** (conventions de la communauté dbt et du guide dbt sur Kimball ; aucune n'est une exigence) :
-
-| Piste | Ce qu'elle apporterait | Condition |
-|---|---|---|
-| Grain dans la description | Le grain de chaque modèle de l'étoile tient aujourd'hui dans un commentaire SQL ; la description YAML le rend lisible dans la documentation dbt | Un test d'unicité sur le grain, en plus |
-| Tests unitaires dbt | Figer la logique métier (prix, carbone, TURPE) sans base complète | Seulement les modèles à règle de calcul |
-| Snapshot de barèmes | Garder l'historique d'un barème daté (TURPE, accise), aujourd'hui recréé à chaque `dbt build` | Seulement si l'historique des barèmes sert à une sortie |
-| Couche intermédiaire | Isoler jointures de nettoyage et calculs métier dans un gold qui dépasse une dizaine de blocs `with` | À ne créer que pour un modèle devenu illisible, pas par principe |
-| Couche sémantique (MetricFlow) | Métriques définies une fois, interrogeables sur DuckDB | Sert à la démonstration seulement : les sorties du projet ne passent pas par elle |
-
-**Chiffres à vérifier à la source avant tout affichage** : file d'attente de 28,6 GW demandés et
-18 GW réservés, et seuil de 63 kV entre transport et distribution (tirés de transcriptions
-vidéo, non sourcés). Le seed `seuils_raccordement` retient 20 et
-40 MW, indicatifs : la tension réelle dépend du poste source, pas de la seule puissance.
+| N° | Étape | Statut | Ce qu'elle apporterait | Condition |
+|---|---|---|---|---|
+| 1 | Carte : meilleur éclairage | À faire | Volumes et matières plus lisibles : lumière du soleil, du ciel et reflets mieux équilibrés | Fausses couleurs de « Raccorder » inchangées à l'œil ; 60 images/s ; la tuile 3D, qui a ses propres lumières, suit |
+| 2 | Carte : meilleures ombres | À faire | Ombres plus douces et plus nettes de près, contact des maquettes avec le sol | 60 images/s ; les pièces animées restent sans ombre portée |
+| 3 | Carte : bruit visuel | À faire | Grain et variations de teinte sur les maquettes, la roche et l'eau, contre les aplats trop lisses ; le sol n'a que deux échelles de bruit | Calculé, sans texture à charger ; atténué dans « Raccorder », où la couleur est une note |
+| 4 | Distance au poste source | Piste | Dire si le barème d'Enedis s'applique à la puissance du projet, et le coût d'un départ dédié | Position des postes sources publiée par Enedis ; elle ne l'est pas |
+| 5 | Délai observé par zone | Piste | Remplacerait la fourchette de 2 à 7 ans du seed `seuils_raccordement` | Séries publiées de délais réels par zone ; aucune trouvée chez Enedis, RTE, la CRE ni sur data.gouv.fr : la fourchette et sa limite restent |
+| 6 | Puissance visée par aire | Piste | Dire, pour un hub de recharge, la puissance et le nombre de bornes que l'État prévoit en 2027, 2030 et 2035 sur les aires proches, et si l'autoroute est concédée | Tableaux du [schéma directeur](https://www.ecologie.gouv.fr/presse/plan-electrification-bornes-tous-grands-trajets-dici-2035) (917 aires, avril 2026) ; le PDF n'a pas de texte exploitable : obtenir un fichier de données, et vérifier sa licence |
+| 7 | Intensité carbone horaire du continent | Piste | Courbe horaire comme pour les îles | éCO2mix (RTE, officiel) ; ajouterait une source à la demande ou un bronze, jamais un fournisseur privé |
+| 8 | Chiffres de raccordement à sourcer | Piste | Pouvoir afficher la file d'attente (28,6 GW demandés, 18 GW réservés) et le seuil de 63 kV entre transport et distribution | Vérifiés à la source avant tout affichage : ils viennent de transcriptions vidéo. Les seuils de 20 et 40 MW du seed `seuils_raccordement` restent indicatifs : la tension réelle dépend du poste source, pas de la seule puissance |
+| 9 | dbt : grain dans la description | Piste | Le grain de chaque modèle de l'étoile tient aujourd'hui dans un commentaire SQL ; la description YAML le rend lisible dans la documentation dbt | Un test d'unicité sur le grain, en plus |
+| 10 | dbt : tests unitaires | Piste | Figer la logique métier (prix, carbone, TURPE) sans base complète | Seulement les modèles à règle de calcul |
+| 11 | dbt : snapshot de barèmes | Piste | Garder l'historique d'un barème daté (TURPE, accise), aujourd'hui recréé à chaque `dbt build` | Seulement si l'historique des barèmes sert à une sortie |
+| 12 | dbt : couche intermédiaire | Piste | Isoler jointures de nettoyage et calculs métier dans un gold qui dépasse une dizaine de blocs `with` | À ne créer que pour un modèle devenu illisible, pas par principe |
+| 13 | dbt : couche sémantique (MetricFlow) | Piste | Métriques définies une fois, interrogeables sur DuckDB | Sert à la démonstration seulement : les sorties du projet ne passent pas par elle |
+| 14 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
+| 15 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
 
 ## Modèle prédictif d'implantation (gain non établi)
 
