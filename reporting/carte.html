@@ -749,7 +749,7 @@ const PIECES = (() => { const vue = new DataView(GLB), json = vue.getUint32(12, 
   const lus = new Map(doc.meshes.map(m => [m.name, m.primitives.map(p => { const geo = new THREE.BufferGeometry(); for (const [nom, cle] of [["position", "POSITION"], ["normal", "NORMAL"], ["color", "COLOR_0"]]) geo.setAttribute(nom, lire(p.attributes[cle])); geo.setIndex(lire(p.indices)); return { teinte: doc.materials[p.material].name, geo }; })]));
   for (const [nom, ps] of lus) if (lus.has(nom + "_loin")) for (const p of ps) { const l = lus.get(nom + "_loin").find(q => q.teinte === p.teinte); p.geo.userData.loin = l ? l.geo : null; }
   return lus; })();
-const modele = (g, nom, x, y, z, s = 1, ry = 0, accent = COQUE, sy = s) => { const o = new THREE.Group(); o.position.set(x, SOL + y, z); o.rotation.y = ry; o.scale.set(s, sy, s); for (const { teinte, geo } of PIECES.get(nom)) o.add(piece(geo, peint(teinte === "accent" ? accent : teinte), 0, 0, 0)); g.add(o); return o; };
+const modele = (g, nom, x, y, z, s = 1, ry = 0, accent = COQUE, sy = s, sz = s) => { const o = new THREE.Group(); o.position.set(x, SOL + y, z); o.rotation.y = ry; o.scale.set(s, sy, sz); for (const { teinte, geo } of PIECES.get(nom)) o.add(piece(geo, peint(teinte === "accent" ? accent : teinte), 0, 0, 0)); g.add(o); return o; };
 const facettes = (...faces) => { const pos = []; for (const f of faces) for (let k = 1; k < f.length - 1; k++) pos.push(...f[0], ...f[k], ...f[k + 1]);
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals(); return geo; };
 // Toit à deux pans (faîtage sur x) et toit en dents de scie, au gabarit d'un cube unité
@@ -791,16 +791,15 @@ if (vEffet.w > .01 && vEffet.w < 1.5) { float v = length(vEffet.xyz); vec3 d = v
 else if (vEffet.w > 2.5) { roughnessFactor = .18; float rasant = 1. - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(.16, .36, .46) * (.12 + .75 * rasant * rasant); }
 else if (vEffet.w > 1.5) totalEmissiveRadiance += diffuseColor.rgb * .85;`); };
 // Socle hexagonal au liseré de la filière ; dessous, une assise de roche étirée jusqu'au point le plus bas du sol
-const socleGeo = new THREE.CylinderGeometry(.5, .5, .035, 6); socleGeo.translate(0, .0175, 0);
 const parvisGeo = new THREE.CylinderGeometry(.468, .468, .012, 6); parvisGeo.translate(0, .034, 0);
-const assiseGeo = (() => { const g = new THREE.Group(), geo = new THREE.CylinderGeometry(.5, .47, 1, 6, 1); geo.translate(0, -.5, 0); g.add(piece(geo, mat("#8f8268"), 0, 0, 0)); return fondre(g); })();
+const deuxVues = g => { const geo = fondre(g); geo.userData.loin = fondre(g, true); return geo; };
+const assiseGeo = (() => { const g = new THREE.Group(); modele(g, "assise", 0, -SOL, 0, 1, 0, null); return deuxVues(g); })();
 // `cle` nomme une variante : ses maquettes partagent leurs maillages. Les pièces mobiles restent à part, chacune avec son
 // mouvement : une fonction du temps, qui repart de la position d'origine
 function mobile(g, x, y, z, mouvement) { const o = new THREE.Group(); o.name = "mobile"; o.position.set(x, y, z); o.mouvement = mouvement; g.add(o); return o; }
 const mouvoir = (o, t) => o.mouvement(o, t, o.origine);
-function installer(cle, bord, faire) { if (!modeles.has(cle)) { const g = new THREE.Group(); g.add(piece(socleGeo, mat(bord), 0, 0, 0)); faire(g);
-    const deux = o => { const geo = fondre(o); geo.userData.loin = fondre(o, true); return geo; };
-    modeles.set(cle, { geo: deux(g), mobiles: g.children.filter(o => o.name === "mobile").map(o => [o.position.clone(), o.mouvement, deux(o)]) }); }
+function installer(cle, bord, faire) { if (!modeles.has(cle)) { const g = new THREE.Group(); modele(g, "socle", 0, -SOL, 0, 1, 0, bord); faire(g);
+    modeles.set(cle, { geo: deuxVues(g), mobiles: g.children.filter(o => o.name === "mobile").map(o => [o.position.clone(), o.mouvement, deuxVues(o)]) }); }
   const { geo, mobiles } = modeles.get(cle), g = new THREE.Group(), assise = new THREE.Mesh(assiseGeo, PEINTURE); assise.name = "assise"; g.add(new THREE.Mesh(geo, PEINTURE), assise); g.userData = { assise, mobiles: [] };
   for (const [p, m, r] of mobiles) { const o = mobile(g, p.x, p.y, p.z, m); o.origine = p; o.add(new THREE.Mesh(r, PEINTURE)); mouvoir(o, 0); g.userData.mobiles.push(o); }
   g.traverse(o => { o.castShadow = o.receiveShadow = o.parent === null || o.parent.name !== "mobile"; }); return g; }
@@ -819,20 +818,20 @@ const voitures = (g, x, z, n, ry = 0) => { const r = sous(g, x, z, ry); for (let
 const camion = (g, x, z, ry, c) => modele(g, "camion", x, 0, z, 1, ry, c);
 // Camion qui fait la navette sur une route parallèle à x : une voie par sens, demi-tour escamoté aux deux bouts
 const navette = (g, z, x0, x1, duree, depart, c) => { const o = mobile(g, 0, 0, z, (o, t, b) => { const u = (t / duree + depart) % 1, retour = u >= .5, v = (retour ? u - .5 : u) * 2, k = v * v * (3 - 2 * v), e = Math.min(1, Math.min(v, 1 - v) * 14); o.position.set(retour ? x1 + (x0 - x1) * k : x0 + (x1 - x0) * k, b.y + SOL * (1 - .8 * e), b.z + (retour ? -.012 : .012)); o.rotation.y = retour ? -Math.PI / 2 : Math.PI / 2; o.scale.setScalar(Math.max(.001, .8 * e)); }); camion(o, 0, 0, 0, c); };
-// Halle : bandeau de verre, coque blanche en voûte nervurée, liseré lumineux ; `murs` n'est plus qu'un accent
-const halle = (g, x, z, l, h, w, ry, accent, _, forme = "pans") => { const r = sous(g, x, z, ry); pose(r, boite, OMBRE, 0, 0, 0, l + .008, .012, w + .008); pose(r, boite, COQUE, 0, .012, 0, l, h - .012, w); pose(r, boite, VERRE, 0, h * .5, 0, l * .96, h * .34, w + .004); pose(r, boite, LUEUR, 0, h * .9, 0, l + .003, .004, w + .006); pose(r, boite, accent, -l * .5, .012, 0, .005, h * .8, w * .5);
-  if (forme === "pans") { pose(r, voute, COQUE, 0, h, 0, l + .014, w * .62, w + .014); pose(r, voute, VERRE, 0, h + .001, 0, l + .018, w * .5, w * .72); const n = Math.max(2, Math.round(l / .07)); for (let k = 0; k <= n; k++) pose(r, voute, "#d4dbdc", (k / n - .5) * l, h, 0, .008, w * .66, w + .02); pose(r, boite, VERRE, 0, h + w * .3, 0, l * .86, .008, .02); }
-  else { const n = Math.max(2, Math.round(l / .075)); for (let k = 0; k < n; k++) { const q = (k - (n - 1) / 2) * l / n; pose(r, voute, k % 2 ? "#e2e7e6" : COQUE, q, h, 0, w + .012, .07, l / n, Math.PI / 2); pose(r, voute, VERRE, q, h + .001, 0, w + .016, .05, l / n * .66, Math.PI / 2); } }
-  for (let k = 0; k < Math.floor(l / .06); k++) pose(r, boite, "#59646a", (k - (Math.floor(l / .06) - 1) / 2) * .06, .008, w / 2 + .003, .034, h * .38, .005); return r; };
+// Halle : autant de travées que la longueur en demande, sous une voûte ou des dents de scie ; `accent` peint les portails
+const halle = (g, x, z, l, h, w, ry, accent, _, forme = "pans") => { const r = sous(g, x, z, ry), n = Math.max(2, Math.round(l / .07)), pas = l / n;
+  for (const q of rangee(n, pas)) { modele(r, "halle_mur", q, 0, 0, pas, 0, COQUE, h, w); if (forme === "pans") modele(r, "halle_voute", q, h, 0, pas, 0, COQUE, w, w); else modele(r, "halle_dent", q, h, 0, pas, 0, COQUE, .042, w); }
+  for (const c of [-1, 1]) { const a = c > 0 ? 0 : Math.PI; modele(r, "halle_pignon", c * l / 2, 0, 0, w, a, accent, h); if (forme === "pans") modele(r, "halle_tympan", c * l / 2, h, 0, w, a); } return r; };
 // Tour : étages ovales qui s'affinent et tournent, balcons plantés, couronne lumineuse
-const immeuble = (g, x, z, l, n, w, ry) => { const r = sous(g, x, z, ry), etages = n * 2 + 1, pas = .027; for (let k = 0; k < etages; k++) { const e = 1 - .34 * (k / etages) ** 2, a = k * .09; pose(r, cyl, VERRE, 0, k * pas, 0, l * e, pas, w * e, a); pose(r, cyl, k % 3 === 1 ? "#6faa48" : COQUE, 0, k * pas + pas * .72, 0, (l + .014) * e, .008, (w + .014) * e, a); }
-  const y = etages * pas; pose(r, cyl, LUEUR, 0, y, 0, l * .6, .005, w * .6); pose(r, cyl, COQUE, 0, y + .004, 0, l * .5, .012, w * .5); pose(r, cyl, "#d4dbdc", l * .1, y + .014, 0, .005, .05, .005); pose(r, sphere, AMBRE, l * .1, y + .066, 0, .008, .008, .008); };
-const cheminee = (g, x, z, h, d) => { pose(g, fut, COQUE, x, 0, z, d, h, d); for (const k of [.3, .62, .94]) pose(g, cyl, AMBRE, x, h * k, z, d * (1 - .4 * k) * 1.05, .008, d * (1 - .4 * k) * 1.05); for (let k = 0; k < 4; k++) pose(g, boite, OMBRE, x + Math.sin(k * 1.571) * d * .45, 0, z + Math.cos(k * 1.571) * d * .45, d * .12, h * .42, d * .3, k * 1.571); pose(g, cyl, OMBRE, x, 0, z, d * 1.5, .016, d * 1.5); };
+const immeuble = (g, x, z, l, n, w, ry) => { const r = sous(g, x, z, ry), etages = n * 2 + 1, pas = .027;
+  for (let k = 0; k < etages; k++) { const e = 1 - .34 * (k / etages) ** 2, etage = nom => modele(r, nom, 0, k * pas, 0, l * e, k * .09, COQUE, pas, w * e); etage(k ? k % 3 === 1 ? "etage_plante" : "etage" : "etage_rez"); }
+  modele(r, "immeuble_toit", 0, etages * pas, 0, l, 0, COQUE, l, w); };
+const cheminee = (g, x, z, h, d) => modele(g, "cheminee", x, 0, z, d, 0, COQUE, h);
 // Bouffées en file : chacune naît à la bouche, monte, gonfle, dérive au vent et s'efface, puis repart
 const fumees = (g, x, y, z, s, c, n = 5) => { for (let k = 0; k < n; k++) { const o = mobile(g, x, SOL + y, z, (o, t, b) => { const u = (t * .085 + k / n) % 1, e = s * (.6 + 1.25 * u) * Math.min(1, u * 9) * Math.min(1, (1 - u) * 4.5); o.position.set(b.x + s * 2.3 * u * u, b.y + s * 3 * u, b.z - s * .5 * u * u); o.scale.set(Math.max(e, .001), Math.max(e * .82, .001), Math.max(e, .001)); o.rotation.y = k * 2 + t * .15; }); o.add(piece(volute, peint(c), 0, 0, 0)); o.add(piece(volute, peint(c), .34, -.1, .12, .6, .6, .6), piece(volute, peint(c), -.3, -.06, -.16, .66, .62, .66)); } };
 const pylone = (g, x, z, h, ry = 0) => modele(g, "pylone", x, 0, z, h / .17, ry);
-const poste = (g, x, z, ry = 0) => { const r = sous(g, x, z, ry); pose(r, boite, "#c3ccd0", 0, 0, 0, .21, .006, .13); for (let k = 0; k < 3; k++) { const q = -.062 + k * .062; pose(r, cyl, COQUE, q, .006, .022, .046, .034, .046); pose(r, cyl, LUEUR, q, .026, .022, .048, .004, .048); pose(r, dome, OMBRE, q, .04, .022, .04, .024, .04); pose(r, fut, "#d4dbdc", q, .006, -.036, .01, .07, .01); pose(r, sphere, LUEUR, q, .08, -.036, .012, .012, .012); } };
-const cuve = (g, x, z, d, h, c = COQUE) => { pose(g, cyl, c, x, 0, z, d, h, d); pose(g, dome, c, x, h, z, d, d * .42, d); pose(g, cyl, LUEUR, x, h * .72, z, d * 1.02, .005, d * 1.02); pose(g, cyl, OMBRE, x, 0, z, d * 1.12, .01, d * 1.12); for (let k = 0; k < 3; k++) pose(g, boite, OMBRE, x + Math.sin(k * 2.094) * d * .5, 0, z + Math.cos(k * 2.094) * d * .5, .008, h * .92, .014, k * 2.094); };
+const poste = (g, x, z, ry = 0) => modele(g, "poste", x, 0, z, 1, ry);
+const cuve = (g, x, z, d, h, c = COQUE) => { modele(g, "cuve_corps", x, 0, z, d, x * 9, c, h); modele(g, "cuve_toit", x, h, z, d, x * 9, c); };
 const eauPlate = (g, pts, c = "~lac") => { const o = piece(prisme(pts, .006), peint(c), 0, SOL - .001, 0); g.add(o); return o; };
 const rocher = (g, x, z, e, c = "#8b8271") => modele(g, "rocher", x, 0, z, e, x * 30, c);
 const maison = (g, x, z, ry, e = 1) => modele(g, "maison", x, 0, z, e, ry);
@@ -1606,7 +1605,7 @@ function montrerTuile(t) {
   // Maquettes un peu agrandies : sur la tuile seule, elles ne masquent plus rien
   const portees = Object.values(maquettes).flatMap(l => l.filter(o => o.userData.i === t.i)); for (const a of ADRESSES) if (a.tile === t && a.batiment) portees.push(a.batiment);
   const k = portees.length > 1 ? 1.2 : 1.45, dalles = portees.map(o => ({ x: o.position.x - t.x, z: o.position.z - t.z, r: o.scale.x * k * .5 }));
-  for (const o of portees) { const c = copie(o); c.position.set(o.position.x - t.x, H, o.position.z - t.z); c.scale.multiplyScalar(k); c.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = m.geometry !== socleGeo; }); g.add(c); }
+  for (const o of portees) { const c = copie(o); c.position.set(o.position.x - t.x, H, o.position.z - t.z); c.scale.multiplyScalar(k); c.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); g.add(c); }
   const angle = hash(t.r, t.c) * 6.283, bord = a => ({ x: Math.sin(a) * R, z: Math.cos(a) * R }), dep = dalles[0] || bord(angle + Math.PI), fin = bord(angle), mi = { x: (dep.x + fin.x) / 2 + (hash(t.c, 3) - .5) * R * .7, z: (dep.z + fin.z) / 2 + (hash(t.r, 5) - .5) * R * .7 };
   const chemin = Array.from({ length: 21 }, (_, n) => { const u = n / 20, v = 1 - u; return { x: v * v * dep.x + 2 * u * v * mi.x + u * u * fin.x, z: v * v * dep.z + 2 * u * v * mi.z + u * u * fin.z }; });
   // Relief qui s'efface au bord et sous les dalles : les maquettes restent posées et les flancs raccordés
