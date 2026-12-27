@@ -953,6 +953,687 @@ def assise(f):
     f.peinture = peinture
 
 
+# --- Sites : une maquette entière par modèle, dans le repère du socle --------------------------
+
+
+# Barre à section rectangulaire entre deux points, large de `l` à plat et haute de `h`
+def poutre(f, teinte, a, b, large, h):
+    a, b = Vector(a), Vector(b)
+    axe = (b - a).normalized()
+    cote = axe.cross(Vector((0, 1, 0))).normalized() * large / 2
+    haut = cote.cross(axe).normalized() * h / 2
+    coins = (cote + haut, haut - cote, -cote - haut, cote - haut)
+    f.peau(teinte, [[p + c for c in coins] for p in (a, b)])
+
+
+# Cône de roche ou de vrac au contour irrégulier, de diamètre `e`
+def cime(f, teinte, x, y, z, e, h, graine, relief=0.5):
+    n = 6 if f.loin else 10
+    etages = (0, 0.45) if f.loin else (0, 0.2, 0.45, 0.72)
+    contours = []
+    for u in etages:
+        contour = []
+        for k in range(n):
+            a = k * TAU / n + u * 0.5
+            jeu = noise.noise(Vector((math.sin(a) * 1.6, u * 3, math.cos(a) * 1.6 + graine * 4)))
+            r = e / 2 * (1 - u) ** 0.8 * (0.95 + relief * jeu)
+            haut = y + h * u * (1 + 0.15 * jeu)
+            contour.append((x + math.sin(a) * r, haut, z + math.cos(a) * r))
+        contours.append(contour)
+    faces = [[k, (k + 1) % n, n] for k in range(n)]
+    f.peau(teinte, contours, bouts=False)
+    f.ajouter([*contours[-1], (x, y + h, z)], faces, teinte)
+
+
+def roche(centre, _):
+    b = noise.noise(centre * 5)
+    c = lineaire("#7b8a4c").lerp(ROCHES[0], min(1, max(0, centre.y * 4 + b * 0.8)))
+    return c.lerp(ROCHES[1], min(1, max(0, centre.y - 0.4 + b * 0.5)))
+
+
+# Versant rocheux du barrage, dans un cube unité
+def piton(f):
+    cime(f, PEINT, 0, 0, 0, 1, 1, 3)
+    f.peinture = roche
+
+
+# Barrage-voûte de centre (0 ; 0,2). L'eau est posée par la carte : c'est elle qui l'anime
+def barrage(f):
+    ouvre, haut, cz = 0.72, 0.25, 0.2
+    n = 8 if f.loin else 24
+    angles = [ouvre * (2 * k / n - 1) for k in range(n + 1)]
+
+    def voile(teinte, coupe):
+        contours = [[(math.sin(a) * r, y, cz - math.cos(a) * r) for r, y in coupe] for a in angles]
+        f.peau(teinte, contours)
+
+    def anneau(teinte, r0, r1, y0, y1):
+        voile(teinte, [(r0, y0), (r1, y0), (r1, y1), (r0, y1)])
+
+    def sur(a, r):
+        return math.sin(a) * r, cz - math.cos(a) * r
+
+    # Parement aminci vers le haut, couronnement routier, parapets
+    aval = [(0.358, 0), (0.363, 0.08), (0.37, 0.17), (0.374, haut)]
+    voile("#e6e9e5", [*aval, (0.418, haut), (0.425, 0.12), (0.425, 0)])
+    anneau(OMBRE, 0.367, 0.435, haut, haut + 0.01)
+    anneau(LUEUR, 0.433, 0.438, haut + 0.006, haut + 0.014)
+    anneau(LUEUR, 0.364, 0.3685, haut - 0.018, haut - 0.013)
+    rive = [(-0.3, -0.36), (-0.1, -0.425), (0.1, -0.425), (0.3, -0.36)]
+    contour = [sur(a, 0.385) for a in reversed(angles)] + rive
+    f.peau(PEINT, [[(x, y, z) for x, z in contour] for y in (0, haut * 0.82)])
+    f.peinture = roche
+    for a in (-0.17, 0, 0.17):
+        x, z = sur(a, 0.356)
+        for c in (-1, 1):
+            f.boite(GRIS, x + c * 0.036, 0, z, 0.009, haut * 0.97, 0.03, ry=-a)
+        f.boite(OMBRE, x, haut * 0.94, z, 0.084, 0.022, 0.026, ry=-a)
+    if f.loin:
+        return
+    anneau(COQUE, 0.367, 0.3705, haut + 0.009, haut + 0.02)
+    for k in range(-6, 7):
+        a = k * 0.1
+        if abs(k) > 2:
+            x, z = sur(a, 0.366)
+            h = haut * (0.86 - 0.02 * abs(k))
+            pied = [(-0.007, -0.01), (0.007, -0.01), (0.007, 0.028), (-0.007, 0.028)]
+            tete = [(-0.005, -0.01), (0.005, -0.01), (0.005, 0.004), (-0.005, 0.004)]
+            contrefort = [[(u, y, v) for u, v in c] for y, c in ((0, pied), (h, tete))]
+            f.peau("#c3ccd0", contrefort, pose(x, 0, z, ry=-a))
+        if k % 2 == 0:
+            x, z = sur(a, 0.427)
+            f.barre(GRIS, (x, haut, z), (x, haut + 0.036, z), 0.0016, 4)
+            f.boule(AMBRE, x, haut + 0.038, z, 0.0035, 0.0035, 0.0035, 1, bosses=0)
+    # Vannes : treuil au-dessus de chaque évacuateur
+    for a in (-0.17, 0, 0.17):
+        x, z = sur(a, 0.362)
+        for c in (-1, 1):
+            f.boite(COQUE, x + c * 0.03, haut, z, 0.008, 0.036, 0.012, ry=-a)
+        f.boite("#f0b23c", x, haut + 0.034, z, 0.074, 0.009, 0.016, 0.001, ry=-a)
+    # Tour de prise d'eau dans la retenue
+    x, z = sur(0.42, 0.475)
+    f.tour(COQUE, [(0.017, 0.19), (0.015, 0.285)], x, 0, z, n=12)
+    f.tour(VERRE, [(0.0165, 0.285), (0.0165, 0.3)], x, 0, z, n=12)
+    f.tour(OMBRE, [(0.021, 0.3), (0.019, 0.305), (0.004, 0.314)], x, 0, z, n=12)
+    x2, z2 = sur(0.42, 0.43)
+    poutre(f, GRIS, (x, 0.262, z), (x2, 0.262, z2), 0.01, 0.005)
+    for c in (-1, 1):
+        poutre(f, GRIS, (c * 0.105, 0.008, -0.14), (c * 0.086, 0.008, -0.05), 0.01, 0.022)
+
+
+# Chaufferie, dépoussiéreur, parc à charbon et convoyeur
+def thermique(f):
+    x, z = -0.1, -0.08
+    f.boite(OMBRE, x, 0, z, 0.19, 0.014, 0.19)
+    f.boite(COQUE, x, 0.014, z, 0.17, 0.25, 0.17, 0.003)
+    for y in (0.05, 0.11, 0.17):
+        f.boite(VERRE, x, y, z, 0.174, 0.032, 0.15)
+        f.boite(AMBRE, x, y + 0.04, z, 0.175, 0.004, 0.175)
+    n = 5 if f.loin else 12
+    arc = [
+        (-math.cos(k * math.pi / n) * 0.088, math.sin(k * math.pi / n) * 0.045)
+        for k in range(n + 1)
+    ]
+    f.peau(COQUE, [[(u, 0.264 + h, z + v) for v, h in arc] for u in (x - 0.09, x + 0.09)])
+    f.boite("#59727e", 0.035, 0.1, -0.1, 0.11, 0.06, 0.07, 0.002)
+    f.boite(OMBRE, 0.035, 0, -0.1, 0.07, 0.07, 0.05)
+    for k, (cx, cz, e) in enumerate([(-0.29, 0.1, 0.15), (-0.23, 0.19, 0.13), (-0.33, 0.02, 0.1)]):
+        cime(f, "#2b2a2a", cx, 0, cz, e * 1.15, e * 0.5, k, relief=0.2)
+    pied, tete = (-0.267, 0.052, 0.137), (-0.132, 0.178, -0.017)
+    poutre(f, COQUE, pied, tete, 0.022, 0.022)
+    for u, large in ((0.35, 0.008), (0.75, 0.008)):
+        cx, cy, cz = (a + (b - a) * u for a, b in zip(pied, tete, strict=True))
+        f.boite("#7e858a", cx, 0, cz, large, cy, large)
+    if f.loin:
+        return
+    poutre(f, VERRE, pied, tete, 0.0235, 0.007)
+    f.tour(
+        "#7e858a",
+        [(0.008, 0), (0.008, 0.02), (0.024, 0.045), (0.024, 0.052)],
+        pied[0],
+        0,
+        pied[2],
+        n=4,
+    )
+    # Nervures du bardage, tours d'escalier, extracteurs
+    for k in range(8):
+        u = (k / 7 - 0.5) * 0.15
+        for c in (-1, 1):
+            f.boite(GRIS, x + u, 0.014, z + c * 0.0865, 0.004, 0.246, 0.004)
+    for c in (-1, 1):
+        for d in (-0.045, 0.045):
+            f.boite(GRIS, x + c * 0.092, 0, z + d, 0.012, 0.285, 0.008)
+        for k in range(6):
+            f.boite("#7e858a", x + c * 0.092, 0.03 + k * 0.048, z, 0.014, 0.004, 0.092)
+            bas, haut = 0.034 + k * 0.048, 0.078 + k * 0.048
+            sens = 0.04 if k % 2 else -0.04
+            if k < 5:
+                f.barre(
+                    OMBRE,
+                    (x + c * 0.096, bas, z - sens),
+                    (x + c * 0.096, haut, z + sens),
+                    0.0018,
+                    3,
+                )
+    for k in range(4):
+        f.tour(GRIS, [(0.009, 0.3), (0.009, 0.318), (0.012, 0.321)], x - 0.06 + k * 0.04, 0, z, n=8)
+    # Trémies et conduites vers les cheminées
+    for k in range(3):
+        u = 0.035 + (k - 1) * 0.034
+        coins = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+        etages = [
+            [(u + a * e, y, -0.1 + b * e * 1.7) for a, b in coins]
+            for y, e in ((0.074, 0.005), (0.101, 0.016))
+        ]
+        f.peau(GRIS, etages)
+        f.boite("#7f98a5", u, 0.159, -0.1, 0.024, 0.008, 0.05, 0.001)
+    f.barre(GRIS, (0.085, 0.13, -0.11), (0.13, 0.13, -0.16), 0.016, 8)
+    f.barre(GRIS, (0.085, 0.13, -0.095), (0.23, 0.13, -0.14), 0.013, 8)
+
+
+# Table photovoltaïque de 0,08 sur 0,06, inclinée vers z
+def panneau(f):
+    def plan(teinte, x, dessus, z, sx, sy, sz):
+        c, s = math.cos(0.5), math.sin(0.5)
+        f.boite(teinte, x, 0.034 + dessus * c - z * s, dessus * s + z * c, sx, sy, sz, rx=0.5)
+
+    plan("#234f7d", 0, 0, 0, 0.08, 0.004, 0.06)
+    for x in (-0.028, 0.028):
+        f.boite("#7e858a", x, 0, 0, 0.005, 0.034, 0.005)
+    if f.loin:
+        return
+    plan(GRIS, 0, -0.002, 0, 0.083, 0.0045, 0.063)
+    for k in range(1, 4):
+        plan("#8fb0c9", (k - 2) * 0.02, 0.0038, 0, 0.0014, 0.0006, 0.058)
+    plan("#8fb0c9", 0, 0.0038, 0, 0.078, 0.0006, 0.0014)
+    f.barre("#7e858a", (-0.036, 0.03, 0), (0.036, 0.03, 0), 0.0025, 5)
+    for x in (-0.028, 0.028):
+        f.barre("#7e858a", (x, 0.012, 0), (x, 0.043, -0.02), 0.0015, 3)
+
+
+# Digesteur de diamètre 1 : cuve basse sous une membrane tendue par des sangles
+def digesteur(f):
+    f.tour(OMBRE, [(0.53, 0), (0.53, 0.03)], n=24)
+    f.tour(COQUE, [(0.5, 0.02), (0.5, 0.3)], n=24)
+    f.tour(LUEUR, [(0.512, 0.255), (0.512, 0.28)], n=24)
+    m = 3 if f.loin else 6
+    arc = [
+        (0.49 * math.cos(k * TAU / 4 / m), 0.3 + 0.31 * math.sin(k * TAU / 4 / m)) for k in range(m)
+    ]
+    f.tour(ACCENT, [*arc, (0.03, 0.61)], n=24)
+    if f.loin:
+        return
+    f.tour(GRIS, [(0.515, 0.29), (0.515, 0.315), (0.48, 0.315), (0.48, 0.29)], n=24, ferme=True)
+    for k in range(12):
+        s, c = math.sin(k * TAU / 12), math.cos(k * TAU / 12)
+        f.boite(GRIS, s * 0.502, 0.02, c * 0.502, 0.025, 0.24, 0.02, ry=k * TAU / 12)
+        if k % 2 == 0:
+            for (r, y), (r2, y2) in pairwise([*arc, (0.03, 0.61)]):
+                bas, haut = (
+                    (s * r * 1.01, y + 0.004, c * r * 1.01),
+                    (s * r2 * 1.01, y2 + 0.004, c * r2 * 1.01),
+                )
+                f.barre("#dfe7d6", bas, haut, 0.007, 3)
+    f.tour(GRIS, [(0.05, 0.6), (0.05, 0.63), (0.03, 0.645)], n=10)
+    for a in (0.4, 2.3, 4.4):
+        s, c = math.sin(a), math.cos(a)
+        f.boite("#59727e", s * 0.53, 0.12, c * 0.53, 0.09, 0.09, 0.07, 0.008, ry=a)
+
+
+# Balles de paille, bois et conduites de gaz
+def biomasse(f):
+    for k in range(9):
+        x, y = -0.27 + k % 3 * 0.055, k // 6 * 0.03
+        z = 0.06 + k // 3 % 2 * 0.05
+        f.tour(
+            "#d9b84f",
+            [(0.021, y), (0.0232, y + 0.005), (0.0232, y + 0.025), (0.021, y + 0.03)],
+            x,
+            0,
+            z,
+            n=12,
+        )
+        if not f.loin:
+            f.tour("#b8953a", [(0.0238, y + 0.013), (0.0238, y + 0.017)], x, 0, z, n=12)
+            f.tour("#e6cb6e", [(0.013, y + 0.0295), (0.013, y + 0.0306)], x, 0, z, n=8)
+    for rang in range(4):
+        for k in range(4 - rang):
+            y, z = 0.009 + rang * 0.0155, -0.08 + (k - (3 - rang) / 2) * 0.018
+            f.barre("#6b4a2a", (-0.265, y, z), (-0.135, y, z), 0.009, 7)
+            if not f.loin:
+                f.barre("#c9a06a", (-0.2662, y, z), (-0.1338, y, z), 0.0065, 7)
+    trajet = [(0.1, 0.012, -0.02), (0.1, 0.012, 0.035), (0.2, 0.012, 0.035), (0.2, 0.012, 0.11)]
+    for a, b in pairwise(trajet):
+        f.barre("#f0b23c", a, b, 0.0045, 6)
+    if f.loin:
+        return
+    for x, _, z in trajet:
+        f.boule("#f0b23c", x, 0.012, z, 0.0058, 0.0058, 0.0058, 1, bosses=0)
+    f.boite(COQUE, 0.15, 0, 0.035, 0.03, 0.026, 0.022, 0.002)
+    f.boite(LUEUR, 0.15, 0.018, 0.035, 0.031, 0.003, 0.023)
+
+
+# Usine marémotrice : digue, pertuis entre piles profilées, portique de levage
+def maree(f):
+    coupe = [(-0.044, 0), (0.034, 0), (0.03, 0.07), (-0.03, 0.07)]
+    f.peau(COQUE, [[(x, y, z) for z, y in coupe] for x in (-0.37, 0.37)])
+    f.boite("#6d6a62", 0, 0.069, 0, 0.74, 0.005, 0.044)
+    for c in (-1, 1):
+        f.boite(GRIS, 0, 0.069, c * 0.0275, 0.74, 0.012, 0.004)
+    for k in range(-6, 6):
+        x = k * 0.064 + 0.03
+        f.boite("#2f5f7a", x, 0, 0.032, 0.036, 0.046, 0.008)
+    for k in range(-5, 6):
+        pile = [(-0.007, 0.02), (0.007, 0.02), (0.007, 0.052), (0, 0.062), (-0.007, 0.052)]
+        f.peau(GRIS, [[(k * 0.064 + x, y, z) for x, z in pile] for y in (0, 0.058)])
+        if not f.loin:
+            f.boite(COQUE, k * 0.064, 0.058, 0.04, 0.018, 0.006, 0.044, 0.001)
+    if f.loin:
+        return
+    for k in range(-6, 6):
+        x = k * 0.064 + 0.03
+        for y in (0.014, 0.026, 0.038):
+            f.boite("#4d8099", x, y, 0.0365, 0.034, 0.003, 0.003)
+        f.boite(LUEUR, x, 0.05, 0.0335, 0.03, 0.003, 0.004)
+    for k in range(9):
+        f.boite("#e8eeee", (k - 4) * 0.08, 0.0738, 0, 0.03, 0.0006, 0.002)
+    # Portique de levage au-dessus des vannes
+    for x in (-0.2, -0.15):
+        for z in (-0.026, 0.05):
+            f.boite("#f0b23c", x, 0.06, z, 0.006, 0.075, 0.006)
+        f.boite("#f0b23c", x, 0.132, 0.012, 0.007, 0.008, 0.088)
+    f.boite("#f0b23c", -0.175, 0.138, 0.036, 0.06, 0.007, 0.012)
+    f.boite(COQUE, -0.175, 0.145, 0.036, 0.024, 0.014, 0.018, 0.002)
+    f.barre(SOMBRE, (-0.175, 0.085, 0.036), (-0.175, 0.14, 0.036), 0.0012, 3)
+    for x in (-0.3, -0.08, 0.3):
+        f.barre(GRIS, (x, 0.07, -0.026), (x, 0.112, -0.026), 0.0018, 4)
+        f.boule(AMBRE, x, 0.114, -0.026, 0.004, 0.004, 0.004, 1, bosses=0)
+    for x, z in ((-0.2, 0.2), (0.02, 0.26), (0.22, 0.19)):
+        f.tour(
+            "#c2571a", [(0.009, 0), (0.011, 0.006), (0.004, 0.012), (0.002, 0.028)], x, 0, z, n=8
+        )
+        f.boule(AMBRE, x, 0.031, z, 0.003, 0.003, 0.003, 1, bosses=0)
+
+
+# Amphithéâtre sous sa verrière, bibliothèque en terrasses, bassin et mât
+def campus(f):
+    x, z = 0, -0.17
+    for r, y in ((0.166, 0.006), (0.158, 0.012)):
+        f.tour("#d8dcd8", [(r, 0), (r, y)], x, 0, z, n=28)
+    f.tour(COQUE, [(0.132, 0.01), (0.132, 0.06)], x, 0, z, n=28)
+    f.tour(LUEUR, [(0.1365, 0.056), (0.1365, 0.061)], x, 0, z, n=28)
+    m = 3 if f.loin else 6
+    arc = [
+        (0.13 * math.cos(k * TAU / 4 / m), 0.062 + 0.1 * math.sin(k * TAU / 4 / m))
+        for k in range(m)
+    ]
+    f.tour(VERRE, [*arc, (0.012, 0.161)], x, 0, z, n=28)
+    couronne = [(0.156, 0.07), (0.156, 0.079), (0.137, 0.079), (0.137, 0.07)]
+    f.tour(COQUE, couronne, x, 0, z, n=28, ferme=True)
+    for k in range(6 if f.loin else 14):
+        a = k * TAU / (6 if f.loin else 14)
+        s, c = math.sin(a), math.cos(a)
+        f.barre(
+            COQUE,
+            (x + s * 0.149, 0.01, z + c * 0.149),
+            (x + s * 0.149, 0.072, z + c * 0.149),
+            0.0045,
+            6,
+        )
+        if f.loin:
+            continue
+        for (r, y), (r2, y2) in pairwise([*arc, (0.012, 0.161)]):
+            f.barre(COQUE, (x + s * r, y, z + c * r), (x + s * r2, y2, z + c * r2), 0.0018, 3)
+    if not f.loin:
+        for r, y in (arc[2], arc[4]):
+            bague = [
+                (r + 0.0015, y - 0.0015),
+                (r + 0.0015, y + 0.0015),
+                (r - 0.002, y + 0.0015),
+                (r - 0.002, y - 0.0015),
+            ]
+            f.tour(COQUE, bague, x, 0, z, n=28, ferme=True)
+        f.tour(COQUE, [(0.018, 0.158), (0.018, 0.164), (0.01, 0.168)], x, 0, z, n=12)
+
+    x, z = 0.25, 0.22
+    for i, cote in enumerate((0.3, 0.24, 0.18, 0.12)):
+        y, large, long, a = i * 0.036, cote * 0.62, cote * 0.6, i * 0.12
+        f.boite(VERRE, x, y, z, large * 0.92, 0.029, long * 0.92, ry=a)
+        f.boite(COQUE, x, y + 0.028, z, large, 0.008, long, 0.0015, ry=a)
+        if f.loin:
+            continue
+        f.boite("#6faa48", x, y + 0.0355, z, large * 0.94, 0.0015, long * 0.94, ry=a)
+        c, s = math.cos(a), math.sin(a)
+        for k in range(6):
+            u = (k / 5 - 0.5) * 0.92
+            for du, dv in (
+                (u * large, long * 0.462),
+                (u * large, -long * 0.462),
+                (large * 0.462, u * long),
+                (-large * 0.462, u * long),
+            ):
+                f.boite(
+                    COQUE, x + du * c + dv * s, y, z - du * s + dv * c, 0.003, 0.029, 0.003, ry=a
+                )
+    f.boite(LUEUR, x, 0.144, z, 0.05, 0.012, 0.05, ry=0.36)
+    f.boite(COQUE, x, 0.156, z, 0.058, 0.004, 0.058, ry=0.36)
+
+    margelle = [(0.06, 0), (0.06, 0.011), (0.05, 0.011), (0.05, 0)]
+    f.tour("#e4dfd0", margelle, 0, 0, 0.08, n=24, ferme=True)
+    f.tour(COQUE, [(0.009, 0), (0.005, 0.01), (0.0025, 0.222)], 0.12, 0, 0.08, n=8)
+    vagues = 2 if f.loin else 6
+    drapeau = []
+    for k in range(vagues + 1):
+        u = k / vagues
+        d = math.sin(u * 5) * 0.008 * u
+        drapeau.append(
+            [
+                (0.121 + u * 0.07, y - 0.004 * u, 0.08 + d + e)
+                for y, e in ((0.168, -0.001), (0.168, 0.001), (0.214, 0.001), (0.214, -0.001))
+            ]
+        )
+    f.peau(ACCENT, drapeau)
+    if f.loin:
+        return
+    f.boule(AMBRE, 0.12, 0.224, 0.08, 0.004, 0.004, 0.004, 1, bosses=0)
+    for k in range(6):
+        a = k * TAU / 6 + 0.3
+        bx, bz = math.sin(a) * 0.082, 0.08 + math.cos(a) * 0.082
+        f.boite("#c9a86a", bx, 0.005, bz, 0.03, 0.004, 0.009, 0.0008, ry=a)
+        f.boite(OMBRE, bx, 0, bz, 0.022, 0.006, 0.005, ry=a)
+    for u in (-0.3, -0.2, 0.2, 0.3):
+        f.barre(GRIS, (u, 0, 0.022), (u, 0.05, 0.022), 0.0016, 4)
+        f.boule(AMBRE, u, 0.052, 0.022, 0.0042, 0.0042, 0.0042, 1, bosses=0)
+
+
+def passant(f):
+    f.tour(ACCENT, [(0.0028, 0), (0.0048, 0.007), (0.0042, 0.015), (0.0018, 0.018)], n=7)
+    if not f.loin:
+        f.boule("#d9b48f", 0, 0.0215, 0, 0.0042, 0.0045, 0.0042, 1, bosses=0)
+
+
+BRIQUE, BRIQUE_SOMBRE = "#9a5a44", "#7d4736"
+
+
+# Pan de mur en ruine : une hauteur par tronçon, les tronçons de `baies` sont percés
+def ruine(f, a, b, hauteurs, baies=()):
+    (x0, z0), (x1, z1) = a, b
+    n, long = len(hauteurs), math.hypot(x1 - x0, z1 - z0)
+    angle = -math.atan2(z1 - z0, x1 - x0)
+    for k, h in enumerate(hauteurs):
+        u = (k + 0.5) / n
+        x, z, pas = x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, long / n + 0.0005
+        if k in baies:
+            f.boite(BRIQUE, x, 0, z, pas, 0.03, 0.012, ry=angle)
+            f.boite(BRIQUE, x, 0.078, z, pas, h - 0.078, 0.012, ry=angle)
+            if not f.loin:
+                f.boite("#c9b79a", x, 0.029, z, pas, 0.004, 0.016, ry=angle)
+                f.boite(SOMBRE, x, 0.033, z, 0.002, 0.045, 0.003, ry=angle)
+        else:
+            f.boite(BRIQUE, x, 0, z, pas, h, 0.012, ry=angle)
+            if not f.loin:
+                f.boite(BRIQUE_SOMBRE, x, 0, z, pas, 0.012, 0.016, ry=angle)
+
+
+# Usine à l'abandon : murs éventrés, toiture à demi tombée, gravats
+def friche(f):
+    ruine(
+        f,
+        (-0.29, -0.13),
+        (0.05, -0.13),
+        [0.11, 0.11, 0.11, 0.112, 0.11, 0.1, 0.11, 0.09, 0.112, 0.13],
+        (1, 3, 6, 8),
+    )
+    ruine(f, (-0.285, -0.13), (-0.285, 0.07), [0.1, 0.1, 0.1, 0.09, 0.074, 0.05], (1, 3))
+    ruine(f, (0.045, -0.13), (0.045, 0.012), [0.13, 0.124, 0.1, 0.07, 0.03])
+    ruine(f, (-0.28, 0.07), (-0.14, 0.07), [0.07, 0.062, 0.03, 0.048, 0.02])
+    ruine(f, (-0.06, 0.07), (0.045, 0.07), [0.03, 0.1, 0.1, 0.06, 0.066], (2,))
+
+    def scie(z0, z1, ou=None):
+        coupe = [(-0.04, 0), (-0.04, 0.045), (-0.034, 0.045), (0.04, 0.004), (0.04, 0)]
+        f.peau("#6b5f58", [[(x, y, z) for x, y in coupe] for z in (z0, z1)], ou)
+
+    scie(-0.095, 0.095, pose(-0.24, 0.1, -0.05))
+    scie(-0.095, 0.0, pose(-0.16, 0.1, -0.05))
+    scie(-0.045, 0.045, pose(-0.15, 0.022, 0.0, rx=0.12, rz=-0.5))
+    fut = [(0.034, 0), (0.034, 0.02), (0.029, 0.024), (0.021, 0.27), (0.025, 0.275), (0.025, 0.287)]
+    f.tour("#8f4f3c", fut, 0.2, 0, -0.14, n=12)
+    abri = pose(0.2, 0, 0.1, ry=0.5)
+    murs = [(-0.08, -0.05), (0.08, -0.05), (0.08, 0.05), (-0.08, 0.05)]
+    f.peau("#a3917a", [[(x, y, z) for x, z in murs] for y in (0, 0.06)], abri)
+    toit = [(-0.06, 0.058), (0.06, 0.058), (0.06, 0.062), (0, 0.092), (-0.06, 0.062)]
+    f.peau("#7a4a3a", [[(x, y, z) for z, y in toit] for x in (-0.09, 0.09)], abri)
+    for k in range(6 if f.loin else 22):
+        u, v = (k * 0.618) % 1, (k * 0.414 + 0.2) % 1
+        teinte = (BRIQUE, "#8b8271", "#77695a")[k % 3]
+        r = 0.009 + 0.008 * ((k * 0.73) % 1)
+        f.boule(
+            teinte, -0.3 + u * 0.4, r * 0.4, 0.09 + v * 0.13, r, r * 0.75, r * 0.9, k, bosses=0.6
+        )
+    if f.loin:
+        return
+    # Verrières brisées, fermes et poteaux restés debout
+    for k in range(6):
+        f.boite("#8b7d74", -0.281, 0.104, -0.135 + k * 0.034, 0.003, 0.038, 0.003)
+    for x in (-0.12, -0.06, 0):
+        f.boite("#5e4338", x, 0.1, -0.05, 0.006, 0.007, 0.16 if x else 0.09)
+        f.boite("#5e4338", x, 0, -0.03, 0.007, 0.1, 0.007)
+    f.barre("#5e4338", (-0.06, 0.1, 0.03), (0.0, 0.004, 0.05), 0.003, 4)
+    f.barre("#5e4338", (0.0, 0.1, -0.02), (0.03, 0.01, 0.03), 0.003, 4)
+    for y in (0.09, 0.17, 0.24):
+        r = 0.0295 - y * 0.031
+        f.tour("#6b3f32", [(r + 0.002, y), (r + 0.002, y + 0.007)], 0.2, 0, -0.14, n=12)
+    f.tour(SOMBRE, [(0.019, 0.286), (0.019, 0.2885)], 0.2, 0, -0.14, n=10)
+    for a, h in ((0.3, 0.008), (1.4, 0.014), (2.2, 0.006), (3.9, 0.011)):
+        f.boite(
+            "#8f4f3c",
+            0.2 + math.sin(a) * 0.021,
+            0.286,
+            -0.14 + math.cos(a) * 0.021,
+            0.012,
+            h,
+            0.007,
+            ry=a,
+        )
+
+    # Abri : porte arrachée, planches clouées
+    def contre(teinte, x, y, sx, sy, **tours):
+        p = abri @ Vector((x, y, 0.0515))
+        f.boite(teinte, p.x, p.y, p.z, sx, sy, 0.004, ry=0.5, **tours)
+
+    contre(SOMBRE, -0.035, 0, 0.028, 0.042)
+    contre(SOMBRE, 0.035, 0.022, 0.034, 0.022)
+    for y, a in ((0.024, 0.12), (0.034, -0.1)):
+        p = abri @ Vector((0.035, y, 0.054))
+        f.boite("#b08a5a", p.x, p.y, p.z, 0.042, 0.006, 0.002, ry=0.5, rz=a)
+    # Fûts et broussailles
+    for x, z in ((0.1, 0.17), (0.122, 0.178), (0.108, 0.193)):
+        f.tour("#8f5a35", [(0.009, 0), (0.009, 0.024)], x, 0, z, n=10)
+        f.tour("#6d4327", [(0.0096, 0.011), (0.0096, 0.0135)], x, 0, z, n=10)
+    for k in range(12):
+        u, v = (k * 0.618 + 0.3) % 1, (k * 0.37) % 1
+        e = 0.011 + 0.008 * v
+        f.boule(
+            "#7d8a45", -0.27 + u * 0.3, e * 0.4, -0.1 + v * 0.15, e, e * 0.8, e, k + 3, bosses=0.5
+        )
+
+
+# Site Seveso : sphères de gaz, colonnes, tuyauteries. La flamme de la torchère est à part
+def seveso(f):
+    m = 5 if f.loin else 10
+    for x, z in ((-0.24, 0.1), (-0.1, 0.15), (-0.23, 0.25)):
+        boule = [
+            (0.06 * math.sin(k * math.pi / m), 0.075 - 0.06 * math.cos(k * math.pi / m))
+            for k in range(m + 1)
+        ]
+        f.tour(COQUE, boule, x, 0, z, n=18)
+        f.tour(AMBRE, [(0.0615, 0.0725), (0.0615, 0.0775)], x, 0, z, n=18)
+        jambes = 4 if f.loin else 8
+        for k in range(jambes):
+            s, c = math.sin(k * TAU / jambes) * 0.053, math.cos(k * TAU / jambes) * 0.053
+            f.barre("#7e858a", (x + s, 0, z + c), (x + s, 0.07, z + c), 0.0032, 5)
+            if not f.loin:
+                s2, c2 = math.sin((k + 1) * TAU / 8) * 0.053, math.cos((k + 1) * TAU / 8) * 0.053
+                bas, haut = (0.006, 0.05) if k % 2 else (0.05, 0.006)
+                f.barre("#7e858a", (x + s, bas, z + c), (x + s2, haut, z + c2), 0.0011, 3)
+        if not f.loin:
+            f.tour(GRIS, [(0.012, 0.133), (0.012, 0.142), (0.006, 0.147)], x, 0, z, n=8)
+            f.barre(GRIS, (x, 0.143, z), (x + 0.03, 0.143, z), 0.0018, 4)
+            f.barre(GRIS, (x + 0.03, 0.143, z), (x + 0.066, 0.0, z), 0.0018, 4)
+    for x, z, d, h in (
+        (-0.02, -0.17, 0.045, 0.32),
+        (0.06, -0.2, 0.035, 0.26),
+        (0.12, -0.15, 0.05, 0.22),
+        (-0.09, -0.2, 0.035, 0.2),
+    ):
+        r = d / 2
+        f.tour(OMBRE, [(r * 1.3, 0), (r * 1.3, 0.008), (r * 1.05, 0.02)], x, 0, z, n=14)
+        f.tour(
+            COQUE,
+            [(r, 0.01), (r, h), (r * 0.8, h + r * 0.35), (r * 0.3, h + r * 0.5)],
+            x,
+            0,
+            z,
+            n=14,
+        )
+        for k in range(1, math.ceil(h / 0.06)):
+            y = k * 0.06
+            f.tour("#c2571a", [(d * 0.7, y), (d * 0.7, y + 0.004)], x, 0, z, n=14)
+            if not f.loin:
+                lisse = [
+                    (d * 0.7, y + 0.014),
+                    (d * 0.7, y + 0.016),
+                    (d * 0.66, y + 0.016),
+                    (d * 0.66, y + 0.014),
+                ]
+                f.tour("#c2571a", lisse, x, 0, z, n=14, ferme=True)
+                for j in range(5):
+                    s, c = math.sin(j * TAU / 5) * d * 0.68, math.cos(j * TAU / 5) * d * 0.68
+                    f.barre("#c2571a", (x + s, y, z + c), (x + s, y + 0.015, z + c), 0.0008, 3)
+        if not f.loin:
+            f.barre(GRIS, (x + r * 1.12, 0.01, z), (x + r * 1.12, h + 0.012, z), 0.0024, 5)
+            f.barre(GRIS, (x + r * 1.12, h + 0.012, z), (x, h + 0.012, z), 0.0024, 5)
+            f.barre(GRIS, (x, 0.03, z + r), (x, 0.055, -0.05), 0.0028, 5)
+    # Rack : portiques et six conduites
+    for y in (0.056, 0.081):
+        for z in (-0.05, -0.03, -0.01):
+            f.barre("#c2571a" if y > 0.06 else "#9fa8ab", (-0.3, y, z), (0.3, y, z), 0.0048, 7)
+    for k in range(-4, 5):
+        for z in (-0.06, 0):
+            f.boite("#6d6a62", k * 0.07, 0, z, 0.006, 0.088, 0.006)
+        if not f.loin:
+            for y in (0.046, 0.071):
+                f.boite("#6d6a62", k * 0.07, y, -0.03, 0.006, 0.005, 0.064)
+    if f.loin:
+        return
+    for x, z in ((-0.24, 0.045), (-0.1, 0.095), (0.17, 0.05), (0.1, 0.205)):
+        f.barre("#9fa8ab", (x, 0.056, -0.01), (x, 0.056, 0.02), 0.0036, 6)
+        f.barre("#9fa8ab", (x, 0.056, 0.02), (x, 0.012, 0.02), 0.0036, 6)
+        f.barre("#9fa8ab", (x, 0.012, 0.02), (x, 0.012, z), 0.0036, 6)
+        f.tour("#c2571a", [(0.007, 0.026), (0.007, 0.029)], x, 0, 0.02, n=8)
+
+
+# Langue de feu, pied à l'origine : la carte la fait vaciller et tourner
+def flamme(f):
+    def langue(teinte, r, h, tors, cotes):
+        n = 5 if f.loin else 8
+        contours = []
+        for u, e in ((0, 0.45), (0.16, 1), (0.38, 0.86), (0.62, 0.5), (0.84, 0.2), (1, 0.02)):
+            tour = [k * TAU / n + u * tors for k in range(n)]
+            rayons = [r * e * (1 + cotes * (k % 2)) for k in range(n)]
+            contours.append(
+                [
+                    (math.sin(a) * q, h * u, math.cos(a) * q)
+                    for a, q in zip(tour, rayons, strict=True)
+                ]
+            )
+        f.peau(teinte, contours)
+
+    langue("*#ff8a24", 0.0145, 0.074, 2.2, 0.0 if f.loin else 0.3)
+    langue("*#ffd257", 0.0168, 0.03, -1.4, 0.0)
+
+
+# Entrée d'autoroute : glissières, portiques de signalisation et péage.
+# Les chaussées viennent de la carte
+def autoroute(f):
+    muret = [
+        (-0.007, 0),
+        (0.007, 0),
+        (0.0045, 0.008),
+        (0.0025, 0.021),
+        (-0.0025, 0.021),
+        (-0.0045, 0.008),
+    ]
+    f.peau(GRIS, [[(x, y + 0.004, z - 0.05) for z, y in muret] for x in (-0.38, 0.38)])
+    for x in (-0.28, 0.28):
+        for z in (-0.17, 0.07):
+            f.tour(COQUE, [(0.0075, 0), (0.005, 0.01), (0.004, 0.155)], x, 0, z, n=8)
+        f.boite("#2f6fa8", x, 0.112, -0.1, 0.006, 0.044, 0.075)
+        f.boite("#2f6fa8", x, 0.112, 0.0, 0.006, 0.044, 0.075)
+        for y in (0.13, 0.15):
+            f.boite(COQUE, x, y, -0.05, 0.004, 0.004, 0.24)
+    # Péage : îlots, cabines, auvent
+    for x in (0, 0.07, 0.14, 0.21):
+        f.boite("#c3ccd0", x, 0, 0.24, 0.016, 0.009, 0.12)
+        f.boite(COQUE, x, 0.009, 0.24, 0.013, 0.03, 0.03, 0.001)
+        f.boite(AMBRE, x + 0.024, 0.022, 0.2, 0.036, 0.0035, 0.0035)
+        f.boite(OMBRE, x, 0.009, 0.2, 0.008, 0.018, 0.008)
+        for z in (0.195, 0.285):
+            f.barre(COQUE, (x, 0.009, z), (x, 0.076, z), 0.0032, 6)
+    n = 4 if f.loin else 10
+    dessus = [
+        (0.24 - 0.068 * math.cos(k * math.pi / n), 0.076 + 0.015 * math.sin(k * math.pi / n))
+        for k in range(n + 1)
+    ]
+    f.peau(
+        COQUE,
+        [[(x, y, z) for z, y in [*dessus, (0.308, 0.07), (0.172, 0.07)]] for x in (-0.042, 0.252)],
+    )
+    f.boite(LUEUR, 0.105, 0.0705, 0.24, 0.296, 0.004, 0.138)
+    if f.loin:
+        return
+    for k in range(5):
+        x = -0.035 + k * 0.07
+        f.peau(
+            GRIS,
+            [
+                [
+                    (u, y + 0.0015, z)
+                    for z, y in [*dessus, *reversed([(a, b - 0.003) for a, b in dessus])]
+                ]
+                for u in (x - 0.002, x + 0.002)
+            ],
+        )
+    for k, x in enumerate((0.035, 0.105, 0.175)):
+        f.boite(SOMBRE, x, 0.058, 0.172, 0.018, 0.011, 0.003)
+        f.boite(LUEUR if k % 2 == 0 else AMBRE, x, 0.0605, 0.17, 0.008, 0.006, 0.002)
+    for x in (0, 0.07, 0.14, 0.21):
+        f.boite(VERRE, x, 0.021, 0.24, 0.0138, 0.012, 0.024)
+        f.boite("#f0b23c", x, 0, 0.183, 0.012, 0.014, 0.008, 0.001)
+    # Panneaux : cadre, lignes de texte et treillis
+    for x in (-0.28, 0.28):
+        for z in (-0.1, 0):
+            f.boite(COQUE, x, 0.1105, z, 0.0045, 0.047, 0.078)
+            for c in (-1, 1):
+                for y, long in ((0.142, 0.05), (0.131, 0.036), (0.12, 0.044)):
+                    f.boite(COQUE, x + c * 0.0032, y, z, 0.0008, 0.0045, long)
+        for k in range(8):
+            a, b = -0.165 + k * 0.029, -0.165 + (k + 1) * 0.029
+            y, y2 = (0.132, 0.152) if k % 2 else (0.152, 0.132)
+            f.barre(COQUE, (x, y, a), (x, y2, b), 0.0013, 3)
+    # Glissières, interrompues devant la bretelle, et candélabres du terre-plein
+    for z, x0, x1 in ((-0.142, -0.37, 0.37), (0.042, -0.37, -0.15), (0.042, 0.0, 0.37)):
+        f.boite(GRIS, (x0 + x1) / 2, 0.01, z, x1 - x0, 0.007, 0.002)
+        n = round((x1 - x0) / 0.045)
+        for k in range(n + 1):
+            f.boite(OMBRE, x0 + (x1 - x0) * k / n, 0, z, 0.0025, 0.015, 0.0025)
+    for x in (-0.18, -0.02, 0.14):
+        f.barre(GRIS, (x, 0.02, -0.05), (x, 0.1, -0.05), 0.0018, 5)
+        for c in (-1, 1):
+            f.barre(GRIS, (x, 0.099, -0.05), (x, 0.104, -0.05 + c * 0.026), 0.0013, 3)
+            f.boite(AMBRE, x, 0.102, -0.05 + c * 0.03, 0.006, 0.0025, 0.013)
+
+
 # --- Entreprise du visiteur ---------------------------------------------------------------------
 
 BLANC, FACADE, SERRE, JARDIN = "#f6f3ea", "%#2f6f8f", "%#bfe6f2", "#5f9a3c"
@@ -1239,6 +1920,7 @@ MODELES = [
     *((f"massif_neige_{k}", massif(k, True), 0, 1250) for k in (1, 2, 3)),
     ("ilot", ilot, 0, None),
     ("assise", assise, 0, None),
+    ("piton", piton, 0, None),
     ("entreprise", entreprise, 38, None),
     ("entreprise_halo", entreprise_halo, 38, None),
     *(
@@ -1271,6 +1953,18 @@ MODELES = [
             cuve_toit,
             poste,
             socle,
+            barrage,
+            thermique,
+            panneau,
+            digesteur,
+            biomasse,
+            maree,
+            campus,
+            passant,
+            friche,
+            seveso,
+            flamme,
+            autoroute,
         )
     ),
 ]
@@ -1312,7 +2006,8 @@ def construire(nom, modeler, lissage, triangles, loin=False):
     maille.polygons.foreach_set("material_index", [teintes.index(t) for t in f.teintes])
     bm = bmesh.new()
     bm.from_mesh(maille)
-    if f.peinture is None or nom == "ilot":
+    # Un massif est une nappe ouverte, déjà orientée vers le haut
+    if not nom.startswith("massif"):
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bmesh.ops.triangulate(bm, faces=bm.faces)
     bm.to_mesh(maille)

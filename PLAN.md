@@ -126,7 +126,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence et moyenne de trois modèles (logistique, arbres boostés, forêt) évaluées ; conditions d'arrêt non tenues, donc rien d'affiché ; lien avec la consommation électrique mesuré | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py`, `lien_electricite.py` |
 | Données | Médaillon bronze Parquet + `MERGE`, silver et gold dbt, étoile (5 dimensions `dim_*`, 9 faits `fct_etoile_*`) ; `refresh` charge tout | `ingestion/`, `dbt/` |
 | Carte 3D | Deux vues (Raccorder, Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, pôles de formation, zone à 45 min et entrée d'autoroute de l'adresse, curseur horaire des îles, comparaison épinglée, 60 images/s, son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
-| Modèles Blender de la carte | Tuile de l'adresse, bâtiment de l'entreprise et son halo, massifs, arbres, rochers, éolienne, véhicules (camion, avion, navires, train), tour aéroréfrigérante, réacteur, portique, maison, pylône, halle, immeuble, cuve, cheminée, poste électrique, socle hexagonal et son assise ; versions détaillée et lointaine | `infra/modeliser_carte.py`, `reporting/modeles/carte.glb` |
+| Modèles Blender de la carte | Tuile de l'adresse, bâtiment de l'entreprise et son halo, massifs, arbres, rochers, éolienne, véhicules (camion, avion, navires, train), tour aéroréfrigérante, réacteur, portique, maison, pylône, halle, immeuble, cuve, cheminée, poste électrique, socle hexagonal et son assise, sites (barrage, thermique, solaire, bioénergies, énergies marines, campus, friche, Seveso, autoroute) ; versions détaillée et lointaine | `infra/modeliser_carte.py`, `reporting/modeles/carte.glb` |
 | Application | Fenêtre d'accueil (type de projet, jauge de puissance), une ou deux adresses, courbe de charge, parcours des critères en deux temps, rapport PDF, comparaison en CSV | `reporting/app.py` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
@@ -157,12 +157,6 @@ source » : skill `nouvelle-source`). Aucune n'est commencée.
 | Délai observé par zone | Remplacerait la fourchette de 2 à 7 ans du seed `seuils_raccordement` | Séries publiées de délais réels par zone ; aucune trouvée chez Enedis, RTE, la CRE ni sur data.gouv.fr : la fourchette et sa limite restent |
 | Intensité carbone horaire du continent | Courbe horaire comme pour les îles | éCO2mix (RTE, officiel) ; ajouterait une source à la demande ou un bronze, jamais un fournisseur privé |
 | Puissance visée par aire | Dire, pour un hub de recharge, la puissance et le nombre de bornes que l'État prévoit en 2027, 2030 et 2035 sur les aires proches, et si l'autoroute est concédée | Tableaux du [schéma directeur](https://www.ecologie.gouv.fr/presse/plan-electrification-bornes-tous-grands-trajets-dici-2035) (917 aires, avril 2026) ; le PDF n'a pas de texte exploitable : obtenir un fichier de données, et vérifier sa licence |
-
-**Modèles Blender, lot suivant** (tout est encore dessiné en primitives dans `carte.html`) :
-
-| Lot | Contenu |
-|---|---|
-| Sites | Barrage, centrale thermique, solaire, bioénergies, énergies marines, campus, friche, Seveso, autoroute |
 
 **Modélisation dbt, pistes** (conventions de la communauté dbt et du guide dbt sur Kimball ; aucune n'est une exigence) :
 

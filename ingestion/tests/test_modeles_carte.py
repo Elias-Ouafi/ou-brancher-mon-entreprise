@@ -6,6 +6,7 @@ import json
 import re
 import struct
 
+import numpy as np
 import pytest
 
 from reporting import carte
@@ -40,6 +41,7 @@ def test_chaque_modele_pose_existe(modeles: dict) -> None:
     poses = set(re.findall(r'(?:modele\([\w]+, |vegetal\(|batir\(|PIECES\.get\()"(\w+)"', GABARIT))
     assert {"rotor", "camion", "avion", "motrice", "ilot", "entreprise", "entreprise_halo"} <= poses
     assert poses <= set(modeles)
+    assert {"barrage", "thermique", "panneau", "friche", "seveso", "autoroute", "flamme"} <= poses
     assert {"etage", "etage_plante", "etage_rez"} <= set(modeles)
     assert {f"massif_{n}{k}" for n in ("", "neige_") for k in (1, 2, 3)} <= set(modeles)
 
@@ -71,6 +73,9 @@ def test_pieces_animees_centrees_sur_leur_pivot(glb: dict, modeles: dict) -> Non
     bas, haut = _bornes(glb, modeles["entreprise_halo"])
     assert -bas[0] == pytest.approx(haut[0], rel=0.05)
     assert -bas[1] == pytest.approx(haut[1], rel=0.05)
+    bas, haut = _bornes(glb, modeles["flamme"])
+    assert bas[1] == pytest.approx(0, abs=0.001)
+    assert max(abs(bas[a] + haut[a]) for a in (0, 2)) < 0.1 * (haut[0] - bas[0])
     for vehicule in ("camion", "avion", "porte_conteneurs", "remorqueur", "motrice", "wagon"):
         bas, haut = _bornes(glb, modeles[vehicule])
         travers, long = (0, 2) if vehicule == "camion" else (2, 0)
@@ -78,6 +83,31 @@ def test_pieces_animees_centrees_sur_leur_pivot(glb: dict, modeles: dict) -> Non
         # L'étrave du remorqueur dépasse un peu : 15 % de jeu en long
         assert abs(bas[long] + haut[long]) < 0.15 * (haut[long] - bas[long]), vehicule
         assert bas[1] > -0.001, vehicule
+
+
+# Une pièce fermée à l'envers a un volume signé négatif : la carte n'en montrerait que l'intérieur
+def test_faces_vers_l_exterieur(glb: dict, modeles: dict) -> None:
+    octets = carte.MODELES.read_bytes()
+    debut = 28 + struct.unpack_from("<I", octets, 12)[0]
+
+    def lire(rang: int, colonnes: int) -> np.ndarray:
+        a = glb["accessors"][rang]
+        depart = debut + glb["bufferViews"][a["bufferView"]].get("byteOffset", 0)
+        genre = {5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}[a["componentType"]]
+        valeurs = np.frombuffer(
+            octets, genre, a["count"] * colonnes, depart + a.get("byteOffset", 0)
+        )
+        return valeurs.reshape(-1, colonnes)
+
+    ouverts = ("massif", "ilot", "conifere", "feuillu", "olivier")
+    for nom, primitives in modeles.items():
+        if nom.startswith(ouverts):
+            continue
+        for p in primitives:
+            sommets = lire(p["attributes"]["POSITION"], 3).astype(float)
+            a, b, c = sommets[lire(p["indices"], 1).reshape(-1, 3)].transpose(1, 0, 2)
+            volume = np.einsum("ij,ij->i", a, np.cross(b, c)).sum()
+            assert volume > 0, (nom, glb["materials"][p["material"]]["name"])
 
 
 # Étirés à la pose : un module qui n'est plus à l'unité laisse un jour entre deux travées ou décolle
