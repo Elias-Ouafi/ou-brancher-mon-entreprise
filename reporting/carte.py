@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import gzip
 import json
 import logging
 import math
@@ -58,6 +60,8 @@ logger = logging.getLogger(__name__)
 
 GABARIT = Path(__file__).with_name("carte.html")
 VENDOR = Path(__file__).with_name("vendor")
+# Exporté de Blender par infra/modeliser_carte.py
+MODELES = Path(__file__).with_name("modeles") / "carte.glb"
 # Identifiant lu par l'amorce de carte.html, fichier dont le nom fige la version
 MODULES = {
     "three-core": "three-r186.core.js",
@@ -503,6 +507,8 @@ def rendre_html(donnees: dict[str, Any]) -> str:
         f"{(VENDOR / nom).read_text(encoding='utf-8')}\n</script>"
         for identifiant, nom in MODULES.items()
     )
+    glb = base64.b64encode(gzip.compress(MODELES.read_bytes(), mtime=0)).decode()
+    scripts += f'\n<script type="text/plain" id="glb">{glb}</script>'
     gabarit = GABARIT.read_text(encoding="utf-8")
     html = gabarit.replace(MARQUEUR_SCRIPTS, scripts).replace(MARQUEUR_DONNEES, _json(donnees))
     html = html.replace(MARQUEUR_CHARTE, charte.css())
@@ -600,7 +606,8 @@ def generer_carte(
 def carte_a_jour(path: Path, settings: Settings) -> bool:
     if not path.exists() or MARQUEUR_ADRESSE not in path.read_text(encoding="utf-8"):
         return False
-    sources = [Path(settings.duckdb_path), GABARIT, *(VENDOR / nom for nom in MODULES.values())]
+    sources = [Path(settings.duckdb_path), GABARIT, MODELES]
+    sources += (VENDOR / nom for nom in MODULES.values())
     sources += [Path(charte.__file__), *(charte.police(f, g) for f, g in charte.FICHIERS)]
     jeux = (CONTOURS_JEU, TERRES_JEU, PAYS_JEU)
     sources += [p for jeu in jeux if (p := dernier_geojson(jeu, settings))]

@@ -3,3 +3,4 @@
 * text=auto eol=lf
 *.parquet binary
 *.duckdb binary
+*.glb binary
