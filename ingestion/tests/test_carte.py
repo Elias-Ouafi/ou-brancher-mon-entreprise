@@ -415,6 +415,18 @@ def test_carte_a_jour_seule_l_epingle_bouge(
     assert _libelle_epingle(path) is None
 
 
+def test_grilles_gardees_tant_que_les_fonds_ne_changent_pas(settings_carte: Settings) -> None:
+    premieres = carte._grilles(settings_carte)
+    assert carte._grilles(settings_carte) is premieres
+
+    contours = carte.dernier_geojson(carte.CONTOURS_JEU, settings_carte)
+    plus_tard = contours.stat().st_mtime + 60
+    os.utime(contours, (plus_tard, plus_tard))
+    refaites = carte._grilles(settings_carte)
+    assert refaites is not premieres
+    assert refaites == premieres
+
+
 def test_carte_refaite_quand_le_warehouse_change(
     settings_carte: Settings, httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
