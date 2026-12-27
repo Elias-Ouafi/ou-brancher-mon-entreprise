@@ -627,17 +627,19 @@ const waterMesh = new THREE.Mesh(geoMer, new THREE.MeshStandardMaterial({ vertex
 // Pays voisins en gris papier, hors de la lecture ; plus sombre que le filet, que la lumière dorée brûlerait en jaune.
 // Le monde, lui, y virait au sable : son gris tire vers le bleu pour rester neutre à l'écran
 const TERNE = "#A5A79F", TERNE_MONDE = "#97A3AA";
-const fogMesh = new THREE.InstancedMesh(hexGeo, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), Math.max(fog.length, 1));
-fogMesh.count = fog.length; fogMesh.receiveShadow = true; scene.add(fogMesh);
-fog.forEach((t, i) => { dummy.position.set(t.x, 0, t.z); dummy.scale.set(1, .42 + hash(t.c, t.r) * .08, 1); dummy.updateMatrix(); fogMesh.setMatrixAt(i, dummy.matrix);
-  const c = col(TERNE); c.offsetHSL(0, 0, (hash(t.r, t.c) - .5) * .04); fogMesh.setColorAt(i, c); });
+// Un lot par carré de terrain : ceux qui sortent du champ ne coûtent rien
+const parZone = (liste, cote) => { const p = new Map(); for (const o of liste) { const cle = Math.floor(o.x / cote) + "," + Math.floor(o.z / cote); if (!p.has(cle)) p.set(cle, []); p.get(cle).push(o); } return [...p.values()]; };
+const matVoisins = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true });
+for (const zone of parZone(fog, 24)) { const m = new THREE.InstancedMesh(hexGeo, matVoisins, zone.length); m.receiveShadow = true; scene.add(m);
+  zone.forEach((t, i) => { dummy.position.set(t.x, 0, t.z); dummy.scale.set(1, .42 + hash(t.c, t.r) * .08, 1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+    const c = col(TERNE); c.offsetHSL(0, 0, (hash(t.r, t.c) - .5) * .04); m.setColorAt(i, c); }); }
 
 // Le monde en tuiles grossières : ternes hors des pays étudiés, sans détail ni donnée
 const MONDE = DATA.monde ? DATA.monde.cases.map(([x, z, p]) => ({ x, z, pays: DATA.monde.pays[p] })) : [];
-const mondeMesh = new THREE.InstancedMesh(hexGeo, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), Math.max(MONDE.length, 1));
-mondeMesh.count = MONDE.length; scene.add(mondeMesh);
-if (MONDE.length) { const k = DATA.monde.rayon / R; MONDE.forEach((t, i) => { dummy.position.set(t.x, 0, t.z); dummy.scale.set(k, .3 + hash(t.x, t.z) * .08, k); dummy.updateMatrix(); mondeMesh.setMatrixAt(i, dummy.matrix);
-  const c = col(t.pays.e ? CHARTE("feuille") : TERNE_MONDE); c.offsetHSL(0, 0, (hash(t.z, t.x) - .5) * .04); mondeMesh.setColorAt(i, c); }); }
+const mondeLots = new THREE.Group(), matMonde = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }); scene.add(mondeLots);
+for (const zone of parZone(MONDE, 400)) { const k = DATA.monde.rayon / R, m = new THREE.InstancedMesh(hexGeo, matMonde, zone.length); m.userData.tuiles = zone; mondeLots.add(m);
+  zone.forEach((t, i) => { dummy.position.set(t.x, 0, t.z); dummy.scale.set(k, .3 + hash(t.x, t.z) * .08, k); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+    const c = col(t.pays.e ? CHARTE("feuille") : TERNE_MONDE); c.offsetHSL(0, 0, (hash(t.z, t.x) - .5) * .04); m.setColorAt(i, c); }); }
 
 const mountains = new THREE.Group(); scene.add(mountains);
 function instanced(geo, color, list, group) { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ ...(color && { color: col(color) }), roughness: .8, flatShading: true }), Math.max(list.length, 1));
@@ -1029,7 +1031,7 @@ const MASSIFS = [0, 1, 2, 3, 4, 5].map(k => ({ geo: massifGeo(k % 3 + 1, k > 2),
 for (const t of land) { if ((t.alt < 900 && t.altMax < 1700) || avecAdresse.has(t.i)) continue;
   const m = MASSIFS[Math.floor(hash(t.c, t.r) * 3) + (t.altMax >= 2300 ? 3 : 0)], e = nCase[t.i] ? .42 : 1;
   m.poses.push({ t, x: t.x, y: t.baseH - .06 * PS, z: t.z - (e < 1 ? .58 * R : 0), ry: hash(t.r, t.c) * 6.283, sx: R * (e < 1 ? .45 : voisines[t.i].every(n => n && n.land) ? 1.04 : .84), sy: (.55 + 2.7 * Math.pow(t.altMax / 4800, .75)) * PS * (e < 1 ? .55 : 1) }); }
-for (const { geo, poses } of MASSIFS) { const m = instanced(geo, null, poses, mountains); m.material = massifMat; m.receiveShadow = true; }
+for (const { geo, poses } of MASSIFS) for (const zone of parZone(poses, 24)) { const m = instanced(geo, null, zone, mountains); m.material = massifMat; m.receiveShadow = true; }
 
 // Bosquets de la vue Territoire : feuillus en plaine, conifères en altitude, oliviers en garrigue ;
 // aucun sur une case qui porte une maquette, pour ne rien masquer
@@ -1047,9 +1049,7 @@ for (const t of land) { if (nCase[t.i] || casesTerrain.has(t) || t.alt > 1700) c
     const s = (.23 + .13 * hash(j, t.c + t.r)) * PS, y = solEn(t, x, z) - .02 * PS, resineux = haut || (t.alt > 500 && hash(j, t.r) < .45);
     const teinte = col(resineux ? "#3c6b3c" : MEDITERRANEE.has(t.dep) ? "#94a053" : choix(["#4f8a3a", "#5f963d", "#437a38", "#7a9c3e"], hash(j * 3, t.c))).offsetHSL(0, 0, (hash(x, z) - .5) * .07);
     (resineux ? coniferes : feuillus).push({ x, y, z, ry: a, sx: s, sy: s * (resineux ? 1.15 : 1), c: teinte }); } }
-// Un lot d'arbres par carré de terrain : ceux qui sortent du champ ne coûtent rien
-const parcelles = liste => { const p = new Map(); for (const o of liste) { const cle = Math.floor(o.x / 24) + "," + Math.floor(o.z / 24); if (!p.has(cle)) p.set(cle, []); p.get(cle).push(o); } return [...p.values()]; };
-for (const [geo, tous] of [[coniferGeo, coniferes], [feuilluGeo, feuillus]]) for (const liste of parcelles(tous)) { const m = instanced(geo, null, liste, markers.vegetation); m.material = PEINTURE; m.receiveShadow = true; }
+for (const [geo, tous] of [[coniferGeo, coniferes], [feuilluGeo, feuillus]]) for (const zone of parZone(tous, 16)) { const m = instanced(geo, null, zone, markers.vegetation); m.material = PEINTURE; m.receiveShadow = true; }
 // Parcelles : en plaine, hors des bois, de la garrigue et du rivage
 land.forEach((t, i) => { const plaine = u => u && u.land && u.alt < 300 && !enForet.has(u.i) && !MEDITERRANEE.has(u.dep) ? 1 : 0, ici = plaine(t);
   for (let k = 0; k < 6; k++) for (let v = 0; v < 9; v++) { const [d, part] = SOMMET[v], q = (k + d) % 6; champs[i * FLOTS / 3 + k * 9 + v] = part === 1 ? (ici + plaine(voisines[i][(q + 5) % 6]) + plaine(voisines[i][q])) / 3 : ici; } });
@@ -1183,7 +1183,7 @@ function legendeFret() { const ps = fretObjs.filter(o => o.t.g === carte).map(o 
   const lignes = Object.keys(FRET).map(m => [m, ps.filter(p => p.m === m)]).filter(([, l]) => l.length)
     .map(([m, l]) => `<span><i style="background:${FRET[m]}"></i>${esc(NOM_FRET[m])}</span><span>${l.length}</span>`).join("");
   return `<h3>Fret</h3>${lignes ? `<div class="filieres">${lignes}</div>` : "<p>Aucun pôle de fret au-dessus du seuil sur cette carte.</p>"}<p>Ports d'au moins ${zni ? "0,5" : "5"} Mt de marchandises par an hors tare (SDES${zni ? "" : " ; 0,5 Mt en Corse"}), aéroports d'au moins ${zni ? "3 000" : "20 000"} t de fret et de poste (DGAC${zni ? "" : " ; 3 000 t en Corse"}), dernière année publiée. Chantiers rail-route de SNCF Réseau (liste de 2022) d'au moins 2 km de voies de manutention : repère de capacité, aucun tonnage n'étant publié. HAROPA (Le Havre, Rouen, Paris) est publié d'un bloc et placé au Havre ; ports et aéroports au centre de leur commune.</p>`; }
-let lens = "territoire", animating = true, relief = true, vueMonde = false, tuileLevee = null;
+let lens = "territoire", animating = true, relief = true, teintes = true, vueMonde = false, tuileLevee = null;
 const legendeMonde = () => `<h3>Le monde en tuiles</h3><div class="teintes"><span><i class="monde" style="background:${NOTE[4]}"></i>pays étudié : données, relief, maquettes</span><span><i class="monde" style="background:${TERNE_MONDE}"></i>autre pays : pas encore de données</span></div><p>Étudiés aujourd'hui : France métropolitaine, Corse et les cinq départements d'outre-mer, agrandis à leur place. Les collectivités d'outre-mer n'ont pas de données et restent ternes. Contours des pays : Natural Earth (domaine public), frontières de fait. Une tuile ≈ ${fmt(2 * (DATA.monde ? DATA.monde.rayon * 10 : 0))} km.</p>`;
 // La légende se lit en couleurs et en repères ; ses explications restent à un clic
 const majLegende = () => { const L = LENS[lens], el = document.getElementById("legend"); el.innerHTML = vueMonde && DATA.monde ? legendeMonde() : typeof L.legend === "function" ? L.legend() : L.legend;
@@ -1212,7 +1212,7 @@ function majHeure() { const panneau = document.getElementById("heure"), regions 
   document.getElementById("heureRaz").hidden = heure === null; if (heure !== null) document.getElementById("heureCurseur").value = heure; }
 function poserTuiles() { const L = LENS[lens];
   land.forEach((t, i) => { const [c0, h0] = L.tile(t), c = teinteHeure(t, c0), h = t === tuileLevee ? h0 + LEVEE : h0; c.toArray(tgtC, i * 3); tgtH[i] = h; if (REDUCED) { curH[i] = h; c.toArray(curC, i * 3); } });
-  animating = relief = true; }
+  animating = relief = teintes = true; }
 function setLens(name) { lens = name; PEINT.value = name === "territoire" ? 1 : .15; filet.material.opacity = name === "territoire" ? .09 : .2; const L = LENS[name]; poserTuiles();
   mountains.visible = L.show.includes("mountains");
   for (const [k, g] of Object.entries(markers)) g.visible = L.show.includes(k);
@@ -1355,7 +1355,7 @@ soleil(emprises[0].x, emprises[0].z);
 
 // Survol et sélection
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = document.getElementById("tip"); let hovered = -1, down = null;
-const pickMonde = () => { const h = MONDE.length && ray.intersectObject(mondeMesh)[0]; return h ? MONDE[h.instanceId] : null; };
+const pickMonde = () => { const h = ray.intersectObject(mondeLots)[0]; return h ? h.object.userData.tuiles[h.instanceId] : null; };
 const lensLine = (t, d) => lens === "raccordement" ? `Raccordement ${avis(t.note)}${t.raisons.length ? " : " + t.raisons.join(", ") : ""}` : !d ? "" : `Électricité ${d.co2 == null ? "n.d." : (d.co2 <= 100 ? "décarbonée" : "carbonée") + " (" + fmt(d.co2) + " g/kWh)"} · couverture régionale ${d.tc == null ? "n.d." : fmt(d.tc * 100) + " %"} · ${fmt(d.gwh)} GWh industriels`;
 function pick(e) { const b = renderer.domElement.getBoundingClientRect(); mouse.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1); ray.setFromCamera(mouse, camera); const h = ray.intersectObject(landMesh)[0]; return h ? Math.floor(h.faceIndex / 18) : -1; }
 const pickLot = calque => { if (!markers[calque].visible) return null; const h = ray.intersectObject(markers[calque], true)[0]; return h ? h.object.sujets[h.batchId] : null; };
@@ -1690,9 +1690,9 @@ function tick(ms) {
       const h = curH[i]; if (!passe[i]) { passe[i] = 1; curH[i] += .42 * PS; }
       const dh = tgtH[i] - curH[i]; if (Math.abs(dh) > .003) { curH[i] += dh * .12; moving = true; } else curH[i] = tgtH[i];
       if (curH[i] !== h) relief = true;
-      for (let j = 0; j < 3; j++) { const q = i * 3 + j, dc = tgtC[q] - curC[q]; if (Math.abs(dc) > .002) { curC[q] += dc * .14; moving = true; } else curC[q] = tgtC[q]; }
+      for (let j = 0; j < 3; j++) { const q = i * 3 + j, dc = tgtC[q] - curC[q]; if (dc !== 0) teintes = true; if (Math.abs(dc) > .002) { curC[q] += dc * .14; moving = true; } else curC[q] = tgtC[q]; }
       if (curH[i] !== h) hauteursBougees = true; }
-    if (hauteursBougees) majRelief(); majCouleurs();
+    if (hauteursBougees) majRelief(); if (teintes) { teintes = false; majCouleurs(); }
     [regionBand, depBand, selBand, hoverBand, adresseBand].forEach(b => b.update()); animating = moving; }
   if (relief) followers.forEach(poserAuSol);
   if (!REDUCED) TEMPS.value = t % 1000;

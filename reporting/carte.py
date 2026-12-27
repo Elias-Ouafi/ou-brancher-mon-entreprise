@@ -6,6 +6,7 @@ import math
 import re
 from dataclasses import asdict
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from statistics import fmean
 from typing import Any
@@ -537,6 +538,14 @@ def _grilles(settings: Settings) -> list[Grille]:
     if contours is None:
         raise DiagnosticIndisponibleError("contours des departements introuvables (lancer refresh)")
     terres = _geojson(TERRES_JEU, settings.terres_url, settings)
+    dates = tuple(p.stat().st_mtime_ns for p in (contours, terres) if p)
+    return _grilles_lues(contours, terres, dates)
+
+
+# Les dates des fichiers font partie de la clé : un fond retéléchargé refait les grilles.
+# Le résultat est partagé entre les analyses : ne pas le modifier
+@lru_cache(maxsize=1)
+def _grilles_lues(contours: Path, terres: Path | None, dates: tuple[int, ...]) -> list[Grille]:
     return construire_grilles(
         lire_contours(contours), terres=lire_terres(terres) if terres else None
     )
