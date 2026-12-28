@@ -129,9 +129,10 @@ seeds:
     description: >
       Domaine de tension et gestionnaire de réseau selon la puissance du projet,
       sur `[puissance_min_mw, puissance_max_mw)` ; `puissance_max_mw` vide pour la
-      dernière tranche. Domaines de référence de l'arrêté du 17 mars 2003 ; le seuil
-      structurant de 40 MW (Enedis en deçà, RTE au-delà) et la zone grise 20–40 MW
-      viennent du cadrage produit du 9 octobre 2026.
+      dernière tranche. Domaines de référence de l'arrêté du 9 juin 2020 : en HTA, un
+      consommateur est limité à la plus petite valeur entre 40 MW et 100/d, où d est la distance
+      en km au poste source (barème d'Enedis, version 7.2, p. 61). RTE raccorde de 63 à 400 kV
+      (SDDR 2025, fiche 5). La zone grise de 20 à 40 MW est un choix du projet.
     config:
       column_types:
         ordre: integer

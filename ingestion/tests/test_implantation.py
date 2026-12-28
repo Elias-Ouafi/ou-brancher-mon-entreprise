@@ -61,10 +61,10 @@ def reglages(settings: Settings, medallion_db: Path, tmp_path: Path) -> Settings
     )
 
 
-def _lyon(medallion_db: Path) -> Diagnostic:
+def _lyon(medallion_db: Path, puissance_mw: float = 12) -> Diagnostic:
     diagnostic = lire_diagnostic(
         territoire("69383", "Lyon"),
-        puissance_mw=12,
+        puissance_mw=puissance_mw,
         conso_mwh=350,
         ca_eur=5_000_000,
         va_eur=1_000_000,
@@ -95,7 +95,8 @@ def _lyon(medallion_db: Path) -> Diagnostic:
 def test_markdown_report_carries_every_limit_and_its_charts(
     medallion_db: Path, reglages: Settings
 ) -> None:
-    diagnostic = replace(_lyon(medallion_db), urbanisme=Urbanisme([], [], ()))
+    # À 30 MW, Enedis ou RTE : les limites des deux s'affichent
+    diagnostic = replace(_lyon(medallion_db, 30), urbanisme=Urbanisme([], [], ()))
     chemin = generer_rapport_implantation(
         diagnostic, format="md", settings=reglages, now=MAINTENANT
     )

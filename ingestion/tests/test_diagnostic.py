@@ -301,6 +301,34 @@ def test_connection_file_checklist_follows_the_operator(
     assert ("plan cadastral" in texte) is ("Enedis en HTA" in attendus)
 
 
+# La distance au poste source limite la HTA (100/d) ; la file d'attente nationale est celle de RTE,
+# absente des réseaux insulaires
+@pytest.mark.parametrize(
+    ("commune", "puissance", "distance", "file"),
+    [
+        ("69381", 0.2, None, False),
+        ("69381", 4, None, False),
+        ("69381", 5, "20 km", False),
+        ("69381", 12, "8,3 km", False),
+        ("69381", 30, "3,3 km", True),
+        ("69381", 45, None, True),
+        ("2A004", 12, None, False),
+        ("2A004", 45, None, False),
+    ],
+)
+def test_source_substation_limit_and_transport_queue(
+    medallion_db: Path, commune: str, puissance: float, distance: str | None, file: bool
+) -> None:
+    diagnostic = lire_diagnostic(territoire(commune), puissance_mw=puissance, database=medallion_db)
+    texte = " ".join(formater_diagnostic(diagnostic).split())
+
+    assert ("Distance au poste source" in texte) is (distance is not None)
+    if distance is not None:
+        assert f"jusqu'à {distance} de réseau du poste source" in texte
+    assert ("environ 37 GW" in texte) is file
+    assert ("Volume national, tous secteurs" in texte) is file
+
+
 # Le délai suit qui raccorde : Enedis en HTA, RTE en HTB, les deux en zone grise. En Corse, les
 # moyennes d'Enedis et de RTE ne valent pas ; les autorisations, nationales, restent
 @pytest.mark.parametrize(
@@ -585,7 +613,7 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
     limites = [
         limite for (limite,) in _rows(warehouse, "SELECT limite FROM gold.limites_methodologiques")
     ]
-    assert len(limites) == 48
+    assert len(limites) == 49
     for limite in limites:
         assert limite in texte
 
