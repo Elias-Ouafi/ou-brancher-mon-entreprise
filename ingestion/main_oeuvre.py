@@ -16,6 +16,12 @@ logger = logging.getLogger(__name__)
 # d'attractivité britanniques (décompte des diplômés à 45 min de route)
 MINUTES_TRAJET = 45
 
+# Quarts bas et haut des diplômés à 45 min autour de 500 communes tirées au prorata de leurs
+# établissements (128 000 et 762 000, médiane 285 000, recensement 2023), arrondis. À refaire par
+# `infra/calibrer_vivier.py` à chaque recensement ; repris par les niveaux de tuile de la carte
+VIVIER_FAIBLE = 130_000
+VIVIER_ATOUT = 760_000
+
 
 class MainOeuvreError(ExtractionError):
     pass
@@ -29,6 +35,16 @@ class MainOeuvre:
     nb_cap_bep_bac: float
     nb_15_ans_plus: float
     millesime: str
+
+    @property
+    def nb_diplomes(self) -> float:
+        return self.nb_superieur + self.nb_cap_bep_bac
+
+    @property
+    def niveau(self) -> str:
+        if self.nb_diplomes >= VIVIER_ATOUT:
+            return "atout"
+        return "point faible" if self.nb_diplomes < VIVIER_FAIBLE else "dans la moyenne"
 
 
 @dataclass(frozen=True, slots=True)

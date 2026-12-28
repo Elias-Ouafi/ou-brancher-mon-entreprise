@@ -273,7 +273,7 @@ def _main_oeuvre(d: Diagnostic) -> str:
     if not m.nb_communes:
         return "non disponible"
     return (
-        f"{nombre_fr(round(m.nb_superieur, -2))} du supérieur,"
+        f"{m.niveau} : {nombre_fr(round(m.nb_superieur, -2))} du supérieur,"
         f" {nombre_fr(round(m.nb_cap_bep_bac, -2))} CAP-BEP ou bac"
     )
 

@@ -30,6 +30,7 @@ from ingestion.diagnostic.lignes_site import (
 )
 from ingestion.diagnostic.modeles import LIBELLES_ACCISE, Diagnostic
 from ingestion.diagnostic.requetes import DISTANCE_ZONE_UTILE_KM, RAYON_FRICHES_KM
+from ingestion.main_oeuvre import VIVIER_ATOUT, VIVIER_FAIBLE
 from ingestion.urbanisme import MARGE_M, plans_tous_publies
 
 
@@ -369,17 +370,19 @@ def _critere_competences(d: Diagnostic) -> Critere:
     if m is None or not m.nb_communes:
         detail = "Calcul du trajet indisponible." if d.main_oeuvre_erreur else COMPLET
         return Critere("Compétences", "inconnu", "non évalué", detail, "departage")
-    diplomes = nombre_fr(round(m.nb_superieur + m.nb_cap_bep_bac, -2))
+    diplomes = nombre_fr(round(m.nb_diplomes, -2))
     detail = (
         f"Dont {nombre_fr(round(m.nb_superieur, -2))} du supérieur et"
         f" {nombre_fr(round(m.nb_cap_bep_bac, -2))} de niveau CAP, BEP ou bac. Des habitants,"
-        " retraités compris, pas des candidats."
+        " retraités compris, pas des candidats. Repère : un quart des établissements français en"
+        f" ont moins de {nombre_fr(VIVIER_FAIBLE)} autour d'eux, un quart plus de"
+        f" {nombre_fr(VIVIER_ATOUT)}."
     )
     if d.postes:
         detail += f" Par poste : {ligne_diplomes_par_poste(d.diplomes_par_poste, d.postes)}."
-    return Critere(
-        "Compétences", "info", f"{diplomes} diplômés à {m.minutes} min", detail, "departage"
-    )
+    valeur = f"{diplomes} diplômés à {m.minutes} min, {m.niveau}"
+    # `info` même pour un point faible : `attention` le ferait peser sur la conclusion
+    return Critere("Compétences", "info", valeur, detail, "departage")
 
 
 def _critere_locaux(d: Diagnostic) -> Critere:

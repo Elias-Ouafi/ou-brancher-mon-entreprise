@@ -406,7 +406,7 @@ def facteurs_carte(d: Diagnostic) -> list[dict[str, Any]]:
     elif d.plans_prevention and "Risques" in lus:
         mesures["risques"] = ("Risques", 2 if lus["Risques"].etat == "attention" else 1)
     if m := d.main_oeuvre:
-        mesures["competences"] = ("Compétences", m.nb_superieur + m.nb_cap_bep_bac)
+        mesures["competences"] = ("Compétences", m.nb_diplomes)
     if d.prix_locaux:
         mesures["locaux"] = ("Prix des locaux", d.prix_locaux.prix_m2_median)
     if d.tissu:

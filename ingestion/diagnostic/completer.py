@@ -250,17 +250,9 @@ def completer_aires(diagnostic: Diagnostic, *, settings: Settings | None = None)
     return replace(diagnostic, aires=aires)
 
 
-def completer_main_oeuvre(
-    diagnostic: Diagnostic, *, settings: Settings | None = None
-) -> Diagnostic:
-    if "diplomes_commune" not in diagnostic.chargements:
-        return diagnostic
-    t = diagnostic.territoire
-    try:
-        zone = lire_zone_trajet(latitude=t.latitude, longitude=t.longitude, settings=settings)
-    except MainOeuvreError as error:
-        logger.warning("main-d'oeuvre non evaluee : %s", error)
-        return replace(diagnostic, main_oeuvre_erreur=str(error))
+def compter_vivier(
+    zone: list[list[list[list[float]]]], *, settings: Settings | None = None
+) -> MainOeuvre:
     points = [point for poly in zone for anneau in poly for point in anneau]
     emprise = {
         "lon_min": min(x for x, _ in points),
@@ -272,17 +264,29 @@ def completer_main_oeuvre(
     with duckdb.connect(str(path), read_only=True) as connection:
         candidates = connection.execute(DIPLOMES_SQL, emprise).fetchall()
     dedans = [c for c in candidates if contient(zone, c[0], c[1])]
+    return MainOeuvre(
+        minutes=MINUTES_TRAJET,
+        nb_communes=len(dedans),
+        nb_superieur=sum(c[2] for c in dedans),
+        nb_cap_bep_bac=sum(c[3] for c in dedans),
+        nb_15_ans_plus=sum(c[4] for c in dedans),
+        millesime=max((c[5] for c in dedans), default=""),
+    )
+
+
+def completer_main_oeuvre(
+    diagnostic: Diagnostic, *, settings: Settings | None = None
+) -> Diagnostic:
+    if "diplomes_commune" not in diagnostic.chargements:
+        return diagnostic
+    t = diagnostic.territoire
+    try:
+        zone = lire_zone_trajet(latitude=t.latitude, longitude=t.longitude, settings=settings)
+    except MainOeuvreError as error:
+        logger.warning("main-d'oeuvre non evaluee : %s", error)
+        return replace(diagnostic, main_oeuvre_erreur=str(error))
     return replace(
-        diagnostic,
-        zone_trajet=zone,
-        main_oeuvre=MainOeuvre(
-            minutes=MINUTES_TRAJET,
-            nb_communes=len(dedans),
-            nb_superieur=sum(c[2] for c in dedans),
-            nb_cap_bep_bac=sum(c[3] for c in dedans),
-            nb_15_ans_plus=sum(c[4] for c in dedans),
-            millesime=max((c[5] for c in dedans), default=""),
-        ),
+        diagnostic, zone_trajet=zone, main_oeuvre=compter_vivier(zone, settings=settings)
     )
 
 

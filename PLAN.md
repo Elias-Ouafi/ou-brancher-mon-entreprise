@@ -66,7 +66,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 
 | Rang | KPI | Mesure | Ce que l'outil en dit |
 |---|---|---|---|
-| 1 | Vivier de compétences | Personnes formées à 45 min ÷ postes à pourvoir | Les diplômés à 45 min, rapportés aux postes avec `--postes` |
+| 1 | Vivier de compétences | Personnes formées à 45 min ÷ postes à pourvoir | Les diplômés à 45 min, dits atout, dans la moyenne ou point faible, et rapportés aux postes avec `--postes` |
 | 2 | Délai de mise en service | Mois, en fourchette : la plus longue des chaînes raccordement, autorisations et terrain, puis travaux | Délais nationaux côte à côte : raccordement HTA et HTB, instruction et délais constatés des autorisations ; rien sur le terrain, les recours ni les travaux |
 | 3 | Coût complet propre au site | €/an : terrain, raccordement, transport, fiscalité locale, salaires, énergie | Postes réunis avec `--conso` et `--surface` : énergie (acheminement compris) et achat des locaux ; minimum du raccordement à part ; transport, fiscalité locale et salaires dits non chiffrés, sans total |
 | 4 | Accès au marché et aux axes | Minutes | Entrée d'autoroute, port, aéroport et rail par la route, en voiture |
@@ -115,7 +115,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Demande de recharge | Points de charge ouverts au public à 10 km, trafic de la section du réseau national la plus proche (`diagnose`) | `ingestion/extract_mobilite.py` |
 | Aires de repos ou de service | Pour un projet de recharge, sur le continent : les trois plus proches à moins de 5 km (BD TOPO) et la procédure de raccordement d'Enedis propre aux autoroutes concédées (`diagnose`, `compare`, critère Trafic) | `ingestion/zones_activite.py`, `ligne_aires` dans `ingestion/diagnostic/lignes_site.py` |
 | Recherche de sites | `sites` : friches et sites clés en main d'un département compatibles avec le projet, sans classement | `ingestion/sites.py` |
-| Eau et main-d'œuvre | Arrêtés VigiEau, zones de répartition des eaux ; diplômés dans l'isochrone de 45 min, rapportés aux postes du projet avec `--postes` (`diagnose`, `compare`), recrutements techniques | `ingestion/eau.py`, `main_oeuvre.py` |
+| Eau et main-d'œuvre | Arrêtés VigiEau, zones de répartition des eaux ; diplômés dans l'isochrone de 45 min, situés parmi les établissements français (atout, dans la moyenne, point faible) et rapportés aux postes du projet avec `--postes` (`diagnose`, `compare`), recrutements techniques | `ingestion/eau.py`, `main_oeuvre.py`, `infra/calibrer_vivier.py` |
 | Pôles de formation | Étudiants inscrits par commune (universités, écoles, lycées) à la dernière rentrée, d'au moins 3 000 sur le continent et 1 000 en Corse et outre-mer ; carte seulement | `ingestion/extract_main_oeuvre.py`, `fct_poles_formation` |
 | Coût du site | Postes chiffrés (énergie avec `--conso`, achat des locaux avec `--surface`) et postes manquants, sans total (`diagnose`, `compare`) | `couts_site` dans `ingestion/diagnostic/modeles.py` |
 | Tissu économique | Établissements et salariés (Insee, Flores 2024) de la commune et de sa zone d'emploi, premiers secteurs, et secteur du projet avec `--activite`, face à la France (`diagnose`, `compare`) | `ingestion/extract_tissu.py`, `fct_tissu_economique`, `zone_emploi_commune`, seed `dim_secteur_a17` |
@@ -136,7 +136,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 1005 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 1010 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
@@ -146,9 +146,12 @@ existe en open data officiel (skill `nouvelle-source`).
 
 | N° | Étape | Statut | Ce qu'elle apporterait | Condition |
 |---|---|---|---|---|
-| 1 | Intensité carbone horaire du continent | Piste | Courbe horaire comme pour les îles | éCO2mix (RTE, officiel) ; ajouterait une source à la demande ou un bronze, jamais un fournisseur privé |
-| 2 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
-| 3 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
+| 1 | Tuile « Prix des locaux » lisible sans légende | À faire | Comprendre d'un coup d'œil qu'il s'agit du prix de bureaux et d'entrepôts ; le médaillon « € » est mal intégré et les bâtiments ne disent rien du sujet | Médaillon retiré, sujet porté par les bâtiments ; lisible aux trois niveaux et en version lointaine |
+| 2 | Bâtiment universitaire de la tuile « Formation » | À faire | Une université reconnaissable et soignée : corps de pierre claire à corniches, portique à colonnes et fronton vert-de-gris, grand dôme nervuré sur tambour à colonnade et lanternon, jardin clos d'ifs taillés et de vases | Pièce `faculte` de `infra/modeliser_carte.py` ; s'inspirer de l'image de référence sans la copier |
+| 3 | Retrait des panneaux solaires sur poteau | À faire | Des tuiles qui ne montrent que leur sujet : ces arbres solaires décorent les niveaux 2 et 3 de presque tous les types | Pièce `arbre_solaire` retirée des tuiles, des modèles et des instances de `carte.html` ; les panneaux au sol de la filière solaire restent |
+| 4 | Intensité carbone horaire du continent | Piste | Courbe horaire comme pour les îles | éCO2mix (RTE, officiel) ; ajouterait une source à la demande ou un bronze, jamais un fournisseur privé |
+| 5 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
+| 6 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
 
 ## Modèle prédictif d'implantation (gain non établi)
 
@@ -344,6 +347,10 @@ modèle apprend où les permis sont accordés.
   plus de 250 m de tout périmètre, et si chaque plan déclaré par GASPAR est publié ; sinon la règle de la commune s'applique.
 - Critère non lu : dit « non évalué » dans la conclusion, jamais « favorable » par défaut.
 - Ordre de ce qui départage : fixé par activité, dit « jugement de synthèse ».
+- Vivier de compétences : atout à partir de 760 000 diplômés à 45 min, point faible sous 130 000. Ce sont les quarts haut et bas de la
+  même mesure (Insee, recensement 2023 ; isochrones IGN) autour de 500 communes tirées au prorata de leurs établissements ; médiane
+  285 000. Hors conclusion, même pour un point faible ; ni le métier cherché ni la taille du projet n'y entrent. La tuile
+  « Compétences » de la carte prend les mêmes seuils.
 - Prix : tranches Eurostat historiques, pas de prix horaire ; l'acheminement est une part déjà comprise dans le prix moyen.
 - Courbe de charge : lue à la demande, jamais stockée ; coût HP/HC seulement jusqu'à 36 kW.
 - Montée en charge : remplace `--puissance` ; consommation de chaque palier à facteur de charge constant.

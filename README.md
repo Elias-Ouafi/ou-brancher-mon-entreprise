@@ -31,7 +31,7 @@ Elle se lit en deux temps, puis à part ce qui ne change pas d'une adresse à l'
 | Conditions à remplir | Raccordement | Domaine de tension (HTA, HTB), gestionnaire (Enedis, RTE, EDF SEI en Corse et outre-mer), distance à la ligne HTA d'Enedis et coût minimal pour la rejoindre, zone prioritaire RTE la plus proche |
 | | Terrain | Zone du plan local d'urbanisme au point de l'adresse ; friches, zones d'activité et sites clés en main autour |
 | | Risques | Périmètre des plans de prévention à l'adresse ou à moins de 250 m, sinon plans de la commune |
-| Ce qui départage | Compétences, prix des locaux, accès, tissu économique | Diplômés à 45 min, ventes de locaux, minutes jusqu'à l'autoroute, établissements ; trafic pour la recharge |
+| Ce qui départage | Compétences, prix des locaux, accès, tissu économique | Diplômés à 45 min (atout, dans la moyenne ou point faible face aux autres établissements français), ventes de locaux, minutes jusqu'à l'autoroute, établissements ; trafic pour la recharge |
 | Identique partout | Délai, carbone, facture | Repères nationaux ; en Corse et outre-mer, le carbone départage |
 
 L'ordre de ce qui départage suit le type de projet : c'est un jugement de synthèse, pas une note. Le zonage est lu en un
@@ -298,7 +298,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (1005 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (1010 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et
