@@ -502,6 +502,37 @@ def duree_delai(delai: Delai) -> str:
     return f"environ {bas} mois" if bas == haut else f"{bas} à {haut} mois"
 
 
+# En dessous, la limite dépasse 20 km de réseau : elle n'écarte presque aucune adresse
+PUISSANCE_DISTANCE_MIN_MW = 5
+
+
+# Puissance limite d'un consommateur en HTA : la plus petite valeur entre 40 MW et 100/d, où d est
+# la distance en km au poste source, comptée le long du réseau (arrêté du 9 juin 2020)
+def ligne_distance_poste_source(d: Diagnostic) -> str | None:
+    if d.seuil is None or d.est_zni or d.seuil.domaine_turpe != "hta":
+        return None
+    if d.seuil.puissance_mw < PUISSANCE_DISTANCE_MIN_MW:
+        return None
+    return (
+        f"{nombre_court(d.seuil.puissance_mw)} MW se raccordent en HTA jusqu'à"
+        f" {nombre_court(round(100 / d.seuil.puissance_mw, 1))} km de réseau du poste source"
+        " le plus proche ; au-delà, la tension de référence est la HTB et un raccordement en HTA"
+        " perd la réfaction. Distance à demander au gestionnaire (barème d'Enedis, version 7.2,"
+        " p. 23 et 61)"
+    )
+
+
+# Volume national : il situe la demande adressée à RTE, sans rien dire du poste voisin
+def ligne_file_attente(d: Diagnostic) -> str | None:
+    if d.seuil is None or d.est_zni or "RTE" not in d.seuil.gestionnaire:
+        return None
+    return (
+        "en France, environ 37 GW de projets industriels et numériques ont un contrat d'accès au"
+        " réseau de transport fin août 2026, et 29 GW de plus sont en cours d'instruction (RTE,"
+        " Futurs énergétiques, point d'étape de décembre 2026, p. 9)"
+    )
+
+
 def lignes_delais(d: Diagnostic) -> list[str]:
     lignes = []
     if d.seuil is not None and d.seuil.est_zni:

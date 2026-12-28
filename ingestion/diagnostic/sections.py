@@ -26,8 +26,10 @@ from ingestion.diagnostic.lignes_facture import (
     ligne_courbe,
     ligne_cout_raccordement,
     ligne_cout_site,
+    ligne_distance_poste_source,
     ligne_entreprises_adresse,
     ligne_entreprises_commune,
+    ligne_file_attente,
     ligne_flexible,
     ligne_locaux,
     ligne_souscription,
@@ -202,6 +204,11 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
             f" {d.seuil.gestionnaire} : {d.seuil.commentaire}",
         )
         limite(s, "seuil_raccordement")
+        if (distance := ligne_distance_poste_source(d)) is not None:
+            texte(s, f"Distance au poste source : {distance}")
+        if (file := ligne_file_attente(d)) is not None:
+            texte(s, f"File d'attente de RTE : {file}")
+            limite(s, "file_attente_rte")
         if (a := d.acheminement) is not None:
             texte(
                 s,

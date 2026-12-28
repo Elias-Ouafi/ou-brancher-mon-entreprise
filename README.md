@@ -45,7 +45,8 @@ sept zones mutualisées. Poste de livraison, renforcements et poste source reste
 avec le projet, sans classement ni preuve de capacité électrique.
 
 `diagnose` ajoute les délais nationaux connus (raccordement et autorisations, jamais une prévision pour l'adresse),
-les pièces du dossier de raccordement à rassembler (Enedis en HTA, RTE en HTB),
+les pièces du dossier de raccordement à rassembler (Enedis en HTA, RTE en HTB), la distance maximale au poste source
+en HTA à partir de 5 MW, le volume national des projets qui demandent le réseau de RTE,
 l'eau, le solaire, la main-d'œuvre, le tissu économique (commune et zone d'emploi), les bornes de recharge et le trafic autour du site,
 pour un hub de recharge les aires de repos ou de service à moins de 5 km et qui peut y demander le raccordement, les grands permis
 d'industrie et d'entrepôt des cinq dernières années, et une vue aérienne datée.
@@ -297,7 +298,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (997 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (1005 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et
