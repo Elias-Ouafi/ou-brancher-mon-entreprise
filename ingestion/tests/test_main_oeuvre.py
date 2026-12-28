@@ -5,6 +5,7 @@ import re
 import zipfile
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import openpyxl
 import pytest
@@ -19,6 +20,8 @@ from ingestion.diagnostic import (
     formater_diagnostic,
     lire_diagnostic,
 )
+from ingestion.diagnostic.formats import nombre_fr
+from ingestion.diagnostic.verdict import _critere_competences, phrase_verdict
 from ingestion.extract_main_oeuvre import (
     lire_diplomes,
     lire_etudiants,
@@ -29,9 +32,17 @@ from ingestion.extract_main_oeuvre import (
     telecharger_etudiants,
     telecharger_salaries,
 )
-from ingestion.main_oeuvre import MainOeuvreError, lire_isochrone, lire_zone_trajet
+from ingestion.main_oeuvre import (
+    VIVIER_ATOUT,
+    VIVIER_FAIBLE,
+    MainOeuvre,
+    MainOeuvreError,
+    lire_isochrone,
+    lire_zone_trajet,
+)
 from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
+from reporting import carte
 
 ISOCHRONE_URL = "https://isochrone.test/isochrone"
 DIPLOMES_URL = "https://insee.test/diplomes.zip"
@@ -292,6 +303,30 @@ def reglages(medallion_db: Path, tmp_path: Path) -> Settings:
     )
 
 
+@pytest.mark.parametrize(
+    ("diplomes", "niveau"),
+    [
+        (VIVIER_FAIBLE - 1, "point faible"),
+        (VIVIER_FAIBLE, "dans la moyenne"),
+        (VIVIER_ATOUT - 1, "dans la moyenne"),
+        (VIVIER_ATOUT, "atout"),
+    ],
+)
+def test_niveau_du_vivier_hors_conclusion(diplomes: int, niveau: str) -> None:
+    d = SimpleNamespace(main_oeuvre=MainOeuvre(45, 2, diplomes, 0, 2e6, "2023"), postes=None)
+    critere = _critere_competences(d)
+    assert critere.valeur.endswith(f" min, {niveau}")
+    assert "moins de 130 000" in critere.detail and "plus de 760 000" in critere.detail
+    assert phrase_verdict([critere]).startswith("Poursuivre l'étude")
+
+
+# Une grande tuile « Compétences » doit dire la même chose que le verdict
+def test_la_carte_reprend_les_reperes_du_vivier() -> None:
+    page = (Path(carte.__file__).parent / "carte.html").read_text(encoding="utf-8")
+    assert f"competences: [{VIVIER_FAIBLE}, {VIVIER_ATOUT}]" in page
+    assert f"{nombre_fr(VIVIER_FAIBLE)} et {nombre_fr(VIVIER_ATOUT)}" in page
+
+
 @avec_dbt
 def test_diplomes_sommes_dans_l_isochrone_et_recrutements_du_departement(
     httpx_mock: HTTPXMock, reglages: Settings
@@ -319,7 +354,9 @@ def test_diplomes_sommes_dans_l_isochrone_et_recrutements_du_departement(
     # Le contour sert à la carte, pas à la sortie JSON
     assert diagnostic.zone_trajet == [[AUTOUR_DE_LYON]] and "zone_trajet" not in sortie
     tableau = {ligne.indicateur: ligne.valeurs for ligne in lignes([diagnostic, diagnostic])}
-    assert tableau["Main-d'œuvre à 45 min"][0] == "250 700 du supérieur, 101 100 CAP-BEP ou bac"
+    assert tableau["Main-d'œuvre à 45 min"][0] == (
+        "dans la moyenne : 250 700 du supérieur, 101 100 CAP-BEP ou bac"
+    )
     assert tableau["Recrutements techniques (BMO)"][0] == "400 projets, 75,0 % difficiles"
 
 

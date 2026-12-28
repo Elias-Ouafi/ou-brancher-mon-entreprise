@@ -932,7 +932,7 @@ const choix = (l, h) => l[Math.floor(h * l.length) % l.length];
 // Seuils des niveaux 2 et 3 de chaque type, dans l'unité de la donnée ; les seconds valent pour la Corse et l'outre-mer.
 // Repères de lecture pris dans la répartition des données, pas des seuils officiels
 const SEUILS_NIVEAU = { "Nucléaire": [2500, 4500], production: [400, 800, 60, 150], port: [1e7, 4e7, 1.5e6, 4e6], aeroport: [4e4, 2e5, 1e4, 3e4], rail: [3000, 5000], formation: [1e4, 4e4, 3000, 1e4],
-  friches: [10, 50], zones: [20, 100], competences: [1e5, 5e5], locaux: [700, 1300], tissu: [6500, 12500], trafic: [14000, 32000] };
+  friches: [10, 50], zones: [20, 100], competences: [130000, 760000], locaux: [700, 1300], tissu: [6500, 12500], trafic: [14000, 32000] };
 const niveauDe = (type, v, zni = false) => { const s = SEUILS_NIVEAU[type], k = zni && s[2] ? 2 : 0; return v == null ? 1 : v >= s[k + 1] ? 3 : v >= s[k] ? 2 : 1; };
 const insulaire = t => !!GR[t.g].code || t.dep === "2A" || t.dep === "2B";
 // Une maquette tient dans un disque de diamètre 1, socle compris. Bâtiments, arbres et véhicules sont figuratifs :
@@ -1088,7 +1088,7 @@ const TERRAIN = {
   port: { nom: NOM_FRET.port, couleur: FRET.port }, aeroport: { nom: NOM_FRET.aeroport, couleur: FRET.aeroport }, rail: { nom: "Chantier rail-route", couleur: FRET.rail },
   reseau: { nom: "Raccordement", couleur: TEINTE_RESEAU, niveau: ([e]) => e.v, seuils: "HTA, zone grise, HTB" },
   risques: { nom: "Plan de prévention", couleur: "#d9622b", niveau: ([e]) => e.v, seuils: "hors périmètre, à vérifier, dans le périmètre" },
-  competences: { nom: "Compétences", couleur: "#2f8fb8", valeur: ([e]) => e.v, seuils: "diplômés à 45 min : 100 000 et 500 000" },
+  competences: { nom: "Compétences", couleur: "#2f8fb8", valeur: ([e]) => e.v, seuils: "diplômés à 45 min : 130 000 et 760 000" },
   locaux: { nom: "Prix des locaux", couleur: "#c99a1e", valeur: ([e]) => e.v, seuils: "prix : 700 et 1 300 €/m²" },
   tissu: { nom: "Tissu économique", couleur: "#59727e", valeur: ([e]) => e.v, seuils: "établissements : 6 500 et 12 500" },
   trafic: { nom: "Trafic", couleur: "#3b7f4a", valeur: ([e]) => e.v, seuils: "véhicules par jour : 14 000 et 32 000" },
