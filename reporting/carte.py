@@ -414,7 +414,7 @@ def facteurs_carte(d: Diagnostic) -> list[dict[str, Any]]:
     if d.trafic:
         mesures["trafic"] = ("Trafic", d.trafic.vehicules_par_jour)
     facteurs = [
-        {"t": cle, "v": valeur, "mot": lus[nom].valeur}
+        {"t": cle, "v": valeur, "mot": lus[nom].valeur, "etat": lus[nom].etat}
         for cle, (nom, valeur) in mesures.items()
         if nom in lus
     ]

@@ -186,11 +186,17 @@ Touche 0 : le monde en tuiles.
 
 Chaque type de tuile (filières de production, ports, aéroports, chantiers rail-route, autoroute, formation, sites clés
 en main, friches, zones d'activité, Seveso et critères de l'adresse) a trois niveaux d'importance : le socle gagne un
-gradin par niveau et des balises, la tuile grandit et son contenu s'étoffe. Les seuils, pris dans la répartition des
+gradin par niveau et des balises, la tuile grandit et son contenu s'étoffe : un barrage a une chute d'eau, puis deux, puis trois. Les seuils, pris dans la répartition des
 données, sont des repères de lecture sans valeur officielle ; la légende les donne. Sur la case de l'adresse, chaque critère
 évalué a sa tuile (raccordement, plan de prévention, compétences, prix des locaux, tissu économique, trafic, restriction
-d'eau) ; un critère non évalué n'en a pas. Quand une case dépend d'autres cases (pôle de fret le plus proche de chaque
+d'eau) ; un critère non évalué n'en a pas. La crue du plan de prévention monte et se retire sur la sienne, et son eau transparente
+laisse voir les maisons et l'usine englouties. Quand une case dépend d'autres cases (pôle de fret le plus proche de chaque
 mode, entrée d'autoroute), celles-ci s'animent et les autres pâlissent.
+
+Toutes les tuiles sont hexagonales et leur socle donne un avis : **vert** si la tuile sert le projet (fret, formation, zone
+d'activité, site clé en main, raccordement courant…), **rouge** si elle le dessert (Seveso, périmètre d'un plan de prévention,
+restriction d'eau, vivier faible, locaux chers), **noir** si cela dépend du projet ou reste à vérifier (centrale, friche, trafic).
+C'est un repère de lecture : la conclusion ne vient que de la fiche.
 
 La case de l'adresse porte la conclusion. Le cercle et l'antenne du bâtiment sont verts quand rien ne s'oppose au projet, orange
 quand une condition reste à lever, d'autant plus rouges qu'il y en a, et rouges devant un obstacle. À l'arrivée puis à
@@ -314,7 +320,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (1036 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (1039 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

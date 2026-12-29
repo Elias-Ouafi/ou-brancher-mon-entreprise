@@ -117,13 +117,13 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | Métriques | Sept métriques MetricFlow sur l'étoile, pour la démonstration | `dbt/models/semantique/` |
 | Stockage | Warehouse sans index, compacté à la fin de `refresh` ; Parquet réutilisé quand la source n'a pas changé | `ingestion/compactage.py`, `transform.py` |
 | Carte 3D | Deux vues (Raccorder, Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, pôles de formation, zone à 45 min et entrée d'autoroute de l'adresse, curseur horaire des îles, comparaison épinglée, soleil et ciel réglés par vue, reflets du ciel sur les maquettes et le verre, ombres à pénombre constante et ombre de contact sous les maquettes (les pièces animées n'en portent pas), textures PBR sur les maquettes et la roche, étalonnage de « Territoire », grain calculé sur le sol et la mer (discret dans « Raccorder »), arbres réduits à une silhouette vus de loin, bâtiment de l'adresse dont le cercle et l'antenne prennent la couleur de la décision, confettis et acclamations ou alarme selon la conclusion, cases liées animées et reste estompé, aucun texte sur la carte (noms au survol et dans la fiche), fiche d'analyse repliable à critères dépliables, image calculée en 6 à 43 ms selon le zoom sur une puce graphique intégrée, son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
-| Modèles Blender de la carte | 24 types de tuiles à trois niveaux (socle à gradins, balises, contenu), pour la production, les accès, le territoire et les critères de l'adresse ; pièces communes (coques blanches, tours plantées, immeubles de bureaux, écolodges, serres, véhicules, ouvrages), université à dôme et portique, tuile de l'adresse, bâtiment de l'entreprise et son halo, massifs, arbres ; versions détaillée et lointaine, plus les détails de 41 pièces, visibles de près seulement ; sept matières PBR, pièces répétées en instances | `infra/modeliser_carte.py`, `infra/tuiles_carte.py`, `infra/matieres_carte.py`, `reporting/modeles/carte.glb` |
+| Modèles Blender de la carte | 24 types de tuiles hexagonales à trois niveaux (socle à gradins vert, rouge ou noir selon l'avis, balises, contenu), pour la production, les accès, le territoire et les critères de l'adresse ; pièces communes (coques blanches, tours plantées, immeubles de bureaux, écolodges, véhicules, ouvrages), université à dôme et portique, tuile de l'adresse, bâtiment de l'entreprise et son halo, massifs, arbres ; versions détaillée et lointaine, plus les détails de 41 pièces, visibles de près seulement ; sept matières PBR, pièces répétées en instances | `infra/modeliser_carte.py`, `infra/tuiles_carte.py`, `infra/matieres_carte.py`, `reporting/modeles/carte.glb` |
 | Application | Fenêtre d'accueil (type de projet, jauge de puissance), une ou deux adresses, courbe de charge, parcours des critères en deux temps, rapport PDF, comparaison en CSV | `reporting/app.py` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 1036 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 1039 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
@@ -296,7 +296,15 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
   Architecture commune d'inspiration Anno 2205, solarpunk et Humankind (coques blanches, verre, toits plantés), sauf les friches et
   l'université, classique à dôme. Aucun panneau solaire sur poteau.
 - Aucun texte sur la carte : une tuile se comprend par ses objets, son nom vient au survol et dans la fiche. L'export en image garde
-  une légende sous la carte. « Prix des locaux » montre une grande clé et des bureaux, sans symbole monétaire.
+  une légende sous la carte. Conventions : triangle jaune pour un danger, médaillon rond pour une activité, aucun arbre devant le sujet.
+  « Prix des locaux » montre une grande clé, une étiquette à code-barres et des bureaux, sans symbole monétaire ; « Raccordement », une
+  fiche électrique géante dans sa prise.
+- Forme : tuiles, dalles et parvis sont des hexagones tournés comme la grille ; hors pièces mobiles, rien ne dépasse du socle de plus de 0,025 (un
+  test le mesure).
+- Socle d'une tuile : vert favorable, rouge défavorable, noir si cela dépend du projet ou reste à vérifier. Il suit l'état du critère, le
+  niveau ou le type : centrales, friches et trafic restent noirs ; « à vérifier » aussi. Repère de lecture, sans effet sur la conclusion.
+- Crue : l'eau, seule matière transparente des tuiles, monte et se retire en 14 s ; contenue par une digue hors périmètre, dans la plaine au
+  bord, par-dessus maisons et usine dans le périmètre. Sans animation, la carte la montre au plus haut.
 - Décision sur la carte : le cercle et l'antenne du bâtiment vont du vert (rien de bloquant) au rouge (obstacle), par l'orange, d'autant
   plus foncé qu'il reste de conditions à lever. Confettis et acclamations, ou alarme, aux deux extrêmes seulement : « à lever d'abord »
   n'est ni bon ni mauvais. La couleur suit la conclusion, elle n'est pas une note.
