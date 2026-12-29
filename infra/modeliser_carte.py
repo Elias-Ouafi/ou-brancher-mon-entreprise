@@ -800,6 +800,110 @@ def immeuble_toit(f):
     f.barre(GRIS, (0.1, 0.5, -0.05), (0.1, 0.5, 0.05), 0.012, 3)
 
 
+# Immeuble de bureaux à angles droits, dans un cube unité : la trame de fenêtres le distingue des
+# tours ovales, décor commun à toutes les tuiles
+def bureaux_etage(f):
+    f.boite(VERRE, 0, 0, 0, 0.97, 1, 0.95)
+    f.boite(COQUE, 0, 0, 0, 1, 0.3, 1)
+    if f.loin:
+        return
+    for k in range(9):
+        x = (k / 8 - 0.5) * 0.97
+        for z in (-0.485, 0.485):
+            f.boite(COQUE, x, 0.3, z, 0.028, 0.7, 0.03)
+    for k in range(5):
+        z = (k / 4 - 0.5) * 0.95
+        for x in (-0.49, 0.49):
+            f.boite(COQUE, x, 0.3, z, 0.02, 0.7, 0.045)
+
+
+# Hall vitré en retrait, porte et auvent à la couleur de la tuile
+def bureaux_rez(f):
+    f.boite(OMBRE, 0, 0, 0, 1.04, 0.07, 1.08)
+    f.boite(VERRE, 0, 0.07, -0.02, 0.92, 0.93, 0.88)
+    f.boite(ACCENT, 0, 0.72, 0.53, 0.34, 0.1, 0.3)
+    f.boite(AMBRE, 0, 0.07, 0.425, 0.16, 0.6, 0.02)
+    if f.loin:
+        return
+    for k in range(5):
+        for z in (-0.46, 0.46):
+            f.boite(COQUE, (k / 4 - 0.5) * 0.94, 0.07, z, 0.035, 0.93, 0.05)
+
+
+# Acrotère et machines de toit
+def bureaux_toit(f):
+    f.boite(COQUE, 0, 0, 0, 1.02, 0.3, 1.03)
+    f.boite(OMBRE, 0, 0.3, 0, 0.95, 0.02, 0.92)
+    if f.loin:
+        return
+    for x, z, sx, sz in ((-0.26, 0.02, 0.24, 0.4), (0.2, -0.14, 0.16, 0.3)):
+        f.boite(GRIS, x, 0.3, z, sx, 0.55, sz)
+
+
+# Traits de chaque lettre dans une case de 0,7 sur 1
+LETTRES = {
+    "À": [
+        ((0, 0), (0.35, 1)),
+        ((0.35, 1), (0.7, 0)),
+        ((0.14, 0.34), (0.56, 0.34)),
+        ((0.2, 1.3), (0.4, 1.14)),
+    ],
+    "V": [
+        ((0, 1), (0.35, 0)),
+        ((0.35, 0), (0.7, 1)),
+    ],
+    "E": [
+        ((0, 0), (0, 1)),
+        ((0, 1), (0.6, 1)),
+        ((0, 0.5), (0.5, 0.5)),
+        ((0, 0), (0.6, 0)),
+    ],
+    "N": [
+        ((0, 0), (0, 1)),
+        ((0, 1), (0.65, 0)),
+        ((0.65, 0), (0.65, 1)),
+    ],
+    "D": [
+        ((0, 0), (0, 1)),
+        ((0, 1), (0.4, 1)),
+        ((0.4, 1), (0.68, 0.7)),
+        ((0.68, 0.7), (0.68, 0.3)),
+        ((0.68, 0.3), (0.4, 0)),
+        ((0.4, 0), (0, 0)),
+    ],
+    "R": [
+        ((0, 0), (0, 1)),
+        ((0, 1), (0.6, 1)),
+        ((0.6, 1), (0.6, 0.5)),
+        ((0.6, 0.5), (0, 0.5)),
+        ((0.25, 0.5), (0.65, 0)),
+    ],
+}
+
+
+# Banderole « À VENDRE » tendue en façade, face à z : le prix vient des ventes, jamais des loyers
+def banderole(f):
+    f.boite(ACCENT, 0, 0, 0, 0.3, 0.135, 0.006)
+    h, encre = 0.046, "#2b2412"
+    for mot, y in (("À", 0.074), ("VENDRE", 0.013)):
+        x = -(len(mot) * 0.96 - 0.26) * h / 2
+        for lettre in mot:
+            for (ax, ay), (bx, by) in LETTRES[lettre]:
+                long = math.hypot(bx - ax, by - ay) * h + 0.007
+                centre = (x + (ax + bx) / 2 * h, y + (ay + by) / 2 * h, 0.0035)
+                tourne = pose(*centre, rz=math.atan2(by - ay, bx - ax))
+                coins = [(-long / 2, -0.0042), (long / 2, -0.0042), (long / 2, 0.0042)]
+                coins.append((-long / 2, 0.0042))
+                if f.loin:
+                    # Le dos d'un trait, caché dans la toile, se réduit à une pointe
+                    sommets = [*((u, v, 0.002) for u, v in coins), (0, 0, -0.002)]
+                    faces = [[0, 1, 2, 3], *([(k + 1) % 4, k, 4] for k in range(4))]
+                    f.ajouter(sommets, faces, encre, tourne)
+                    continue
+                f.peau(encre, [[(u, v, z) for u, v in coins] for z in (-0.002, 0.002)], tourne)
+            x += 0.96 * h
+
+
 # Fût de hauteur 1 et de diamètre 1 au pied : la fumée sort en y = 1
 def cheminee(f):
     f.tour(OMBRE, [(0.75, 0), (0.75, 0.025), (0.62, 0.04)], n=16)
@@ -1842,20 +1946,6 @@ def enseigne_reseau(f):
     decoupe(f, "*#ffc93a", [*eclair, (0.006, 0.02)], 0.022, HAUT_ENSEIGNE)
 
 
-def enseigne_euro(f):
-    medaillon(f, "#f1c040")
-    n = 7 if f.loin else 18
-    angles = [0.75 + k * (TAU - 1.5) / n for k in range(n + 1)]
-    arc = [
-        [(math.cos(a) * r + 0.012, math.sin(a) * r + HAUT_ENSEIGNE, z) for r, z in coupe]
-        for a in angles
-        for coupe in [((0.055, -0.021), (0.078, -0.021), (0.078, 0.021), (0.055, 0.021))]
-    ]
-    f.peau("#5a4310", arc)
-    for y in (-0.016, 0.016):
-        f.boite("#5a4310", -0.04, HAUT_ENSEIGNE + y - 0.007, 0, 0.09, 0.014, 0.043)
-
-
 def enseigne_metier(f):
     medaillon(f, "#ffffff")
     n = 8 if f.loin else 20
@@ -2267,7 +2357,10 @@ MODELES = [
             socle_gradin,
             balise,
             enseigne_reseau,
-            enseigne_euro,
+            bureaux_rez,
+            bureaux_etage,
+            bureaux_toit,
+            banderole,
             enseigne_metier,
             enseigne_risque,
             enseigne_eau,
@@ -2322,6 +2415,7 @@ METALLIQUES = ("conteneur", "camion", "wagon", "motrice", "avion", "voiture", "c
 METALLIQUES += ("pylone", "porte_conteneurs", "remorqueur", "halle_voute", "halle_dent", "drapeau")
 METALLIQUES += ("eolienne", "rotor", "seveso", "hydrolienne", "maree", "balise")
 SANS_TEXTURE = ("volute", "flamme", "passant", "salarie", "panneau", "enseigne", "toque")
+SANS_TEXTURE += ("banderole",)
 BOIS = ("#8a6a48", "#7d6a52", "#5b4632", "#c9a86a", "#6b4a2a", "#5e4338", "#b08a5a", "#6b4f2a")
 BOIS += ("#c9a06a", "#b98a55", "#4b3a2c")
 VERDURE = ("#6faa48", "#5f9a3c", "#3f8a3f", "#4f9a45", "#5d8f3a", "#6f9f3f", "#3b7f4a", "#7d8a45")
