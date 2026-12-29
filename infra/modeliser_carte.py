@@ -13,7 +13,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).parent))
 from matieres_carte import etalonner, habiller, planche
-from tuiles_carte import DALLE, PAVE, QUAI, SOL, composer
+from tuiles_carte import DALLE, PAVE, QUAI, SOL, TERRASSES, composer, cote_rive
 
 SORTIE = Path(__file__).resolve().parents[1] / "reporting" / "modeles" / "carte.glb"
 
@@ -859,10 +859,42 @@ PANNETON += [(0.081, -0.027), (0.081, -0.036), (0.09, -0.036), (0.098, -0.03), (
 # Toile tendue en façade, face à z : la clé dit des locaux à acquérir, sans lettre ni monnaie
 def banderole(f):
     f.boite(ACCENT, 0, 0, 0, 0.3, 0.135, 0.006)
-    cle(f, "#2b2412", -0.018, 0.074, 0.0035, 0.002)
+    etiquette_prix(f, 0, 0.0675, 0.78, 0.004, couchee=True)
 
 
-# Clé géante debout devant les locaux, son porte-clés en forme d'immeuble pendu à l'anneau
+# Étiquette à code-barres, œillet compris : un prix, sans chiffre ni monnaie
+def etiquette_prix(f, x, y, e, ep, couchee=False):
+    def place(u, v):
+        return (x + v * e, y - u * e) if couchee else (x + u * e, y + v * e)
+
+    def plaque(teinte, u, v, large, haut, d):
+        coins = [
+            (u + a * large / 2, v + b * haut / 2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+        ]
+        f.peau(teinte, [[(*place(p, q), w) for p, q in coins] for w in (-d, d)])
+
+    carton = [
+        (-0.07, -0.09),
+        (0.07, -0.09),
+        (0.07, 0.055),
+        (0.03, 0.1),
+        (-0.03, 0.1),
+        (-0.07, 0.055),
+    ]
+    f.peau("#f08a24", [[(*place(u, v), w) for u, v in carton] for w in (-ep, ep)])
+    plaque("#ffffff", 0, -0.02, 0.118, 0.115, ep + 0.0012)
+    barres = ((-0.045, 0.01), (-0.028, 0.015), (-0.007, 0.007), (0.011, 0.017), (0.037, 0.012))
+    for u, large in barres[:: 2 if f.loin else 1]:
+        plaque(SOMBRE, u, -0.02, large, 0.092, ep + 0.0024)
+    if f.loin:
+        return
+    cx, cy = place(0, 0.074)
+    r = 0.012 * e
+    f.tour(SOMBRE, [(r, -ep - 0.001), (r, ep + 0.001)], cx, cy, 0, n=10, rx=TAU / 4)
+
+
+# Clé géante debout devant les locaux ; à son anneau pendent un immeuble miniature et une étiquette
+# à code-barres : des locaux et leur prix, sans lettre ni monnaie
 def cle_locaux(f):
     or_, x = "#e2a52a", 0.0
     f.tour("#dcdccf", [(0.06, 0), (0.06, 0.012), (0.046, 0.018), (0.046, 0.03)], n=20)
@@ -884,6 +916,8 @@ def cle_locaux(f):
             if k or c:
                 f.boite(VERRE, x + 0.084 + c * 0.02, 0.09 + k * 0.028, 0, 0.013, 0.018, 0.0285)
     f.boite("#5b4632", x + 0.084, 0.083, 0, 0.013, 0.024, 0.0285)
+    f.barre(GRIS, (-0.05, 0.226, 0), (-0.092, 0.196, 0), 0.0035, 6)
+    etiquette_prix(f, -0.092, 0.122, 1, 0.005)
 
 
 # Fût de hauteur 1 et de diamètre 1 au pied : la fumée sort en y = 1
@@ -988,11 +1022,11 @@ def poste(f):
             f.barre(OMBRE, (x, 0.004, z), (x, 0.021, z), 0.0013, 3)
 
 
-# Plateau hexagonal : liseré à la couleur demandée, bordure de pierre autour du parvis
+# Plateau hexagonal : liseré et margelle à la couleur demandée, assez larges pour se lire de haut
 def socle(f):
     f.tour(ACCENT, [(0.5, 0), (0.5, 0.026), (0.493, 0.033), (0.484, 0.035)], n=6)
     margelle = [(0.478, 0.03), (0.478, 0.043), (0.465, 0.043), (0.465, 0.03)]
-    f.tour("#dcdccf", margelle, n=6, ferme=True)
+    f.tour(ACCENT, margelle, n=6, ferme=True)
 
 
 # Roche sous le socle, de y = 0 à -1, étirée jusqu'au point le plus bas du sol
@@ -1089,21 +1123,16 @@ def barrage(f):
     anneau(OMBRE, 0.367, 0.435, haut, haut + 0.01)
     anneau(LUEUR, 0.433, 0.438, haut + 0.006, haut + 0.014)
     anneau(LUEUR, 0.364, 0.3685, haut - 0.018, haut - 0.013)
-    rive = [(-0.3, -0.36), (-0.1, -0.425), (0.1, -0.425), (0.3, -0.36)]
+    rive = [(-0.27, -0.3), (-0.06, -0.43), (0.06, -0.43), (0.27, -0.3)]
     contour = [sur(a, 0.385) for a in reversed(angles)] + rive
     f.peau(PEINT, [[(x, y, z) for x, z in contour] for y in (0, haut * 0.82)])
     f.peinture = roche
-    for a in (-0.17, 0, 0.17):
-        x, z = sur(a, 0.356)
-        for c in (-1, 1):
-            f.boite(GRIS, x + c * 0.036, 0, z, 0.009, haut * 0.97, 0.03, ry=-a)
-        f.boite(OMBRE, x, haut * 0.94, z, 0.084, 0.022, 0.026, ry=-a)
     if f.loin:
         return
     anneau(COQUE, 0.367, 0.3705, haut + 0.009, haut + 0.02)
     for k in range(-6, 7):
         a = k * 0.1
-        if abs(k) > 2:
+        if abs(k) > 3:
             x, z = sur(a, 0.366)
             h = haut * (0.86 - 0.02 * abs(k))
             pied = [(-0.007, -0.01), (0.007, -0.01), (0.007, 0.028), (-0.007, 0.028)]
@@ -1114,12 +1143,6 @@ def barrage(f):
             x, z = sur(a, 0.427)
             f.barre(GRIS, (x, haut, z), (x, haut + 0.036, z), 0.0016, 4)
             f.boule(AMBRE, x, haut + 0.038, z, 0.0035, 0.0035, 0.0035, 1, bosses=0)
-    # Vannes : treuil au-dessus de chaque évacuateur
-    for a in (-0.17, 0, 0.17):
-        x, z = sur(a, 0.362)
-        for c in (-1, 1):
-            f.boite(COQUE, x + c * 0.03, haut, z, 0.008, 0.036, 0.012, ry=-a)
-        f.boite("#f0b23c", x, haut + 0.034, z, 0.074, 0.009, 0.016, 0.001, ry=-a)
     # Tour de prise d'eau dans la retenue
     x, z = sur(0.42, 0.475)
     f.tour(COQUE, [(0.017, 0.19), (0.015, 0.285)], x, 0, z, n=12)
@@ -1127,8 +1150,68 @@ def barrage(f):
     f.tour(OMBRE, [(0.021, 0.3), (0.019, 0.305), (0.004, 0.314)], x, 0, z, n=12)
     x2, z2 = sur(0.42, 0.43)
     poutre(f, GRIS, (x, 0.262, z), (x2, 0.262, z2), 0.01, 0.005)
+
+
+# Évacuateur de crue et son treuil : le barrage en a autant que de chutes
+def vanne(f):
+    haut = 0.25
     for c in (-1, 1):
-        poutre(f, GRIS, (c * 0.105, 0.008, -0.14), (c * 0.086, 0.008, -0.05), 0.01, 0.022)
+        f.boite(GRIS, c * 0.036, 0, 0, 0.009, haut * 0.97, 0.03)
+        f.boite(COQUE, c * 0.03, haut, -0.006, 0.008, 0.036, 0.012)
+    f.boite(OMBRE, 0, haut * 0.94, 0, 0.084, 0.022, 0.026)
+    f.boite("#f0b23c", 0, haut + 0.034, -0.006, 0.074, 0.009, 0.016, 0.001)
+
+
+def vanne_zoom(f):
+    f.tour("#59646a", [(0.005, -0.008), (0.005, 0.008)], 0, 0.297, -0.004, n=8, rz=TAU / 4)
+
+
+# Prisme de contour [x, z], de y = 0 à y = h
+def prisme(f, teinte, contour, h):
+    f.peau(teinte, [[(x, y, z) for x, z in contour] for y in (0, h)])
+
+
+# Terrain que la crue n'atteint pas, au ras du parvis hexagonal
+def terrasse(niveau):
+    def modeler(f):
+        prisme(f, "#8fae5c", cote_rive(niveau, False), TERRASSES[niveau - 1])
+
+    return modeler
+
+
+# Eau de la crue, haute de 1 : la carte l'étire à mesure qu'elle monte. Un rien plus étroite que le
+# parvis, sans quoi ses flancs et la margelle se confondraient
+def crue(niveau):
+    def modeler(f):
+        prisme(f, ACCENT, cote_rive(niveau, True, 0.464), 1)
+
+    return modeler
+
+
+# Fiche géante branchée dans une prise murale. Le mur est à droite, le câble sort à gauche
+def prise(f):
+    y, orange = 0.085, "#f08a24"
+    f.boite(COQUE, 0.0, 0, 0, 0.022, 0.17, 0.15, 0.006)
+    f.tour(OMBRE, [(0.052, -0.013), (0.052, -0.009)], 0, y, 0, n=24, rz=TAU / 4)
+    corps = [
+        (0.012, 0.21),
+        (0.017, 0.2),
+        (0.02, 0.165),
+        (0.043, 0.135),
+        (0.047, 0.07),
+        (0.047, 0.062),
+    ]
+    f.tour(orange, corps, 0, y, 0, n=20, rz=TAU / 4)
+    for c in (-1, 1):
+        f.barre("#c9b06a", (-0.066, y, c * 0.022), (-0.008, y, c * 0.022), 0.008, 10)
+    # Câble souple, jusqu'au sol
+    n = 4 if f.loin else 12
+    points = []
+    for k in range(n + 1):
+        u = k / n
+        points.append((-0.2 - 0.035 * math.sin(u * math.pi / 2), y * (1 - u) ** 1.6 + 0.008, 0))
+    for a, b in pairwise(points):
+        f.barre(SOMBRE, a, b, 0.009, 8)
 
 
 # Chaufferie, dépoussiéreur, parc à charbon et convoyeur
@@ -1645,17 +1728,15 @@ def arbre_rond(f, x, y, z, e, graine):
 # y = 0 sous le socle ; le halo se place à part, sur l'axe de la tour
 def entreprise(f):
     f.tour(ACCENT, [(0.5, 0), (0.5, 0.029), (0.488, 0.035)], n=6)
-    # Des anneaux dans le disque : sans eux, l'ombre du bord s'étale jusqu'au centre
-    parvis = [(0.45, 0.034), *((r, 0.047) for r in (0.45, 0.43, 0.34, 0.22, 0.1))]
-    f.tour("#e6e1d2", parvis, n=36)
-    f.tour(
-        BLANC, [(0.464, 0.034), (0.464, 0.056), (0.446, 0.056), (0.446, 0.034)], n=36, ferme=True
-    )
-    for r in (0.34, 0.25):
+    # Des anneaux dans le parvis : sans eux, l'ombre du bord s'étale jusqu'au centre
+    parvis = [(0.47, 0.034), *((r, 0.047) for r in (0.47, 0.44, 0.34, 0.22, 0.1))]
+    f.tour("#e6e1d2", parvis, n=6)
+    f.tour(BLANC, [(0.484, 0.034), (0.484, 0.056), (0.466, 0.056), (0.466, 0.034)], n=6, ferme=True)
+    for r in (0.4, 0.3):
         f.tour(
             "#cfc8b4",
             [(r, 0.047), (r, 0.0485), (r - 0.006, 0.0485), (r - 0.006, 0.047)],
-            n=36,
+            n=6,
             ferme=True,
         )
 
@@ -1785,11 +1866,11 @@ def entreprise(f):
         )
 
     # Aire de drones et son drone posé
-    x, z = -0.35, 0.16
+    x, z = -0.33, 0.14
     f.tour(BLANC, [(0.02, 0.046), (0.009, 0.075), (0.009, 0.21), (0.03, 0.245)], x, 0, z, n=12)
-    f.tour(BLANC, [(0.07, 0.243), (0.076, 0.257), (0.064, 0.257), (0.03, 0.257)], x, 0, z, n=28)
+    f.tour(BLANC, [(0.07, 0.243), (0.076, 0.257), (0.064, 0.257), (0.03, 0.257)], x, 0, z, n=6)
     bord = [(0.078, 0.25), (0.078, 0.263), (0.07, 0.263), (0.07, 0.25)]
-    f.tour(ACCENT, bord, x, 0, z, n=28, ferme=True)
+    f.tour(ACCENT, bord, x, 0, z, n=6, ferme=True)
     f.tour(
         ACCENT,
         [(0.04, 0.256), (0.04, 0.2585), (0.035, 0.2585), (0.035, 0.256)],
@@ -1813,11 +1894,11 @@ def entreprise(f):
         [(0.098, 0.046), *((r, 0.054) for r in (0.098, 0.088, 0.04))],
         -0.12,
         0,
-        0.32,
-        n=28,
+        0.29,
+        n=6,
     )
     margelle = [(0.108, 0.046), (0.108, 0.061), (0.096, 0.061), (0.096, 0.046)]
-    f.tour(BLANC, margelle, -0.12, 0, 0.32, n=28, ferme=True)
+    f.tour(BLANC, margelle, -0.12, 0, 0.29, n=6, ferme=True)
     for k in range(4):
         a = -0.6 + k * 0.4
         f.boite(
@@ -1832,11 +1913,11 @@ def entreprise(f):
             ry=a,
         )
     for x, z, e, graine in (
-        (-0.3, 0.3, 1.05, 2),
+        (-0.26, 0.24, 0.9, 2),
         (0.05, 0.38, 0.85, 4),
-        (-0.4, -0.12, 0.95, 6),
-        (0.41, -0.05, 0.85, 8),
-        (-0.3, -0.3, 0.9, 10),
+        (-0.36, -0.14, 0.9, 6),
+        (0.36, -0.12, 0.85, 8),
+        (0.12, -0.33, 0.9, 10),
     ):
         f.tour("#cfc8b4", [(0.022 * e, 0.046), (0.022 * e, 0.053)], x, 0, z, n=10)
         arbre_rond(f, x, 0.05, z, e, graine)
@@ -2313,26 +2394,6 @@ def ecolodge(f):
         )
 
 
-# Serre géodésique : nervures blanches, jardin en gradins visible sous le verre
-def serre(f):
-    f.tour("#e4dfd0", [(0.105, 0), (0.105, 0.012), (0.095, 0.016)], n=24)
-    f.tour("#6faa48", [(0.09, 0.014), (0.06, 0.03), (0.0, 0.036)], n=16)
-    m = 3 if f.loin else 5
-    arc = [
-        (0.094 * math.cos(k * TAU / 4 / m), 0.014 + 0.092 * math.sin(k * TAU / 4 / m))
-        for k in range(m)
-    ]
-    f.tour(SERRE, [*arc, (0.004, 0.106)], n=20)
-    n = 6 if f.loin else 10
-    for k in range(n):
-        a = k * TAU / n
-        s, c = math.sin(a), math.cos(a)
-        for (r, y), (r2, y2) in pairwise([*arc, (0.004, 0.106)]):
-            f.barre(COQUE, (s * r, y, c * r), (s * r2, y2, c * r2), 0.002, 4)
-    f.tour(COQUE, [(0.014, 0.103), (0.014, 0.109), (0.004, 0.114)], n=12)
-
-
-# Feu tricolore : le trafic, vu de loin
 def feu_tricolore(f):
     f.tour(OMBRE, [(0.026, 0), (0.026, 0.008), (0.008, 0.016), (0.0075, 0.19)], n=12)
     f.boite(SOMBRE, 0, 0.18, 0, 0.068, 0.178, 0.046, 0.007)
@@ -2385,19 +2446,15 @@ def arbre_sec(f):
                 f.barre(bois, milieu, milieu + pousse, 0.011, 3)
 
 
+# Pieu jaune et sa traverse au ras de l'eau : les deux rotors, animés, se posent aux bouts
 def hydrolienne(f):
-    f.peau(
-        "#f0b23c",
-        [
-            [(x, y, z) for x, y in ((-0.05, 0), (0.05, 0), (0.04, 0.014), (-0.04, 0.014))]
-            for z in (-0.016, 0.016)
-        ],
-    )
-    f.boite(COQUE, 0, 0.014, 0, 0.03, 0.02, 0.018, 0.003)
-    f.tour(COQUE, [(0.003, 0.034), (0.002, 0.075)], n=8)
-    f.boule(AMBRE, 0, 0.078, 0, 0.005, 0.005, 0.005, 1, finesse=2, bosses=0)
-    for x in (-0.034, 0.034):
-        f.tour("#2f5f7a", [(0.02, -0.004), (0.02, 0.004)], x, 0.012, 0, n=16, rz=TAU / 4)
+    f.tour("#f0b23c", [(0.013, 0), (0.013, 0.115), (0.017, 0.118), (0.017, 0.126)], n=14)
+    f.tour(OMBRE, [(0.0135, 0.02), (0.0135, 0.03)], n=14)
+    f.boite("#f0b23c", 0, 0.056, 0, 0.18, 0.012, 0.018, 0.002)
+    for c in (-1, 1):
+        nacelle = [(0.005, -0.03), (0.011, -0.02), (0.011, 0.006), (0.008, 0.012)]
+        f.tour(COQUE, nacelle, c * 0.085, 0.062, 0, n=12, rx=TAU / 4)
+    f.boule(AMBRE, 0, 0.132, 0, 0.007, 0.007, 0.007, 1, finesse=2, bosses=0)
 
 
 def phare(f):
@@ -3149,36 +3206,6 @@ def ecolodge_zoom(f):
         )
 
 
-def serre_zoom(f):
-    # Pannes horizontales, porte et bacs de culture
-    for a in (0.35, 0.8):
-        r, y = 0.0948 * math.cos(a), 0.014 + 0.0928 * math.sin(a)
-        f.tour(
-            COQUE,
-            [(r, y), (r, y + 0.002), (r - 0.004, y + 0.002), (r - 0.004, y)],
-            n=20,
-            ferme=True,
-        )
-    f.boite(COQUE, 0, 0.012, 0.094, 0.03, 0.034, 0.014)
-    f.boite(VERRE, 0, 0.0125, 0.1015, 0.022, 0.029, 0.002)
-    f.boite("#59646a", 0, 0.0125, 0.103, 0.0012, 0.029, 0.001)
-    for x in (-0.028, 0.028):
-        lampadaire(f, x, 0.012, 0.099, 0.026)
-    for k in range(9):
-        a = 0.5 + k * 0.66
-        f.boite("#cfc8b4", math.sin(a) * 0.112, 0, math.cos(a) * 0.112, 0.022, 0.006, 0.009, ry=a)
-        f.boule(
-            ("#e58fb0", "#5f9a3c", "#f0c94a")[k % 3],
-            math.sin(a) * 0.112,
-            0.008,
-            math.cos(a) * 0.112,
-            0.009,
-            0.004,
-            0.005,
-            k,
-        )
-
-
 def aerogare_zoom(f):
     for x in (-0.0205, -0.0105, 0.0105, 0.0205):
         f.boite("#59646a", x, 0, 0.0362, 0.0012, 0.04, 0.0016)
@@ -3599,9 +3626,6 @@ def barrage_zoom(f):
     for k in range(-6, 7, 2):
         x, z = sur(k * 0.1 + 0.05, 0.4)
         f.boite("#f1efe6", x, 0.2602, z, 0.014, 0.0008, 0.002, ry=-(k * 0.1 + 0.05))
-    for a in (-0.17, 0, 0.17):
-        x, z = sur(a, 0.36)
-        f.tour("#59646a", [(0.005, -0.008), (0.005, 0.008)], x, 0.297, z, n=8, rz=TAU / 4)
 
 
 def maree_zoom(f):
@@ -3747,23 +3771,24 @@ def entreprise_zoom(f):
     f.boite(FACADE, x1 - 0.02, 0.05, z1 + 0.205, 0.032, 0.046, 0.002)
     f.boite(SOMBRE, x1 - 0.02, 0.05, z1 + 0.2064, 0.0012, 0.046, 0.001)
     # Passerelle : main courante ; aire de drones : garde-corps et feux
-    x, z = -0.35, 0.16
-    garde_corps(f, cercle(0.0745, 0.262, 20, x, z), 0.011, 0.0007, "#c3ccd0")
+    x, z = -0.33, 0.14
+    garde_corps(f, cercle(0.0745, 0.262, 6, x, z), 0.011, 0.0007, "#c3ccd0")
     echelle(f, (x + 0.0125, 0.075, z), (x + 0.0125, 0.235, z), (0, 0, 0.004), 0.0007, 18)
     for k in range(6):
         a = k * TAU / 6
         f.boite(AMBRE, x + math.sin(a) * 0.056, 0.257, z + math.cos(a) * 0.056, 0.004, 0.003, 0.004)
     # Parvis : lampadaires, fontaine du bassin, jardinières et arceaux à vélos
-    for a in (0.5, 1.9, 3.3, 4.3, 5.4):
+    for k in range(6):
+        a = k * TAU / 6
         lampadaire(f, math.sin(a) * 0.425, 0.047, math.cos(a) * 0.425, 0.062)
     vasque = [(0.014, 0.054), (0.007, 0.064), (0.007, 0.078), (0.03, 0.086), (0.03, 0.09)]
-    f.tour(BLANC, vasque, -0.12, 0, 0.32, n=14)
-    f.tour("*#bfe6f2", [(0.0035, 0.09), (0.002, 0.108), (0.006, 0.116)], -0.12, 0, 0.32, n=7)
+    f.tour(BLANC, vasque, -0.12, 0, 0.29, n=14)
+    f.tour("*#bfe6f2", [(0.0035, 0.09), (0.002, 0.108), (0.006, 0.116)], -0.12, 0, 0.29, n=7)
     for k in range(5):
-        u = 0.09 + k * 0.013
+        u = -0.09 + k * 0.013
         for d in (-0.009, 0.009):
-            f.barre("#8b989e", (u, 0.047, -0.4 + d), (u, 0.06, -0.4 + d), 0.0009, 4)
-        f.barre("#8b989e", (u, 0.06, -0.409), (u, 0.06, -0.391), 0.0009, 4)
+            f.barre("#8b989e", (u, 0.047, -0.36 + d), (u, 0.06, -0.36 + d), 0.0009, 4)
+        f.barre("#8b989e", (u, 0.06, -0.369), (u, 0.06, -0.351), 0.0009, 4)
     for u, v, a in ((-0.24, 0.24, 0.8), (-0.02, 0.2, -0.4), (0.17, -0.2, 2.4)):
         banc(f, u, 0.0485, v, 0.042, a)
 
@@ -3779,6 +3804,8 @@ MODELES = [
     ("ilot", ilot, 0, None),
     ("assise", assise, 0, None),
     ("piton", piton, 0, None),
+    *((f"terrasse_{k}", terrasse(k), 0, None) for k in (1, 2)),
+    *((f"crue_{k}", crue(k), 0, None) for k in (1, 2, 3)),
     ("entreprise", entreprise, 38, None),
     ("entreprise_halo", entreprise_halo, 38, None),
     *(
@@ -3811,6 +3838,8 @@ MODELES = [
             poste,
             socle,
             barrage,
+            vanne,
+            prise,
             thermique,
             panneau,
             digesteur,
@@ -3854,7 +3883,6 @@ MODELES = [
             voiture,
             conteneur,
             ecolodge,
-            serre,
             feu_tricolore,
             cable,
             arbre_sec,
@@ -3888,7 +3916,6 @@ MODELES = [
             boutique_zoom,
             maison_zoom,
             ecolodge_zoom,
-            serre_zoom,
             aerogare_zoom,
             tour_controle_zoom,
             autoroute_zoom,
@@ -3902,6 +3929,7 @@ MODELES = [
             chateau_eau_zoom,
             borne_zoom,
             barrage_zoom,
+            vanne_zoom,
             maree_zoom,
             eolienne_zoom,
             pylone_zoom,
@@ -3911,7 +3939,7 @@ MODELES = [
         )
     ),
 ]
-SANS_LOIN = ("massif", "ilot", "entreprise", "socle", "bloc", "volute", "haie")
+SANS_LOIN = ("massif", "ilot", "entreprise", "socle", "bloc", "volute", "haie", "terrasse", "crue")
 
 # Rayons de l'ombre portée des creux, répartis sur la demi-sphère
 RAYONS = [(math.sqrt(1 - ((k + 0.5) / 40) ** 2), (k + 0.5) / 40, k * 2.39996) for k in range(40)]
@@ -3936,7 +3964,7 @@ METALLIQUES = ("conteneur", "camion", "wagon", "motrice", "avion", "voiture", "c
 METALLIQUES += ("pylone", "porte_conteneurs", "remorqueur", "halle_voute", "halle_dent", "drapeau")
 METALLIQUES += ("eolienne", "rotor", "seveso", "hydrolienne", "maree", "balise")
 SANS_TEXTURE = ("volute", "flamme", "passant", "salarie", "panneau", "enseigne", "toque")
-SANS_TEXTURE += ("banderole", "cle_locaux", "feu_tricolore", "cable")
+SANS_TEXTURE += ("banderole", "cle_locaux", "feu_tricolore", "cable", "crue", "prise")
 BOIS = ("#8a6a48", "#7d6a52", "#5b4632", "#c9a86a", "#6b4a2a", "#5e4338", "#b08a5a", "#6b4f2a")
 BOIS += ("#c9a06a", "#b98a55", "#4b3a2c")
 VERDURE = ("#6faa48", "#5f9a3c", "#3f8a3f", "#4f9a45", "#5d8f3a", "#6f9f3f", "#3b7f4a", "#7d8a45")
@@ -3953,6 +3981,8 @@ def texture(nom, teinte):
         return "feuillage"
     if nom.startswith(VEGETAUX):
         return "feuillage"
+    if nom.startswith("terrasse"):
+        return "herbe"
     if nom.startswith(ROCHES_NUES):
         return "herbe" if (nom, teinte) == ("ilot", ACCENT) else "roche"
     if nom.startswith(METALLIQUES):

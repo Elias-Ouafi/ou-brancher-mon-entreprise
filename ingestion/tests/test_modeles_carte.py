@@ -73,7 +73,7 @@ def _poses(glb: dict, noeuds: list[dict], piece: str) -> int:
 def test_trois_niveaux_par_type_de_tuile(glb: dict) -> None:
     tuiles = {n["name"][6:]: n for n in glb["nodes"] if n["name"].startswith("tuile_")}
     terrain = GABARIT.split("const TERRAIN = {")[1].split("const terrainObjs")[0]
-    types = set(re.findall(r"(?:^  |, )(\w+): \{ nom:", terrain, re.MULTILINE))
+    types = set(re.findall(r"(?:^  |, )(\w+): \{ avis:", terrain, re.MULTILINE))
     filieres = GABARIT.split("const TUILE_FILIERE = {")[1].split("}")[0]
     types |= set(re.findall(r': "(\w+)"', filieres)) | {"autre", "formation", "site"}
     assert len(types) == 24
@@ -87,6 +87,100 @@ def test_trois_niveaux_par_type_de_tuile(glb: dict) -> None:
             assert _poses(glb, ps, "balise") == (0, 3, 6)[niveau - 1], t
             nommes = {p["extras"]["mouvement"] for p in ps if "mouvement" in p.get("extras", {})}
             assert nommes <= connus, t
+
+
+def _accents(glb: dict, noeud: dict, accent: str | None = None) -> set[tuple[str, str | None]]:
+    accent = noeud.get("extras", {}).get("accent", accent)
+    ici = {(glb["meshes"][noeud["mesh"]]["name"], accent)} if "mesh" in noeud else set()
+    return ici.union(*(_accents(glb, glb["nodes"][i], accent) for i in noeud.get("children", [])))
+
+
+# Le socle porte l'avis (vert, rouge ou noir) : rien d'autre ne prend sa couleur, et lui n'en prend
+# pas d'autre
+def test_le_socle_porte_seul_la_couleur_de_l_avis(glb: dict) -> None:
+    porteurs = {"socle", "socle_gradin", "balise"}
+    for n in glb["nodes"]:
+        if n["name"].startswith("tuile_"):
+            poses = _accents(glb, n)
+            assert {p for p, a in poses if a == "socle"} <= porteurs, n["name"]
+            assert {a for p, a in poses if p in porteurs} == {"socle"}, n["name"]
+    terrain = GABARIT.split("const TERRAIN = {")[1].split("const terrainObjs")[0]
+    assert terrain.count("avis: ") == terrain.count("nom: ")
+
+
+def test_une_chute_par_niveau_de_barrage(glb: dict) -> None:
+    tuiles = {n["name"]: n for n in glb["nodes"]}
+    for niveau in (1, 2, 3):
+        pieces = _descendants(glb, tuiles[f"tuile_hydraulique_{niveau}"])
+        assert _poses(glb, pieces, "vanne") == niveau
+        chutes = [p for p in pieces if p.get("extras", {}).get("accent") == "~chute"]
+        assert sum(_poses(glb, [c, *_descendants(glb, c)], "bloc") for c in chutes) == niveau
+
+
+def _matrice(t: list[float], q: list[float], s: list[float]) -> np.ndarray:
+    x, y, z, w = q
+    m = np.eye(4)
+    m[:3, :3] = np.array(
+        [
+            [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+        ]
+    ) * np.array(s)
+    m[:3, 3] = t
+    return m
+
+
+# Vue de dessus, une tuile est un hexagone : hors pièces mobiles, rien ne déborde du socle. Les
+# branches, les bras des pylônes et les toits en porte-à-faux ont 0,025 de jeu
+def test_rien_ne_deborde_de_l_hexagone(glb: dict) -> None:
+    octets = carte.MODELES.read_bytes()
+    debut = 28 + struct.unpack_from("<I", octets, 12)[0]
+
+    def lire(rang: int, colonnes: int) -> np.ndarray:
+        a = glb["accessors"][rang]
+        depart = debut + glb["bufferViews"][a["bufferView"]].get("byteOffset", 0)
+        n = a["count"] * colonnes
+        valeurs = np.frombuffer(octets, "<f4", n, depart + a.get("byteOffset", 0))
+        return valeurs.reshape(-1, colonnes)
+
+    sommets = {
+        i: np.vstack([lire(p["attributes"]["POSITION"], 3) for p in m["primitives"]])
+        for i, m in enumerate(glb["meshes"])
+    }
+    normales = np.array([[np.sin(a), 0, np.cos(a)] for a in np.radians([30, 90, 150])])
+    debords: dict[str, float] = {}
+
+    def visiter(noeud: dict, monde: np.ndarray, tuile: str) -> None:
+        if "mouvement" in noeud.get("extras", {}):
+            return
+        ici = monde @ _matrice(
+            noeud.get("translation", [0, 0, 0]),
+            noeud.get("rotation", [0, 0, 0, 1]),
+            noeud.get("scale", [1, 1, 1]),
+        )
+        if "mesh" in noeud:
+            poses = [np.eye(4)]
+            if instances := noeud.get("extensions", {}).get("EXT_mesh_gpu_instancing"):
+                lus = [
+                    lire(instances["attributes"][c], n)
+                    for c, n in (("TRANSLATION", 3), ("ROTATION", 4), ("SCALE", 3))
+                ]
+                poses = [_matrice(*trs) for trs in zip(*lus, strict=True)]
+            points = sommets[noeud["mesh"]]
+            for pose in poses:
+                m = ici @ pose
+                apotheme = np.abs((points @ m[:3, :3].T + m[:3, 3]) @ normales.T).max()
+                cle = f"{tuile} {glb['meshes'][noeud['mesh']]['name']}"
+                debords[cle] = max(debords.get(cle, 0), float(apotheme))
+        for i in noeud.get("children", []):
+            visiter(glb["nodes"][i], ici, tuile)
+
+    for n in glb["nodes"]:
+        if n["name"].startswith("tuile_"):
+            visiter({**n, "translation": [0, 0, 0]}, np.eye(4), n["name"][6:])
+    limite = 0.5 * np.cos(np.pi / 6) + 0.025
+    assert {c: round(v, 3) for c, v in debords.items() if v > limite} == {}
 
 
 # Le lecteur de carte.html ne lit que ces attributs, sans entrelacement

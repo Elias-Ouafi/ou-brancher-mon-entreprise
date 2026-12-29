@@ -793,7 +793,7 @@ function choisirDetail() { const parPixel = renderer.domElement.height / (2 * Ma
   semer(parPixel); detailler(parPixel); }
 // Pièce posée sur le parvis (SOL), teinte seule : `fondre` range ensuite la couleur dans les sommets
 // Une teinte peut finir par une texture (« @roche ») et commencer par un effet : « ! » accent d'une pièce instanciée, « ~ » eau qui coule (direction et écume), « * » lueur, « % » verre qui prend le ciel
-const SOL = .046, peints = new Map(), EAUX = { "~chute": ["#bfe6ee", 0, -.55, 0, 1], "~riviere": ["#2f93b8", 0, 0, .16, .5], "~lac": ["#2380a6", .012, 0, .03, .12], "~bassin": ["#25789f", .03, 0, .012, .14] };
+const SOL = .046, peints = new Map(), EAUX = { "~chute": ["#bfe6ee", 0, -.55, 0, 1], "~riviere": ["#2f93b8", 0, 0, .16, .5], "~lac": ["#2380a6", .012, 0, .03, .12], "~bassin": ["#25789f", .03, 0, .012, .14], "~crue": ["#2b86bd", .02, 0, .03, .22] };
 const peint = c => { if (!peints.has(c)) { const [nom, tissu] = c.split("@"), eau = EAUX[nom], m = mat(eau ? eau[0] : nom === "!" ? "#ffffff" : nom.replace(/^[*%]/, "")); m.userData.effet = eau ? eau.slice(1) : c[0] === "*" ? [0, 0, 0, 2] : c[0] === "%" ? [0, 0, 0, 3] : [+(nom === "!"), 0, 0, -(MATIERES.rangs[tissu] || 0)]; peints.set(c, m); } return peints.get(c); };
 const pose = (g, geo, c, x, y, z, sx, sy, sz, ry = 0) => { const o = piece(geo, peint(c), x, SOL + y, z, sx, sy, sz); o.rotation.y = ry; g.add(o); return o; };
 // Modèles faits dans Blender (`infra/modeliser_carte.py`) : une géométrie par matière, dont le nom est une teinte de `peint` ;
@@ -858,7 +858,9 @@ if (vEffet.w > .01 && vEffet.w < 1.5) { float v = length(vEffet.xyz); vec3 d = v
 else if (vEffet.w > 2.5) { roughnessFactor = .18; float rasant = 1. - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(.16, .36, .46) * (.12 + .75 * rasant * rasant); }
 else if (vEffet.w > 1.5) totalEmissiveRadiance += diffuseColor.rgb * .85;`); };
 voiler(PEINTURE, VOILE, !REDUCED); voiler(landMesh.material, VOILE_SOL);
-// Socle hexagonal au liseré de la filière ; dessous, une assise de roche étirée jusqu'au point le plus bas du sol
+// L'eau d'une crue est la seule matière transparente des tuiles : on y voit les maisons et l'usine englouties
+const CRUE = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: .5, depthWrite: false, envMap: CIEL }); CRUE.onBeforeCompile = PEINTURE.onBeforeCompile; CRUE.customProgramCacheKey = PEINTURE.customProgramCacheKey;
+// Socle hexagonal à la couleur de l'avis ; dessous, une assise de roche étirée jusqu'au point le plus bas du sol
 const deuxVues = g => { const geo = fondre(g); geo.userData.loin = fondre(g, true); return geo; };
 const assiseGeo = (() => { const g = new THREE.Group(); modele(g, "assise", 0, -SOL, 0, 1, 0, null); return deuxVues(g); })();
 // `cle` nomme une variante : ses maquettes partagent leurs maillages. Les pièces mobiles restent à part, chacune avec son
@@ -876,7 +878,8 @@ const MOUVEMENTS = {
   fumee: (o, t, b, [s, k, n]) => { const u = (t * .085 + k / n) % 1, e = s * (.6 + 1.25 * u) * Math.min(1, u * 9) * Math.min(1, (1 - u) * 4.5); o.position.set(b.x + s * 2.3 * u * u, b.y + s * 3 * u, b.z - s * .5 * u * u); o.scale.set(Math.max(e, .001), Math.max(e * .82, .001), Math.max(e, .001)); o.rotation.y = k * 2 + t * .15; },
   ecume: (o, t, b, [k]) => { const w = .5 + .5 * Math.sin(t * 2.6 + k * 2.3); o.position.y = b.y + .012 * w; o.scale.setScalar(.75 + .5 * w); o.rotation.y = t * .5 + k; },
   rotor: (o, t, b, [vitesse, k]) => { o.rotation.z = t * vitesse + k; },
-  houle: (o, t, b, [k]) => { o.position.y = b.y + .003 * Math.sin(t * 1.4 + k * 1.9); o.rotation.set(.05 * Math.sin(t * 1.1 + k), k * .7, .05 * Math.sin(t * .9 + k * 2)); },
+  // L'eau monte, tient, puis se retire. Elle part du plus haut : une carte sans animation montre la crue
+  crue: (o, t, b, [haut]) => { const u = (t / 14 + .5) % 1, v = u < .12 ? 0 : u < .45 ? adouci((u - .12) / .33) : u < .72 ? 1 : 1 - adouci((u - .72) / .28); o.scale.y = Math.max(.001, haut * v + .0015 * v * Math.sin(t * 2.2)); },
   flamme: (o, t) => { const w = Math.sin(t * 9) * .5 + Math.sin(t * 14.3) * .5; o.scale.set(1 - .12 * w, 1 + .25 * w, 1 - .12 * w); o.rotation.y = t; },
   // Une voie par sens, demi-tour escamoté aux deux bouts
   navette: (o, t, b, [x0, x1, duree, depart]) => { const u = (t / duree + depart) % 1, retour = u >= .5, v = (retour ? u - .5 : u) * 2, k = adouci(v); o.position.set(b.x + (retour ? x1 + (x0 - x1) * k : x0 + (x1 - x0) * k), b.y, b.z + (retour ? -.012 : .012)); o.rotation.y = retour ? -Math.PI / 2 : Math.PI / 2; o.scale.setScalar(Math.max(.001, Math.min(1, Math.min(v, 1 - v) * 14))); },
@@ -887,17 +890,17 @@ const MOUVEMENTS = {
   levage_boite: (o, t, b, [zMer, yMer, zQuai, duree, depart, quai]) => { const u = (t / duree + depart) % 1, [z, y] = levee(Math.min(u, .54), zMer, yMer, zQuai), v = (!quai || escale(t)) && u < .97 ? u < .54 ? Math.min(1, u * 25) : 1 - Math.max(0, (u - .85) * 9) : .001; o.position.set(b.x, b.y + y, z); o.scale.setScalar(Math.max(.001, v)); },
   levage_pince: (o, t, b, [zMer, yMer, zQuai, duree, depart]) => { const [z, y] = levee((t / duree + depart) % 1, zMer, yMer, zQuai); o.position.set(b.x, b.y + y + .025, z); },
   levage_cable: (o, t, b, [zMer, yMer, zQuai, duree, depart]) => { const [z, y] = levee((t / duree + depart) % 1, zMer, yMer, zQuai); o.position.set(b.x, b.y + y + .03, z); o.scale.set(1, Math.max(.001, .22 - y - .03), 1); } };
-// Pièces d'une tuile telles que Blender les a posées ; l'accent `bord` est la couleur du type
+// Pièces d'une tuile telles que Blender les a posées ; `teintes` donne les accents `bord` (couleur du type) et `socle` (avis)
 // Un nœud peut porter plusieurs fois son maillage (EXT_mesh_gpu_instancing) ; l'accent vient du parent, un par couleur.
 // `semis` reçoit les pièces que la carte dessine en instances, avec leur place dans la maquette ; les autres se fondent en un maillage
-function monter(g, noeuds, doc, bord, semis, accentParent) { for (const i of noeuds) { const n = doc.nodes[i], { accent = accentParent, mouvement, p } = n.extras || {}, o = new THREE.Group(), instances = n.extensions && n.extensions.EXT_mesh_gpu_instancing;
+function monter(g, noeuds, doc, teintes, semis, accentParent) { for (const i of noeuds) { const n = doc.nodes[i], { accent = accentParent, mouvement, p } = n.extras || {}, o = new THREE.Group(), instances = n.extensions && n.extensions.EXT_mesh_gpu_instancing;
     if (n.translation) o.position.fromArray(n.translation); if (n.rotation) o.quaternion.fromArray(n.rotation); if (n.scale) o.scale.fromArray(n.scale);
-    if (mouvement) { o.name = "mobile"; o.mouvement = (m, t, b) => MOUVEMENTS[mouvement](m, t, b, p); }
-    if (n.mesh != null) { const nom = doc.meshes[n.mesh].name, couleur = accent === "bord" ? bord : accent, lus = instances && ["TRANSLATION", "ROTATION", "SCALE"].map(c => LIRE(instances.attributes[c]));
+    if (mouvement) { o.name = "mobile"; o.matiere = mouvement === "crue" ? CRUE : PEINTURE; o.mouvement = (m, t, b) => MOUVEMENTS[mouvement](m, t, b, p); }
+    if (n.mesh != null) { const nom = doc.meshes[n.mesh].name, couleur = teintes[accent] || accent, lus = instances && ["TRANSLATION", "ROTATION", "SCALE"].map(c => LIRE(instances.attributes[c]));
       for (let k = 0; k < (lus ? lus[0].count : 1); k++) { const q = lus ? new THREE.Group() : o; if (lus) { q.position.fromBufferAttribute(lus[0], k); q.quaternion.fromBufferAttribute(lus[1], k); q.scale.fromBufferAttribute(lus[2], k); o.add(q); }
         if (semis && !mouvement && INSTANCIEES.has(nom)) { q.updateMatrix(); semis.push({ nom, matrice: q.matrix.clone(), couleur: col(couleur).multiplyScalar(.95 + .1 * hash(semis.length + 1, 3)) }); }
         else for (const { teinte, geo } of PIECES.get(nom)) q.add(piece(geo, peint(teindre(teinte, couleur)), 0, 0, 0)); } }
-    g.add(o); if (n.children) monter(o, n.children, doc, bord, mouvement ? null : semis, accent); } }
+    g.add(o); if (n.children) monter(o, n.children, doc, teintes, mouvement ? null : semis, accent); } }
 // Détails fins (`<nom>_zoom` dans Blender), montés à la première approche : seule une maquette qui occupe TAILLE_ZOOM pixels les montre
 // (la tour de l'entreprise, deux fois plus haute que large, compte pour sa hauteur)
 const TAILLE_ZOOM = 260, detailsZoom = new Map();
@@ -934,10 +937,12 @@ function semer(parPixel) { camera.updateMatrixWorld(); champVu.setFromProjection
   for (const lots of lotsSemis.values()) for (const m of lots) for (const [a, n] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { a.clearUpdateRanges(); if (m.count) { a.addUpdateRange(0, m.count * n); a.needsUpdate = true; } } }
 // Trois niveaux par type de tuile : le socle gagne un gradin par niveau et des balises, la tuile sa taille et son contenu
 const GRADIN = .075, TAILLE_NIVEAU = [.66, .83, 1];
-function installer(type, bord, niveau = 1) { const cle = `${type}_${niveau}`, levee = GRADIN * (niveau - 1); if (!modeles.has(cle + bord)) { const g = new THREE.Group(), { doc, noeuds } = TUILES.get(cle), semis = []; monter(g, noeuds, doc, bord, semis);
-    modeles.set(cle + bord, { semis, geo: deuxVues(g), mobiles: g.children.filter(o => o.name === "mobile").map(o => [o.position.clone(), o.mouvement, deuxVues(o)]) }); }
-  const { geo, mobiles, semis } = modeles.get(cle + bord), g = new THREE.Group(), assise = new THREE.Mesh(assiseGeo, PEINTURE); assise.name = "assise"; assise.position.y = -levee; g.add(new THREE.Mesh(geo, PEINTURE), assise); g.userData = { assise, levee, semis, mobiles: [], modele: [cle, bord] }; porteurs.push(g);
-  for (const [p, m, r] of mobiles) { const o = mobile(g, p.x, p.y, p.z, m); o.origine = p; o.add(new THREE.Mesh(r, PEINTURE)); mouvoir(o, 0); g.userData.mobiles.push(o); }
+// Socle de chaque tuile : vert si elle sert le projet, rouge si elle le dessert, noir si cela dépend du projet
+const SOCLES = { atout: "#2fa34a", frein: "#d23a28", neutre: "#23282c" }, MOT_AVIS = { atout: "favorable", frein: "défavorable", neutre: "ni pour ni contre" };
+function installer(type, bord, niveau = 1, avis = "neutre") { const cle = `${type}_${niveau}`, variante = cle + bord + avis, levee = GRADIN * (niveau - 1); if (!modeles.has(variante)) { const g = new THREE.Group(), { doc, noeuds } = TUILES.get(cle), semis = []; monter(g, noeuds, doc, { bord, socle: SOCLES[avis] }, semis);
+    modeles.set(variante, { semis, geo: deuxVues(g), mobiles: g.children.filter(o => o.name === "mobile").map(o => [o.position.clone(), o.mouvement, deuxVues(o), o.matiere]) }); }
+  const { geo, mobiles, semis } = modeles.get(variante), g = new THREE.Group(), assise = new THREE.Mesh(assiseGeo, PEINTURE); assise.name = "assise"; assise.position.y = -levee; g.add(new THREE.Mesh(geo, PEINTURE), assise); g.userData = { assise, levee, semis, mobiles: [], modele: [cle, bord], avis }; porteurs.push(g);
+  for (const [p, m, r, matiere] of mobiles) { const o = mobile(g, p.x, p.y, p.z, m); o.origine = p; o.add(new THREE.Mesh(r, matiere)); mouvoir(o, 0); g.userData.mobiles.push(o); }
   g.traverse(o => { o.castShadow = o.receiveShadow = o.parent === null || o.parent.name !== "mobile"; }); return g; }
 const choix = (l, h) => l[Math.floor(h * l.length) % l.length];
 // Seuils des niveaux 2 et 3 de chaque type, dans l'unité de la donnée ; les seconds valent pour la Corse et l'outre-mer.
@@ -973,7 +978,7 @@ const place = (t, centre) => { const entoure = avecAdresse.has(t.i), n = nCase[t
 for (const p of DATA.production) { const t = caseDe(p.case); if (!t || !t.land) continue;
   const niv = niveauDe(p.f === "Nucléaire" ? p.f : "production", p.mw, insulaire(t)), { d, x, z } = place(t), s = d * TAILLE_NIVEAU[niv - 1];
   const g = installer(TUILE_FILIERE[p.f] || "autre", FILIERES[p.f] || "#7fe3ff", niv); g.scale.set(s, s, s);
-  g.position.set(x, 0, z); g.rotation.y = hash(t.c, t.r) * .8 - .4;
+  g.position.set(x, 0, z);
   Object.assign(g.userData, { i: t.i, hub: p, ph: hash(t.r, t.c) * 6, pied: s * .5 }); g.traverse(o => o.userData.hub = p);
   maquettes.production.push(g); followers.push(g); prodObjs.push({ p, t, niv }); }
 enLot("production", "hub");
@@ -985,24 +990,24 @@ markers.fret = new THREE.Group(); scene.add(markers.fret);
 const valeurFret = p => p.m === "rail" ? p.ml : p.v;
 const fretObjs = [];
 for (const p of DATA.fret || []) { const t = caseDe(p.case); if (!t || !t.land) continue;
-  const niv = niveauDe(p.m, valeurFret(p), insulaire(t)), { d, x, z } = place(t), s = d * TAILLE_NIVEAU[niv - 1], g = installer(p.m, FRET[p.m], niv); g.scale.set(s, s, s);
-  g.position.set(x, 0, z); g.rotation.y = hash(t.r, t.c) * .8 - .4;
+  const niv = niveauDe(p.m, valeurFret(p), insulaire(t)), { d, x, z } = place(t), s = d * TAILLE_NIVEAU[niv - 1], g = installer(p.m, FRET[p.m], niv, "atout"); g.scale.set(s, s, s);
+  g.position.set(x, 0, z);
   Object.assign(g.userData, { i: t.i, ph: hash(t.r, t.c) * 6, pied: s * .5 }); g.traverse(o => o.userData.fret = p); maquettes.fret.push(g); followers.push(g); fretObjs.push({ p, t, niv }); }
 enLot("fret", "fret");
 
 // Pôles de formation : une faculté à colonnes et une pile de livres coiffée d'une toque, sur un parvis animé
 const FORMATION = "#1fa79a"; markers.formation = new THREE.Group(); scene.add(markers.formation);
 const formationObjs = [];
-for (const p of DATA.formation || []) { const t = caseDe(p.case); if (!t || !t.land) continue; const niv = niveauDe("formation", p.e, insulaire(t)), { d, x, z } = place(t), s = d * TAILLE_NIVEAU[niv - 1], g = installer("formation", FORMATION, niv); g.scale.set(s, s, s);
-  g.position.set(x, 0, z); g.rotation.y = hash(t.r, t.c) * .8 - .4;
+for (const p of DATA.formation || []) { const t = caseDe(p.case); if (!t || !t.land) continue; const niv = niveauDe("formation", p.e, insulaire(t)), { d, x, z } = place(t), s = d * TAILLE_NIVEAU[niv - 1], g = installer("formation", FORMATION, niv, "atout"); g.scale.set(s, s, s);
+  g.position.set(x, 0, z);
   Object.assign(g.userData, { i: t.i, pied: s * .5 }); maquettes.formation.push(g); g.traverse(o => o.userData.formation = p); followers.push(g); formationObjs.push({ p, t, niv }); }
 enLot("formation", "formation");
 const nomFormation = p => esc(p.n) + (p.nc > 1 ? ` et ${p.nc - 1} commune${p.nc > 2 ? "s" : ""} voisine${p.nc > 2 ? "s" : ""}` : "");
 
 // Site clé en main, mât au drapeau doré. Le niveau suit l'année annoncée : lots nus et viabilisés, halle en place, puis site complet
 const niveauSite = s => { const an = parseInt(s.m); return an <= 2025 ? 3 : an === 2026 ? 2 : 1; };
-for (const s of DATA.sites) { const t = caseDe(s.case); if (!t || !t.land) continue; const niv = niveauSite(s), { d, x, z } = place(t), g = installer("site", "#f1c040", niv), e = d * TAILLE_NIVEAU[niv - 1]; g.scale.set(e, e, e);
-  g.position.set(x, 0, z); g.rotation.y = hash(t.r, t.c) * .8 - .4;
+for (const s of DATA.sites) { const t = caseDe(s.case); if (!t || !t.land) continue; const niv = niveauSite(s), { d, x, z } = place(t), g = installer("site", "#f1c040", niv, "atout"), e = d * TAILLE_NIVEAU[niv - 1]; g.scale.set(e, e, e);
+  g.position.set(x, 0, z);
   Object.assign(g.userData, { i: t.i, pied: e * .5 }); g.traverse(o => o.userData.site = s); maquettes.sites.push(g); followers.push(g); }
 enLot("sites", "site");
 
@@ -1077,24 +1082,26 @@ geoTerre.attributes.champ.needsUpdate = true;
 markers.terrain = new THREE.Group(); scene.add(markers.terrain);
 const ACCES = "acces", somme = (es, c) => es.reduce((a, e) => a + (e[c] || 0), 0);
 const TEINTE_RESEAU = "#7d6bb0";
+// `avis` : ce que la tuile change au projet. Neutre quand cela dépend de lui (une friche est un terrain à dépolluer, le trafic amène
+// des clients et des bouchons) ou quand la réponse reste à obtenir (raccordement à étudier, adresse au bord d'un plan)
 const TERRAIN = {
-  friches: { nom: "Friche", pluriel: "friches", couleur: "#b07a4a", valeur: es => somme(es, "ha"), mot: es => `${fmt(somme(es, "ha"), 1)} ha`, seuils: "surface : 10 et 50 ha" },
-  zones: { nom: "Zone d'activité", pluriel: "zones d'activité", couleur: "#6f8aa3", valeur: es => somme(es, "ha"), mot: es => `${fmt(somme(es, "ha"), 1)} ha`, seuils: "surface : 20 et 100 ha" },
-  seveso: { nom: "Seveso", pluriel: "sites Seveso", couleur: "#c2571a", niveau: es => Math.min(3, 1 + es.filter(e => /haut/i.test(e.s)).length), mot: es => es.some(e => /haut/i.test(e.s)) ? "seuil haut" : "seuil bas", seuils: "seuil bas, un site seuil haut, plusieurs" },
-  autoroute: { nom: "Entrée d'autoroute", couleur: "#4d6f94", niveau: ([e]) => e.min == null ? 1 : e.min <= 10 ? 3 : e.min <= 20 ? 2 : 1, seuils: "trajet : plus de 20 min, 20 min, 10 min" },
-  port: { nom: NOM_FRET.port, couleur: FRET.port }, aeroport: { nom: NOM_FRET.aeroport, couleur: FRET.aeroport }, rail: { nom: "Chantier rail-route", couleur: FRET.rail },
-  reseau: { nom: "Raccordement", couleur: TEINTE_RESEAU, niveau: ([e]) => e.v, seuils: "HTA, zone grise, HTB" },
-  risques: { nom: "Plan de prévention", couleur: "#d9622b", niveau: ([e]) => e.v, seuils: "hors périmètre, à vérifier, dans le périmètre" },
-  competences: { nom: "Compétences", couleur: "#2f8fb8", valeur: ([e]) => e.v, seuils: "diplômés à 45 min : 130 000 et 760 000" },
-  locaux: { nom: "Prix des locaux", couleur: "#c99a1e", valeur: ([e]) => e.v, seuils: "prix : 700 et 1 300 €/m²" },
-  tissu: { nom: "Tissu économique", couleur: "#59727e", valeur: ([e]) => e.v, seuils: "établissements : 6 500 et 12 500" },
-  trafic: { nom: "Trafic", couleur: "#3b7f4a", valeur: ([e]) => e.v, seuils: "véhicules par jour : 14 000 et 32 000" },
-  eau: { nom: "Restriction d'eau", couleur: "#2380a6", niveau: ([e]) => e.v, seuils: "vigilance, alerte, alerte renforcée ou crise" } };
+  friches: { avis: () => "neutre", nom: "Friche", pluriel: "friches", couleur: "#b07a4a", valeur: es => somme(es, "ha"), mot: es => `${fmt(somme(es, "ha"), 1)} ha`, seuils: "surface : 10 et 50 ha" },
+  zones: { avis: () => "atout", nom: "Zone d'activité", pluriel: "zones d'activité", couleur: "#6f8aa3", valeur: es => somme(es, "ha"), mot: es => `${fmt(somme(es, "ha"), 1)} ha`, seuils: "surface : 20 et 100 ha" },
+  seveso: { avis: () => "frein", nom: "Seveso", pluriel: "sites Seveso", couleur: "#c2571a", niveau: es => Math.min(3, 1 + es.filter(e => /haut/i.test(e.s)).length), mot: es => es.some(e => /haut/i.test(e.s)) ? "seuil haut" : "seuil bas", seuils: "seuil bas, un site seuil haut, plusieurs" },
+  autoroute: { avis: (e, n) => n > 1 ? "atout" : "neutre", nom: "Entrée d'autoroute", couleur: "#4d6f94", niveau: ([e]) => e.min == null ? 1 : e.min <= 10 ? 3 : e.min <= 20 ? 2 : 1, seuils: "trajet : plus de 20 min, 20 min, 10 min" },
+  port: { avis: () => "atout", nom: NOM_FRET.port, couleur: FRET.port }, aeroport: { avis: () => "atout", nom: NOM_FRET.aeroport, couleur: FRET.aeroport }, rail: { avis: () => "atout", nom: "Chantier rail-route", couleur: FRET.rail },
+  reseau: { avis: ([e]) => e.etat === "ok" ? "atout" : "neutre", nom: "Raccordement", couleur: TEINTE_RESEAU, niveau: ([e]) => e.v, seuils: "HTA, zone grise, HTB" },
+  risques: { avis: (e, n) => ["atout", "neutre", "frein"][n - 1], nom: "Plan de prévention", couleur: "#d9622b", niveau: ([e]) => e.v, seuils: "hors périmètre, à vérifier, dans le périmètre" },
+  competences: { avis: (e, n) => ["frein", "neutre", "atout"][n - 1], nom: "Compétences", couleur: "#2f8fb8", valeur: ([e]) => e.v, seuils: "diplômés à 45 min : 130 000 et 760 000" },
+  locaux: { avis: (e, n) => ["atout", "neutre", "frein"][n - 1], nom: "Prix des locaux", couleur: "#c99a1e", valeur: ([e]) => e.v, seuils: "prix : 700 et 1 300 €/m²" },
+  tissu: { avis: (e, n) => n > 2 ? "atout" : "neutre", nom: "Tissu économique", couleur: "#59727e", valeur: ([e]) => e.v, seuils: "établissements : 6 500 et 12 500" },
+  trafic: { avis: () => "neutre", nom: "Trafic", couleur: "#3b7f4a", valeur: ([e]) => e.v, seuils: "véhicules par jour : 14 000 et 32 000" },
+  eau: { avis: (e, n) => n > 1 ? "frein" : "neutre", nom: "Restriction d'eau", couleur: "#2380a6", niveau: ([e]) => e.v, seuils: "vigilance, alerte, alerte renforcée ou crise" } };
 const terrainObjs = [], tuilesTerrain = [];
 for (const G of autourAdresses.values()) { const { t, genre, type, pole, es } = G, T = TERRAIN[type]; if (!T) continue;
   const deja = pole && fretObjs.find(o => o.p === pole);
-  G.niv = deja ? deja.niv : T.niveau ? T.niveau(es) : T.valeur ? niveauDe(type, T.valeur(es)) : 1;
-  if (!pole) { const p = place(t), m = p.d * TAILLE_NIVEAU[G.niv - 1], g = installer(type, T.couleur, G.niv); G.maquette = g;
+  G.niv = deja ? deja.niv : T.niveau ? T.niveau(es) : T.valeur ? niveauDe(type, T.valeur(es)) : 1; G.avis = T.avis(es, G.niv);
+  if (!pole) { const p = place(t), m = p.d * TAILLE_NIVEAU[G.niv - 1], g = installer(type, T.couleur, G.niv, G.avis); G.maquette = g;
     g.scale.set(m, m, m); g.position.set(p.x, 0, p.z); Object.assign(g.userData, { i: t.i, pied: m * .5, calque: markers.terrain }); markers.terrain.add(g); followers.push(g); tuilesTerrain.push(g); }
   else G.maquette = maquettes.fret.find(g => g.userData.fret === pole);
   terrainObjs.push({ genre, type, es, t, niv: G.niv });
@@ -1120,9 +1127,10 @@ function legendeBassin() { const zones = ADRESSES.map((A, k) => [A, k, A.verdict
 function legendeFormation() { const ps = formationObjs.filter(o => o.t.g === carte).map(o => o.p), somme = c => ps.reduce((a, p) => a + p[c], 0);
   return `<h3>Formation</h3>${ps.length ? `<div class="filieres"><span><i style="background:${FORMATION}"></i>Pôles de formation</span><span>${ps.length}</span><span>Universités</span><span>${fmt(somme("u"))}</span><span>Écoles</span><span>${fmt(somme("ec"))}</span><span>Lycées (BTS, prépas)</span><span>${fmt(somme("ly"))}</span></div>` : "<p>Aucun pôle de formation au-dessus du seuil sur cette carte.</p>"}<p>Étudiants inscrits${ps.length ? ` à la rentrée ${ps[0].a}` : ""} dans les communes d'au moins ${GR[carte].code ? "1 000" : "3 000"} étudiants${GR[carte].code ? "" : " (1 000 en Corse)"} (ministère chargé de l'Enseignement supérieur), additionnées par case. Dit où l'on forme, pas qui est disponible : les étudiants peuvent partir.</p>`; }
 const PODIUM = `<div class="podium">${[1, 2, 3].map(n => `<span><i>${"<b></b>".repeat(n)}</i>niveau ${n}</span>`).join("")}</div>`;
+const legendeSocles = () => `<h3>Socle des tuiles</h3><div class="teintes">${Object.entries(SOCLES).map(([a, c]) => `<span><i style="background:${c}"></i>${MOT_AVIS[a]}</span>`).join("")}</div><p>Vert : zone d'activité, site clé en main, fret, formation, autoroute à 20 min ou moins, raccordement courant, hors du périmètre des plans, vivier dans le quart haut, locaux du premier niveau de prix, tissu du troisième niveau. Rouge : Seveso, adresse dans le périmètre d'un plan, vivier dans le quart bas, locaux du troisième niveau de prix, eau restreinte dès l'alerte. Noir : cela dépend du projet ou reste à vérifier (centrale, friche, trafic, niveau intermédiaire). Repère de lecture : la conclusion ne vient que de la fiche.</p>`;
 const legendeNiveaux = () => `<h3>Niveau des tuiles</h3>${PODIUM}<p>Chaque type de tuile a trois niveaux, qui se lisent au socle (un, deux ou trois gradins, puis des balises lumineuses), à la taille et à ce qu'elle porte. Le niveau mesure l'importance, pas la qualité : un risque de niveau 3 est plus contraignant. Seuils pris dans la répartition des données, sans valeur officielle. Production : 400 et 800 MW (nucléaire : 2 500 et 4 500 ; Corse et outre-mer : 60 et 150). Ports : 10 et 40 Mt (1,5 et 4). Aéroports : 40 000 et 200 000 t (10 000 et 30 000). Rail-route : 3 et 5 km de voies. Formation : 10 000 et 40 000 étudiants (3 000 et 10 000). Sites clés en main : prêts après 2026, en 2026, avant.</p>`;
 function legendeAdresse() { if (!ADRESSES.length) return ""; const ici = terrainObjs.filter(o => o.t.g === carte), types = Object.entries(TERRAIN).filter(([k]) => ici.some(o => o.type === k));
-  return `<h3>Autour de l'adresse</h3><div class="filieres">${types.map(([k, T]) => `<span><i style="background:${T.couleur}"></i>${T.nom}</span><span>niveau ${Math.max(...ici.filter(o => o.type === k).map(o => o.niv))}</span>`).join("")}</div><p>Les tuiles qui comptent pour l'adresse sautent l'une après l'autre et gardent leurs couleurs, les autres pâlissent : le pôle de fret le plus proche de chaque mode (port, aéroport, rail-route), l'entrée d'autoroute la plus rapide à rejoindre et ce que le diagnostic a trouvé autour. Un clic sur une autre case rend ses couleurs à toute la carte. La fiche et le survol donnent les noms ; le temps en voiture s'affiche quand il a été calculé.</p><p>Une tuile par type et par case, éléments additionnés : friches de 1 ha ou plus à moins de 10 km (Cartofriches, Cerema), zones d'activité de la BD TOPO et sites Seveso en exploitation (Géorisques) à moins de 5 km, huit au plus par type. Sur la case de l'adresse, une tuile par critère évalué ; elle décrit la commune ou la zone, pas un lieu. Un type absent : rien trouvé, ou non évalué ; le diagnostic le dit. Les objets sont posés sur leur case (quelques km), pas à leur adresse exacte.</p><p>Seuils : ${types.filter(([, T]) => T.seuils).map(([, T]) => `${T.nom.toLowerCase()}, ${T.seuils}`).join(" ; ")}.</p>`; }
+  return `<h3>Autour de l'adresse</h3><div class="filieres">${types.map(([k, T]) => `<span>${T.nom}</span><span>niveau ${Math.max(...ici.filter(o => o.type === k).map(o => o.niv))}</span>`).join("")}</div><p>Les tuiles qui comptent pour l'adresse sautent l'une après l'autre et gardent leurs couleurs, les autres pâlissent : le pôle de fret le plus proche de chaque mode (port, aéroport, rail-route), l'entrée d'autoroute la plus rapide à rejoindre et ce que le diagnostic a trouvé autour. Un clic sur une autre case rend ses couleurs à toute la carte. La fiche et le survol donnent les noms ; le temps en voiture s'affiche quand il a été calculé.</p><p>Une tuile par type et par case, éléments additionnés : friches de 1 ha ou plus à moins de 10 km (Cartofriches, Cerema), zones d'activité de la BD TOPO et sites Seveso en exploitation (Géorisques) à moins de 5 km, huit au plus par type. Sur la case de l'adresse, une tuile par critère évalué ; elle décrit la commune ou la zone, pas un lieu. Un type absent : rien trouvé, ou non évalué ; le diagnostic le dit. Les objets sont posés sur leur case (quelques km), pas à leur adresse exacte.</p><p>Seuils : ${types.filter(([, T]) => T.seuils).map(([, T]) => `${T.nom.toLowerCase()}, ${T.seuils}`).join(" ; ")}.</p>`; }
 // « Raccorder » selon la puissance : un anneau par domaine de tension autour de l'adresse, celui du projet teinté selon le
 // critère Raccordement. Ce ne sont pas des distances : la légende le dit
 markers.tension = new THREE.Group(); scene.add(markers.tension);
@@ -1155,10 +1163,10 @@ for (const t of land) { const d = DEP[t.dep] || {}, r = [];
 const avis = n => n > .15 ? "favorable" : n < -.15 ? "défavorable" : "neutre";
 const LENS = {
   raccordement: { tile: t => [ramp(NOTE, (t.note + 1) / 2), t.baseH], show: ["sites", "zones", "production", "fret", "tension"],
-    legend: `<h3>Note des cases</h3><div class="bar" style="background:linear-gradient(90deg,${NOTE.join(",")})"></div><div class="ticks"><span>défavorable</span><span>neutre</span><span>favorable</span></div><div class="teintes" style="margin-top:6px"><span><i style="background:${CHARTE("soleil")}"></i>votre site</span><span><i style="background:${CHARTE("encre")}"></i>zone RTE</span><span><i style="background:#f1c75b"></i>site clé en main</span></div><p>Vert : zone de raccordement prioritaire RTE ou site clé en main à proximité, poste 400 kV dans le département. Rouge : contraintes RTE prévues, relief, électricité carbonée, région importatrice. Indicatif : seule une étude Enedis ou RTE fait foi.</p><p>Anneaux autour de votre site : les domaines de tension (HTA, zone grise, HTB), celui de votre puissance en couleur avec son gestionnaire ; ce ne sont pas des distances.</p><p>Anneau et bannière : zone prioritaire RTE (SDDR 2025), avec l'année de la capacité visée, sous réserve des autorisations et souvent des projets industriels ; sans année, simple exemple cité par RTE. Hangar au drapeau doré : site clé en main France 2030. Maquettes : centrales d'au moins 200 MW (20 MW en Corse et outre-mer) ; ports (socle bleu), aéroports (socle gris-bleu) et chantiers rail-route (socle violet) au-delà d'un seuil de fret, détaillés dans la vue Territoire. Bâtiment au liseré doré : votre adresse, reliée à la zone RTE utile et au site le plus proche.</p>` },
+    legend: `<h3>Note des cases</h3><div class="bar" style="background:linear-gradient(90deg,${NOTE.join(",")})"></div><div class="ticks"><span>défavorable</span><span>neutre</span><span>favorable</span></div><div class="teintes" style="margin-top:6px"><span><i style="background:${CHARTE("soleil")}"></i>votre site</span><span><i style="background:${CHARTE("encre")}"></i>zone RTE</span><span><i style="background:#f1c75b"></i>site clé en main</span></div><p>Vert : zone de raccordement prioritaire RTE ou site clé en main à proximité, poste 400 kV dans le département. Rouge : contraintes RTE prévues, relief, électricité carbonée, région importatrice. Indicatif : seule une étude Enedis ou RTE fait foi.</p><p>Anneaux autour de votre site : les domaines de tension (HTA, zone grise, HTB), celui de votre puissance en couleur avec son gestionnaire ; ce ne sont pas des distances.</p><p>Anneau et bannière : zone prioritaire RTE (SDDR 2025), avec l'année de la capacité visée, sous réserve des autorisations et souvent des projets industriels ; sans année, simple exemple cité par RTE. Drapeau doré à coche : site clé en main France 2030. Maquettes : centrales d'au moins 200 MW (20 MW en Corse et outre-mer) ; ports, aéroports et chantiers rail-route au-delà d'un seuil de fret, détaillés dans la vue Territoire. Bâtiment au liseré doré : votre adresse, reliée à la zone RTE utile et au site le plus proche.</p>` },
   // Paysage réel : couleurs naturelles et relief IGN, sans note ; l'électricité du territoire passe par l'encart
   territoire: { tile: t => [t.biome, t.baseH], show: ["mountains", "vegetation", "production", "fret", "formation", "terrain"],
-    legend: () => `<h3>Territoire</h3><div class="teintes">${TEINTES.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div><p>Couleurs naturelles, hauteur selon l'altitude moyenne, sommets selon l'altitude maximale (IGN). Parcelles, arbres, détail des bâtiments et mouvements sont un décor, pas des données.</p>${legendeNiveaux()}${legendeAdresse()}${legendeBassin()}${legendeElectricite()}${legendeProduction()}${legendeFret()}${legendeFormation()}` },
+    legend: () => `<h3>Territoire</h3><div class="teintes">${TEINTES.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div><p>Couleurs naturelles, hauteur selon l'altitude moyenne, sommets selon l'altitude maximale (IGN). Parcelles, arbres, détail des bâtiments et mouvements sont un décor, pas des données.</p>${legendeSocles()}${legendeNiveaux()}${legendeAdresse()}${legendeBassin()}${legendeElectricite()}${legendeProduction()}${legendeFret()}${legendeFormation()}` },
 };
 // Carbone et prix moyen de la carte affichée : le prix est le même partout, seule la consommation le fait varier
 const PRIX = DATA.prix || [];
@@ -1227,9 +1235,9 @@ let choisies = []; const anneauxLies = [];
 function eclairerLiens(ks) { choisies = ks; for (const m of anneauxLies.splice(0)) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); followers.splice(followers.indexOf(m), 1); }
   const foyers = [], cases = new Map();
   for (const A of ks.map(k => ADRESSES[k])) { if (!A.tile || !A.tile.land) continue; allumer(A); cases.set(A.tile, null);
-    const lies = [...autourAdresses.values()].filter(G => G.maquette && G.adresses.includes(A) && G.maquette.userData.calque.visible).map(G => [G.t, G.maquette, TERRAIN[G.type].couleur]);
+    const lies = [...autourAdresses.values()].filter(G => G.maquette && G.adresses.includes(A) && G.maquette.userData.calque.visible).map(G => [G.t, G.maquette, SOCLES[G.avis]]);
     const zone = markers.zones.visible && zoneUtile(A), site = markers.sites.visible && A.verdict && maquettes.sites.find(g => g.userData.site.id === A.verdict.site);
-    if (zone) lies.push([zone.t, null, CHARTE("encre")]); if (site) lies.push([land[site.userData.i], site, "#f1c040"]);
+    if (zone) lies.push([zone.t, null, CHARTE("encre")]); if (site) lies.push([land[site.userData.i], site, SOCLES.atout]);
     for (const [t, g, teinte] of lies) { if (!cases.has(t)) cases.set(t, teinte); if (g) foyers.push([g.position.x, g.position.z, g.userData.pied * 1.05, Math.min(.8, (Math.hypot(g.position.x - A.tile.x, g.position.z - A.tile.z) / R) * .045)]); } }
   for (const [t, teinte] of cases) { foyers.unshift([t.x, t.z, R * .9, -1]); if (!teinte) continue;
     const m = anneauAuSol(R * .84, R * .96, new THREE.MeshBasicMaterial({ color: col(teinte), transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); m.position.set(t.x, 0, t.z); m.userData = { i: t.i, dy: .045, anneau: true }; scene.add(m); followers.push(m); poserAuSol(m); anneauxLies.push(m); }
@@ -1293,14 +1301,14 @@ const ficheVide = () => { selBand.set([]); cityEl.style.removeProperty("--rc"); 
   genre(); cityEl.innerHTML = `<header><h2>${esc(nomCarte(carte))}</h2><div class="sub">${ts.length} cases d'environ ${fmt(GR[carte].rayonKm * 2, GR[carte].code ? 1 : 0)} km · ${deps} département${deps > 1 ? "s" : ""}</div></header><div class="vide">${APP ? "« Nouvelle analyse », en haut, ouvre la saisie d'une ou deux adresses. " : "Pour choisir une adresse depuis la carte : python -m ingestion.cli app. "}Cliquez sur une case pour afficher les indicateurs de son département. Changez de carte ou de lentille en bas à droite (touches 1 et 2 pour les lentilles).</div>`; };
 // Ce que porte la case, en noms courts : la maquette se lit, le nom la confirme
 const contenuCase = t => { const l = [
-  ...[...autourAdresses.values()].filter(G => G.t === t && !G.pole && G.texte).map(G => [TERRAIN[G.type].couleur, G.texte]),
-  ...prodObjs.filter(o => o.t === t).map(o => [FILIERES[o.p.f] || "#7fe3ff", `<b>${esc(nomFiliere(o.p.f))}</b> · ${esc(o.p.n)}, ${fmt(o.p.mw)} MW`]),
-  ...fretObjs.filter(o => o.t === t).map(o => [FRET[o.p.m], `<b>${esc(NOM_FRET[o.p.m])}</b> · ${esc(o.p.n)}`]),
-  ...formationObjs.filter(o => o.t === t).map(o => [FORMATION, `<b>Formation</b> · ${nomFormation(o.p)}, ${fmt(o.p.e)} étudiants`]),
-  ...DATA.sites.filter(s => caseDe(s.case) === t).map(s => ["#f1c040", `<b>Site clé en main</b> · ${esc(s.n)}`]),
+  ...[...autourAdresses.values()].filter(G => G.t === t && !G.pole && G.texte).map(G => [SOCLES[G.avis], G.texte, G.avis]),
+  ...prodObjs.filter(o => o.t === t).map(o => [SOCLES.neutre, `<b>${esc(nomFiliere(o.p.f))}</b> · ${esc(o.p.n)}, ${fmt(o.p.mw)} MW`, "neutre"]),
+  ...fretObjs.filter(o => o.t === t).map(o => [SOCLES.atout, `<b>${esc(NOM_FRET[o.p.m])}</b> · ${esc(o.p.n)}`, "atout"]),
+  ...formationObjs.filter(o => o.t === t).map(o => [SOCLES.atout, `<b>Formation</b> · ${nomFormation(o.p)}, ${fmt(o.p.e)} étudiants`, "atout"]),
+  ...DATA.sites.filter(s => caseDe(s.case) === t).map(s => [SOCLES.atout, `<b>Site clé en main</b> · ${esc(s.n)}`, "atout"]),
   ...zoneObjs.filter(o => o.t === t).map(o => [CHARTE("encre"), `<b>Zone prioritaire RTE</b> · ${esc(o.z.n)}`]) ];
   if (!l.length) l.push([srgb(t.biome), t.altMax >= 1000 ? `jusqu'à ${fmt(t.altMax)} m` : `${fmt(t.alt)} m d'altitude`]);
-  return `<ul class="tuile-contenu" aria-label="Sur cette case">${l.map(([c, x]) => `<li><i style="background:${c}"></i>${x}</li>`).join("")}</ul>`; };
+  return `<ul class="tuile-contenu" aria-label="Sur cette case">${l.map(([c, x, avis]) => `<li><i style="background:${c}"${avis ? ` role="img" aria-label="${MOT_AVIS[avis]}" title="${MOT_AVIS[avis]}"` : ""}></i>${x}</li>`).join("")}</ul>`; };
 const ETATS = `<div class="etats">× obstacle relevé · ✓ favorable · ! à vérifier avant de s'engager · i pour information · — non évalué. Un onglet ouvre le détail d'une adresse.</div>`;
 const onglets = choisi => ADRESSES.length < 2 ? "" : `<div class="onglets" role="tablist">${ADRESSES.map((a, k) => `<button type="button" role="tab" aria-selected="${choisi === k}" data-adresse="${k}">${rang(k)}<span>${esc(a.libelle)}</span></button>`).join("")}<button type="button" role="tab" aria-selected="${choisi === "cote"}" data-adresse="cote"><span>Côte à côte</span></button></div>`;
 const nonLus = V => V.tus.length ? `Non évalué, donc absent de la fiche : ${esc(V.tus.map(c => c.nom.toLowerCase()).join(", "))}.` : "";
@@ -1629,7 +1637,8 @@ function solTuile(t, dalles, chemin) { const N = 1024, cv = document.createEleme
   if (t.alt >= 900) for (let k = 0; k < 90; k++) { const x = alea() * N, y = alea() * N, r = 12 + alea() * 46, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, t.alt >= 1600 && alea() < .35 ? "rgba(244,246,247,.75)" : "rgba(130,125,115,.5)"); g.addColorStop(1, "rgba(130,125,115,0)"); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
   const trait = (couleur, l) => { c.strokeStyle = couleur; c.lineWidth = l * pas; c.lineCap = c.lineJoin = "round"; c.beginPath(); chemin.forEach((p, k) => c[k ? "lineTo" : "moveTo"](px(p.x), px(p.z))); c.stroke(); };
   trait("#8c806a", .085 * R); trait("#d9cfb6", .06 * R);
-  for (const d of dalles) { c.fillStyle = "rgba(60,50,35,.25)"; c.beginPath(); c.arc(px(d.x), px(d.z), (d.r + .03 * R) * pas, 0, 7); c.fill(); c.fillStyle = "#dcd7c8"; c.beginPath(); c.arc(px(d.x), px(d.z), d.r * pas, 0, 7); c.fill(); }
+  // Dalle hexagonale, tournée comme le socle qu'elle porte
+  for (const d of dalles) for (const [teinte, r] of [["rgba(60,50,35,.25)", d.r + .055 * R], ["#dcd7c8", d.r + .03 * R]]) { c.fillStyle = teinte; c.beginPath(); for (let k = 0; k < 6; k++) c.lineTo(px(d.x + Math.sin(k * Math.PI / 3) * r), px(d.z + Math.cos(k * Math.PI / 3) * r)); c.fill(); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex; }
 const SOL_SEC = col("#d3b98b"), SOL_VIF = new THREE.Color(1, 1, 1), matricePousse = new THREE.Object3D();
 function animerPousse(age) { const ressort = u => { const k = Math.min(1, u); return k <= 0 ? 0 : 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); };
