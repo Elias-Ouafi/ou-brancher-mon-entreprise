@@ -17,5 +17,5 @@ description: Générer la carte 3D pour une adresse et la vérifier dans le navi
    boutons de système électrique en bas à droite.
 4. Capture d'écran comme preuve ; signaler tout écart avec les règles « Carte » de PLAN.md.
 5. Si `reporting/app.py` ou le parcours a changé : `preview_start` avec la configuration `app`,
-   « Nouvelle analyse », une adresse (les critères lus un par un, en deux temps) puis deux (côte à côte,
+   « Nouvelle analyse », une adresse (conclusion, puis critères dépliés un par un) puis deux (côte à côte,
    onglets, caméra cadrée), jusqu'au rapport PDF.

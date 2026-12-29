@@ -335,6 +335,20 @@ where zone.code_insee_commune = $commune
 order by tissu.nb_salaries desc, tissu.code_secteur
 """
 
+# Survie des établissements ouverts dans la zone d'emploi : le secteur du projet s'il y compte assez
+# d'ouvertures, sinon toutes les activités
+SURVIE_SQL = """
+select
+    zone.libelle_zone_emploi as zone_emploi, survie.activite, survie.premiere_annee,
+    survie.derniere_annee, survie.nb_ouvertures, survie.nb_actives_3_ans, survie.part_active,
+    survie.part_active_france, survie.position_france
+from gold.zone_emploi_commune as zone
+inner join gold.fct_survie_zone_emploi as survie using (code_zone_emploi)
+where zone.code_insee_commune = $commune and survie.activite in ('ensemble', $activite)
+order by survie.activite = 'ensemble'
+limit 1
+"""
+
 # Communes dans l'emprise de l'isochrone, placées par la dimension commune ; le test point dans
 # polygone se fait en Python
 # Diplômés du bassin d'emploi, pour recruter autour du site

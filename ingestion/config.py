@@ -164,6 +164,13 @@ class Settings(BaseSettings):
     zones_emploi_url: str = (
         "https://www.insee.fr/fr/statistiques/fichier/4652957/ZE2020_au_01-01-2026.zip"
     )
+    # Base Sirene (Insee) : fiche du jeu, dont les fichiers changent d'adresse chaque mois
+    sirene_jeu_url: str = (
+        "https://www.data.gouv.fr/api/1/datasets/"
+        "base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/"
+    )
+    # Le temps du calcul seulement : les fichiers y sont effacés ensuite
+    sirene_dir: Path = Path("data/sirene")
     isochrone_url: str = "https://data.geopf.fr/navigation/isochrone"
     isochrone_ressource: str = "bdtopo-valhalla"
 

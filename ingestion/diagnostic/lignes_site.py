@@ -14,6 +14,7 @@ from ingestion.diagnostic.modeles import (
     Recharge,
     ReseauChaleur,
     SecteurTissu,
+    Survie,
     Tissu,
     TissuEconomique,
     Trafic,
@@ -259,6 +260,33 @@ SECTEURS_ACTIVITE = {
     "industrie": "industrie manufacturière",
     "logistique": "transports et entreposage",
 }
+
+
+POSITIONS_SURVIE = {
+    "au-dessus": "plus qu'en France",
+    "comparable": "comme en France",
+    "en dessous": "moins qu'en France",
+}
+
+
+def survie_courte(s: Survie) -> str:
+    return f"{pourcentage(s.part_active)} encore actifs, {POSITIONS_SURVIE[s.position_france]}"
+
+
+def ligne_survie(s: Survie, activite: str | None) -> str:
+    if s.activite != "ensemble":
+        perimetre = SECTEURS_ACTIVITE[s.activite]
+    elif activite in SECTEURS_ACTIVITE:
+        perimetre = f"toutes activités, faute d'assez d'ouvertures en {SECTEURS_ACTIVITE[activite]}"
+    else:
+        perimetre = "toutes activités"
+    return (
+        f"sur {nombre_fr(s.nb_ouvertures)} établissements ouverts de {s.premiere_annee} à"
+        f" {s.derniere_annee} dans la zone d'emploi {s.zone_emploi} ({perimetre}),"
+        f" {pourcentage(s.part_active)} étaient encore actifs 3 ans après,"
+        f" {POSITIONS_SURVIE[s.position_france]} à activités égales"
+        f" ({pourcentage(s.part_active_france)})"
+    )
 
 
 # L'industrie couvre cinq des 17 secteurs

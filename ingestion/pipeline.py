@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+import duckdb
+
 from ingestion.config import Settings, get_settings
 from ingestion.datasets import (
     AEROPORTS_FRET,
@@ -26,6 +28,7 @@ from ingestion.datasets import (
     GASPAR_RISQUES,
     MOUVEMENTS_COMMUNES,
     NATIONAL_TR,
+    OUVERTURES_SIRENE,
     PERMIS_ACTIVITE,
     POPULATION_COMMUNE,
     PORTS_FRET,
@@ -70,6 +73,7 @@ from ingestion.extract_odre import ExtractionWindow, OdreClient
 from ingestion.extract_production import telecharger_centres, telecharger_sites
 from ingestion.extract_reseaux_chaleur import telecharger_reseaux_chaleur
 from ingestion.extract_rte import DayRange, RteEcowattClient, RteTempoClient
+from ingestion.extract_sirene import telecharger_ouvertures
 from ingestion.extract_sismique import telecharger_zonage
 from ingestion.extract_sitadel import (
     telecharger_mouvements,
@@ -678,6 +682,31 @@ def run_tissu_ingestion(
     return _charger_fichier(
         telecharger_tissu(settings=settings), TISSU_ECONOMIQUE, settings, run_id, now
     )
+
+
+def run_survie_ingestion(
+    *,
+    settings: Settings | None = None,
+    run_id: str = "manual",
+    now: datetime | None = None,
+) -> tuple[ExtractionOutcome, LoadResult] | None:
+    settings = settings or get_settings()
+    ensure_bronze_tables(settings=settings)
+    table = f"bronze.{OUVERTURES_SIRENE.table_name}"
+    with duckdb.connect(str(settings.duckdb_path), read_only=True) as connection:
+        (chargee,) = connection.execute(f"select max(annee)::integer from {table}").fetchone()
+    lignes = telecharger_ouvertures(chargee, settings=settings)
+    if lignes is None:
+        # Vérifiée et inchangée : comme pour un Parquet réutilisé, seule la date avance, sur le
+        # dernier chargement
+        with duckdb.connect(str(settings.duckdb_path)) as connection:
+            connection.execute(
+                f"update {table} set ingested_at_utc = $t"
+                f" where ingested_at_utc = (select max(ingested_at_utc) from {table})",
+                {"t": (now or datetime.now(UTC)).astimezone(UTC)},
+            )
+        return None
+    return _charger_fichier(lignes, OUVERTURES_SIRENE, settings, run_id, now)
 
 
 def run_edf_sei_ingestion(

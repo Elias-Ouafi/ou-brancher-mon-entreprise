@@ -227,6 +227,24 @@ class TissuEconomique:
     commune: Tissu | None
 
 
+# Établissements ouverts dans la zone d'emploi et encore actifs trois ans après : un constat sur des
+# cohortes passées, jamais une probabilité pour le projet
+@dataclass(frozen=True, slots=True)
+class Survie:
+    zone_emploi: str
+    # `ensemble` quand le secteur du projet compte trop peu d'ouvertures dans la zone
+    activite: str
+    premiere_annee: int
+    derniere_annee: int
+    nb_ouvertures: int
+    nb_actives_3_ans: int
+    part_active: float
+    # Même mélange d'activités, de types et d'années que la zone
+    part_active_france: float
+    # `au-dessus`, `comparable` ou `en dessous`
+    position_france: str
+
+
 @dataclass(frozen=True, slots=True)
 class Carbone:
     systeme_electrique: str
@@ -654,6 +672,8 @@ class Diagnostic:
     recrutements: Recrutements | None = None
     # `None` si Flores n'est pas chargé ou si la commune n'a pas de zone d'emploi
     tissu: TissuEconomique | None = None
+    # `None` si Sirene n'est pas chargé ou si la zone d'emploi compte trop peu d'ouvertures
+    survie: Survie | None = None
     main_oeuvre: MainOeuvre | None = None
     # Contour de la zone à 45 min ([polygone][anneau][lon, lat]), pour la carte seulement
     zone_trajet: list[list[list[list[float]]]] | None = None

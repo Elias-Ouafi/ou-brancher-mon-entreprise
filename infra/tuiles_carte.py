@@ -248,9 +248,9 @@ class Tuile:
         self.pose("cuve_corps", x, z, d, x * 9, accent, sy=h, r=d * 0.6)
         self.pose("cuve_toit", x, z, d, x * 9, accent, y=h)
 
-    def navette(self, z, x0, x1, duree, depart, accent, nom="camion"):
+    def navette(self, z, x0, x1, duree, depart, accent, nom="camion", s=0.8):
         with self.mobile("navette", [x0, x1, duree, depart], 0, 0.006, z):
-            self.pose(nom, 0, 0, 0.8, 0, accent)
+            self.pose(nom, 0, 0, s, 0, accent)
 
     def garees(self, x, z, n, ry=0.0):
         with self.repere(x, z, ry):
@@ -305,12 +305,42 @@ class Tuile:
                 teinte = ("#6f9f3f", "#e58fb0", "#f0c94a", "#5d8f3a")[k % 4]
                 self.pose("buisson", x, z, 0.75 + 0.6 * alea(k, 5), k, teinte)
 
-    # Ce que chaque type gagne en grandissant : arbres solaires, puis serres
-    def essor(self, arbres=(), serres=()):
-        for x, z in arbres if self.niv > 1 else ():
-            self.pose("arbre_solaire", x, z, self.selon(1, 1, 1.25), x * 9, r=0.04)
-        for x, z, s in serres if self.niv > 2 else ():
+    # Serres que gagne une tuile au dernier niveau
+    def serres(self, *places):
+        for x, z, s in places if self.niv > 2 else ():
             self.pose("serre", x, z, s, 0.3, r=0.1 * s)
+
+    # Place gardée libre de toute végétation, pour que le sujet se voie
+    def degage(self, x, z, long, large):
+        n, m = max(2, round(long / 0.08)), max(2, round(large / 0.08))
+        self.pris += [
+            (x + u, z + v, 0.05)
+            for u in rangee(n, long / (n - 1))
+            for v in rangee(m, large / (m - 1))
+        ]
+
+    # Fil de `a` à `b`, points (x, y, z) dans le repère courant
+    def fil(self, a, b):
+        dx, dy, dz = (q - p for p, q in zip(a, b, strict=True))
+        plat = math.hypot(dx, dz)
+        m = self.ici @ Matrix.Translation(a) @ Matrix.Rotation(math.atan2(-dz, dx), 4, "Y")
+        m = m @ Matrix.Rotation(math.atan2(dy, plat), 4, "Z")
+        self.brut("cable", m @ Matrix.Diagonal((math.hypot(plat, dy), 1, 1, 1)), COQUE)
+
+    # Pylônes alignés et leurs quatre fils : les bras se tournent en travers de la ligne
+    def ligne(self, places, e):
+        (x0, z0), (x1, z1) = places[0], places[-1]
+        a = math.atan2(x1 - x0, z1 - z0)
+        bras = [(s * u, y) for s in (-1, 1) for u, y in ((0.048, 0.1085), (0.062, 0.148))]
+        attaches = [
+            [(x + math.cos(a) * u * e, y * e, z - math.sin(a) * u * e) for u, y in bras]
+            for x, z in places
+        ]
+        for x, z in places:
+            self.pose("pylone", x, z, e, a, r=0.03)
+        for ici, la in pairwise(attaches):
+            for p, q in zip(ici, la, strict=True):
+                self.fil(p, q)
 
 
 # --- Production --------------------------------------------------------------------------------
@@ -372,7 +402,7 @@ def hydraulique(t):
         t.pose("poste", -0.2, 0.15, 0.8, 0.3, r=0.09)
         t.pose("pylone", -0.3, 0.12, 1.1, 0.4, r=0.03)
         t.halle(-0.17, 0.33, 0.12, 0.05, 0.07, 0.3)
-    t.essor(((0.13, 0.36),), ((-0.17, 0.24, 0.6),))
+    t.serres((-0.17, 0.24, 0.6))
     t.verdure(16, conifere=True)
 
 
@@ -418,7 +448,7 @@ def eolien(t):
             t.pose("rotor", 0, 0, h / 0.5)
     t.allee([(-0.36, 0.2), (-0.1, 0.14), (0.05, 0.04), (0.36, -0.06)])
     t.hameau((0.02, 0.1, 0.3), (0.08, -0.02, -0.5))
-    t.essor(((-0.02, 0.32), (0.3, 0.2)), ((-0.2, 0.28, 0.7),))
+    t.serres((-0.2, 0.28, 0.7))
     t.verdure(16)
 
 
@@ -432,7 +462,7 @@ def solaire(t):
                 t.pose("panneau", x, z, r=0.045)
     t.pose("poste", 0.24, 0.24, 0.8, -0.3, r=0.08)
     t.pose("pylone", 0.1, 0.38, 0.95, r=0.03)
-    t.essor(((-0.3, 0.24), (0.33, 0.08)), ((-0.08, 0.37, 0.5),))
+    t.serres((-0.08, 0.37, 0.5))
     t.verdure(16)
 
 
@@ -450,7 +480,7 @@ def bioenergies(t):
     t.route([(-0.34, 0.25), (0.34, 0.25)])
     t.navette(0.25, -0.26, 0.26, 13, 0, "#5fae55")
     t.hameau((-0.2, 0.34, 0.4))
-    t.essor(((0.05, 0.36),), ((-0.18, 0.13, 0.6),))
+    t.serres((-0.18, 0.13, 0.6))
     t.verdure(16)
 
 
@@ -485,8 +515,10 @@ def autre(t):
     t.halle(0, 0, t.selon(0.22, 0.3, 0.38), 0.09, 0.17)
     t.cuve(-0.26, 0.12, 0.1, 0.09)
     t.cheminee(0.25, -0.12, t.selon(0.2, 0.28, 0.36), 0.04)
-    t.pose("poste", 0.12, 0.27, 0.8, r=0.09)
-    t.essor(((-0.1, 0.3),), ((-0.2, -0.25, 0.7),))
+    # La ligne qui part du poste dit une centrale, quelle qu'en soit l'énergie
+    t.pose("poste", 0.02, 0.2, 1, r=0.12)
+    t.ligne([(-0.3, 0.27), (0.02, 0.33), (0.34, 0.2)], t.selon(1.1, 1.3, 1.5))
+    t.serres((-0.2, -0.25, 0.7))
     t.verdure(18)
 
 
@@ -516,15 +548,15 @@ def port(t):
     t.eau(bassin, "~bassin", 0.002)
     t.pose("bloc", 0, 0.108, 0.76, 0, "#6d6a62", sy=0.012, sz=0.014)
     t.pris += [(x / 20, 0.27, 0.16) for x in range(-8, 9)]
-    if t.niv > 1:
-        with t.mobile("navire", [], 0, 0.002, 0.19):
-            t.pose("porte_conteneurs", 0, 0)
-            for i in range(5):
-                for k in range(3):
-                    for j in range(1 + int(alea(i, k) * t.niv)):
-                        c = VIFS[int(alea(i + j * 3, k + 5) * 6)]
-                        ici = (-0.115 + i * 0.06, (k - 1) * 0.026)
-                        t.pose("conteneur", *ici, 0.92, 0, c, y=0.048 + j * 0.022)
+    s = t.selon(0.72, 1, 1)
+    with t.mobile("navire", [], 0, 0.002, 0.19), t.repere(s=s):
+        t.pose("porte_conteneurs", 0, 0)
+        for i in range(5):
+            for k in range(3):
+                for j in range(1 + int(alea(i, k) * t.niv)):
+                    c = VIFS[int(alea(i + j * 3, k + 5) * 6)]
+                    ici = (-0.115 + i * 0.06, (k - 1) * 0.026)
+                    t.pose("conteneur", *ici, 0.92, 0, c, y=0.048 + j * 0.022)
     for x, z, rx, rz, duree, dep, c in (
         (-0.12, 0.3, 0.13, 0.034, 17, 0, "#e06a3a"),
         (-0.02, 0.345, 0.07, 0.035, 11, 0.5, "#2f8fb8"),
@@ -547,13 +579,14 @@ def port(t):
     if t.niv > 2:
         t.tour(0.27, -0.24, 0.085, 11)
     t.pose("phare", 0.1, 0.38, t.selon(0.8, 1, 1.2))
-    t.essor(((0, -0.35),), ((-0.02, -0.29, 0.45),))
+    t.serres((-0.02, -0.29, 0.45))
     t.verdure(8)
 
 
 def aeroport(t):
     t.fond(PRE)
     t.disque(DALLE, 0, -0.12, 0.37, ez=0.5)
+    t.degage(0, -0.1, 0.5, 0.16)
     piste = [(-0.38, 0.2), (0.38, 0.2)]
     t.ruban("#ece7da", piste, 0.092, 0.003)
     t.ruban("#44474c", piste, 0.078, 0.0045)
@@ -575,7 +608,7 @@ def aeroport(t):
     t.pose("tour_controle", 0.3, -0.14, t.selon(0.75, 1, 1.25), r=0.04)
     t.halle(-0.31, -0.08, 0.13, 0.05, 0.09, 1.57)
     t.garees(-0.02, -0.38, t.selon(4, 7, 9))
-    t.essor(((-0.3, 0.32), (0.0, 0.34)), ((-0.17, 0.34, 0.6),))
+    t.serres((-0.17, 0.34, 0.6))
     t.verdure(16)
 
 
@@ -616,7 +649,7 @@ def rail(t):
     t.halle(-0.1, -0.24, t.selon(0.18, 0.26, 0.32), 0.06, 0.1, forme="dent")
     if t.niv > 1:
         t.tour(0.18, -0.24, 0.1, t.selon(0, 6, 11))
-    t.essor(((0.06, 0.36), (-0.1, 0.36)), ((0.29, -0.2, 0.5),))
+    t.serres((0.29, -0.2, 0.5))
     t.verdure(14)
 
 
@@ -636,37 +669,51 @@ def autoroute(t):
         for x in rangee(3, 0.07):
             t.pose("borne", -0.24 + x, 0.3, 0.6, 0, "#3b7f4a", r=0.02)
         t.halle(-0.05, -0.25, 0.2, 0.05, 0.09)
-    t.essor(((0.24, -0.24), (-0.25, -0.24)), ((0.12, -0.27, 0.6),))
+    t.serres((0.12, -0.27, 0.6))
     t.verdure(18)
 
 
 # --- Territoire --------------------------------------------------------------------------------
 
 
-# Livres et toque en place d'honneur, faculté à colonnes derrière, puis cité universitaire
+# Une faculté classique au fond de son jardin clos : le bâtiment domine, le jardin s'étoffe
 def formation(t):
     t.fond(HERBE)
-    t.disque(PAVE, -0.02, 0.14, t.selon(0.24, 0.28, 0.31), ez=0.72)
-    t.disque(DALLE, -0.02, 0.14, t.selon(0.19, 0.23, 0.26), 0.004, ez=0.72)
-    t.pose(
-        "faculte",
-        t.selon(0.06, 0.02, 0),
-        t.selon(-0.1, -0.13, -0.15),
-        t.selon(0.85, 1.12, 1.4),
-        0,
-        BORD,
-        r=t.selon(0.2, 0.26, 0.32),
+    s, z = t.selon(0.85, 1.02, 1.2), t.selon(-0.05, -0.06, -0.08)
+    t.pose("faculte", 0, z, s, r=0.3)
+    seuil = z + 0.19 * s
+    t.plat(
+        PAVE, [(-0.36, seuil), (0.36, seuil), (0.36, seuil + 0.05), (-0.36, seuil + 0.05)], 0.002
     )
-    t.pose("toque", t.selon(-0.14, -0.17, -0.15), 0.17, t.selon(0.95, 1.12, 1.35), 0.3, r=0.15)
-    t.foule(0.1, 0.16, 0.2, 0.18, 7 * t.niv)
-    t.pris.append((0.1, 0.16, 0.12))
+    t.ruban(PAVE, [(0, seuil), (0, 0.45)], 0.09, 0.003)
     if t.niv > 1:
-        t.tour(0.29, 0.1, 0.1, t.selon(0, 6, 9), ry=0.5)
-    if t.niv > 2:
-        t.tour(-0.35, -0.08, 0.08, 7)
-        t.tour(0.2, 0.3, 0.08, 5)
-    t.essor(((0.07, 0.31),), ((0.33, -0.12, 0.55),))
-    t.verdure(15)
+        t.disque(PAVE, 0, 0.32, 0.09, 0.004)
+        t.etang(0, 0.32, 0.05)
+        t.pose("vase", 0, 0.32, 0.055)
+    # Haie le long du socle, ouverte devant l'allée
+    for k in range(6):
+        a = (k + 0.5) * TAU / 6
+        for c in (-1, 1):
+            if (k, c) in ((0, -1), (5, 1)):
+                long, u = 0.15, 0.075
+            else:
+                long, u = 0.205, 0.1025
+            x = math.sin(a) * 0.372 + math.cos(a) * u * c
+            t.pose("haie", x, math.cos(a) * 0.372 - math.sin(a) * u * c, long, a, sy=0.026, sz=0.02)
+    for c in (-1, 1):
+        for x, zz, h in ((0.33, 0.06, 0.1), (0.2, 0.245, 0.085), (0.3, 0.2, 0.09))[: t.niv]:
+            t.pose("if_cone", c * x, zz, h)
+        t.pose("vase", c * 0.065, 0.39, 0.055)
+        t.pose("vase", c * 0.15 * s, seuil + 0.025, 0.06)
+        t.pose("if_boule", c * 0.11, seuil + 0.075, 0.06)
+        if t.niv > 1:
+            t.pose("if_cone", c * 0.345, -0.05, 0.1)
+            t.pose("if_boule", c * 0.12, 0.35, 0.05)
+        if t.niv > 2:
+            t.pose("if_cone", c * 0.34, -0.15, 0.1)
+            t.pose("if_boule", c * 0.255, 0.235, 0.055)
+    t.pose("toque", -0.17, 0.28, t.selon(0.3, 0.32, 0.34), 0.3)
+    t.foule(0.0, seuil + 0.05, 0.3, 0.05, 6 * t.niv)
 
 
 # Lots nus et viabilisés, puis halle en place, puis site complet ; toujours le drapeau doré
@@ -677,20 +724,21 @@ def site(t):
     t.navette(0.1, -0.32, 0.02, 14, 0, "#4aa36a")
     if t.niv > 1:
         t.disque(DALLE, -0.08, -0.08, 0.27, ez=0.7)
+        t.degage(-0.08, 0.02, 0.4, 0.1)
         t.halle(-0.1, -0.11, t.selon(0, 0.3, 0.42), 0.1, 0.19)
         for x in (-0.22, -0.1, 0.02):
             t.pose("camion", x, 0.04, 1, 0, VIFS[int(x * 10) % 6])
     else:
-        lots += [(-0.24, -0.12), (-0.06, -0.12), (-0.24, 0.0), (-0.06, 0.0)]
+        lots += [(-0.24, -0.13), (-0.06, -0.13), (-0.24, 0.0), (-0.06, 0.0), (0.12, -0.17)]
     for x, z in lots:
-        t.pose("lot", x, z, r=0.08)
+        t.pose("lot", x, z, 1.1, r=0.1)
     if t.niv > 2:
-        t.tour(0.25, -0.12, 0.12, 11)
+        t.tour(0.25, -0.16, 0.12, 9)
         t.garees(-0.25, 0.18, 7)
     t.pose("poste", -0.19, 0.29, 0.8, r=0.09)
-    t.pose("drapeau", 0.15, -0.02, t.selon(1, 1.15, 1.35), 0, "#f1c040", r=0.03)
-    t.essor(((-0.05, 0.37), (0.34, 0.0)), ((0.1, -0.3, 0.7),))
-    t.verdure(16)
+    t.pose("drapeau", 0.15, -0.02, t.selon(1.2, 1.35, 1.5), 0, "#f1b32a", r=0.05)
+    t.serres((0.1, -0.3, 0.7))
+    t.verdure(12)
 
 
 # La nature reprend l'usine : plus la friche est grande, plus elle aligne de ruines
@@ -707,23 +755,28 @@ def friches(t):
     t.verdure(t.selon(20, 14, 10), buissons=26)
 
 
+# Entrepôts et ateliers alignés le long d'une rue de desserte, le panneau à l'entrée
 def zones(t):
     t.fond(PRE)
-    t.disque(DALLE, 0, 0, 0.36, ez=0.8)
+    t.disque(DALLE, 0, 0, 0.37, ez=0.86)
     t.route([(-0.38, 0.03), (0.38, 0.03)])
     t.navette(0.03, -0.32, 0.32, 16, 0.1, "#e06a3a")
-    t.halle(-0.19, -0.13, 0.24, 0.07, 0.14)
-    t.pose("camion", -0.24, -0.03, 1, 0, "#b23a2e")
+    t.halle(-0.19, -0.14, 0.24, 0.07, 0.14, accent="#e06a3a")
+    t.halle(0.15, -0.14, 0.26, 0.06, 0.13, forme="dent", accent="#2f8fb8")
+    for x, c in ((-0.24, "#b23a2e"), (-0.15, "#2f8fb8"), (0.14, "#f0b23c")):
+        t.pose("camion", x, -0.035, 1, 0, c)
+    t.garees(0.13, 0.115, 6)
+    t.degage(0, 0.1, 0.5, 0.1)
     if t.niv > 1:
         t.navette(0.03, -0.32, 0.32, 16, 0.6, "#2f8fb8")
-        t.halle(0.14, -0.14, 0.26, 0.06, 0.13, forme="dent")
-        t.tour(0.16, 0.16, 0.11, t.selon(0, 7, 9))
-        t.garees(0.03, 0.2, 5, 1.57)
+        t.halle(0.17, 0.21, 0.24, 0.07, 0.12, accent="#4aa36a")
+        t.pile(-0.05, 0.16, 2, 2, 2, 3)
     if t.niv > 2:
-        t.halle(-0.18, 0.18, 0.24, 0.06, 0.12)
-        t.tour(0.29, 0.13, 0.09, 14)
-    t.essor(((-0.02, 0.31), (0.0, -0.3)), ((0.13, 0.31, 0.6),))
-    t.verdure(20)
+        t.halle(-0.05, -0.31, 0.3, 0.07, 0.11, accent="#f0b23c")
+        t.immeuble(0.06, 0.33, 0.12, 4, 0.09)
+        t.cheminee(0.32, -0.13, 0.24, 0.035)
+    t.enseigne("zone", -0.24, 0.17)
+    t.verdure(14)
 
 
 # Bacs, puis sphères de gaz et colonnes, puis torchère
@@ -744,28 +797,37 @@ def seveso(t):
         t.pose("cheminee", 0.27, -0.12, 0.035, sy=0.42, r=0.03)
         with t.mobile("flamme", [], 0.27, 0.42, -0.12):
             t.pose("flamme", 0, 0, 1.2)
-    t.enseigne("risque", -0.28, 0.2)
+    t.enseigne("danger", -0.28, 0.2)
+    t.degage(0, 0.05, 0.6, 0.45)
     t.verdure(9, buissons=6)
 
 
 # --- Critères de l'adresse ---------------------------------------------------------------------
 
 
-# Un poste, puis des lignes de plus en plus hautes
+# La ligne arrive au poste, le poste alimente le bâtiment ; les lignes gagnent en hauteur
 def reseau(t):
     t.fond(HERBE)
-    t.disque(DALLE, 0.02, -0.03, t.selon(0.2, 0.27, 0.33), ez=0.7)
-    for x, z in ((0.05, 0.03), (-0.18, -0.08), (0.24, -0.1))[: t.niv]:
+    t.disque(DALLE, 0.02, 0.0, t.selon(0.24, 0.3, 0.34), ez=0.75)
+    e = t.selon(1.5, 2.0, 2.5)
+    t.ligne([(-0.36, -0.13), (0.0, -0.17), (0.36, -0.13)], e)
+    if t.niv > 2:
+        t.ligne([(-0.24, -0.33), (0.24, -0.33)], e)
+    postes = ((0.02, 0.04), (-0.21, 0.02), (0.25, 0.04))[: t.niv]
+    for x, z in postes:
         t.pose("poste", x, z, 1.1, r=0.13)
-    e = t.selon(1.3, 1.9, 2.6)
-    for x, z in ((-0.32, 0.03), (0.33, 0.06), (-0.13, -0.3), (0.13, -0.31))[: t.selon(1, 2, 4)]:
-        t.pose("pylone", x, z, e, 0.35, r=0.03)
+    # Descentes de la ligne vers chaque poste, puis départ vers le bâtiment
+    for (x, z), (px, pz) in zip(
+        postes, ((0.0, -0.17), (-0.36, -0.13), (0.36, -0.13)), strict=False
+    ):
+        for c in (-1, 0, 1):
+            t.fil((px + c * 0.012, 0.108 * e, pz + 0.048 * e), (x + c * 0.068, 0.086, z - 0.04))
+    t.halle(0.16, 0.25, t.selon(0.2, 0.22, 0.24), 0.07, 0.11, accent="#e8a33a")
+    for c in (-1, 1):
+        t.fil((0.02 + c * 0.068, 0.086, 0.0), (0.16 + c * 0.05, 0.1, 0.25))
     t.enseigne("reseau", -0.24, 0.2)
-    t.allee([(-0.02, 0.4), (0.06, 0.25), (0.06, 0.12)])
-    t.essor(((0.22, 0.22),), ((0.12, 0.33, 0.5),))
-    if t.niv < 3:
-        t.hameau((0.22, 0.32, 0.4))
-    t.verdure(15)
+    t.degage(0.03, 0.15, 0.4, 0.2)
+    t.verdure(13)
 
 
 # La crue gagne la tuile et les maisons
@@ -800,8 +862,8 @@ def risques(t):
         (0.25, 0.06, -0.4),
         (0.2, 0.24, 0.9),
     ):
-        noye = z > bord
-        t.pose("ecolodge", x, z, 1.25, ry, y=-0.03 if noye else 0, r=0.07)
+        # Prise par la crue, une maison ne montre plus que son toit et le haut de ses murs
+        t.pose("maison", x, z, 1.5, ry, y=-0.034 if z > bord else 0, r=0.075)
     for x in rangee(t.selon(5, 7, 9), 0.05):
         t.pose(
             "rocher", x, bord - 0.04 if abs(bord) < 0.2 else bord - 0.03, 0.03, x * 40, "#a8a294"
@@ -809,32 +871,36 @@ def risques(t):
     t.pris += [
         (x / 12, z / 12, 0.05) for x in range(-5, 6) for z in range(-5, 6) if z / 12 > bord - 0.04
     ]
-    t.enseigne("risque", 0.0, t.selon(0.26, 0.2, 0.1))
+    t.enseigne("risque", 0.02, t.selon(0.28, 0.22, 0.06))
     t.verdure(14)
 
 
-# Salariés au casque, toujours plus nombreux, devant leurs ateliers
+# Techniciens, cadres et chercheurs, toujours plus nombreux, devant leurs ateliers
 def competences(t):
     t.fond(HERBE)
     t.disque(PAVE, 0, 0.12, 0.34, ez=0.72)
     n = t.selon(3, 7, 13)
+    metiers = ("salarie", "salarie_bureau", "salarie_labo")
     for k in range(n):
         rang = k // 5
         dans = min(5, n - rang * 5)
-        x = (k % 5 - (dans - 1) / 2) * 0.13 + (rang % 2) * 0.03
-        c = ("#2f8fb8", "#e8843a", "#3b7f4a", "#59727e")[k % 4]
-        t.pose("salarie", x, 0.24 - rang * 0.13, t.selon(1.55, 1.35, 1.25), 0, c, r=0.05)
+        x = (k % 5 - (dans - 1) / 2) * t.selon(0.17, 0.135, 0.135) + (rang % 2) * 0.03
+        c = ("#e8843a", "#2f6fa8", "#3b7f4a", "#59727e")[(k + rang) % 4]
+        metier = metiers[(k + rang) % 3]
+        t.pose(
+            metier, x, 0.26 - rang * 0.15, t.selon(1.8, 1.5, 1.35), 0.15 * (k % 3 - 1), c, r=0.06
+        )
+    t.degage(0, 0.18, 0.56, 0.28)
     t.halle(-0.14, -0.24, 0.24, 0.07, 0.12, forme="dent")
     if t.niv > 1:
         t.tour(0.13, -0.25, 0.11, t.selon(0, 7, 10))
     if t.niv > 2:
         t.tour(0.28, -0.18, 0.1, 14)
-    t.essor(((-0.33, 0.02), (0.35, 0.05)))
     t.verdure(14)
 
 
 # Bureaux et entrepôt à vendre : un petit bâtiment, puis un immeuble, puis un quartier d'affaires.
-# Ni enseigne ni décor commun : la banderole et les façades disent seules le sujet
+# Aucun décor commun : la clé et son immeuble miniature disent seuls le sujet
 def locaux(t):
     t.fond(HERBE)
     t.disque(PAVE, 0, 0.02, 0.37, ez=0.88)
@@ -857,43 +923,70 @@ def locaux(t):
         t.pose("camion", x, 0.1, 1, math.pi, VIFS[k + 1], r=0.03)
     t.allee([(0.1, 0.07), (0.1, 0.18), (0.04, 0.3), (0, 0.44)], 0.05, "#f6f1e1")
     t.garees(0.25, 0.17, t.selon(3, 4, 5))
-    t.garees(-0.12, 0.25, t.selon(3, 5, 6))
+    t.garees(-0.27, 0.19, t.selon(3, 4, 5))
     t.foule(0.1, 0.13, 0.08, 0.06, 2 * t.niv)
+    t.pose("cle_locaux", -0.07, 0.24, t.selon(0.85, 0.95, 1.05), 0.2, r=0.1)
+    t.degage(-0.02, 0.2, 0.3, 0.2)
     t.verdure(15)
 
 
-# Une rue commerçante, puis une place, puis un quartier d'affaires
+# Commerces, ateliers et bureaux mêlés : une rue, puis une place, puis un quartier d'affaires
 def tissu(t):
     t.fond(PRE)
-    t.disque(PAVE, 0, 0.02, 0.37, ez=0.85)
+    t.disque(PAVE, 0, 0.02, 0.38, ez=0.88)
     stores = ("#b23a2e", "#2f6fa8", "#3b7f4a", "#d9a733", "#8a5fa8")
-    rues = ((-0.05, 4, 0), (-0.24, 4, 2), (0.14, 5, 1))[: t.niv]
-    for z, n, k0 in rues:
-        for k, x in enumerate(rangee(n, 0.135)):
-            t.pose("boutique", x, z, 1, 0, stores[(k + k0) % 5], r=0.075)
+    for k, x in enumerate(rangee(4, 0.135)):
+        t.pose("boutique", x - 0.02, 0.05, 1.15, 0, stores[k], r=0.09)
+    t.halle(-0.2, -0.16, 0.2, 0.07, 0.12, forme="dent", accent="#e06a3a")
+    t.immeuble(0.02, -0.17, 0.16, t.selon(3, 5, 6), 0.12)
+    if t.niv > 1:
+        t.halle(0.24, -0.16, 0.18, 0.08, 0.13, accent="#2f8fb8")
+        for k, x in enumerate((0.13, 0.27)):
+            t.pose("boutique", x, 0.23, 1.05, 0, stores[k + 3], r=0.085)
     if t.niv > 2:
-        t.tour(-0.33, -0.2, 0.09, 12)
-        t.tour(0.34, -0.18, 0.09, 16)
-    t.enseigne("metier", 0, 0.36)
-    t.foule(0, 0.05, 0.5, 0.05, 7 * t.niv)
-    t.essor(((-0.17, 0.31), (0.17, 0.31)))
-    t.verdure(13)
+        t.immeuble(-0.14, -0.32, 0.16, 9, 0.1)
+        t.tour(0.1, -0.33, 0.1, 15)
+        t.pose("boutique", -0.01, 0.23, 1.05, 0, stores[1], r=0.085)
+    t.enseigne("metier", -0.29, 0.21)
+    t.foule(0, 0.15, 0.55, 0.05, 8 * t.niv)
+    t.degage(0, 0.17, 0.6, 0.14)
+    t.verdure(11)
 
 
+# Files de voitures sous un feu : une voie, puis deux, puis trois, de plus en plus denses
 def trafic(t):
     t.fond(PRE)
-    t.disque(PAVE, 0, 0.18, 0.3, ez=0.55)
-    for k, z in enumerate((-0.04, -0.15, -0.26)[: t.niv]):
-        long = 0.38 - k * 0.05
-        t.route([(-long, z), (long, z)], 0.06)
+    for k, z in enumerate((0.05, -0.12, -0.29)[: t.niv]):
+        long = (0.39, 0.39, 0.3)[k]
+        t.route([(-long, z), (long, z)], 0.125)
+        # Files à l'arrêt aux bords, circulation au milieu
+        for c in (-1, 1):
+            pas = t.selon(0.13, 0.085, 0.066)
+            for j, x in enumerate(rangee(int(2 * long / pas), pas)):
+                nom = "camion" if alea(j + k * 5, c + 2) > 0.8 else "voiture"
+                teinte = VIFS[int(alea(j * 3 + k, c * 7 + 9) * 6)]
+                t.pose(
+                    nom,
+                    x,
+                    z + c * 0.045,
+                    1.35 if nom == "voiture" else 0.85,
+                    c * TAU / 4,
+                    teinte,
+                    y=0.006,
+                )
         for j in range(t.niv + 1):
             nom = ("voiture", "camion")[j % 2]
-            t.navette(z, -0.28, 0.28, 9 + k * 2, j / (t.niv + 1) + k * 0.13, VIFS[j], nom)
-    for x in rangee(t.selon(2, 3, 5), 0.13):
-        t.pose("borne", x, 0.13, 1.3, 0, "#3b7f4a", r=0.05)
-        t.garees(x, 0.21, 1)
-    t.essor(((-0.1, 0.33), (0.1, 0.33)))
-    t.verdure(16)
+            t.navette(
+                z, -long + 0.08, long - 0.08, 9 + k * 2, j / (t.niv + 1) + k * 0.13, VIFS[j], nom
+            )
+        t.degage(0, z, 2 * long, 0.13)
+    t.pose("feu_tricolore", -0.2, 0.155, t.selon(0.8, 0.9, 1), 0.2, r=0.06)
+    t.disque(PAVE, 0.12, 0.26, 0.17, ez=0.55)
+    for x in rangee(t.niv, 0.09):
+        t.pose("borne", 0.12 + x, 0.22, 0.8, 0, "#3b7f4a", r=0.04)
+        t.pose("voiture", 0.12 + x, 0.28, 1.2, 0, VIFS[int(10 * x) % 6], r=0.03)
+    t.degage(0.12, 0.3, 0.24, 0.1)
+    t.verdure(14)
 
 
 # Le bassin se vide et la terre jaunit à mesure que l'arrêté se durcit
@@ -902,6 +995,22 @@ def eau(t):
     t.disque(t.selon("#98a84f", "#b3a252", "#b8975a"), -0.1, -0.1, 0.25, n=9)
     t.disque("#8c7a58", 0.08, 0.12, 0.24, 0.003, ez=0.9)
     t.disque("#a08d68", 0.08, 0.12, 0.19, 0.004, ez=0.9)
+
+    # Vase craquelée du fond découvert : fentes en zigzag vers la rive, reliées de proche en proche
+    def fond(tour, d):
+        return 0.08 + math.sin(tour) * d, 0.12 + math.cos(tour) * d * 0.9
+
+    n = t.selon(0, 13, 13)
+    anneaux = t.selon((), (0.15, 0.19, 0.23), (0.08, 0.13, 0.18, 0.23))
+    noeuds = [
+        [fond((k + 0.7 * alea(k, i)) * TAU / n, d + 0.025 * alea(i, k) - 0.02) for d in anneaux]
+        for k in range(n)
+        for i in [len(anneaux)]
+    ]
+    for k, fente in enumerate(noeuds):
+        t.ruban("#6b5a3e", fente, 0.005, 0.005)
+        for i in range(k % 2, len(fente), 2):
+            t.ruban("#6b5a3e", [fente[i], noeuds[(k + 1) % n][i]], 0.004, 0.005)
     r = t.selon(0.19, 0.13, 0.06)
     t.eau(
         [
@@ -913,7 +1022,10 @@ def eau(t):
     )
     t.pris.append((0.08, 0.12, 0.25))
     t.pose("chateau_eau", -0.17, -0.12, t.selon(1, 1.2, 1.4), 0, "#2380a6", r=0.11)
-    t.enseigne("eau", 0.2, -0.16)
+    # En vigilance, aucun usage n'est encore limité : la goutte n'est barrée qu'à partir de l'alerte
+    t.enseigne("eau" if t.niv == 1 else "eau_limitee", 0.2, -0.16)
+    for x, z in ((-0.33, -0.04), (0.33, -0.02), (0.05, -0.3), (-0.05, 0.38))[: t.selon(0, 2, 4)]:
+        t.pose("arbre_sec", x, z, 0.12, x * 20, r=0.03)
     t.hameau((-0.28, 0.1, 0.4))
     t.champ(
         -0.2,

@@ -56,6 +56,7 @@ from ingestion.diagnostic.lignes_site import (
     ligne_recrutements,
     ligne_reseaux_chaleur,
     ligne_solaire,
+    ligne_survie,
     ligne_tissu,
     ligne_zones_activite,
     ligne_zones_repartition,
@@ -567,6 +568,11 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
         limite(s, "tissu_economique")
     elif "tissu_economique" in d.chargements:
         texte(s, "Tissu économique : non disponible pour cette commune.")
+    if d.survie is not None:
+        texte(s, f"Survie à 3 ans : {ligne_survie(d.survie, d.activite)}")
+        limite(s, "survie_3_ans")
+    elif "ouvertures_sirene" in d.chargements:
+        texte(s, "Survie à 3 ans : non évaluée, trop peu d'ouvertures dans la zone d'emploi.")
     if d.nb_zones_activite is not None:
         texte(
             s, f"Zones d'activité : {ligne_zones_activite(d.nb_zones_activite, d.zones_activite)}"

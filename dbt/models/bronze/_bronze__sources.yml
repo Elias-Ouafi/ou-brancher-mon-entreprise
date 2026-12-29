@@ -332,6 +332,17 @@ sources:
         columns:
           - name: code_commune
             data_tests: [unique, not_null]
+      - name: ouvertures_sirene
+        description: >
+          Établissements employeurs ouverts par des sociétés commerciales depuis 2008, et nombre
+          encore actifs trois ans après, par commune, division NAF, type (`entreprise` : premier
+          établissement d'une société nouvelle, `antenne` : établissement de plus) et année
+          d'ouverture (Insee, base Sirene, Licence Ouverte 2.0). Agrégé à la lecture : ni nom, ni
+          SIREN, ni ligne individuelle. Une activité reprise ou déménagée compte comme active.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [code_commune, code_naf2, type_ouverture, annee]
       - name: enedis_conso_secteurs_commune
         description: >
           Consommation annuelle des entreprises raccordées à Enedis, par commune et secteur, depuis

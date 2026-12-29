@@ -85,8 +85,7 @@ CONSEILS = {
     " certificat d'urbanisme engage la collectivité.",
     "Risques": "Tous les plans ne sont pas publiés en ligne : leur carte officielle se lit en"
     " mairie ou sur georisques.gouv.fr.",
-    "Délai": "C'est une moyenne nationale : seule l'étude du gestionnaire donne un délai pour ce"
-    " site.",
+    "Délai": "Moyenne nationale : seule l'étude du gestionnaire donne un délai pour ce site.",
     "Carbone": "C'est la moyenne annuelle du réseau, pas celle d'un contrat : une offre à"
     " garanties d'origine se juge à part.",
     "Facture": "C'est le prix moyen national de la tranche : un contrat peut s'en écarter"
@@ -114,6 +113,7 @@ REPERES_ECARTES = {
     "Accès routier (voiture)",
     "Main-d'œuvre à 45 min",
     "Diplômés par poste",
+    "Survie à 3 ans (Sirene)",
     "Tissu économique (Flores)",
     "Même secteur que le projet",
     "Coût du site, sans total",
@@ -448,7 +448,7 @@ def _departage(criteres: list[Critere]) -> Table:
             ]
             for c in criteres
         ],
-        colWidths=[LARGEUR * 0.17, LARGEUR * 0.27, LARGEUR * 0.56],
+        colWidths=[LARGEUR * 0.16, LARGEUR * 0.2, LARGEUR * 0.64],
         hAlign="LEFT",
     )
     tableau.setStyle(
@@ -571,8 +571,8 @@ def rendre(
         pagesize=A4,
         leftMargin=18 * mm,
         rightMargin=18 * mm,
-        topMargin=16 * mm,
-        bottomMargin=18 * mm,
+        topMargin=11 * mm,
+        bottomMargin=15 * mm,
         title=f"{titre} — {diagnostic.territoire.adresse}",
         subject="Conditions à remplir et critères d'implantation à l'adresse",
         author="Où brancher mon entreprise",

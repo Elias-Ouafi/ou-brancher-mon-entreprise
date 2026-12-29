@@ -24,7 +24,11 @@ from ingestion.diagnostic.lignes_facture import (
     part_va,
     prix_court,
 )
-from ingestion.diagnostic.lignes_site import lignes_obligations_solaires, lignes_urbanisme
+from ingestion.diagnostic.lignes_site import (
+    ligne_survie,
+    lignes_obligations_solaires,
+    lignes_urbanisme,
+)
 from ingestion.diagnostic.modeles import ACTIVITES, SEUIL_AUTORISATION_ZRE_M3H, Diagnostic, Section
 from ingestion.diagnostic.requetes import (
     RAYON_BORNES_KM,
@@ -110,6 +114,9 @@ def essentiel(diagnostic: Diagnostic) -> Section:
     if (locaux := d.prix_locaux) is not None:
         ligne = ligne_locaux(locaux, d.surface_m2, d.territoire.commune)
         section.elements.append(("texte", f"Locaux d'activité : {ligne}"))
+    if d.survie is not None:
+        ligne = ligne_survie(d.survie, d.activite)
+        section.elements.append(("texte", f"Survie à 3 ans : {ligne}"))
     section.elements.append(("texte", f"À savoir : {A_SAVOIR}"))
     if d.urbanisme is not None:
         for ligne in lignes_urbanisme(d.urbanisme):
@@ -283,6 +290,9 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
         "locaux": None
         if d.prix_locaux is None
         else {**asdict(d.prix_locaux), "surface_m2": d.surface_m2, "source": "DVF (DGFiP)"},
+        "survie": None
+        if d.survie is None
+        else {**asdict(d.survie), "source": "Insee, base Sirene"},
         "plans_prevention": None
         if d.plans_prevention is None
         else [asdict(p) for p in d.plans_prevention],
@@ -305,6 +315,7 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
                 ("accise_activite", d.activite is not None),
                 ("entreprises_enedis", d.entreprises_adresse is not None),
                 ("prix_locaux", d.prix_locaux is not None),
+                ("survie_3_ans", d.survie is not None),
                 ("urbanisme", d.urbanisme is not None),
                 ("friches", d.nb_friches is not None),
                 ("permis_activite", d.permis_activite is not None),

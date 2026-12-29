@@ -35,6 +35,7 @@ SOURCES_CHARGEES: dict[str, str] = {
     "diplomes_commune": "diplômes Insee",
     "recrutements_bmo": "recrutements BMO",
     "tissu_economique": "tissu économique Insee",
+    "ouvertures_sirene": "ouvertures Sirene",
 }
 # Au-delà, une source n'a pas été rechargée depuis plus d'un cycle mensuel de `refresh`
 AGE_MAX_JOURS = 45
@@ -72,7 +73,8 @@ def ligne_chargements(chargements: dict[str, date], *, aujourd_hui: date | None 
     en_retard = {t: j for t, j in chargements.items() if (dernier - j).days > ECART_TOLERE_JOURS}
     if premier == dernier:
         ligne = f"Données chargées le {dernier:%d/%m/%Y}"
-    elif not en_retard:
+    # Une seule source rechargée depuis : les nommer presque toutes ne dirait rien de plus
+    elif not en_retard or len(en_retard) > len(chargements) / 2:
         ligne = f"Données chargées du {premier:%d/%m/%Y} au {dernier:%d/%m/%Y}"
     else:
         retard = ", ".join(f"{SOURCES_CHARGEES[t]} le {j:%d/%m/%Y}" for t, j in en_retard.items())
