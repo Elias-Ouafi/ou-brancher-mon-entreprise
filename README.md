@@ -236,7 +236,7 @@ pas sur le poste. L'indication compte surtout pour un raccordement à RTE.
 
 ## Le rapport PDF
 
-Le diagnostic complet de l'exemple tient en trois pages :
+Le diagnostic complet de l'exemple tient en quatre pages :
 [implantation_dunkerque.pdf](docs/exemples/implantation_dunkerque.pdf).
 
 [![Haut du rapport de Dunkerque : la conclusion, la démarche suivante, huit critères et la vue aérienne du site](docs/exemples/rapport.png)](docs/exemples/implantation_dunkerque.pdf)

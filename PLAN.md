@@ -120,7 +120,7 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | Modèles Blender de la carte | 24 types de tuiles hexagonales à trois niveaux (socle à gradins vert, rouge ou noir selon l'avis, balises, contenu), pour la production, les accès, le territoire et les critères de l'adresse ; pièces communes (coques blanches, tours plantées, immeubles de bureaux, écolodges, véhicules, ouvrages), université à dôme et portique, tuile de l'adresse, bâtiment de l'entreprise et son halo, massifs, arbres ; versions détaillée et lointaine, plus les détails de 41 pièces, visibles de près seulement ; sept matières PBR, pièces répétées en instances | `infra/modeliser_carte.py`, `infra/tuiles_carte.py`, `infra/matieres_carte.py`, `reporting/modeles/carte.glb` |
 | Application | Fenêtre d'accueil (type de projet, jauge de puissance), une ou deux adresses, courbe de charge, parcours des critères en deux temps, rapport PDF, comparaison en CSV | `reporting/app.py` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
-| PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
+| PDF et charte | PDF court (3 ou 4 pages selon les réponses des sources) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
 | Qualité | 1039 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
@@ -133,8 +133,10 @@ existe en open data officiel (skill `nouvelle-source`).
 
 | N° | Étape | Statut | Ce qu'elle apporterait | Condition |
 |---|---|---|---|---|
-| 1 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
-| 2 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
+| 1 | Retirer le code mort | À faire | Un dépôt plus court et plus simple à lire | Rien de ce qu'appellent la ligne de commande, l'application, dbt ou les scripts `infra` ne part ; vérification complète verte |
+| 2 | Retirer les tests inutiles ou peu utiles | À faire | Moins de tests à lire et à maintenir, une suite plus rapide | Après le code mort, dont les tests partent avec lui ; la couverture reste au-dessus du plancher de 92,5 % |
+| 3 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
+| 4 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
 
 ## KPI et métriques
 
