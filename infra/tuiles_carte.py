@@ -226,6 +226,13 @@ class Tuile:
             self.pose("immeuble_toit", 0, 0, long, y=etages * pas, sz=large)
         self.occupe(x, z, long * 0.62)
 
+    def immeuble(self, x, z, long, etages, large, pas=0.045):
+        for k in range(etages):
+            nom = "bureaux_etage" if k else "bureaux_rez"
+            self.pose(nom, x, z, long, y=k * pas, sy=pas, sz=large)
+        self.pose("bureaux_toit", x, z, long, y=etages * pas, sy=pas, sz=large)
+        self.pris += [(x + q, z, large * 0.62) for q in rangee(3, long / 3)]
+
     def cheminee(self, x, z, h, d, fumee="#eef1f2", n=5):
         self.pose("cheminee", x, z, d, sy=h, r=d * 0.6)
         self.fumee(x, h * 1.02, z, d * 1.1, fumee, n)
@@ -826,19 +833,32 @@ def competences(t):
     t.verdure(14)
 
 
-# De l'entrepôt modeste au quartier de bureaux
+# Bureaux et entrepôt à vendre : un petit bâtiment, puis un immeuble, puis un quartier d'affaires.
+# Ni enseigne ni décor commun : la banderole et les façades disent seules le sujet
 def locaux(t):
     t.fond(HERBE)
-    t.disque(PAVE, 0, 0, 0.35, ez=0.9)
-    t.halle(-0.18, -0.04, 0.22, 0.07, 0.14)
-    if t.niv > 1:
-        t.tour(0.13, -0.1, 0.15, t.selon(0, 9, 12))
+    t.disque(PAVE, 0, 0.02, 0.37, ez=0.88)
+    long, etages = t.selon(0.33, 0.35, 0.37), t.selon(3, 5, 7)
+    x, z = t.selon(0.1, 0.1, 0.04), t.selon(-0.04, -0.06, -0.06)
+    t.immeuble(x, z, long, etages, 0.17)
+    s = t.selon(0.95, 1.05, 1.15)
+    haut = t.selon(0.035, 0.09, 0.15)
+    t.pose("banderole", x, z + 0.093, s, 0, BORD, y=haut)
+    # Rien ne pousse devant la banderole ; une autre à l'arrière, la carte se regarde de partout
+    t.pris += [(x + q, z + c * 0.17, 0.09) for q in rangee(3, 0.13) for c in (-1, 1)]
     if t.niv > 2:
-        t.tour(0.28, 0.08, 0.11, 16)
-        t.tour(-0.04, -0.27, 0.13, 20)
-    t.enseigne("euro", 0.1, 0.27)
-    t.garees(-0.22, 0.14, 6)
-    t.essor(((0.2, 0.26), (-0.18, 0.28)), ((-0.27, -0.22, 0.6),))
+        t.immeuble(0.31, -0.08, 0.13, 10, 0.15)
+        t.immeuble(0.06, -0.29, 0.26, 9, 0.12)
+        t.pose("banderole", 0.06, -0.358, 0.8, math.pi, BORD, y=0.28)
+    else:
+        t.pose("banderole", x, z - 0.093, s, math.pi, BORD, y=haut)
+    t.halle(t.selon(-0.23, -0.24, -0.27), t.selon(-0.06, -0.05, -0.05), 0.2, 0.07, 0.18)
+    for k, x in enumerate((-0.29, -0.2)[: t.selon(1, 2, 2)]):
+        t.pose("camion", x, 0.1, 1, math.pi, VIFS[k + 1], r=0.03)
+    t.allee([(0.1, 0.07), (0.1, 0.18), (0.04, 0.3), (0, 0.44)], 0.05, "#f6f1e1")
+    t.garees(0.25, 0.17, t.selon(3, 4, 5))
+    t.garees(-0.12, 0.25, t.selon(3, 5, 6))
+    t.foule(0.1, 0.13, 0.08, 0.06, 2 * t.niv)
     t.verdure(15)
 
 
