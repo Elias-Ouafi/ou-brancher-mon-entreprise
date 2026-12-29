@@ -609,6 +609,45 @@ models:
         data_tests: [not_null]
       - name: distance_fret_km
         data_tests: [not_null]
+  - name: fct_apprentissage_survie
+    description: >
+      Table d'apprentissage du modèle de survie : une ligne par commune, division NAF, type et année
+      d'ouverture (`cohorte`, depuis 2014). Cible : établissements encore actifs trois ans après,
+      sur le nombre d'ouvertures. Variables du lieu arrêtées au 1er janvier de la cohorte : écarts de survie passés
+      de la zone d'emploi et de la commune, sur trois cohortes aux trois ans finis avant cette date ;
+      ouvertures des trois années précédentes ; salariés, surfaces d'activité et consommation des
+      années précédentes. Limite : zones d'emploi dans leur tracé de 2020.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [cohorte, code_insee_commune, code_naf2, type_ouverture]
+    columns:
+      - name: taux_secteur
+        data_tests: [not_null]
+      - name: code_departement
+        data_tests: [not_null]
+  - name: fct_survie_zone_emploi
+    description: >
+      Établissements employeurs ouverts par des sociétés dans la zone d'emploi sur cinq années, et
+      part encore active trois ans après, face à la France avec les mêmes activités, types et années
+      (`part_active_france`). Par activité de projet, et `ensemble` ; absente sous 100 ouvertures.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_zone_emploi, activite]
+    columns:
+      - name: activite
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ensemble, industrie, logistique, data-center]
+      - name: position_france
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [au-dessus, comparable, en dessous]
+      - name: part_active_france
+        data_tests: [not_null]
   - name: fct_prix_locaux
     description: >
       Prix de vente au m² des locaux d'activité (DVF) sur les cinq dernières années de ventes :

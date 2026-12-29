@@ -33,6 +33,7 @@ from ingestion.pipeline import (
     run_profils_charge_ingestion,
     run_reseaux_chaleur_ingestion,
     run_salaries_ingestion,
+    run_survie_ingestion,
     run_tissu_ingestion,
     run_trafic_ingestion,
     run_zonage_sismique_ingestion,
@@ -130,6 +131,7 @@ def run_refresh(
         ("main-oeuvre", lambda: run_main_oeuvre_ingestion(settings=settings, run_id=run_id)),
         ("salaries-urssaf", lambda: run_salaries_ingestion(settings=settings, run_id=run_id)),
         ("tissu-economique", lambda: run_tissu_ingestion(settings=settings, run_id=run_id)),
+        ("survie-sirene", lambda: run_survie_ingestion(settings=settings, run_id=run_id)),
         ("europe", lambda: run_europe_ingestion(settings=settings, run_id=run_id)),
         (
             "entreprises-enedis",

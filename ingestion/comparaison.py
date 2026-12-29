@@ -22,6 +22,7 @@ from ingestion.diagnostic import (
     ligne_cout_site,
     ligne_diplomes_par_poste,
     ligne_meme_secteur,
+    ligne_survie,
     ligne_tissu,
     lignes_obligations_solaires,
     lignes_urbanisme,
@@ -300,6 +301,10 @@ def _meme_secteur(d: Diagnostic) -> str:
     return ligne_meme_secteur(d.tissu, d.activite)
 
 
+def _survie(d: Diagnostic) -> str:
+    return "non évalué" if d.survie is None else ligne_survie(d.survie, d.activite)
+
+
 def _cout_site(d: Diagnostic) -> str:
     return ligne_cout_site(d.couts_site) if d.couts_site else "—"
 
@@ -348,6 +353,7 @@ LIGNES_CRITERE = {
     "Prix des locaux": ("Locaux d'activité (vente DVF)",),
     "Accès": ("Accès routier (voiture)",),
     "Tissu économique": ("Tissu économique (Flores)", "Même secteur que le projet"),
+    "Survie à 3 ans": ("Survie à 3 ans (Sirene)",),
     "Trafic": ("Trafic à proximité", "Aire la plus proche"),
     "Carbone": ("Électricité décarbonée",),
 }
@@ -407,6 +413,8 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
         resultat.append(ligne("Tissu économique (Flores)", _tissu, "tissu_economique"))
         if consultee("activite"):
             resultat.append(ligne("Même secteur que le projet", _meme_secteur, "tissu_economique"))
+    if consultee("survie"):
+        resultat.append(ligne("Survie à 3 ans (Sirene)", _survie, "survie_3_ans"))
     if any(d.activite == "irve" for d in diagnostics):
         resultat.append(ligne("Trafic à proximité", _trafic, "trafic_routier"))
     if consultee("aires", "aires_erreur"):

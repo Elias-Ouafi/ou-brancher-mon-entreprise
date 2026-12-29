@@ -165,7 +165,8 @@
     "cout_site": "Rassemble les postes déjà chiffrés, sans total : il serait trompeur tant que le raccordement complet (seule une partie se chiffre avant étude), le transport, la fiscalité locale et les salaires manquent. L'énergie est un coût annuel au prix moyen national, le même partout : elle ne départage pas deux sites. Les locaux sont un achat unique, à la médiane des ventes, pas un loyer ni un coût annuel ; le prix d'un terrain nu et la construction ne sont pas connus.",
     "urbanisme": "Lecture au point géocodé, qui peut différer de la parcelle ; sans numéro, ce point est au milieu de la voie, et ni un obstacle ni une position hors périmètre n'est affirmé. Un site étendu déborde du point : un site de plusieurs hectares couvre parfois plusieurs zones. La zone ne dit pas quelles activités son règlement admet. Tous les documents ne sont pas publiés : une commune peut n'avoir aucun zonage, et des plans de prévention manquent. L'adresse n'est dite hors périmètre que si chaque plan de la commune est reconnu par son nom à plus de 250 m ; sinon, l'alerte reste à la commune. Ni un certificat d'urbanisme, ni l'état des risques réglementaire.",
     "cout_raccordement": "Un minimum, pas un devis. En HTA : distance à vol d'oiseau à la ligne la plus proche, alors que le tracé réel est plus long et que cette ligne n'a pas toujours la capacité ; le barème ne vaut que si seul du réseau HTA est créé. Au-delà de 40 MW, ou de 100 MW divisés par la distance en km au poste source, tout est sur devis et sans réfaction ; cette distance n'est pas publiée. Renforcement, poste source, armoire de coupure et poste de livraison sont sur devis et peuvent dominer à forte puissance. La fourchette couvre les deux zones tarifaires, faute de charger les unités urbaines. En HTB : quote-part due selon le poste de raccordement, que seule l'étude de RTE fixe ; la distance à la commune de référence ne prouve pas l'appartenance à la zone. Rien n'est chiffré en Corse, en outre-mer, ni dans une commune où Enedis ne publie aucune entreprise raccordée : elle relève sans doute d'une entreprise locale de distribution.",
-    "aires_autoroutieres": "Une aire a rarement une adresse à elle : le point trouvé peut tomber à plusieurs kilomètres, vérifier sur la carte. La couche ne dit ni si l'aire est sur le réseau national, ni si l'autoroute est concédée, ni si l'aire figure parmi les 917 du schéma directeur d'avril 2026, publié par le ministère des Transports dans un PDF sans texte exploitable. Hors autoroute concédée, la procédure ordinaire d'Enedis s'applique. Trois aires au plus sont citées."
+    "aires_autoroutieres": "Une aire a rarement une adresse à elle : le point trouvé peut tomber à plusieurs kilomètres, vérifier sur la carte. La couche ne dit ni si l'aire est sur le réseau national, ni si l'autoroute est concédée, ni si l'aire figure parmi les 917 du schéma directeur d'avril 2026, publié par le ministère des Transports dans un PDF sans texte exploitable. Hors autoroute concédée, la procédure ordinaire d'Enedis s'applique. Trois aires au plus sont citées.",
+    "survie_3_ans": "Pour information, hors conclusion. Un constat sur des ouvertures passées, ni une probabilité ni un effet du lieu. À activité et type égaux, le lieu ajoute un gain de prévision établi mais faible (1,2 %, intervalle de 0,4 à 2,4 % sur les ouvertures de 2022), porté surtout par la Seine-Saint-Denis et les sociétés nouvelles ; pour les antennes de sociétés existantes, aucun gain n'est établi. Une probabilité par adresse n'est pas affichée, les fermetures annoncées par le modèle s'écartant trop de celles observées. Compte les établissements déclarés employeurs dès l'ouverture par des sociétés commerciales : ni micro-entrepreneurs, ni personnes physiques, ni associations, ni administrations, ni établissements devenus employeurs plus tard. Encore actif ne dit ni rentable, ni resté sur place : une activité déménagée ou reprise compte comme active. Les fermetures s'enregistrent en retard : la survie des dernières années peut être un peu surestimée. En France, 92 % des premiers établissements de sociétés nouvelles et 86 % des antennes ouverts de 2018 à 2022 étaient actifs trois ans après. Moins de 100 ouvertures dans la zone : non évalué ; dans le secteur du projet : toutes activités."
   },
   "risques": {
     "url": null,
@@ -220,7 +221,8 @@
     "zones_repartition_eaux": "2026-07-01",
     "diplomes_commune": "2026-07-01",
     "recrutements_bmo": "2026-07-01",
-    "tissu_economique": "2026-07-01"
+    "tissu_economique": "2026-07-01",
+    "ouvertures_sirene": "2026-07-01"
   },
   "courbe": null,
   "plans_prevention": [
@@ -795,6 +797,17 @@
       ]
     }
   },
+  "survie": {
+    "zone_emploi": "Lyon",
+    "activite": "data-center",
+    "premiere_annee": 2018,
+    "derniere_annee": 2022,
+    "nb_ouvertures": 150,
+    "nb_actives_3_ans": 135,
+    "part_active": 0.9,
+    "part_active_france": 0.9,
+    "position_france": "comparable"
+  },
   "main_oeuvre": null,
   "main_oeuvre_erreur": null,
   "marge_mensuelle_eur": null,
@@ -900,6 +913,14 @@
         "etat": "inconnu",
         "valeur": "non évalué",
         "detail": "Lu par le diagnostic complet (diagnose).",
+        "groupe": "departage",
+        "demarche": ""
+      },
+      {
+        "nom": "Survie à 3 ans",
+        "etat": "info",
+        "valeur": "90,0 % encore actifs, comme en France",
+        "detail": "Sur 150 établissements ouverts de 2018 à 2022 dans la zone d'emploi Lyon (information et communication), 90,0 % étaient encore actifs 3 ans après, comme en France à activités égales (90,0 %). Un constat sur le passé, pas la probabilité que le projet vive : l'activité pèse davantage que le lieu, dont l'effet n'est pas établi pour une antenne.",
         "groupe": "departage",
         "demarche": ""
       },

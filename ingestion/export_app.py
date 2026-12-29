@@ -15,11 +15,12 @@ from ingestion.extract_geo import (
     dernier_geojson,
 )
 
-# Tables volumineuses que l'application ne lit pas : calculs intermédiaires, apprentissage du
-# modèle d'implantation et rapport mensuel
+# Tables volumineuses que l'application ne lit pas : calculs intermédiaires, apprentissage des
+# modèles d'implantation et de survie, rapport mensuel
 GOLD_EXCLU = frozenset(
     {
         "fct_apprentissage_implantation",
+        "fct_apprentissage_survie",
         "fct_conso_activite_commune",
         "fct_production_filiere",
         "fct_cout_horaire_profil",

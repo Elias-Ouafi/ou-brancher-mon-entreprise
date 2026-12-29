@@ -43,6 +43,7 @@ from ingestion.diagnostic.modeles import (
     SecteurTissu,
     Seuil,
     SiteCleEnMain,
+    Survie,
     Tissu,
     TissuEconomique,
     Trafic,
@@ -82,6 +83,7 @@ from ingestion.diagnostic.requetes import (
     SEUIL_SQL,
     SEUILS_HAUTS_SQL,
     SITE_SQL,
+    SURVIE_SQL,
     TISSU_SQL,
     TRAFIC_SQL,
     ZONES_SQL,
@@ -316,6 +318,11 @@ def lire_diagnostic(
                 else None
             )
             tissu = _tissu(connection, commune) if "tissu_economique" in chargements else None
+            survie = (
+                _une_ligne(connection, SURVIE_SQL, {"commune": commune, "activite": activite or ""})
+                if "ouvertures_sirene" in chargements
+                else None
+            )
             poles_proches = connection.execute(
                 POLES_PROCHES_SQL,
                 {
@@ -430,6 +437,7 @@ def lire_diagnostic(
         reseaux_chaleur=reseaux_chaleur,
         zones_repartition=zones_repartition,
         tissu=tissu,
+        survie=None if survie is None else Survie(**survie),
         recrutements=None if recrutements is None else Recrutements(**recrutements),
         **ligne,
     )

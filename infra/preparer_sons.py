@@ -29,6 +29,8 @@ SONS = {
     "avion": ("4683c9f2-d4b4-4419-a297-7fd1284c51e5", 8, 5, 60),
     "train": ("fa0e5a8c-0fd1-4566-a214-cc17c0bcc550", 5, 5, 60),
     "oiseaux": ("4a3822b4-2eb1-4ed0-8dfd-31bc31389537", 2.2, 5, 400),
+    "alarme": ("715f9a04-13df-4789-aae9-0896f4f85a4c", 0.8, 4.2, 200),
+    "joie": ("c80ae9c9-9f84-4b03-8bc1-27c87feef9dd", 0, 5, 80),
 }
 # Niveau moyen commun, crête bornée : aucun son ne surprend après un autre
 NIVEAU, CRETE = 10 ** (-21 / 20), 0.8

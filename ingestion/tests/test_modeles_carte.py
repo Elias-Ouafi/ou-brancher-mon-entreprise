@@ -98,7 +98,7 @@ def test_format_lu_par_la_carte(glb: dict, modeles: dict) -> None:
             assert {"POSITION", "NORMAL", "COLOR_0"} <= set(p["attributes"]), nom
             teinte = glb["materials"][p["material"]]["name"]
             couleur, _, matiere = teinte.partition("@")
-            assert re.fullmatch(r"accent|[*%]?#[0-9a-f]{6}", couleur), (nom, teinte)
+            assert re.fullmatch(r"accent|signal|[*%]?#[0-9a-f]{6}", couleur), (nom, teinte)
             assert "@" not in teinte or matiere in matieres, (nom, teinte)
 
 
@@ -108,6 +108,39 @@ def test_version_lointaine_plus_legere(glb: dict, modeles: dict) -> None:
     # Des milliers d'arbres sur la carte : chaque triangle y compte
     for arbre in ("feuillu", "conifere", "olivier"):
         assert _triangles(glb, modeles[arbre + "_loin"]) <= 50
+
+
+# Les détails de zoom s'ajoutent à la pièce de base : même repère, et pas de version lointaine
+# puisqu'ils ne se voient que de près
+def test_details_de_zoom(glb: dict, modeles: dict) -> None:
+    zooms = {n for n in modeles if "_zoom" in n}
+    assert len(zooms) >= 20
+    assert {"faculte_zoom", "etage_zoom", "halle_mur_zoom", "entreprise_zoom"} <= zooms
+    for nom in zooms:
+        base = nom.removesuffix("_zoom")
+        assert base in modeles, nom
+        assert _triangles(glb, modeles[nom]) > 0, nom
+        bas, haut = _bornes(glb, modeles[base])
+        bas_zoom, haut_zoom = _bornes(glb, modeles[nom])
+        marge = 0.4 * max(h - b for b, h in zip(bas, haut, strict=True))
+        assert all(z > b - marge for z, b in zip(bas_zoom, bas, strict=True)), nom
+        assert all(z < h + marge for z, h in zip(haut_zoom, haut, strict=True)), nom
+
+
+def test_aucun_panneau_solaire_sur_poteau(glb: dict, modeles: dict) -> None:
+    assert not any(n.startswith("arbre_solaire") for n in modeles)
+    assert not any("arbre_solaire" in n["name"] for n in glb["nodes"])
+
+
+# La carte teinte `signal` selon la décision : sans texture, il prend exactement la couleur demandée
+def test_signal_de_la_decision(glb: dict, modeles: dict) -> None:
+    def teintes(nom: str) -> set[str]:
+        return {glb["materials"][p["material"]]["name"] for p in modeles[nom]}
+
+    porteurs = {n for n in modeles if any(t.startswith("signal") for t in teintes(n))}
+    assert porteurs == {"entreprise", "entreprise_halo"}
+    assert "signal" in teintes("entreprise") & teintes("entreprise_halo")
+    assert any(t.startswith("accent") for t in teintes("entreprise"))
 
 
 # Une origine hors du pivot ferait osciller le rotor et déraper les véhicules

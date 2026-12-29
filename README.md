@@ -3,7 +3,7 @@
 > **Ouvrir une antenne ou déplacer ses locaux à cette adresse : bonne idée ? Ce qui peut bloquer, ce qui
 > départage et la démarche suivante, en une commande, à partir des seules données publiques.**
 
-![La carte 3D plonge du monde vers une adresse de Dunkerque, reverdit autour du site, donne la conclusion « Brancher ici ? » et la démarche suivante, lit les critères un par un, puis montre le port et les centrales animés en vue Territoire](docs/exemples/carte_demo.gif)
+![La carte 3D plonge du monde vers une adresse de Dunkerque, donne la conclusion « Brancher ici ? » et la démarche suivante, déplie les critères, puis s'approche du bâtiment, dont le cercle et l'antenne sont orange : une condition reste à lever](docs/exemples/carte_demo.gif)
 
 *Exemple de référence : un data center de 12 MW et 70 000 MWh par an à Dunkerque (59).*
 
@@ -31,7 +31,7 @@ Elle se lit en deux temps, puis à part ce qui ne change pas d'une adresse à l'
 | Conditions à remplir | Raccordement | Domaine de tension (HTA, HTB), gestionnaire (Enedis, RTE, EDF SEI en Corse et outre-mer), distance à la ligne HTA d'Enedis et coût minimal pour la rejoindre, zone prioritaire RTE la plus proche |
 | | Terrain | Zone du plan local d'urbanisme au point de l'adresse ; friches, zones d'activité et sites clés en main autour |
 | | Risques | Périmètre des plans de prévention à l'adresse ou à moins de 250 m, sinon plans de la commune |
-| Ce qui départage | Compétences, prix des locaux, accès, tissu économique | Diplômés à 45 min (atout, dans la moyenne ou point faible face aux autres établissements français), ventes de locaux, minutes jusqu'à l'autoroute, établissements ; trafic pour la recharge |
+| Ce qui départage | Compétences, prix des locaux, accès, tissu économique, survie à 3 ans | Diplômés à 45 min (atout, dans la moyenne ou point faible face aux autres établissements français), ventes de locaux, minutes jusqu'à l'autoroute, établissements, part de ceux ouverts dans la zone d'emploi encore actifs 3 ans après ; trafic pour la recharge |
 | Identique partout | Délai, carbone, facture | Repères nationaux ; en Corse et outre-mer, le carbone départage |
 
 L'ordre de ce qui départage suit le type de projet : c'est un jugement de synthèse, pas une note. Le zonage est lu en un
@@ -40,6 +40,10 @@ point : seul un certificat d'urbanisme engage la collectivité.
 Le coût du raccordement est un **minimum tiré des barèmes publiés, pas un devis** : en HTA, l'extension jusqu'à la
 ligne d'Enedis la plus proche (barème approuvé par la CRE en juillet 2026) ; en HTB, la quote-part due à RTE dans
 sept zones mutualisées. Poste de livraison, renforcements et poste source restent sur devis et peuvent dominer.
+
+La **survie à 3 ans** est un constat sur d'autres entreprises (Insee, base Sirene), pas la probabilité que le projet vive. Un modèle
+prédictif a été entraîné sur les ouvertures passées : à activité égale, le lieu améliore la prévision de 1,2 % seulement, rien n'est établi
+pour une antenne et ses probabilités ne sont pas assez fiables, donc l'outil ne les affiche pas ([résultats](PLAN.md#kpi-et-métriques)).
 
 `sites` fait la recherche inverse : les friches et sites clés en main d'un département compatibles
 avec le projet, sans classement ni preuve de capacité électrique.
@@ -80,16 +84,16 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -m ingestion.cli demo
 ```
 
-**Vraies données** (une demi-heure environ ; à relancer pour les rafraîchir) :
+**Vraies données** (une demi-heure environ, plus 4 Go de fichiers Sirene à télécharger une fois par an, effacés après calcul ; à relancer
+pour les rafraîchir) :
 
 ```powershell
 .\.venv\Scripts\python.exe -m ingestion.cli refresh --months 180
 ```
 
 **Application** : le navigateur s'ouvre sur `http://127.0.0.1:8770/` ; on saisit une ou deux adresses,
-le type de projet et sa puissance si on les connaît, puis « Analyser ». La conclusion s'affiche d'abord ; les critères se lisent
-ensuite un par un sur une ligne électrique qui s'allume au fil de la lecture (elle compte les critères lus, elle
-ne note pas le site) ; le rapport PDF s'ouvre dans le navigateur
+le type de projet et sa puissance si on les connaît, puis « Analyser ». La conclusion et la démarche suivante s'affichent d'abord,
+puis chaque critère avec son état et sa valeur ; un clic en déplie le détail. Le rapport PDF s'ouvre dans le navigateur
 et s'enregistre sous `ou-brancher-son-entreprise.pdf`.
 
 ```powershell
@@ -134,7 +138,7 @@ Toutes s'écrivent `.\.venv\Scripts\python.exe -m ingestion.cli <commande>` ; `-
 
 | Commande | Effet |
 |---|---|
-| `essentiel` | Réponse courte : conclusion et démarche suivante, puis prix, carbone et locaux d'activité |
+| `essentiel` | Réponse courte : conclusion et démarche suivante, puis prix, carbone, locaux d'activité et survie à 3 ans |
 | `diagnose` | Diagnostic complet (texte, PDF, Markdown, JSON) |
 | `compare` | 2 à 6 adresses : les différences d'abord, sans classement (texte, Markdown, CSV, JSON) |
 | `sites` | `--departement 59 [--surface m²] [--puissance MW]` : friches et sites clés en main (texte, CSV, JSON) |
@@ -176,7 +180,8 @@ et 2 : **Raccorder** (cases notées du rouge au vert, zones RTE, sites clés en 
 **Territoire** (relief, massifs, forêts et parcelles de décor, prix moyen, carbone, friches, zones d'activité, Seveso,
 fret et pôles de formation), affichée à l'ouverture. Après un diagnostic complet, elle trace la zone à 45 min en voiture de l'adresse, avec les
 diplômés et les habitants de 15 ans ou plus qu'elle compte, et place l'entrée d'autoroute la plus rapide à rejoindre. Un clic sur une case ouvre sa fiche et joue un son bref, celui de son attrait principal
-(centrale, port, gare, montagne…) ; le bouton « Son » le coupe. Un curseur horaire suit le carbone des îles.
+(centrale, port, gare, montagne…) ; le bouton « Son » le coupe. Aucun texte n'est écrit sur la carte : le nom d'un lieu
+apparaît au survol et dans la fiche. Un curseur horaire suit le carbone des îles.
 Touche 0 : le monde en tuiles.
 
 Chaque type de tuile (filières de production, ports, aéroports, chantiers rail-route, autoroute, formation, sites clés
@@ -184,8 +189,13 @@ en main, friches, zones d'activité, Seveso et critères de l'adresse) a trois n
 gradin par niveau et des balises, la tuile grandit et son contenu s'étoffe. Les seuils, pris dans la répartition des
 données, sont des repères de lecture sans valeur officielle ; la légende les donne. Sur la case de l'adresse, chaque critère
 évalué a sa tuile (raccordement, plan de prévention, compétences, prix des locaux, tissu économique, trafic, restriction
-d'eau) ; un critère non évalué n'en a pas. Les pointillés mènent au pôle de fret le plus proche de chaque mode et à
-l'entrée d'autoroute : ils disent vers où, pas par où.
+d'eau) ; un critère non évalué n'en a pas. Quand une case dépend d'autres cases (pôle de fret le plus proche de chaque
+mode, entrée d'autoroute), celles-ci s'animent et les autres pâlissent.
+
+La case de l'adresse porte la conclusion. Le cercle et l'antenne du bâtiment sont verts quand rien ne s'oppose au projet, orange
+quand une condition reste à lever, d'autant plus rouges qu'il y en a, et rouges devant un obstacle. À l'arrivée puis à
+chaque clic sur la case viennent des confettis et des acclamations dans le premier cas, une alarme dans le dernier ; le navigateur
+peut retenir le son jusqu'au premier clic.
 
 Les pièces et les tuiles sont modélisées dans [Blender](https://www.blender.org) 4.5 LTS par trois scripts :
 `infra/modeliser_carte.py` fait les pièces, `infra/tuiles_carte.py` en compose les tuiles, `infra/matieres_carte.py`
@@ -201,9 +211,9 @@ Blender ne sert qu'à changer ces modèles ; le fichier `.blend` en option perme
 
 Les sons sont des enregistrements réels sous licence CC0, trouvés sur [Openverse](https://openverse.org) et taillés par
 `infra/preparer_sons.py` (même commande, avec ce script) ; ils illustrent la case, ce ne sont pas des données. Origine :
-[vent](https://freesound.org/people/eguaus/sounds/321719) (eguaus), [montagne](https://freesound.org/people/kyles/sounds/454092) (kyles), [bourdonnement](https://freesound.org/people/alienistcog/sounds/125168) (alienistcog), [eau](https://freesound.org/people/kaldark/sounds/240333) (kaldark), [ressac](https://freesound.org/people/Yoyodaman234/sounds/331220) (Yoyodaman234), [port](https://freesound.org/people/coalcon/sounds/636075) (coalcon), [avion](https://freesound.org/people/PostProdDog/sounds/536510) (PostProdDog), [train](https://freesound.org/people/kyles/sounds/455775) (kyles), [oiseaux](https://freesound.org/people/BurghRecords/sounds/554513) (BurghRecords).
+[vent](https://freesound.org/people/eguaus/sounds/321719) (eguaus), [montagne](https://freesound.org/people/kyles/sounds/454092) (kyles), [bourdonnement](https://freesound.org/people/alienistcog/sounds/125168) (alienistcog), [eau](https://freesound.org/people/kaldark/sounds/240333) (kaldark), [ressac](https://freesound.org/people/Yoyodaman234/sounds/331220) (Yoyodaman234), [port](https://freesound.org/people/coalcon/sounds/636075) (coalcon), [avion](https://freesound.org/people/PostProdDog/sounds/536510) (PostProdDog), [train](https://freesound.org/people/kyles/sounds/455775) (kyles), [oiseaux](https://freesound.org/people/BurghRecords/sounds/554513) (BurghRecords), [alarme](https://freesound.org/people/monosfera/sounds/569842) (monosfera), [acclamations](https://freesound.org/people/misjoc/sounds/400586) (misjoc).
 
-Les noms suivis d'une année, dans la vue « Raccorder », sont les zones industrielles où RTE prévoit de renforcer
+Les noms suivis d'une année, au survol dans la vue « Raccorder », sont les zones industrielles où RTE prévoit de renforcer
 son réseau (schéma décennal SDDR 2025, fiche 5, février 2025). L'année est celle à partir de laquelle la
 capacité supplémentaire est visée.
 
@@ -213,7 +223,7 @@ capacité supplémentaire est visée.
 | Travaux seulement si les projets industriels de la zone se concrétisent | Vallée de la chimie et Plan-de-Campagne (2029), Loire-Estuaire, Valenciennes, Sud Alsace, Saint-Avold et Sud Île-de-France (2030) |
 | Simples exemples d'accélération possible, sans date, sous engagement financier des industriels | Port-la-Nouvelle, Lacq, Châteauroux |
 
-Être proche d'une zone ne donne aucun droit d'accès au réseau, et le nom est posé sur une commune de référence,
+Être proche d'une zone ne donne aucun droit d'accès au réseau, et la zone est placée sur une commune de référence,
 pas sur le poste. L'indication compte surtout pour un raccordement à RTE.
 
 ![La France en vue Raccorder : cases notées du rouge (défavorable) au vert (favorable)](docs/exemples/carte_france.png)
@@ -223,13 +233,13 @@ pas sur le poste. L'indication compte surtout pour un raccordement à RTE.
 Le diagnostic complet de l'exemple tient en trois pages :
 [implantation_dunkerque.pdf](docs/exemples/implantation_dunkerque.pdf).
 
-[![Haut du rapport de Dunkerque : la conclusion, la démarche suivante, sept critères et la vue aérienne du site](docs/exemples/rapport.png)](docs/exemples/implantation_dunkerque.pdf)
+[![Haut du rapport de Dunkerque : la conclusion, la démarche suivante, huit critères et la vue aérienne du site](docs/exemples/rapport.png)](docs/exemples/implantation_dunkerque.pdf)
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    SRC[("Sources publiques<br>RTE · Enedis · Eurostat · ADEME<br>GASPAR · DVF · IGN · …")] -->|"ingestion/ (PySpark)"| B["Bronze<br>Parquet + DuckDB (MERGE)"]
+    SRC[("Sources publiques<br>RTE · Enedis · Eurostat · ADEME<br>GASPAR · DVF · IGN · Insee · …")] -->|"ingestion/ (PySpark)"| B["Bronze<br>Parquet + DuckDB (MERGE)"]
     B -->|dbt| S["Silver<br>nettoyé, codes INSEE"]
     S -->|dbt| I["Intermédiaire<br>calculs isolés"]
     I --> G
@@ -265,7 +275,7 @@ les lignes vivantes dans une base neuve, compare le nombre de lignes de chaque t
 l'ancienne reste en place. Fermer l'application avant : Windows refuse de remplacer un fichier ouvert.
 
 Les tables bronze n'ont pas de clé primaire, dont l'index pesait près d'un tiers de la base : la fusion garantit l'unicité et un test dbt la
-contrôle sur chaque table. Avec 41 tables bronze chargées, le warehouse occupe 672 Mo.
+contrôle sur chaque table. Avec 42 tables bronze chargées, le warehouse occupe 719 Mo.
 
 ### Interroger les métriques
 
@@ -278,11 +288,17 @@ $env:ECO2MIX_DUCKDB_PATH = "$PWD\data\warehouse\eco2mix.duckdb"; $env:PYTHONUTF8
 ..\.venv\Scripts\mf.exe query --metrics intensite_carbone_g_kwh --group-by metric_time__year
 ```
 
+### Juger le modèle de survie
+
+```powershell
+.\.venv\Scripts\python.exe -m ingestion.modele_survie --jugement
+```
+
 ### Où lire le code
 
 | Dossier | Contenu |
 |---|---|
-| `ingestion/` | CLI (`cli.py`), un `extract_*.py` par source, chargement (`pipeline.py`, `warehouse.py`), calculs (`turpe.py`, `courbe.py`), évaluation du modèle d'implantation (`modele_implantation.py`, `lien_electricite.py`), clients à la demande |
+| `ingestion/` | CLI (`cli.py`), un `extract_*.py` par source, chargement (`pipeline.py`, `warehouse.py`), calculs (`turpe.py`, `courbe.py`), évaluation des modèles de survie et d'implantation (`modele_survie.py`, `modele_implantation.py`, `lien_electricite.py`), clients à la demande |
 | `ingestion/diagnostic/` | `requetes` et `lecture` (warehouse), `modeles`, `lignes_*` (une ligne de sortie par indicateur), `verdict` (critères et conclusion), `essentiel`, `sections`, `completer` (sources à la demande) |
 | `reporting/` | Carte 3D (`carte.py`, `carte.html`), application (`app.py` ; `lanceur.py` pour Windows), PDF, Markdown, charte graphique |
 | `infra/` | Construction de l'application Windows (`construire_windows.py`), notice et licences livrées avec elle |
@@ -298,7 +314,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (1010 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (1036 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

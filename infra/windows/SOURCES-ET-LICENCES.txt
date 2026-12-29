@@ -21,7 +21,8 @@ LICENCE OUVERTE (Etalab), https://www.etalab.gouv.fr/licence-ouverte-open-licenc
 - France Travail : enquête Besoins en main-d'œuvre
 - Géoportail de l'urbanisme (IGN, API Carto) : zonage et servitudes, lus à la demande
 - Ministère chargé de l'Enseignement supérieur : étudiants inscrits par établissement
-- Insee : diplômes, établissements et salariés par secteur (Flores), zones d'emploi, mouvements de communes ; IGN : altimétrie, zones d'activité et aires de repos ou de service (BD TOPO, lues à la demande) ; Sandre : zones de répartition des eaux
+- Insee : diplômes, établissements et salariés par secteur (Flores), zones d'emploi, mouvements de communes,
+  ouvertures d'établissements et survie à trois ans (base Sirene, décembre 2026, agrégée par commune) ; IGN : altimétrie, zones d'activité et aires de repos ou de service (BD TOPO, lues à la demande) ; Sandre : zones de répartition des eaux
 
 CREATIVE COMMONS ATTRIBUTION 4.0, https://creativecommons.org/licenses/by/4.0/
 - Eurostat : prix de l'électricité (nrg_pc_205)

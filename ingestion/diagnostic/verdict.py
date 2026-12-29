@@ -23,9 +23,11 @@ from ingestion.diagnostic.lignes_site import (
     ligne_diplomes_par_poste,
     ligne_meme_secteur,
     ligne_recharge,
+    ligne_survie,
     ligne_tissu,
     liste_plans,
     risques_recenses,
+    survie_courte,
     voisinage_court,
 )
 from ingestion.diagnostic.modeles import LIBELLES_ACCISE, Diagnostic
@@ -66,12 +68,26 @@ ETATS_CRITERE = {
 
 # Ordre de lecture de ce qui départage, selon le projet : jugement de synthèse d'après les critères
 # d'implantation du plan, pas un classement mesuré
-ORDRE_DEFAUT = ("Compétences", "Prix des locaux", "Accès", "Tissu économique")
+# « Survie à 3 ans » vient en dernier : à activité égale, le lieu y compte peu
+ORDRE_DEFAUT = ("Compétences", "Prix des locaux", "Accès", "Tissu économique", "Survie à 3 ans")
 ORDRES = {
     "industrie": ORDRE_DEFAUT,
-    "data-center": ("Prix des locaux", "Compétences", "Tissu économique", "Accès"),
-    "logistique": ("Accès", "Prix des locaux", "Compétences", "Tissu économique"),
-    "irve": ("Trafic", "Accès", "Prix des locaux", "Compétences", "Tissu économique"),
+    "data-center": (
+        "Prix des locaux",
+        "Compétences",
+        "Tissu économique",
+        "Accès",
+        "Survie à 3 ans",
+    ),
+    "logistique": ("Accès", "Prix des locaux", "Compétences", "Tissu économique", "Survie à 3 ans"),
+    "irve": (
+        "Trafic",
+        "Accès",
+        "Prix des locaux",
+        "Compétences",
+        "Tissu économique",
+        "Survie à 3 ans",
+    ),
 }
 
 
@@ -445,6 +461,29 @@ def _critere_tissu(d: Diagnostic) -> Critere:
     )
 
 
+def _critere_survie(d: Diagnostic) -> Critere:
+    s = d.survie
+    if s is None:
+        return Critere(
+            "Survie à 3 ans",
+            "inconnu",
+            "non évalué",
+            "Trop peu d'ouvertures dans la zone d'emploi, ou source non chargée.",
+            "departage",
+        )
+    detail = ligne_survie(s, d.activite)
+    # `info` même sous la France : un constat sur d'autres entreprises, pas un avis sur celle-ci
+    return Critere(
+        "Survie à 3 ans",
+        "info",
+        survie_courte(s),
+        f"{detail[0].upper()}{detail[1:]}. Un constat sur le passé, pas la probabilité que le"
+        " projet vive : l'activité pèse davantage que le lieu, dont l'effet n'est pas établi pour"
+        " une antenne.",
+        "departage",
+    )
+
+
 def _critere_trafic(d: Diagnostic) -> Critere:
     if d.recharge is None and d.trafic is None:
         return Critere("Trafic", "inconnu", "non disponible", "Lancer refresh.", "departage")
@@ -467,6 +506,7 @@ DEPARTAGE = {
     "Prix des locaux": _critere_locaux,
     "Accès": _critere_acces,
     "Tissu économique": _critere_tissu,
+    "Survie à 3 ans": _critere_survie,
     "Trafic": _critere_trafic,
 }
 

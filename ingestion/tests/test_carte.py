@@ -383,6 +383,14 @@ def test_sons_embarques_et_sources(settings_carte: Settings, grilles: list) -> N
     assert set(sources) <= joues
 
 
+# Aucun texte dans la scène : ni étiquette HTML, ni sprite
+def test_aucun_texte_ni_pointille_sur_la_carte() -> None:
+    page = (carte.SONS.parent / "carte.html").read_text(encoding="utf-8")
+    assert 'id="labels"' not in page
+    assert "LineDashedMaterial" not in page
+    assert "new THREE.Sprite" not in page
+
+
 # Ce que la carte attend du fichier de Blender : textures par matière, instances, étalonnage
 def test_modeles_blender_textures_instances_etalonnage() -> None:
     glb = carte.MODELES.read_bytes()

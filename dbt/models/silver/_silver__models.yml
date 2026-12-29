@@ -116,6 +116,17 @@ models:
       - unique_combination:
           arguments:
             columns: [maille, code_zone, code_secteur]
+  - name: ouvertures_sirene
+    description: >
+      Ouvertures d'établissements employeurs et survie à trois ans, communes au code en vigueur,
+      Paris, Lyon et Marseille en commune entière (Insee, Sirene).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, code_naf2, type_ouverture, annee]
+    columns:
+      - name: nb_actives_3_ans
+        data_tests: [not_null]
   - name: zones_emploi
     description: Zone d'emploi 2020 de chaque commune (Insee).
     columns:

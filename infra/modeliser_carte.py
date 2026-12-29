@@ -21,6 +21,8 @@ SORTIE = Path(__file__).resolve().parents[1] / "reporting" / "modeles" / "carte.
 # `accent` y prend la couleur demandée à la pose. « @roche » à la fin nomme la texture
 COQUE, OMBRE, GRIS, SOMBRE = "#f3f4f0", "#8b989e", "#d4dbdc", "#2b3338"
 VERRE, LUEUR, AMBRE, ACCENT = "%#1f6484", "*#35d3ee", "*#ff9d3a", "accent"
+# La carte lui donne la couleur de la décision, du vert au rouge
+SIGNAL = "signal"
 # Matière blanche : la couleur vient des sommets
 PEINT = "#ffffff"
 TAU = math.tau
@@ -840,68 +842,48 @@ def bureaux_toit(f):
         f.boite(GRIS, x, 0.3, z, sx, 0.55, sz)
 
 
-# Traits de chaque lettre dans une case de 0,7 sur 1
-LETTRES = {
-    "À": [
-        ((0, 0), (0.35, 1)),
-        ((0.35, 1), (0.7, 0)),
-        ((0.14, 0.34), (0.56, 0.34)),
-        ((0.2, 1.3), (0.4, 1.14)),
-    ],
-    "V": [
-        ((0, 1), (0.35, 0)),
-        ((0.35, 0), (0.7, 1)),
-    ],
-    "E": [
-        ((0, 0), (0, 1)),
-        ((0, 1), (0.6, 1)),
-        ((0, 0.5), (0.5, 0.5)),
-        ((0, 0), (0.6, 0)),
-    ],
-    "N": [
-        ((0, 0), (0, 1)),
-        ((0, 1), (0.65, 0)),
-        ((0.65, 0), (0.65, 1)),
-    ],
-    "D": [
-        ((0, 0), (0, 1)),
-        ((0, 1), (0.4, 1)),
-        ((0.4, 1), (0.68, 0.7)),
-        ((0.68, 0.7), (0.68, 0.3)),
-        ((0.68, 0.3), (0.4, 0)),
-        ((0.4, 0), (0, 0)),
-    ],
-    "R": [
-        ((0, 0), (0, 1)),
-        ((0, 1), (0.6, 1)),
-        ((0.6, 1), (0.6, 0.5)),
-        ((0.6, 0.5), (0, 0.5)),
-        ((0.25, 0.5), (0.65, 0)),
-    ],
-}
+# Clé dessinée à plat, face à z, anneau à gauche et panneton à droite : longue de 0,2
+def cle(f, teinte, x, y, z, ep):
+    anneau = [(0.036, -ep), (0.036, ep), (0.019, ep), (0.019, -ep)]
+    f.tour(teinte, anneau, x - 0.064, y, z, n=22, ferme=True, rx=TAU / 4)
+    tige = [(-0.031, -0.008), (0.1, -0.008), (0.1, 0.008), (-0.031, 0.008)]
+    for contour in (tige, PANNETON):
+        f.peau(teinte, [[(x + u, y + v, z + w) for u, v in contour] for w in (-ep, ep)])
 
 
-# Banderole « À VENDRE » tendue en façade, face à z : le prix vient des ventes, jamais des loyers
+# D'un seul tenant : deux dents écartées feraient lire une lettre
+PANNETON = [(0.05, -0.007), (0.05, -0.03), (0.06, -0.036), (0.069, -0.036), (0.069, -0.027)]
+PANNETON += [(0.081, -0.027), (0.081, -0.036), (0.09, -0.036), (0.098, -0.03), (0.098, -0.007)]
+
+
+# Toile tendue en façade, face à z : la clé dit des locaux à acquérir, sans lettre ni monnaie
 def banderole(f):
     f.boite(ACCENT, 0, 0, 0, 0.3, 0.135, 0.006)
-    h, encre = 0.046, "#2b2412"
-    for mot, y in (("À", 0.074), ("VENDRE", 0.013)):
-        x = -(len(mot) * 0.96 - 0.26) * h / 2
-        for lettre in mot:
-            for (ax, ay), (bx, by) in LETTRES[lettre]:
-                long = math.hypot(bx - ax, by - ay) * h + 0.007
-                centre = (x + (ax + bx) / 2 * h, y + (ay + by) / 2 * h, 0.0035)
-                tourne = pose(*centre, rz=math.atan2(by - ay, bx - ax))
-                coins = [(-long / 2, -0.0042), (long / 2, -0.0042), (long / 2, 0.0042)]
-                coins.append((-long / 2, 0.0042))
-                if f.loin:
-                    # Le dos d'un trait, caché dans la toile, se réduit à une pointe
-                    sommets = [*((u, v, 0.002) for u, v in coins), (0, 0, -0.002)]
-                    faces = [[0, 1, 2, 3], *([(k + 1) % 4, k, 4] for k in range(4))]
-                    f.ajouter(sommets, faces, encre, tourne)
-                    continue
-                f.peau(encre, [[(u, v, z) for u, v in coins] for z in (-0.002, 0.002)], tourne)
-            x += 0.96 * h
+    cle(f, "#2b2412", -0.018, 0.074, 0.0035, 0.002)
+
+
+# Clé géante debout devant les locaux, son porte-clés en forme d'immeuble pendu à l'anneau
+def cle_locaux(f):
+    or_, x = "#e2a52a", 0.0
+    f.tour("#dcdccf", [(0.06, 0), (0.06, 0.012), (0.046, 0.018), (0.046, 0.03)], n=20)
+    f.tour(or_, [(0.013, 0.028), (0.013, 0.19)], x, 0, 0, n=12)
+    for y in (0.172, 0.182):
+        f.tour(or_, [(0.019, y), (0.019, y + 0.006)], x, 0, 0, n=12)
+    for y, long, h in ((0.044, 0.05, 0.022), (0.064, 0.038, 0.014), (0.076, 0.05, 0.022)):
+        f.boite(or_, x + long / 2, y, 0, long, h, 0.018)
+    anneau = [(0.056, -0.011), (0.056, 0.011), (0.03, 0.011), (0.03, -0.011)]
+    f.tour(or_, anneau, x, 0.24, 0, n=28, ferme=True, rx=TAU / 4)
+    # Anneau du porte-clés, chaînette et immeuble miniature
+    boucle = [(0.022, -0.003), (0.022, 0.003), (0.016, 0.003), (0.016, -0.003)]
+    f.tour(GRIS, boucle, x + 0.052, 0.226, 0, n=18, ferme=True, rx=TAU / 4, ry=0.5)
+    f.barre(GRIS, (x + 0.066, 0.212, 0), (x + 0.082, 0.178, 0), 0.0035, 6)
+    f.boite(COQUE, x + 0.084, 0.082, 0, 0.066, 0.094, 0.026, 0.002)
+    f.boite(OMBRE, x + 0.084, 0.176, 0, 0.07, 0.005, 0.03, 0.001)
+    for k in range(3):
+        for c in (-1, 0, 1):
+            if k or c:
+                f.boite(VERRE, x + 0.084 + c * 0.02, 0.09 + k * 0.028, 0, 0.013, 0.018, 0.0285)
+    f.boite("#5b4632", x + 0.084, 0.083, 0, 0.013, 0.024, 0.0285)
 
 
 # Fût de hauteur 1 et de diamètre 1 au pied : la fumée sort en y = 1
@@ -1608,13 +1590,17 @@ def autoroute(f):
     for x in (0, 0.07, 0.14, 0.21):
         f.boite(VERRE, x, 0.021, 0.24, 0.0138, 0.012, 0.024)
         f.boite("#f0b23c", x, 0, 0.183, 0.012, 0.014, 0.008, 0.001)
-    # Panneaux : cadre, lignes de texte et treillis
+    # Panneaux : cadre, flèches de direction et treillis
+    fleche = [(-0.003, 0.118), (0.003, 0.118), (0.003, 0.136), (0.009, 0.136), (0, 0.149)]
+    fleche += [(-0.009, 0.136), (-0.003, 0.136)]
     for x in (-0.28, 0.28):
         for z in (-0.1, 0):
             f.boite(COQUE, x, 0.1105, z, 0.0045, 0.047, 0.078)
-            for c in (-1, 1):
-                for y, long in ((0.142, 0.05), (0.131, 0.036), (0.12, 0.044)):
-                    f.boite(COQUE, x + c * 0.0032, y, z, 0.0008, 0.0045, long)
+            for dz in (-0.019, 0.019):
+                f.peau(
+                    COQUE,
+                    [[(u, y, z + dz + w) for w, y in fleche] for u in (x - 0.0038, x + 0.0038)],
+                )
         for k in range(8):
             a, b = -0.165 + k * 0.029, -0.165 + (k + 1) * 0.029
             y, y2 = (0.132, 0.152) if k % 2 else (0.152, 0.132)
@@ -1714,7 +1700,7 @@ def entreprise(f):
     f.boite(FACADE, x0, 0.05, z0 + 0.158, 0.062, 0.04, 0.002)
     f.boite(ACCENT, x0, 0.098, z0 + 0.15, 0.105, 0.007, 0.075, 0.002)
 
-    # Couronne, flèche et feu de sommet
+    # Couronne, puis cercle et antenne à la couleur de la décision, lisibles de loin
     toit = PIED + ETAGES * ETAGE
     f.tour(
         ACCENT,
@@ -1734,8 +1720,8 @@ def entreprise(f):
         n=6,
         ry=1.13,
     )
-    cercle = [(0.107, 0.043), (0.107, 0.055), (0.098, 0.055), (0.098, 0.043)]
-    f.tour(ACCENT, [(r, toit + y) for r, y in cercle], x0, 0, z0, n=30, ferme=True)
+    cercle = [(0.112, 0.04), (0.112, 0.058), (0.097, 0.058), (0.097, 0.04)]
+    f.tour(SIGNAL, [(r, toit + y) for r, y in cercle], x0, 0, z0, n=30, ferme=True)
     for k in range(6):
         a = k * TAU / 6 + 1.13
         s, c = math.sin(a), math.cos(a)
@@ -1746,11 +1732,11 @@ def entreprise(f):
             0.003,
             4,
         )
-    f.tour(
-        BLANC, [(0.022, toit + 0.068), (0.009, toit + 0.17), (0.002, toit + 0.36)], x0, 0, z0, n=10
-    )
-    f.tour(ACCENT, [(0.0145, toit + 0.15), (0.0145, toit + 0.158)], x0, 0, z0, n=12)
-    f.boule(ACCENT, x0, toit + 0.37, z0, 0.018, 0.018, 0.018, 1, finesse=2, bosses=0)
+    fleche = [(0.027, toit + 0.066), (0.016, toit + 0.17), (0.008, toit + 0.36)]
+    f.tour(SIGNAL, fleche, x0, 0, z0, n=12)
+    for y, r in ((0.13, 0.034), (0.2, 0.027), (0.27, 0.021)):
+        f.tour(SIGNAL, [(r, toit + y), (r, toit + y + 0.011)], x0, 0, z0, n=16)
+    f.boule(SIGNAL, x0, toit + 0.375, z0, 0.031, 0.031, 0.031, 1, finesse=2, bosses=0)
 
     # Serre : verrière sur nervures, jardin dedans
     x1, z1 = 0.22, 0.14
@@ -1797,30 +1783,6 @@ def entreprise(f):
             0.034,
             ry=angle,
         )
-
-    # Arbres solaires : corolles tournées chacune vers son côté
-    for x, z, h in ((0.3, -0.24, 0.3), (0.13, -0.34, 0.22)):
-        f.tour(BLANC, [(0.016, 0.046), (0.008, 0.075), (0.006, 0.047 + h)], x, 0, z, n=10)
-        for k in range(3):
-            a = k * TAU / 3 + x * 9
-            c, s, y = math.cos(a), math.sin(a), 0.047 + h - k * 0.03
-            penche = pose(x + c * 0.045, y, z + s * 0.045, ry=-a) @ Matrix.Rotation(-0.35, 4, "Z")
-            for teinte, r, bas, haut in (
-                (BLANC, 0.057, -0.004, 0.002),
-                ("#2f5f8f", 0.052, 0.001, 0.004),
-            ):
-                f.peau(
-                    teinte,
-                    [
-                        [
-                            (math.sin(j * TAU / 8) * r, v, math.cos(j * TAU / 8) * r)
-                            for j in range(8)
-                        ]
-                        for v in (bas, haut)
-                    ],
-                    penche,
-                )
-            f.barre(BLANC, (x, y - 0.035, z), (x + c * 0.045, y - 0.003, z + s * 0.045), 0.0035, 4)
 
     # Aire de drones et son drone posé
     x, z = -0.35, 0.16
@@ -1889,7 +1851,7 @@ def entreprise_halo(f):
         [(math.cos(k * TAU / n) * r, math.sin(k * TAU / n) * r, z) for r, z in coupe]
         for k in range(n + 1)
     ]
-    f.peau(ACCENT, contours, incline, bouts=False)
+    f.peau(SIGNAL, contours, incline, bouts=False)
     for k in range(3):
         nacelle = incline @ Matrix.Rotation(k * TAU / 3, 4, "Z") @ Matrix.Translation((0.26, 0, 0))
         etapes = [(-0.034, 0.005), (-0.024, 0.0125), (0.024, 0.0125), (0.034, 0.005)]
@@ -1946,22 +1908,31 @@ def enseigne_reseau(f):
     decoupe(f, "*#ffc93a", [*eclair, (0.006, 0.02)], 0.022, HAUT_ENSEIGNE)
 
 
+# Mallette : l'activité économique, de l'atelier au bureau
 def enseigne_metier(f):
     medaillon(f, "#ffffff")
-    n = 8 if f.loin else 20
-    dents = 8 if f.loin else 10
-    roue = []
-    for k in range(dents):
-        for u, r in ((-0.36, 0.068), (-0.2, 0.094), (0.2, 0.094), (0.36, 0.068)):
-            a = (k + u) * TAU / dents
-            roue.append((math.sin(a) * r, math.cos(a) * r))
-    decoupe(f, "#4a5a64", roue, 0.02, HAUT_ENSEIGNE)
-    f.tour(AMBRE, [(0.032, -0.025), (0.032, 0.025)], y=HAUT_ENSEIGNE, n=n, rx=TAU / 4)
+    cuir, y = "#6b4a2a", HAUT_ENSEIGNE
+    for c in (-1, 1):
+        f.boite(cuir, c * 0.022, y + 0.03, 0, 0.009, 0.032, 0.03)
+    f.boite(cuir, 0, y + 0.056, 0, 0.053, 0.009, 0.03)
+    f.boite(cuir, 0, y - 0.058, 0, 0.15, 0.092, 0.042, 0.004)
+    f.boite("#4a3220", 0, y - 0.018, 0, 0.152, 0.006, 0.045)
+    f.boite(AMBRE, 0, y - 0.027, 0, 0.022, 0.022, 0.05, 0.002)
 
 
-def enseigne_risque(f):
+# Usine à toit en dents de scie et sa cheminée : le panneau d'entrée d'une zone d'activité
+def enseigne_zone(f):
+    medaillon(f, "#ffffff")
+    usine = [(-0.085, -0.05), (0.085, -0.05), (0.085, 0.0), (0.04, 0.036), (0.04, 0.0)]
+    usine += [(-0.002, 0.036), (-0.002, 0.0), (-0.04, 0.036), (-0.046, 0.075), (-0.068, 0.075)]
+    decoupe(f, "#3f5b78", [*usine, (-0.075, 0.0), (-0.085, 0.0)], 0.02, HAUT_ENSEIGNE)
+    for x in (-0.045, 0, 0.045):
+        f.boite("#ffffff", x, HAUT_ENSEIGNE - 0.034, 0, 0.022, 0.018, 0.043)
+
+
+def triangle(f):
     f.tour(OMBRE, [(0.03, 0), (0.03, 0.008), (0.009, 0.016), (0.008, 0.2)], n=14)
-    for teinte, r, ep in ((SOMBRE, 0.17, 0.012), ("#ffc93a", 0.132, 0.017)):
+    for teinte, r, ep in ((SOMBRE, 0.17, 0.012), ("#ffc93a", 0.142, 0.017)):
         # Coins arrondis de près seulement
         points = []
         for k in range(3):
@@ -1969,10 +1940,30 @@ def enseigne_risque(f):
             for da in (0,) if f.loin else (-0.12, -0.04, 0.04, 0.12):
                 points.append((math.sin(a + da) * r, math.cos(a + da) * r))
         decoupe(f, teinte, points, ep, 0.28)
-    decoupe(
-        f, SOMBRE, [(-0.013, 0.07), (0.013, 0.07), (0.007, -0.02), (-0.007, -0.02)], 0.022, 0.28
-    )
-    f.tour(SOMBRE, [(0.012, -0.022), (0.012, 0.022)], y=0.24, n=14, rx=TAU / 4)
+
+
+# Maison prise par les flots : un aléa naturel, quand le Seveso porte une flamme
+def enseigne_risque(f):
+    triangle(f)
+    maison = [(-0.034, -0.02), (0.034, -0.02), (0.034, 0.018), (0.047, 0.018), (0, 0.066)]
+    decoupe(f, SOMBRE, [*maison, (-0.047, 0.018), (-0.034, 0.018)], 0.022, 0.28)
+    n = 6 if f.loin else 16
+    for y, demi in ((-0.033, 0.074), (-0.054, 0.086)):
+        crete = [
+            ((2 * k / n - 1) * demi, y + 0.006 * math.sin(k / n * 3 * TAU)) for k in range(n + 1)
+        ]
+        vague = [(x, v + 0.006) for x, v in crete] + [(x, v - 0.006) for x, v in reversed(crete)]
+        decoupe(f, "#1f5fa8", vague, 0.023, 0.28)
+
+
+def enseigne_danger(f):
+    triangle(f)
+    feu = [(-0.01, 0.075), (0.012, 0.045), (0.02, 0.018), (0.032, 0.03), (0.046, -0.01)]
+    feu += [(0.038, -0.045), (0.016, -0.06), (-0.018, -0.06), (-0.042, -0.042), (-0.046, -0.008)]
+    feu += [(-0.03, 0.022), (-0.02, 0.01), (-0.012, 0.035)]
+    decoupe(f, SOMBRE, feu, 0.022, 0.28)
+    coeur = [(0, 0.004), (0.016, -0.022), (0.012, -0.046), (-0.012, -0.046), (-0.017, -0.024)]
+    decoupe(f, "#e2491f", coeur, 0.025, 0.28)
 
 
 def enseigne_eau(f):
@@ -1985,50 +1976,156 @@ def enseigne_eau(f):
     decoupe(f, "#2380a6", goutte, 0.021, HAUT_ENSEIGNE)
 
 
-# Façade à colonnes, fronton, perron et dôme : l'université telle qu'on la dessine
+# Goutte barrée : l'usage de l'eau est limité
+def enseigne_eau_limitee(f):
+    enseigne_eau(f)
+    barre = [(-0.088, 0.074), (-0.074, 0.088), (0.088, -0.074), (0.074, -0.088)]
+    decoupe(f, "#d2321e", barre, 0.026, HAUT_ENSEIGNE)
+
+
+PIERRE, PIERRE_CLAIRE, ZINC = "#e4dac4", "#f7f2e6", "#7fb5a2"
+# Axe du dôme, en arrière du portique
+DOME = -0.03
+
+
+# Fût galbé entre une base et un chapiteau carré
+def colonne(f, x, y, z, h, r, n=12):
+    fut = [(r * 1.35, 0), (r * 1.35, h * 0.04), (r, h * 0.07), (r * 0.82, h * 0.9)]
+    f.tour(PIERRE_CLAIRE, [*fut, (r * 1.25, h * 0.96)], x, y, z, n=n)
+    if not f.loin:
+        f.boite(PIERRE_CLAIRE, x, y + h * 0.955, z, r * 2.9, h * 0.045, r * 2.9)
+
+
+def arc_du_dome(n):
+    return [
+        (0.083 * math.cos(k * TAU / 4 / n), 0.318 + 0.098 * math.sin(k * TAU / 4 / n))
+        for k in range(n)
+    ]
+
+
+# Baies de la faculté : (x, y, z, tour) du milieu de l'appui, façade, flancs et arrière
+BAIES = [(c * x, y, 0.0965, 0) for c in (-1, 1) for x in (0.182, 0.218) for y in (0.05, 0.118)]
+BAIES += [
+    (c * 0.23, y, DOME - 0.082 + k * 0.041, c * TAU / 4)
+    for c in (-1, 1)
+    for k in range(5)
+    for y in (0.05, 0.118)
+]
+BAIES += [((k - 4) * 0.05, y, -0.14, TAU / 2) for k in range(9) for y in (0.05, 0.118)]
+
+
+# Édifice classique : corps à deux niveaux et corniches, portique, dôme nervuré sur sa colonnade
 def faculte(f):
-    pierre, clair = "#e9dfc4", "#f6f1e1"
-    for k in range(3):
-        f.boite(clair, 0, k * 0.01, 0.02 - k * 0.006, 0.5 - k * 0.02, 0.01, 0.29 - k * 0.02)
-    f.boite(pierre, 0, 0.03, -0.03, 0.42, 0.15, 0.16)
-    f.boite(clair, 0, 0.18, -0.03, 0.44, 0.012, 0.18)
+    f.boite(PIERRE_CLAIRE, 0, 0, DOME, 0.53, 0.016, 0.29)
+    f.boite(PIERRE, 0, 0.016, DOME, 0.505, 0.014, 0.265)
+    f.boite(PIERRE, 0, 0.03, DOME, 0.46, 0.15, 0.22)
+    for c in (-1, 1):
+        f.boite(PIERRE, c * 0.2, 0.03, 0.05, 0.084, 0.15, 0.093)
+    # Soubassement, bandeau d'étage et corniche filent aussi autour des avant-corps
+    for y, h, saillie in ((0.03, 0.014, 0.005), (0.102, 0.006, 0.004), (0.174, 0.008, 0.006)):
+        f.boite(PIERRE_CLAIRE, 0, y, DOME, 0.46 + saillie * 2, h, 0.22 + saillie * 2)
+        for c in (-1, 1):
+            f.boite(PIERRE_CLAIRE, c * 0.2, y, 0.05, 0.084 + saillie * 2, h, 0.093 + saillie * 2)
+    f.boite(PIERRE_CLAIRE, 0, 0.182, DOME, 0.488, 0.007, 0.248)
+    for c in (-1, 1):
+        f.boite(PIERRE_CLAIRE, c * 0.2, 0.182, 0.05, 0.112, 0.007, 0.121)
+    f.boite(PIERRE, 0, 0.189, DOME, 0.42, 0.034, 0.18)
+    f.boite(PIERRE_CLAIRE, 0, 0.223, DOME, 0.436, 0.007, 0.196)
+
+    # Perron, portique et fronton
+    for k in range(5):
+        f.boite(PIERRE_CLAIRE, 0, 0, 0.138 + k * 0.0045, 0.256, 0.03 - k * 0.006, 0.076 + k * 0.009)
     n = 4 if f.loin else 6
     for k in range(n):
-        x = (k - (n - 1) / 2) * 0.24 / (n - 1)
-        profil = [(0.014, 0), (0.014, 0.006), (0.0105, 0.01), (0.0088, 0.128), (0.014, 0.138)]
-        f.tour(clair, profil, x, 0.03, 0.098, n=14)
-    f.boite(clair, 0, 0.168, 0.075, 0.3, 0.024, 0.08)
-    fronton = [[(-0.16, 0.192, z), (0.16, 0.192, z), (0, 0.262, z)] for z in (0.0, 0.118)]
-    f.peau(ACCENT, fronton)
-    f.tour(pierre, [(0.082, 0.19), (0.082, 0.24)], 0, 0, -0.045, n=24)
-    dome = [(0.09 * math.cos(k * TAU / 20), 0.24 + 0.09 * math.sin(k * TAU / 20)) for k in range(6)]
-    f.tour(ACCENT, dome, 0, 0, -0.045, n=24)
-    f.tour(clair, [(0.016, 0.325), (0.016, 0.35), (0.001, 0.375)], 0, 0, -0.045, n=10)
-    f.boite("#5b4632", 0, 0.03, 0.052, 0.045, 0.09, 0.004)
+        colonne(f, (k / (n - 1) - 0.5) * 0.212, 0.03, 0.152, 0.142, 0.0088)
+    f.boite(PIERRE_CLAIRE, 0, 0.172, 0.12, 0.248, 0.02, 0.088)
+    f.boite(PIERRE_CLAIRE, 0, 0.192, 0.12, 0.266, 0.006, 0.106)
+    fronton = [(-0.136, 0.198), (0.136, 0.198), (0.136, 0.202), (0, 0.258), (-0.136, 0.202)]
+    f.peau(ZINC, [[(x, y, z) for x, y in fronton] for z in (0.03, 0.174)])
+    tympan = [(-0.1, 0.203), (0.1, 0.203), (0, 0.245)]
+    f.peau(PIERRE_CLAIRE, [[(x, y, z) for x, y in tympan] for z in (0.17, 0.1755)])
+    f.boite("#5b4632", 0, 0.03, 0.0825, 0.038, 0.09, 0.005)
+
+    # Tambour et sa colonnade
+    f.tour(PIERRE, [(0.108, 0.228), (0.108, 0.24), (0.1, 0.243)], 0, 0, DOME, n=32)
+    f.tour(PIERRE, [(0.07, 0.24), (0.07, 0.3)], 0, 0, DOME, n=32)
+    m = 6 if f.loin else 18
+    for k in range(m):
+        a = k * TAU / m
+        colonne(f, math.sin(a) * 0.087, 0.242, math.cos(a) * 0.087 + DOME, 0.056, 0.0046, 6)
+    couronne = [(0.096, 0.298), (0.099, 0.304), (0.099, 0.308), (0.087, 0.311), (0.087, 0.319)]
+    f.tour(PIERRE_CLAIRE, couronne, 0, 0, DOME, n=32)
+
+    # Dôme, nervures et lanternon
+    arc = [*arc_du_dome(4 if f.loin else 7), (0.02, 0.4155)]
+    f.tour(ZINC, arc, 0, 0, DOME, n=36)
+    f.tour(PIERRE_CLAIRE, [(0.024, 0.409), (0.024, 0.417), (0.02, 0.419)], 0, 0, DOME, n=16)
+    f.tour(PIERRE_CLAIRE, [(0.01, 0.417), (0.01, 0.442)], 0, 0, DOME, n=10)
+    toiture = [(0.02, 0.442), (0.02, 0.446), (0.013, 0.455), (0.004, 0.464), (0.002, 0.49)]
+    f.tour(ZINC, toiture, 0, 0, DOME, n=16)
     if f.loin:
         return
-    for x in (-0.18, -0.148, 0.148, 0.18):
-        for y in (0.05, 0.115):
-            f.boite(VERRE, x, y, 0.051, 0.018, 0.042, 0.004)
-    for k in range(12):
-        a = k * TAU / 12
-        x, z = math.sin(a) * 0.083, math.cos(a) * 0.083 - 0.045
-        f.boite(VERRE, x, 0.2, z, 0.014, 0.03, 0.004, ry=a)
+    for k in range(18):
+        s, c = math.sin(k * TAU / 18), math.cos(k * TAU / 18)
+        for (r, y), (r2, y2) in pairwise(arc):
+            bas, haut = (s * r, y + 0.0005, c * r + DOME), (s * r2, y2 + 0.0005, c * r2 + DOME)
+            f.barre(PIERRE_CLAIRE, bas, haut, 0.0029, 3)
+    for k in range(8):
+        s, c = math.sin(k * TAU / 8) * 0.0165, math.cos(k * TAU / 8) * 0.0165
+        f.barre(PIERRE_CLAIRE, (s, 0.417, c + DOME), (s, 0.443, c + DOME), 0.0023, 5)
+    f.boule("#e2a52a", 0, 0.49, DOME, 0.005, 0.005, 0.005, 1, finesse=2, bosses=0)
+    for x, y, z, a in BAIES:
+        f.boite(VERRE, x, y, z, 0.017, 0.04, 0.003, ry=a)
+    for x in (-0.075, 0.075):
+        f.boite(VERRE, x, 0.045, 0.0805, 0.022, 0.055, 0.003)
+        f.boite(VERRE, x, 0.122, 0.0805, 0.022, 0.034, 0.003)
+    # Pilastres entre les baies
+    for c in (-1, 1):
+        for k in range(6):
+            z = DOME - 0.1025 + k * 0.041
+            f.boite(PIERRE_CLAIRE, c * 0.2305, 0.044, z, 0.006, 0.13, 0.01)
+        for x in (0.162, 0.2, 0.238):
+            f.boite(PIERRE_CLAIRE, c * x, 0.044, 0.0965, 0.009, 0.13, 0.006)
+    for k in range(10):
+        f.boite(PIERRE_CLAIRE, (k - 4.5) * 0.05, 0.044, -0.1405, 0.01, 0.13, 0.006)
 
 
-# Trois livres de travers coiffés d'une toque de diplômé et de son gland
+# If taillé en cône, ou en boule sur son pied
+def if_cone(f):
+    f.tour("#3f8a3f", [(0.3, 0.02), (0.33, 0.12), (0.2, 0.75), (0.09, 1.2), (0.01, 1.4)], n=10)
+
+
+def if_boule(f):
+    f.tour("#6b4f2a", [(0.05, 0), (0.05, 0.3)], n=6)
+    f.boule("#3f8a3f", 0, 0.52, 0, 0.34, 0.34, 0.34, 2, finesse=2, bosses=0.06)
+
+
+# Haie à l'unité, étirée à la pose
+def haie(f):
+    f.boite("#3f8a3f", 0, 0, 0, 1, 1, 1)
+
+
+# Vase de pierre fleuri sur son piédestal, de hauteur 1
+def vase(f):
+    f.boite(PIERRE_CLAIRE, 0, 0, 0, 0.44, 0.08, 0.44)
+    f.boite(PIERRE_CLAIRE, 0, 0.08, 0, 0.34, 0.3, 0.34)
+    f.boite(PIERRE_CLAIRE, 0, 0.38, 0, 0.42, 0.06, 0.42)
+    galbe = [(0.1, 0.44), (0.05, 0.52), (0.17, 0.66), (0.2, 0.8), (0.24, 0.84), (0.2, 0.86)]
+    f.tour(PIERRE_CLAIRE, galbe, n=14)
+    f.boule("#e58fb0", 0, 0.88, 0, 0.17, 0.12, 0.17, 3)
+
+
+# Livres de travers coiffés d'une toque de diplômé, sur un piédestal : la statue du jardin
 def toque(f):
-    y = 0
-    for teinte, a, large in (
-        ("#b23a2e", 0.2, 0.27),
-        ("#2f6fa8", -0.15, 0.25),
-        ("#3b7f4a", 0.1, 0.23),
-    ):
+    f.boite("#dcdccf", 0, 0, 0, 0.32, 0.02, 0.26, 0.003)
+    f.boite("#dcdccf", 0, 0.02, 0, 0.28, 0.1, 0.22, 0.003)
+    y = 0.12
+    for teinte, a, large in (("#b23a2e", 0.2, 0.25), ("#2f6fa8", -0.15, 0.23)):
         f.boite(teinte, 0, y, 0, large, 0.008, large * 0.72, 0.002, ry=a)
         f.boite("#f6f1e1", 0.006, y + 0.008, 0, large * 0.94, 0.03, large * 0.66, 0.002, ry=a)
         f.boite(teinte, 0, y + 0.038, 0, large, 0.008, large * 0.72, 0.002, ry=a)
         dos = pose(0, y, 0, ry=a) @ Vector((-large / 2, 0, 0))
-        f.boite(teinte, dos.x, 0 + dos.y, dos.z, 0.008, 0.046, large * 0.72, 0.002, ry=a)
+        f.boite(teinte, dos.x, dos.y, dos.z, 0.008, 0.046, large * 0.72, 0.002, ry=a)
         y += 0.046
     nuit = "#1d2b45"
     f.tour(nuit, [(0.066, y), (0.074, y + 0.05)], n=24)
@@ -2040,12 +2137,64 @@ def toque(f):
     f.tour(AMBRE, [(0.013, -0.05), (0.006, 0)], bout.x, bout.y - 0.055, bout.z, n=10)
 
 
-# Salarié au casque de chantier, `accent` pour la tenue
+PEAU = "#d9b48f"
+
+
+# Personnage debout, face à z : teintes de la veste et du pantalon, place de chaque main
+def silhouette(f, haut, bas, mains):
+    for c in (-1, 1):
+        f.barre(bas, (c * 0.013, 0.008, 0), (c * 0.014, 0.066, 0), 0.0125, 8)
+        f.boite(SOMBRE, c * 0.013, 0, 0.005, 0.019, 0.011, 0.034, 0.003)
+        epaule, coude = (c * 0.033, 0.114, 0), (c * 0.043, 0.088, 0.006)
+        f.barre(haut, epaule, coude, 0.0095, 7)
+        f.barre(haut, coude, mains[c], 0.0082, 7)
+        f.boule(PEAU, *mains[c], 0.0095, 0.0095, 0.0095, 1, bosses=0)
+    f.tour(
+        haut, [(0.025, 0.058), (0.029, 0.075), (0.036, 0.108), (0.03, 0.12), (0.01, 0.127)], n=16
+    )
+    f.barre(PEAU, (0, 0.122, 0), (0, 0.136, 0), 0.009, 8)
+    f.boule(PEAU, 0, 0.152, 0, 0.022, 0.025, 0.022, 1, finesse=2, bosses=0)
+
+
+# Technicien : casque de chantier, gilet à bandes claires, clé plate levée
 def salarie(f):
-    f.tour(ACCENT, [(0.03, 0), (0.042, 0.05), (0.038, 0.095), (0.013, 0.12)], n=18)
-    f.boule("#d9b48f", 0, 0.143, 0, 0.027, 0.028, 0.027, 1, finesse=2, bosses=0)
-    casque = [(0.038, 0.15), (0.038, 0.155), (0.03, 0.158), (0.026, 0.174), (0.012, 0.184)]
+    main = {-1: (-0.036, 0.066, 0.022), 1: (0.052, 0.118, 0.024)}
+    silhouette(f, ACCENT, "#2f3f55", main)
+    for y, r in ((0.078, 0.0305), (0.094, 0.0342)):
+        f.tour("#f4ec9a", [(r, y), (r, y + 0.006)], n=16)
+    casque = [(0.0295, 0.158), (0.0295, 0.161), (0.0255, 0.163), (0.023, 0.176), (0.012, 0.185)]
     f.tour("#f0b23c", casque, n=18)
+    f.boite("#f0b23c", 0, 0.158, 0.027, 0.03, 0.003, 0.018, 0.001)
+    f.boite("#f0b23c", 0, 0.176, 0, 0.007, 0.011, 0.032, 0.002)
+    x, y, z = main[1]
+    f.boite("#8b989e", x, y - 0.014, z + 0.004, 0.008, 0.06, 0.005)
+    machoire = [(-0.007, 0), (0.007, 0), (0.014, 0.012), (0.012, 0.026), (0.005, 0.026)]
+    machoire += [(0.005, 0.014), (-0.005, 0.014), (-0.005, 0.026), (-0.012, 0.026), (-0.014, 0.012)]
+    f.peau(
+        "#8b989e", [[(x + a, y + 0.044 + b, z + c) for a, b in machoire] for c in (0.0005, 0.0075)]
+    )
+
+
+# Cadre : cheveux, chemise claire sous la veste, ordinateur portable ouvert
+def salarie_bureau(f):
+    silhouette(f, ACCENT, "#3a3f4a", {-1: (-0.024, 0.086, 0.034), 1: (0.024, 0.086, 0.034)})
+    f.boule("#4a3220", 0, 0.16, -0.004, 0.0245, 0.022, 0.0235, 1, finesse=2, bosses=0.1)
+    f.peau(
+        "#ffffff", [[(-0.009, 0.121, z), (0.009, 0.121, z), (0, 0.09, z)] for z in (0.02, 0.0365)]
+    )
+    f.boite(GRIS, 0, 0.088, 0.048, 0.056, 0.004, 0.036, 0.001)
+    f.boite(GRIS, 0, 0.09, 0.068, 0.056, 0.038, 0.004, 0.001, rx=0.3)
+    f.boite(LUEUR, 0, 0.0935, 0.0665, 0.048, 0.031, 0.003, rx=0.3)
+
+
+# Chercheuse : blouse blanche, chignon et fiole
+def salarie_labo(f):
+    silhouette(f, "#ffffff", ACCENT, {-1: (-0.036, 0.066, 0.02), 1: (0.034, 0.1, 0.036)})
+    f.tour("#ffffff", [(0.031, 0.036), (0.029, 0.062)], n=16)
+    f.boule("#7a4a2a", 0, 0.16, -0.004, 0.0245, 0.022, 0.0235, 2, finesse=2, bosses=0.1)
+    f.boule("#7a4a2a", 0, 0.178, -0.014, 0.011, 0.011, 0.011, 3, bosses=0)
+    fiole = [(0.018, 0), (0.018, 0.004), (0.0065, 0.024), (0.0065, 0.036), (0.0085, 0.038)]
+    f.tour("*#4fd68a", fiole, 0.034, 0.108, 0.042, n=12)
 
 
 # Petit commerce : vitrine, store rayé, enseigne à la couleur demandée
@@ -2059,6 +2208,24 @@ def boutique(f):
     for k in range(n):
         x, large = (k + 0.5) / n * 0.12 - 0.06, 0.12 / n
         f.boite(ACCENT if k % 2 else "#ffffff", x, 0.058, 0.066, large, 0.005, 0.036, rx=0.35)
+
+
+# Maison de village au toit de tuiles : même noyée, son toit dit une habitation
+def maison(f):
+    mur, tuile = "#f1e6cf", "#c4553a"
+    f.boite("#cfc6b2", 0, 0, 0, 0.076, 0.004, 0.06)
+    f.boite(mur, 0, 0.004, 0, 0.068, 0.036, 0.05)
+    f.peau(mur, [[(x, 0.04, -0.025), (x, 0.04, 0.025), (x, 0.062, 0)] for x in (-0.034, 0.034)])
+    for c in (-1, 1):
+        pan = [(c * 0.031, 0.036), (0, 0.0635), (0, 0.069), (c * 0.031, 0.041)]
+        f.peau(tuile, [[(x, y, z) for z, y in pan] for x in (-0.039, 0.039)])
+    f.boite("#9a5a44", 0.02, 0.05, -0.01, 0.01, 0.03, 0.01)
+    f.boite("#5b4632", 0, 0.004, 0.0255, 0.012, 0.024, 0.002)
+    if f.loin:
+        return
+    for x in (-0.021, 0.021):
+        f.boite(VERRE, x, 0.016, 0.0255, 0.012, 0.013, 0.002)
+        f.boite(VERRE, x, 0.016, -0.0255, 0.012, 0.013, 0.002)
 
 
 def chateau_eau(f):
@@ -2165,25 +2332,57 @@ def serre(f):
     f.tour(COQUE, [(0.014, 0.103), (0.014, 0.109), (0.004, 0.114)], n=12)
 
 
-# Arbre solaire : un tronc clair, cinq pétales de panneaux tournés vers le ciel
-def arbre_solaire(f):
-    f.tour(COQUE, [(0.012, 0), (0.006, 0.02), (0.005, 0.1), (0.009, 0.13)], n=12)
-    f.tour(LUEUR, [(0.0068, 0.05), (0.0068, 0.056)], n=12)
-    n = 5
-    for k in range(n):
-        a = k * TAU / n
-        petale = [(-0.014, 0.012), (0.014, 0.012), (0.03, 0.055), (0, 0.075), (-0.03, 0.055)]
-        for teinte, bas, haut, e in ((COQUE, 0, 0.003, 1.0), ("#2f5f8f", 0.003, 0.005, 0.88)):
-            f.peau(
-                teinte,
-                [
-                    [(x * e, 0.122 + z * 0.42 + y, z * e + 0.002) for x, z in petale]
-                    for y in (bas, haut)
-                ],
-                pose(ry=a),
-            )
-    if not f.loin:
-        f.tour("#e4dfd0", [(0.03, 0), (0.03, 0.007), (0.024, 0.007), (0.024, 0)], n=16, ferme=True)
+# Feu tricolore : le trafic, vu de loin
+def feu_tricolore(f):
+    f.tour(OMBRE, [(0.026, 0), (0.026, 0.008), (0.008, 0.016), (0.0075, 0.19)], n=12)
+    f.boite(SOMBRE, 0, 0.18, 0, 0.068, 0.178, 0.046, 0.007)
+    for c in (-1, 1):
+        for y, teinte in ((0.322, "*#ff4433"), (0.269, AMBRE), (0.216, "*#35d36a")):
+            f.tour(teinte, [(0.02, 0), (0.017, 0.006)], 0, y, c * 0.022, n=16, rx=c * TAU / 4)
+            if not f.loin:
+                visiere = pose(0, y + 0.021, c * 0.034)
+                f.peau(
+                    SOMBRE,
+                    [
+                        [(x, -(x * x) * 26 + e, z) for x, e in ((-0.022, 0), (0, 0), (0.022, 0))]
+                        + [(x, -(x * x) * 26 + 0.003, z) for x in (0.022, 0, -0.022)]
+                        for z in (-0.013, 0.013)
+                    ],
+                    visiere,
+                )
+
+
+# Câble de longueur 1 vers x : la flèche se creuse au milieu
+def cable(f):
+    n = 3 if f.loin else 8
+    points = [(k / n, -0.1 * (k / n) * (1 - k / n), 0) for k in range(n + 1)]
+    f.peau(
+        SOMBRE,
+        [
+            [
+                (x, y + math.cos(j * TAU / 3) * 0.0016, math.sin(j * TAU / 3) * 0.0016)
+                for j in range(3)
+            ]
+            for x, y, _ in points
+        ],
+    )
+
+
+# Arbre mort de sécheresse
+def arbre_sec(f):
+    bois = "#7d6a52"
+    f.tour(bois, [(0.07, 0), (0.045, 0.3), (0.035, 0.62)], n=6)
+    for k, (y, long, haut) in enumerate(
+        ((0.4, 0.3, 0.3), (0.5, 0.26, 0.4), (0.58, 0.22, 0.45), (0.6, 0.1, 0.55))
+    ):
+        a = k * 2.2
+        bout = Vector((math.sin(a) * long, y + haut, math.cos(a) * long))
+        f.barre(bois, (0, y, 0), bout, 0.02, 4)
+        if not f.loin:
+            milieu = Vector((0, y, 0)).lerp(bout, 0.55)
+            for d in (-0.9, 0.8):
+                pousse = Vector((math.sin(a + d) * 0.13, 0.13, math.cos(a + d) * 0.13))
+                f.barre(bois, milieu, milieu + pousse, 0.011, 3)
 
 
 def hydrolienne(f):
@@ -2276,29 +2475,1297 @@ def panneau_route(f):
 
 # Lot viabilisé : terre-plein piqueté, coffret de branchement
 def lot(f):
-    f.boite("#c9a86a", 0, 0, 0, 0.14, 0.005, 0.1)
-    for x in (-0.066, 0.066):
-        for z in (-0.046, 0.046):
-            f.tour("#c9702b", [(0.0028, 0), (0.0028, 0.026)], x, 0, z, n=8)
-            f.boite("#f0b23c", x + 0.005, 0.019, z, 0.01, 0.007, 0.0014)
-    f.boite(COQUE, 0.05, 0.005, -0.03, 0.012, 0.022, 0.009, 0.002)
-    f.boite(LUEUR, 0.05, 0.02, -0.0252, 0.007, 0.003, 0.001)
+    f.boite("#d8c7a0", 0, 0, 0, 0.14, 0.004, 0.1)
+    coins = [(-0.066, -0.046), (0.066, -0.046), (0.066, 0.046), (-0.066, 0.046)]
+    for (x, z), (x2, z2) in pairwise([*coins, coins[0]]):
+        f.tour("#c9702b", [(0.0028, 0), (0.0028, 0.026)], x, 0, z, n=8)
+        f.boite("#f0b23c", x + 0.005, 0.019, z, 0.01, 0.007, 0.0014)
+        f.barre("#ffffff", (x, 0.02, z), (x2, 0.02, z2), 0.0011, 3)
+        # Emprise du futur bâtiment tracée au sol
+        trait = (x * 0.68, z * 0.68), (x2 * 0.68, z2 * 0.68)
+        long = abs(trait[1][0] - trait[0][0]), abs(trait[1][1] - trait[0][1])
+        f.boite(
+            "#ffffff",
+            (trait[0][0] + trait[1][0]) / 2,
+            0.003,
+            (trait[0][1] + trait[1][1]) / 2,
+            long[0] + 0.003,
+            0.0018,
+            long[1] + 0.003,
+        )
+    f.boite(COQUE, 0.055, 0.004, -0.038, 0.012, 0.022, 0.009, 0.002)
+    f.boite(LUEUR, 0.055, 0.02, -0.0332, 0.007, 0.003, 0.001)
 
 
+# La coche dit le site prêt à recevoir un projet ; elle suit le pli de l'étoffe, des deux côtés
 def drapeau(f):
     f.tour(COQUE, [(0.016, 0), (0.007, 0.012), (0.004, 0.36)], n=12)
     f.boule(ACCENT, 0, 0.368, 0, 0.01, 0.01, 0.01, 1, finesse=2, bosses=0)
     n = 2 if f.loin else 8
+
+    def pli(u):
+        return math.sin(u * 5) * 0.012 * u
+
     f.peau(
         ACCENT,
         [
             [
-                (0.004 + k / n * 0.13, y - 0.012 * k / n, math.sin(k / n * 5) * 0.012 * k / n + e)
-                for y, e in ((0.265, -0.001), (0.265, 0.001), (0.352, 0.001), (0.352, -0.001))
+                (0.004 + k / n * 0.15, y - 0.012 * k / n, pli(k / n) + e)
+                for y, e in ((0.248, -0.001), (0.248, 0.001), (0.352, 0.001), (0.352, -0.001))
             ]
             for k in range(n + 1)
         ],
     )
+    coche = [(0.25, 0.308), (0.42, 0.276), (0.55, 0.2965), (0.68, 0.317), (0.82, 0.339)]
+    for (u, y), (u2, y2) in pairwise(coche):
+        a, b = (Vector((0.004 + v * 0.15, w - 0.012 * v, pli(v))) for v, w in ((u, y), (u2, y2)))
+        poutre(f, "#ffffff", a, b, 0.011, 0.013)
+
+
+# --- Détails de zoom : `<nom>_zoom` s'ajoute à `<nom>` vu de près, dans le même repère. Rien n'y
+# affleure une face de la pièce de base : deux faces confondues scintilleraient -------------------
+
+
+# Main courante et poteaux le long d'un trajet, à hauteur constante au-dessus de lui. Un poteau est
+# une pointe à trois faces : moitié moins de triangles, pour une épaisseur qui ne se voit pas
+def garde_corps(f, trajet, h, r, teinte=GRIS):
+    haut = Vector((0, h, 0))
+    points = [Vector(p) for p in trajet]
+    for p in points:
+        pied = [
+            p + Vector((math.sin(a), 0, math.cos(a))) * r * 1.3 for a in (0, TAU / 3, TAU / 1.5)
+        ]
+        f.ajouter([*pied, p + haut * 1.05], [[0, 1, 2], [0, 1, 3], [1, 2, 3], [2, 0, 3]], teinte)
+    for a, b in pairwise(points):
+        f.barre(teinte, a + haut, b + haut, r * 0.8, 3)
+
+
+def cercle(r, y, n, x=0.0, z=0.0):
+    tour = [k * TAU / n for k in range(n + 1)]
+    return [(x + math.sin(a) * r, y, z + math.cos(a) * r) for a in tour]
+
+
+# Points à pas régulier entre deux bouts
+def trajet(a, b, n):
+    return [Vector(a).lerp(Vector(b), k / n) for k in range(n + 1)]
+
+
+# Échelle droite ; `cote` est la demi-largeur, orientée
+def echelle(f, bas, haut, cote, r, n, teinte=GRIS):
+    bas, haut, cote = Vector(bas), Vector(haut), Vector(cote)
+    for c in (-1, 1):
+        f.barre(teinte, bas + cote * c, haut + cote * c, r, 3)
+    for k in range(1, n):
+        p = bas.lerp(haut, k / n)
+        f.barre(teinte, p - cote, p + cote, r * 0.8, 3)
+
+
+def lampadaire(f, x, y, z, h, vers=(0.0, 0.0)):
+    r = h * 0.03
+    f.barre(SOMBRE, (x, y, z), (x, y + h, z), r, 5)
+    bout = (x + vers[0], y + h * 1.04, z + vers[1])
+    if any(vers):
+        f.barre(SOMBRE, (x, y + h, z), bout, r * 0.8, 4)
+    f.boule(AMBRE, *bout, h * 0.07, h * 0.055, h * 0.07, 1, bosses=0)
+
+
+# Banc à lattes, dos vers -z
+def banc(f, x, y, z, long, ry=0.0):
+    place = pose(x, y, z, ry=ry)
+
+    def lame(teinte, u, v, w, sx, sy, sz):
+        p = place @ Vector((u, v, w))
+        f.boite(teinte, p.x, p.y, p.z, sx, sy, sz, ry=ry)
+
+    e = long / 6
+    for w in (-0.3, 0.3):
+        lame("#c9a06a", 0, e, w * e, long, e * 0.25, e * 0.45)
+    lame("#c9a06a", 0, e * 1.7, -e * 0.7, long, e * 0.7, e * 0.2)
+    for c in (-1, 1):
+        lame(SOMBRE, c * long * 0.38, 0, 0, e * 0.25, e, e * 1.2)
+
+
+# Caisson de toiture : socle, grille et ventilateur
+def extracteur(f, x, y, z, e):
+    f.boite(GRIS, x, y, z, e, e * 0.6, e)
+    f.tour(SOMBRE, [(e * 0.4, 0), (e * 0.4, e * 0.08)], x, y + e * 0.6, z, n=10)
+    for a in (0.4, 0.4 + TAU / 4):
+        f.boite("#8b989e", x, y + e * 0.68, z, e * 0.74, e * 0.05, e * 0.12, ry=a)
+
+
+# Encadrement saillant d'une baie, tournée de `a` autour de y ; x, y, z au milieu de l'appui
+def cadre(f, teinte, x, y, z, a, large, haut, trait, saillie, petits_bois=True):
+    place = pose(x, y, z, ry=a)
+
+    def piece(u, v, sx, sy, sz):
+        p = place @ Vector((u, v, 0))
+        f.boite(teinte, p.x, p.y, p.z, sx, sy, sz, ry=a)
+
+    piece(0, -trait * 1.2, large + trait * 3.5, trait * 1.2, saillie * 2.6)
+    piece(0, haut, large + trait * 2, trait, saillie * 2)
+    for c in (-1, 1):
+        piece(c * (large + trait) / 2, 0, trait, haut, saillie * 2)
+    if petits_bois:
+        piece(0, 0, trait * 0.5, haut, saillie * 1.4)
+        piece(0, haut * 0.6, large, trait * 0.5, saillie * 1.4)
+
+
+# Balustrade : un socle, une main courante et ses balustres
+def balustrade(f, teinte, a, b, h, n):
+    a, b = Vector(a), Vector(b)
+    poutre(f, teinte, a + Vector((0, h, 0)), b + Vector((0, h, 0)), h * 0.42, h * 0.2)
+    for k in range(n + 1):
+        p = a.lerp(b, k / n)
+        f.barre(teinte, p, p + Vector((0, h * 0.95, 0)), h * (0.2 if k in (0, n) else 0.12), 3)
+
+
+def faculte_zoom(f):
+    for x, y, z, a in BAIES:
+        cadre(f, PIERRE_CLAIRE, x, y, z, a, 0.017, 0.04, 0.0022, 0.0028, a == 0)
+        # Fronton au-dessus des baies du rez-de-chaussée
+        if y < 0.1:
+            pointe = [(-0.0125, 0.0425), (0.0125, 0.0425), (0, 0.0495)]
+            f.peau(
+                PIERRE_CLAIRE,
+                [[(u, v, w) for u, v in pointe] for w in (-0.002, 0.0045)],
+                pose(x, y, z, ry=a),
+            )
+    for x in (-0.075, 0.075):
+        cadre(f, PIERRE_CLAIRE, x, 0.045, 0.081, 0, 0.022, 0.055, 0.0025, 0.0024)
+        cadre(f, PIERRE_CLAIRE, x, 0.122, 0.081, 0, 0.022, 0.034, 0.0025, 0.0024)
+    # Grande porte : chambranle, panneaux et poignées
+    cadre(f, PIERRE_CLAIRE, 0, 0.032, 0.084, 0, 0.04, 0.09, 0.0035, 0.004, petits_bois=False)
+    for c in (-1, 1):
+        for k in range(3):
+            f.boite("#7d5a3a", c * 0.0095, 0.036 + k * 0.028, 0.0855, 0.013, 0.023, 0.002)
+        f.boule("#e2a52a", c * 0.002, 0.076, 0.0865, 0.0013, 0.0013, 0.0013, 1, bosses=0)
+    # Balustrades sur les corniches, acrotères du fronton, rosace du tympan
+    y = 0.189
+    for c in (-1, 1):
+        balustrade(f, PIERRE_CLAIRE, (c * 0.238, y, -0.148), (c * 0.238, y, 0.088), 0.013, 20)
+        balustrade(f, PIERRE_CLAIRE, (c * 0.238, y, 0.104), (c * 0.15, y, 0.104), 0.013, 8)
+        f.boule(PIERRE_CLAIRE, c * 0.128, 0.212, 0.166, 0.006, 0.009, 0.006, 1, bosses=0)
+        f.barre(PIERRE_CLAIRE, (c * 0.1, 0.2045, 0.176), (0, 0.2465, 0.176), 0.0018, 4)
+        for k in range(1, 4):
+            r = 0.0085 - k * 0.0015
+            f.boule(PIERRE, c * k * 0.02, 0.2095, 0.1758, r, r * 1.1, 0.003, k, bosses=0.2)
+    balustrade(f, PIERRE_CLAIRE, (-0.238, y, -0.148), (0.238, y, -0.148), 0.013, 36)
+    f.boule(PIERRE_CLAIRE, 0, 0.264, 0.166, 0.007, 0.011, 0.007, 1, bosses=0)
+    f.tour(
+        PIERRE, [(0.0115, 0), (0.0115, 0.002), (0.004, 0.0035)], 0, 0.219, 0.1752, n=16, rx=TAU / 4
+    )
+    # Denticules sous la corniche
+    for k in range(34):
+        x = (k - 16.5) * 0.0072
+        f.boite(PIERRE, x, 0.187, 0.1665, 0.0036, 0.005, 0.004)
+    # Baies du tambour, balustrade de sa terrasse et oculi du dôme
+    for k in range(18):
+        a = (k + 0.5) * TAU / 18
+        s, c = math.sin(a), math.cos(a)
+        f.boite(VERRE, s * 0.0695, 0.254, c * 0.0695 + DOME, 0.011, 0.032, 0.003, ry=a)
+        cadre(
+            f,
+            PIERRE_CLAIRE,
+            s * 0.0697,
+            0.254,
+            c * 0.0697 + DOME,
+            a,
+            0.011,
+            0.032,
+            0.0014,
+            0.0022,
+            False,
+        )
+        if k % 2:
+            f.tour(
+                PIERRE_CLAIRE,
+                [(0.0066, 0), (0.0066, 0.004)],
+                s * 0.0765,
+                0.349,
+                c * 0.0765 + DOME,
+                n=12,
+                ry=a,
+                rx=1.2,
+            )
+            f.tour(
+                VERRE,
+                [(0.0046, 0), (0.0046, 0.0048)],
+                s * 0.0765,
+                0.349,
+                c * 0.0765 + DOME,
+                n=12,
+                ry=a,
+                rx=1.2,
+            )
+    terrasse = cercle(0.102, 0.243, 24, z=DOME)
+    garde_corps(f, terrasse, 0.009, 0.0011, PIERRE_CLAIRE)
+    garde_corps(f, cercle(0.0225, 0.4185, 12, z=DOME), 0.006, 0.0006, "#e2a52a")
+    # Rampes et lanternes du perron
+    for c in (-1, 1):
+        f.barre("#e2a52a", (c * 0.05, 0.044, 0.176), (c * 0.05, 0.02, 0.196), 0.0012, 5)
+        for y, z in ((0.03, 0.176), (0.006, 0.196)):
+            f.barre("#e2a52a", (c * 0.05, y, z), (c * 0.05, y + 0.014, z), 0.001, 4)
+        lampadaire(f, c * 0.136, 0, 0.19, 0.05)
+        f.barre(SOMBRE, (c * 0.0355, 0.1, 0.084), (c * 0.0355, 0.1, 0.092), 0.0008, 3)
+        f.boite(AMBRE, c * 0.0355, 0.092, 0.092, 0.004, 0.008, 0.004)
+
+
+# Étirés à la pose : la hauteur d'un étage y vaut le quart de sa largeur, les poteaux sont donc
+# larges de peu et hauts de beaucoup
+def etage_zoom(f, plante=False):
+    for k in range(8):
+        s, c = math.sin(k * TAU / 8), math.cos(k * TAU / 8)
+        f.barre("#59646a", (s * 0.482, 0.02, c * 0.482), (s * 0.482, 0.72, c * 0.482), 0.007, 3)
+        s, c = math.sin((k + 0.25) * TAU / 8), math.cos((k + 0.25) * TAU / 8)
+        f.boite(AMBRE, s * 0.515, 0.665, c * 0.515, 0.035, 0.05, 0.02, ry=(k + 0.25) * TAU / 8)
+    allege = [(0.484, 0.2), (0.484, 0.25), (0.476, 0.25), (0.476, 0.2)]
+    f.tour(COQUE, allege, n=16, ferme=True)
+    if plante:
+        for k in range(12):
+            a = k * TAU / 12 + 0.2
+            teinte = ("#e58fb0", "#f0c94a", "#ffffff")[k % 3]
+            f.boule(teinte, math.sin(a) * 0.55, 1.26, math.cos(a) * 0.55, 0.025, 0.09, 0.025, k)
+        return
+    for k in range(16):
+        s, c = math.sin(k * TAU / 16) * 0.55, math.cos(k * TAU / 16) * 0.55
+        f.barre(GRIS, (s, 0.97, c), (s, 1.32, c), 0.005, 3)
+    main = [(0.556, 1.3), (0.556, 1.36), (0.542, 1.36), (0.542, 1.3)]
+    f.tour(GRIS, main, n=16, ferme=True)
+
+
+def etage_plante_zoom(f):
+    etage_zoom(f, plante=True)
+
+
+def etage_rez_zoom(f):
+    for k in range(16):
+        s, c = math.sin(k * TAU / 16) * 0.423, math.cos(k * TAU / 16) * 0.423
+        f.barre("#59646a", (s, 0.08, c), (s, 0.72, c), 0.007, 3)
+    f.tour(COQUE, [(0.426, 0.5), (0.426, 0.54), (0.416, 0.54), (0.416, 0.5)], n=16, ferme=True)
+    # Portes, seuil et potelets de l'auvent
+    for x in (-0.05, 0.05):
+        f.boite(VERRE, x, 0.09, 0.437, 0.075, 0.42, 0.01)
+        f.boite(SOMBRE, x * 0.3, 0.25, 0.445, 0.008, 0.16, 0.012)
+    f.boite("#59646a", 0, 0.081, 0.53, 0.2, 0.02, 0.12)
+    for x in (-0.16, 0.16):
+        f.barre(COQUE, (x, 0.08, 0.68), (x, 0.61, 0.68), 0.008, 5)
+        f.boite("#cfc8b4", x * 2, 0.081, 0.49, 0.1, 0.16, 0.05)
+        f.boule("#5f9a3c", x * 2, 0.3, 0.49, 0.05, 0.14, 0.03, 2)
+    for x in (-0.1, 0.1):
+        f.boite(AMBRE, x, 0.575, 0.6, 0.04, 0.03, 0.04)
+
+
+def immeuble_toit_zoom(f):
+    garde_corps(f, cercle(0.27, 0.175, 12), 0.09, 0.005)
+    extracteur(f, -0.02, 0.178, -0.15, 0.09)
+    extracteur(f, -0.13, 0.178, -0.1, 0.07)
+    # Parabole, haubans et échelons de l'antenne
+    f.tour(
+        COQUE,
+        [(0.005, 0), (0.035, 0.012), (0.05, 0.034), (0.046, 0.034)],
+        0.13,
+        0.38,
+        0,
+        n=10,
+        rz=-1.1,
+    )
+    for a in (0.5, 2.6, 4.7):
+        f.barre(
+            OMBRE, (0.1, 0.55, 0), (0.1 + math.sin(a) * 0.13, 0.178, math.cos(a) * 0.13), 0.004, 3
+        )
+    for k in range(6):
+        y = 0.24 + k * 0.05
+        f.barre(OMBRE, (0.1, y, -0.035), (0.1, y, 0.035), 0.005, 3)
+
+
+# Bureaux dans un cube unité : stores, appuis et traverses entre les montants de la trame
+def bureaux_etage_zoom(f):
+    for k in range(8):
+        x = ((k + 0.5) / 8 - 0.5) * 0.97
+        for c in (-1, 1):
+            f.boite(GRIS, x, 0.3, c * 0.502, 0.088, 0.035, 0.03)
+            f.boite("#59646a", x, 0.74, c * 0.478, 0.093, 0.03, 0.016)
+            f.boite("#59646a", x, 0.33, c * 0.478, 0.006, 0.67, 0.012)
+            h = (0.0, 0.24, 0.12, 0.38, 0.0, 0.18)[(k * 5 + (c > 0) * 2) % 6]
+            if h:
+                f.boite("#e9e2d0", x + 0.0235, 1 - h, c * 0.4765, 0.036, h, 0.008)
+    for k in range(4):
+        z = ((k + 0.5) / 4 - 0.5) * 0.95
+        for c in (-1, 1):
+            f.boite(GRIS, c * 0.502, 0.3, z, 0.016, 0.035, 0.18)
+            f.boite("#59646a", c * 0.4865, 0.74, z, 0.008, 0.03, 0.185)
+            f.boite("#59646a", c * 0.4865, 0.33, z, 0.008, 0.67, 0.012)
+
+
+def bureaux_rez_zoom(f):
+    for c in (-1, 1):
+        f.boite(VERRE, c * 0.038, 0.09, 0.437, 0.064, 0.52, 0.01)
+        f.boite(SOMBRE, c * 0.01, 0.28, 0.446, 0.006, 0.2, 0.014)
+        f.boite(COQUE, c * 0.155, 0.07, 0.66, 0.014, 0.66, 0.02)
+        f.boite(AMBRE, c * 0.08, 0.7, 0.54, 0.04, 0.025, 0.05)
+        # Jardinières le long de la vitrine
+        for u in (0.25, 0.38):
+            f.boite("#cfc8b4", c * u, 0.071, 0.5, 0.1, 0.13, 0.045)
+            f.boule("#5f9a3c", c * u, 0.24, 0.5, 0.045, 0.12, 0.022, 4)
+    f.boite("#59646a", 0, 0.071, 0.49, 0.18, 0.012, 0.08)
+    for c in (-1, 1):
+        f.boite("#59646a", 0, 0.62, c * 0.44 - 0.02, 0.9, 0.03, 0.02)
+    for k in range(3):
+        f.boite(COQUE, 0.462, 0.07, (k - 1) * 0.28 - 0.02, 0.012, 0.92, 0.02)
+        f.boite(COQUE, -0.462, 0.07, (k - 1) * 0.28 - 0.02, 0.012, 0.92, 0.02)
+
+
+def bureaux_toit_zoom(f):
+    coins = [(-0.49, 0.3, -0.49), (0.49, 0.3, -0.49), (0.49, 0.3, 0.49), (-0.49, 0.3, 0.49)]
+    for a, b in pairwise([*coins, coins[0]]):
+        garde_corps(f, trajet(a, b, 6), 0.32, 0.004)
+    # Hélices des groupes froids, gaine, lanterneaux et mât
+    for x, z in ((-0.26, -0.08), (-0.26, 0.12), (0.2, -0.14)):
+        f.tour(SOMBRE, [(0.075, 0.85), (0.075, 0.9)], x, 0, z, n=12)
+        for a in (0.3, 0.3 + TAU / 4):
+            f.boite("#8b989e", x, 0.9, z, 0.13, 0.03, 0.022, ry=a)
+    f.boite("#b9bcbe", -0.02, 0.42, -0.1, 0.27, 0.16, 0.07)
+    for k in range(4):
+        x = 0.06 + k * 0.1
+        f.boite(GRIS, x, 0.321, 0.25, 0.075, 0.1, 0.16)
+        f.boite(VERRE, x, 0.42, 0.25, 0.06, 0.03, 0.13)
+    f.barre(GRIS, (0.4, 0.3, -0.36), (0.4, 1.15, -0.36), 0.006, 5)
+    for y in (0.85, 1.0):
+        f.barre(GRIS, (0.4, y, -0.42), (0.4, y, -0.3), 0.004, 3)
+    f.boite(AMBRE, 0.4, 1.15, -0.36, 0.02, 0.06, 0.02)
+
+
+# Travée d'entrepôt : gouttière et descente, hublot du quai, feu, butoirs, grille d'aération
+def halle_mur_zoom(f):
+    for c in (-1, 1):
+        f.boite("#8b989e", 0, 0.955, c * 0.53, 1, 0.035, 0.035)
+        f.boite("#8b989e", 0.4, 0.13, c * 0.512, 0.035, 0.83, 0.02)
+        for x in (-0.27, 0.0, 0.27):
+            f.boite("#59646a", x, 0.6, c * 0.509, 0.012, 0.24, 0.012)
+        f.boite("#59646a", 0, 0.715, c * 0.509, 0.79, 0.014, 0.012)
+    for x in (-0.13, 0.13):
+        f.boite(VERRE, x, 0.4, 0.519, 0.12, 0.05, 0.012)
+    f.boite(SOMBRE, 0, 0.135, 0.523, 0.12, 0.02, 0.02)
+    for x in (-0.36, 0.36):
+        f.boite("#f0b23c", x, 0, 0.63, 0.045, 0.2, 0.03)
+        f.boite(SOMBRE, x, 0.09, 0.63, 0.047, 0.04, 0.032)
+    f.boite(AMBRE, -0.38, 0.47, 0.515, 0.05, 0.06, 0.02)
+    f.boite(SOMBRE, 0, 0.55, 0.62, 0.06, 0.02, 0.02)
+    f.boite("#59646a", 0, 0.24, -0.505, 0.34, 0.2, 0.02)
+    for k in range(4):
+        f.boite(GRIS, 0, 0.255 + k * 0.045, -0.517, 0.32, 0.02, 0.012)
+
+
+def halle_pignon_zoom(f):
+    for z in (-0.4, 0.4):
+        cadre(f, COQUE, 0.011, 0.3, z, TAU / 4, 0.12, 0.3, 0.014, 0.004)
+    # Porte de service, son auvent et sa lampe
+    f.boite("#5b4632", 0.008, 0.01, 0.315, 0.026, 0.42, 0.055)
+    f.boite(GRIS, 0.026, 0.38, 0.315, 0.006, 0.02, 0.014)
+    for c in (-1, 1):
+        f.boite("#f0b23c", 0.055, 0, c * 0.215, 0.014, 0.2, 0.014)
+        f.boite(SOMBRE, 0.055, 0.08, c * 0.215, 0.0155, 0.04, 0.0155)
+        f.boite(AMBRE, 0.028, 0.76, c * 0.16, 0.026, 0.03, 0.05)
+    for k in range(5):
+        f.boite(SOMBRE, 0.022, 0.66, (k - 2) * 0.076, 0.004, 0.1, 0.006)
+    f.boite("#8b989e", 0.026, 0.12, 0, 0.004, 0.014, 0.05)
+
+
+def halle_voute_zoom(f):
+    # Nervures du bac, chemin de faîtage, lanterneaux bordés, extracteur
+    for x in (-0.24, 0.0, 0.24):
+        bande(f, GRIS, x - 0.008, x + 0.008, -0.01, 0.017, 0.05, math.pi - 0.05, 10)
+    for debut in (0.9, 1.74):
+        for a in (debut, debut + 0.25, debut + 0.5):
+            bande(f, "#59646a", -0.33, 0.33, -0.01, 0.0125, a - 0.012, a + 0.012, 1)
+    f.tour(GRIS, [(0.07, 0.33), (0.07, 0.345), (0.05, 0.36)], 0.42, 0, 0, n=8)
+    for c in (-1, 1):
+        for x in (-0.4, 0.0, 0.4):
+            f.boite(OMBRE, x, 0.32, c * 0.045, 0.012, 0.05, 0.004)
+        f.boite(OMBRE, 0, 0.366, c * 0.045, 0.99, 0.005, 0.005)
+
+
+def halle_dent_zoom(f):
+    for y in (0.36, 0.6):
+        f.boite("#59646a", -0.529, y, 0, 0.018, 0.02, 0.94)
+    f.boite(OMBRE, -0.53, 1.0, 0, 0.1, 0.04, 1.0)
+    for z in (-0.25, 0.25):
+        for c in (-1, 1):
+            f.boite("#59646a", 0.095, 0.565, z + c * 0.105, 0.36, 0.07, 0.012, rz=-0.86)
+    for z in (-0.42, 0.0, 0.42):
+        # Raidisseurs du bac le long de la pente
+        for (x, y), (x2, y2) in pairwise([(0.44, 0.2), (0.24, 0.5), (-0.08, 0.84), (-0.38, 0.985)]):
+            f.barre(GRIS, (x, y + 0.004, z), (x2, y2 + 0.004, z), 0.012, 3)
+    f.tour(GRIS, [(0.05, 0.98), (0.05, 1.08), (0.075, 1.1), (0.075, 1.14)], -0.35, 0, 0.18, n=8)
+
+
+def cheminee_zoom(f):
+    fut = [(0.5, 0.02), (0.42, 0.18), (0.36, 0.45), (0.32, 0.75), (0.31, 0.97)]
+    for k in range(14):
+        y = 0.1 + k * 0.048
+        r = next(
+            r + (r2 - r) * (y - a) / (b - a) for (r, a), (r2, b) in pairwise(fut) if a <= y <= b
+        )
+        f.barre(OMBRE, (-0.05, y, r + 0.03), (0.05, y, r + 0.03), 0.008, 3)
+    for k in range(6):
+        a = k * TAU / 6 + 0.3
+        s, c = math.sin(a), math.cos(a)
+        f.boite("*#ff4433", s * 0.505, 0.708, c * 0.505, 0.05, 0.012, 0.05, ry=a)
+        f.barre(OMBRE, (s * 0.35, 0.655, c * 0.35), (s * 0.48, 0.69, c * 0.48), 0.014, 3)
+    f.boite("#59646a", 0, 0.03, 0.5, 0.16, 0.05, 0.06)
+
+
+def cuve_corps_zoom(f):
+    # Viroles soudées, vanne, trou d'homme et tuyauterie de pied
+    for y in (0.2, 0.52, 0.84):
+        f.tour(GRIS, [(0.506, y), (0.506, y + 0.01), (0.49, y + 0.01), (0.49, y)], n=20, ferme=True)
+    a = 3.6
+    s, c = math.sin(a), math.cos(a)
+    f.tour(
+        GRIS,
+        [(0.075, 0), (0.075, 0.03), (0.06, 0.04)],
+        s * 0.49,
+        0.2,
+        c * 0.49,
+        n=12,
+        ry=a,
+        rx=TAU / 4,
+    )
+    a = 5.0
+    s, c = math.sin(a), math.cos(a)
+    f.barre("#59727e", (s * 0.48, 0.16, c * 0.48), (s * 0.66, 0.16, c * 0.66), 0.035, 8)
+    f.barre("#59727e", (s * 0.66, 0.16, c * 0.66), (s * 0.66, 0.0, c * 0.66), 0.035, 8)
+    f.tour("#c2571a", [(0.055, 0.24), (0.055, 0.26)], s * 0.6, 0, c * 0.6, n=10)
+    f.barre("#c2571a", (s * 0.6, 0.16, c * 0.6), (s * 0.6, 0.25, c * 0.6), 0.01, 4)
+
+
+def cuve_toit_zoom(f):
+    for k in range(10):
+        a = (k + 0.5) * TAU / 10
+        s, c = math.sin(a), math.cos(a)
+        f.barre(GRIS, (s * 0.46, 0.085, c * 0.46), (s * 0.09, 0.21, c * 0.09), 0.006, 3)
+    f.tour(GRIS, [(0.488, 0.045), (0.488, 0.052), (0.478, 0.052), (0.478, 0.045)], n=20, ferme=True)
+    f.tour(SOMBRE, [(0.03, 0.24), (0.03, 0.27), (0.045, 0.28)], n=10)
+    f.boite(AMBRE, -0.2, 0.26, 0, 0.03, 0.03, 0.03)
+    f.tour("#59727e", [(0.03, 0.12), (0.03, 0.2), (0.04, 0.21)], 0.05, 0, -0.28, n=8)
+
+
+def poste_zoom(f):
+    # Chaînes d'isolateurs, radiateurs, coffrets et câbles au sol
+    for k in range(3):
+        q = -0.062 + k * 0.062
+        for j in range(3):
+            f.tour(
+                "#8f4f3c",
+                [(0.0036, 0.052 + j * 0.0035), (0.0036, 0.0535 + j * 0.0035)],
+                q,
+                0,
+                -0.0305,
+                n=8,
+            )
+            x = q + (j - 1) * 0.0095
+            for u in (0.25, 0.5, 0.75):
+                f.tour(
+                    "#8f4f3c",
+                    [(0.0036, 0), (0.0036, 0.0012)],
+                    x,
+                    0.036 + 0.014 * u,
+                    0.014 - 0.002 * u,
+                    n=8,
+                )
+        f.boite("#59646a", q, 0.011, 0.0385, 0.014, 0.016, 0.004)
+        f.boite("#f0b23c", q, 0.021, 0.0409, 0.006, 0.005, 0.0006)
+        f.tour(SOMBRE, [(0.0042, 0), (0.0042, 0.0016)], q - 0.0174, 0.02, 0.022, n=8, rz=TAU / 4)
+        f.boite("#8b8070", q, 0.0055, -0.008, 0.012, 0.0018, 0.05)
+        for c in (-1, 1):
+            f.barre(GRIS, (q + c * 0.013, 0.006, -0.036), (q, 0.03, -0.036), 0.0012, 3)
+    f.boite("#8b8070", 0, 0.0056, -0.034, 0.17, 0.0018, 0.008)
+    # Portail et projecteurs
+    for c in (-1, 1):
+        f.boite(SOMBRE, 0.028 + c * 0.0075, 0.007, 0.0632, 0.014, 0.014, 0.0012)
+        lampadaire(f, c * 0.097, 0.005, 0.056, 0.055, (-c * 0.008, -0.006))
+    for x in (-0.093, 0.093):
+        f.boite("#59646a", x, 0.011, -0.0252, 0.009, 0.011, 0.0014)
+        f.boite(LUEUR, x, 0.019, -0.0243, 0.003, 0.002, 0.0008)
+
+
+def reacteur_zoom(f):
+    # Galerie au pied du dôme, crinoline, portes du sas et tuyauteries
+    galerie = [(0.0575, 0.1235), (0.0655, 0.1235), (0.0655, 0.1255), (0.0575, 0.1255)]
+    f.tour(GRIS, galerie, n=24, ferme=True)
+    garde_corps(f, cercle(0.0645, 0.1255, 24), 0.008, 0.0006)
+    a = 3.6
+    s, c = math.sin(a), math.cos(a)
+    echelle(
+        f,
+        (s * 0.061, 0.014, c * 0.061),
+        (s * 0.061, 0.124, c * 0.061),
+        (c * 0.004, 0, -s * 0.004),
+        0.0006,
+        22,
+    )
+    for y, r in ((0.134, 0.0565), (0.15, 0.0485)):
+        f.tour(
+            GRIS,
+            [(r, y), (r, y + 0.0012), (r - 0.003, y + 0.0012), (r - 0.003, y)],
+            n=24,
+            ferme=True,
+        )
+    f.boite("#59646a", 0, 0.006, 0.0792, 0.0012, 0.016, 0.0008)
+    f.boite(GRIS, 0, 0.0235, 0.0815, 0.024, 0.0018, 0.007)
+    f.boite(AMBRE, 0, 0.0262, 0.0785, 0.006, 0.002, 0.002)
+    for x in (-0.0125, 0.0125):
+        f.boite("#f0b23c", x, 0, 0.086, 0.002, 0.008, 0.002)
+    garde_corps(
+        f,
+        [
+            (-0.0145, 0.034, 0.0565),
+            (-0.0145, 0.034, 0.0765),
+            (0.0145, 0.034, 0.0765),
+            (0.0145, 0.034, 0.0565),
+        ],
+        0.006,
+        0.0005,
+    )
+    for y in (0.018, 0.026):
+        f.barre("#59727e", (-0.052, y, -0.03), (-0.078, y, -0.045), 0.003, 6)
+        f.barre("#59727e", (-0.078, y, -0.045), (-0.078, 0, -0.045), 0.003, 6)
+    for k in range(4):
+        y = 0.04 + k * 0.034
+        f.tour(GRIS, [(0.0062, y), (0.0062, y + 0.0015)], 0.066, 0, 0.04, n=10)
+        f.barre(GRIS, (0.066, y, 0.04), (0.05, y, 0.03), 0.0008, 3)
+
+
+def tour_refrigerante_zoom(f):
+    # Escalier et passerelle de crête, tuyaux d'amenée, garde-corps du bassin
+    r_haut = 0.0655 * math.sqrt(1 + (0.085 / 0.2) ** 2)
+    garde_corps(f, cercle(r_haut - 0.002, 0.351, 20), 0.007, 0.0006)
+    garde_corps(f, cercle(0.12, 0.009, 24), 0.008, 0.0006)
+
+    def rayon(y):
+        return 0.0655 * math.sqrt(1 + ((y - 0.265) / (0.215 if y < 0.265 else 0.2)) ** 2)
+
+    for k in range(12):
+        y, y2 = 0.034 + k * 0.0258, 0.034 + (k + 1) * 0.0258
+        echelle(f, (0, y, rayon(y) + 0.003), (0, y2, rayon(y2) + 0.003), (0.004, 0, 0), 0.0006, 3)
+    for a in (2.4, 3.9):
+        s, c = math.sin(a), math.cos(a)
+        f.barre("#59727e", (s * 0.09, 0.018, c * 0.09), (s * 0.135, 0.018, c * 0.135), 0.006, 8)
+        f.barre("#59727e", (s * 0.135, 0.018, c * 0.135), (s * 0.135, 0, c * 0.135), 0.006, 8)
+    for k in range(4):
+        a = k * TAU / 4
+        f.boite("*#ff4433", math.sin(a) * r_haut, 0.358, math.cos(a) * r_haut, 0.004, 0.004, 0.004)
+
+
+def boutique_zoom(f):
+    cadre(f, COQUE, -0.018, 0.012, 0.0515, 0, 0.066, 0.042, 0.0022, 0.0018, petits_bois=False)
+    for x in (-0.034, -0.002):
+        f.boite(COQUE, x, 0.0125, 0.0518, 0.0012, 0.041, 0.0024)
+    # Marchandises en vitrine, porte vitrée, poignée, lanterne et pot de fleurs
+    for k in range(5):
+        teinte = ("#c4553a", "#f0b23c", "#4aa36a", "#2f8fb8", "#e58fb0")[k]
+        f.boite(teinte, -0.044 + k * 0.013, 0.0125, 0.0528, 0.007, 0.008 + k % 2 * 0.005, 0.0022)
+    f.boite(VERRE, 0.038, 0.02, 0.0522, 0.016, 0.03, 0.0012)
+    f.boite("#e2a52a", 0.047, 0.026, 0.053, 0.0015, 0.006, 0.0015)
+    f.boite("#cfc6b2", 0.038, 0, 0.0575, 0.03, 0.003, 0.012)
+    f.boite(AMBRE, 0.0545, 0.05, 0.0535, 0.004, 0.007, 0.005)
+    f.tour("#c4553a", [(0.0045, 0), (0.006, 0.009)], 0.0555, 0, 0.058, n=8)
+    f.boule("#5f9a3c", 0.0555, 0.013, 0.058, 0.007, 0.007, 0.007, 3)
+    # Bras du store, étal, toit : climatiseur et souche
+    for x in (-0.056, 0.056):
+        f.barre(SOMBRE, (x, 0.044, 0.051), (x, 0.053, 0.08), 0.0008, 3)
+    f.boite("#c9a06a", -0.036, 0, 0.066, 0.034, 0.011, 0.012)
+    for k in range(6):
+        f.boule(
+            ("#c4553a", "#f0b23c", "#6f9f3f")[k % 3],
+            -0.05 + k * 0.0056,
+            0.012,
+            0.066,
+            0.0028,
+            0.0028,
+            0.004,
+            1,
+            bosses=0,
+        )
+    extracteur(f, 0.03, 0.108, -0.02, 0.018)
+    f.boite("#9a5a44", -0.042, 0.108, -0.03, 0.012, 0.016, 0.01)
+    f.boite("#59646a", 0, 0, -0.0508, 0.02, 0.05, 0.002)
+    for c in (-1, 1):
+        cadre(f, COQUE, c * 0.0605, 0.035, 0, c * TAU / 4, 0.03, 0.032, 0.002, 0.0014)
+        f.boite(VERRE, c * 0.0602, 0.035, 0, 0.0015, 0.032, 0.03)
+
+
+def maison_zoom(f):
+    for x in (-0.021, 0.021):
+        for c in (-1, 1):
+            a = 0 if c > 0 else TAU / 2
+            cadre(f, "#ffffff", x, 0.016, c * 0.0262, a, 0.012, 0.013, 0.001, 0.0012)
+            for d in (-1, 1):
+                f.boite("#3b6f8f", x + d * 0.0098, 0.0155, c * 0.0257, 0.0055, 0.014, 0.002)
+    f.boule("#e2a52a", 0.0038, 0.015, 0.0272, 0.0008, 0.0008, 0.0008, 1, bosses=0)
+    f.boite("#cfc6b2", 0, 0.004, 0.0305, 0.018, 0.0022, 0.008)
+    f.boite("#c4553a", 0, 0.0305, 0.029, 0.02, 0.0018, 0.009, rx=0.35)
+    f.boite("#dcdccf", 0.02, 0.08, -0.01, 0.0125, 0.002, 0.0125)
+    for c in (-1, 1):
+        f.barre(GRIS, (-0.039, 0.0365, c * 0.0325), (0.039, 0.0365, c * 0.0325), 0.0012, 5)
+        f.barre(GRIS, (0.0352, 0.004, c * 0.026), (0.0352, 0.037, c * 0.026), 0.0009, 4)
+        # Rangs de tuiles
+        for k in range(1, 5):
+            u = k / 5
+            f.boite(
+                "#a8432c", 0, 0.041 + 0.028 * u + 0.0002, c * 0.031 * (1 - u), 0.077, 0.0012, 0.0022
+            )
+    f.barre("#a8432c", (-0.0392, 0.0694, 0), (0.0392, 0.0694, 0), 0.0018, 6)
+
+
+def ecolodge_zoom(f):
+    clair = "#d8b27c"
+    # Rambarde de la terrasse, porte, bancs, volets et souche
+    garde_corps(f, trajet((-0.042, 0.005, 0.043), (0.01, 0.005, 0.043), 5), 0.009, 0.0007, clair)
+    for c in (-1, 1):
+        garde_corps(
+            f, trajet((c * 0.042, 0.005, 0.043), (c * 0.042, 0.005, 0.022), 3), 0.009, 0.0007, clair
+        )
+    f.boule("#e2a52a", 0.027, 0.016, 0.0275, 0.0008, 0.0008, 0.0008, 1, bosses=0)
+    f.boite("#cfc6b2", 0.023, 0, 0.049, 0.016, 0.0028, 0.008)
+    banc(f, -0.022, 0.005, 0.0325, 0.018)
+    for x in (-0.018, 0.018):
+        f.boite(VERRE, x, 0.013, -0.0255, 0.012, 0.012, 0.002)
+        cadre(f, clair, x, 0.013, -0.026, TAU / 2, 0.012, 0.012, 0.001, 0.0012)
+    for k in range(3):
+        f.boite("#6b4a2a", 0, 0.012 + k * 0.007, 0, 0.0668, 0.0007, 0.0508)
+    f.tour(SOMBRE, [(0.0055, 0.074), (0.0055, 0.0755)], -0.018, 0, -0.01, n=8)
+    f.boite(AMBRE, 0.033, 0.024, 0.0268, 0.002, 0.0035, 0.002)
+    for k in range(7):
+        f.boule(
+            ("#f0c94a", "#e58fb0")[k % 2],
+            -0.032 + k * 0.0105,
+            0.0525 + 0.0115 * (k % 2),
+            -0.012 + k % 2 * 0.004,
+            0.0022,
+            0.002,
+            0.0022,
+            k,
+        )
+
+
+def serre_zoom(f):
+    # Pannes horizontales, porte et bacs de culture
+    for a in (0.35, 0.8):
+        r, y = 0.0948 * math.cos(a), 0.014 + 0.0928 * math.sin(a)
+        f.tour(
+            COQUE,
+            [(r, y), (r, y + 0.002), (r - 0.004, y + 0.002), (r - 0.004, y)],
+            n=20,
+            ferme=True,
+        )
+    f.boite(COQUE, 0, 0.012, 0.094, 0.03, 0.034, 0.014)
+    f.boite(VERRE, 0, 0.0125, 0.1015, 0.022, 0.029, 0.002)
+    f.boite("#59646a", 0, 0.0125, 0.103, 0.0012, 0.029, 0.001)
+    for x in (-0.028, 0.028):
+        lampadaire(f, x, 0.012, 0.099, 0.026)
+    for k in range(9):
+        a = 0.5 + k * 0.66
+        f.boite("#cfc8b4", math.sin(a) * 0.112, 0, math.cos(a) * 0.112, 0.022, 0.006, 0.009, ry=a)
+        f.boule(
+            ("#e58fb0", "#5f9a3c", "#f0c94a")[k % 3],
+            math.sin(a) * 0.112,
+            0.008,
+            math.cos(a) * 0.112,
+            0.009,
+            0.004,
+            0.005,
+            k,
+        )
+
+
+def aerogare_zoom(f):
+    for x in (-0.0205, -0.0105, 0.0105, 0.0205):
+        f.boite("#59646a", x, 0, 0.0362, 0.0012, 0.04, 0.0016)
+    for y in (0.014, 0.027):
+        f.boite("#59646a", 0, y, 0.0362, 0.065, 0.0012, 0.0016)
+        f.boite("#59646a", 0, y, -0.0362, 0.065, 0.0012, 0.0016)
+    # Passerelle : hublots, soufflet, roues ; engins de piste au pied
+    for k in range(5):
+        for c in (-1, 1):
+            f.boite(VERRE, 0.02 + c * 0.0061, 0.0205, 0.044 + k * 0.009, 0.0008, 0.004, 0.006)
+    f.boite(SOMBRE, 0.02, 0.0152, 0.0905, 0.0135, 0.0136, 0.003)
+    for x in (0.0165, 0.0235):
+        f.roue(x, 0.002, 0.084, 0.002, 0.002)
+    f.boite("#f0b23c", -0.012, 0.0012, 0.052, 0.007, 0.005, 0.012, 0.001)
+    f.boite(VERRE, -0.012, 0.0062, 0.0545, 0.006, 0.0032, 0.005)
+    for k in range(2):
+        f.boite(GRIS, -0.012, 0.0012, 0.0635 + k * 0.0095, 0.006, 0.0042, 0.0075)
+        f.boite(("#c4553a", "#2f8fb8")[k], -0.012, 0.0054, 0.0635 + k * 0.0095, 0.005, 0.003, 0.005)
+    # Voûte : nervures et verrières
+    n = 10
+    for x in (-0.022, 0.022):
+        dos = [
+            (math.cos(k * math.pi / n) * 0.0548, 0.0405 + math.sin(k * math.pi / n) * 0.0345)
+            for k in range(n + 1)
+        ]
+        for (z, y), (z2, y2) in pairwise(dos):
+            f.barre(GRIS, (x, y, z), (x, y2, z2), 0.0009, 3)
+    for c in (-1, 1):
+        f.boite(VERRE, 0, 0.0662, c * 0.0287, 0.03, 0.0028, 0.012, rx=c * 0.42)
+        f.boite(AMBRE, 0, 0.0385, c * 0.048, 0.05, 0.0012, 0.003)
+
+
+def tour_controle_zoom(f):
+    for k in range(12):
+        a = k * TAU / 12
+        s, c = math.sin(a), math.cos(a)
+        f.barre(COQUE, (s * 0.0305, 0.194, c * 0.0305), (s * 0.0375, 0.222, c * 0.0375), 0.0009, 4)
+    galerie = [(0.03, 0.1885), (0.039, 0.1885), (0.039, 0.1905), (0.03, 0.1905)]
+    f.tour(GRIS, galerie, n=20, ferme=True)
+    garde_corps(f, cercle(0.038, 0.1905, 16), 0.0075, 0.0005)
+    # Radar, mâts, porte et baies du fût
+    f.barre(GRIS, (0.018, 0.236, 0), (0.018, 0.252, 0), 0.0012, 5)
+    f.boite("#c2571a", 0.018, 0.252, 0, 0.022, 0.006, 0.002, ry=0.6)
+    for a in (2.2, 3.8):
+        x, z = math.sin(a) * 0.024, math.cos(a) * 0.024
+        f.barre(GRIS, (x, 0.234, z), (x, 0.262, z), 0.0006, 3)
+    f.boite(AMBRE, 0, 0.29, 0, 0.004, 0.004, 0.004)
+    for k in range(5):
+        y = 0.062 + k * 0.021
+        f.boite(VERRE, 0, y, 0.0138 - k * 0.0006, 0.005, 0.009, 0.002)
+    f.boite("#59646a", 0, 0, 0.0245, 0.011, 0.016, 0.006)
+    f.boite(COQUE, 0, 0.0165, 0.0275, 0.017, 0.0018, 0.013)
+
+
+def autoroute_zoom(f):
+    # Caméras et feux des portiques, chasse-neige des musoirs, cabines et haubans d'auvent
+    for x in (-0.28, 0.28):
+        for z in (-0.12, -0.05, 0.02):
+            f.boite(SOMBRE, x, 0.156, z, 0.012, 0.005, 0.006)
+            f.boite(AMBRE, x + 0.0055, 0.1105 - 0.006, z, 0.008, 0.0025, 0.012)
+        for z in (-0.17, 0.07):
+            f.tour(GRIS, [(0.012, 0), (0.012, 0.004)], x, 0, z, n=8)
+            echelle(f, (x + 0.0075, 0.012, z), (x + 0.0062, 0.15, z), (0, 0, 0.003), 0.0005, 12)
+    for x in (0, 0.07, 0.14, 0.21):
+        for k in range(3):
+            f.boite(SOMBRE, x, 0.0035 + k * 0.0042, 0.1785, 0.0125, 0.0018, 0.0015)
+        f.boite(OMBRE, x, 0.0392, 0.24, 0.017, 0.0022, 0.034)
+        f.boite("#59646a", x, 0.0095, 0.2555, 0.0075, 0.024, 0.0014)
+        f.boite(LUEUR, x + 0.0045, 0.0205, 0.2, 0.0012, 0.005, 0.005)
+        for z in (0.21, 0.27):
+            f.boite("#f0b23c", x, 0.009, z, 0.0032, 0.009, 0.0032)
+        for k in range(3):
+            f.boite("#d2321e", x + 0.014 + k * 0.011, 0.0216, 0.2, 0.0045, 0.0043, 0.0043)
+        for z in (0.195, 0.285):
+            f.barre(GRIS, (x, 0.055, z), (x, 0.072, z + (0.012 if z < 0.24 else -0.012)), 0.0012, 3)
+    for k in range(6):
+        f.boite(AMBRE, -0.02 + k * 0.05, 0.0675, 0.24, 0.02, 0.003, 0.006)
+    # Bornes d'appel et balises du terre-plein
+    for k in range(13):
+        f.boite("#f0b23c", -0.36 + k * 0.06, 0.0248, -0.05, 0.003, 0.004, 0.002)
+    for x in (-0.33, 0.33):
+        f.boite("#e06a3a", x, 0, -0.156, 0.006, 0.018, 0.006)
+        f.boite(COQUE, x, 0.018, -0.156, 0.0075, 0.0015, 0.0075)
+
+
+def thermique_zoom(f):
+    x, z = -0.1, -0.08
+    # Portes, auvents et gaines de la chaufferie
+    for u in (-0.045, 0.045):
+        f.boite("#59646a", x + u, 0.014, z + 0.0862, 0.03, 0.03, 0.002)
+        for k in range(4):
+            f.boite("#8b989e", x + u, 0.018 + k * 0.007, z + 0.0876, 0.028, 0.0012, 0.0016)
+        f.boite(GRIS, x + u, 0.0455, z + 0.0905, 0.036, 0.002, 0.012)
+        f.boite(AMBRE, x + u, 0.0425, z + 0.0885, 0.006, 0.002, 0.004)
+    for y in (0.066, 0.126, 0.186):
+        for c in (-1, 1):
+            f.boite("#59646a", x, y, z + c * 0.0862, 0.0018, 0.032, 0.0018)
+    for c in (-1, 1):
+        f.boite("#8b989e", x, 0.257, z + c * 0.0915, 0.176, 0.006, 0.007)
+        for k in range(6):
+            garde_corps(
+                f,
+                trajet(
+                    (x + c * 0.0985, 0.034 + k * 0.048, z - 0.044),
+                    (x + c * 0.0985, 0.034 + k * 0.048, z + 0.044),
+                    4,
+                ),
+                0.011,
+                0.0006,
+            )
+    for k in range(3):
+        f.barre(
+            "#59727e", (0.004 + k * 0.028, 0.168, -0.1), (0.004 + k * 0.028, 0.19, -0.1), 0.0045, 7
+        )
+        f.barre(
+            "#59727e",
+            (0.004 + k * 0.028, 0.19, -0.1),
+            (x + 0.084, 0.19 + k * 0.012, -0.1),
+            0.0035,
+            6,
+        )
+    for a in trajet((-0.015, 0.1605, -0.066), (0.085, 0.1605, -0.066), 6):
+        f.barre(GRIS, a, a + Vector((0, 0.01, 0)), 0.0006, 3)
+    f.barre(GRIS, (-0.015, 0.1705, -0.066), (0.085, 0.1705, -0.066), 0.0006, 3)
+    # Convoyeur : lisses et rouleaux
+    pied, tete = Vector((-0.267, 0.052, 0.137)), Vector((-0.132, 0.178, -0.017))
+    cote = (tete - pied).cross(Vector((0, 1, 0))).normalized() * 0.0125
+    for c in (-1, 1):
+        haut = Vector((0, 0.013, 0))
+        garde_corps(f, trajet(pied + cote * c + haut, tete + cote * c + haut, 10), 0.009, 0.0006)
+    # Chargeuse au pied du tas
+    f.boite("#f0b23c", -0.2, 0.005, 0.09, 0.024, 0.01, 0.014, 0.001)
+    f.boite(VERRE, -0.196, 0.015, 0.09, 0.01, 0.009, 0.011)
+    f.boite("#f0b23c", -0.196, 0.024, 0.09, 0.012, 0.0015, 0.013)
+    for u in (-0.008, 0.008):
+        for c in (-1, 1):
+            f.roue(-0.2 + u, 0.005, 0.09 + c * 0.0075, 0.005, 0.003, "z")
+    f.boite("#59646a", -0.219, 0.002, 0.09, 0.008, 0.008, 0.018, rz=0.3)
+    for u in (-0.03, 0.08):
+        lampadaire(f, u, 0, 0.03, 0.06, (0, 0.012))
+
+
+def digesteur_zoom(f):
+    # Agitateurs, passerelle et tuyau de gaz ; la cuve s'étire en hauteur
+    garde_corps(f, cercle(0.51, 0.316, 16), 0.05, 0.004)
+    for a in (1.2, 3.1, 5.2):
+        s, c = math.sin(a), math.cos(a)
+        f.barre("#59646a", (s * 0.5, 0.2, c * 0.5), (s * 0.6, 0.24, c * 0.6), 0.02, 6)
+        f.boite("#f0b23c", s * 0.61, 0.215, c * 0.61, 0.05, 0.05, 0.06, ry=a)
+    a = 0.4
+    s, c = math.sin(a), math.cos(a)
+    f.barre("#f0b23c", (s * 0.56, 0.0, c * 0.56), (s * 0.56, 0.35, c * 0.56), 0.016, 6)
+    f.barre("#f0b23c", (s * 0.56, 0.35, c * 0.56), (s * 0.45, 0.42, c * 0.45), 0.016, 6)
+    a = 1.75
+    s, c = math.sin(a), math.cos(a)
+    echelle(
+        f,
+        (s * 0.545, 0, c * 0.545),
+        (s * 0.53, 0.36, c * 0.53),
+        (c * 0.035, 0, -s * 0.035),
+        0.005,
+        9,
+    )
+    for k in range(12):
+        a = (k + 0.5) * TAU / 12
+        f.tour(
+            GRIS,
+            [(0.012, 0), (0.012, 0.012)],
+            math.sin(a) * 0.5,
+            0.12,
+            math.cos(a) * 0.5,
+            n=6,
+            ry=a,
+            rx=TAU / 4,
+        )
+    f.barre(AMBRE, (0, 0.64, 0), (0, 0.68, 0), 0.01, 5)
+
+
+def friche_zoom(f):
+    # Tôles tombées, cornières rouillées, palettes, pneus et clôture couchée
+    rouille, sale = "#8f4f3c", "#6b5f58"
+    for k in range(9):
+        u, v = (k * 0.618 + 0.1) % 1, (k * 0.37 + 0.3) % 1
+        f.boite(
+            sale if k % 2 else rouille,
+            -0.25 + u * 0.27,
+            0.003,
+            -0.1 + v * 0.15,
+            0.03,
+            0.0014,
+            0.014,
+            ry=k * 1.3,
+            rz=0.12,
+        )
+    for k in range(7):
+        x = -0.27 + k * 0.045
+        f.barre(rouille, (x, 0.004, -0.06 + 0.02 * (k % 3)), (x + 0.03, 0.012, -0.03), 0.0014, 4)
+    for x, z, a in ((0.15, 0.03, 0.3), (0.156, 0.034, 0.5)):
+        y = 0.0 if a < 0.4 else 0.008
+        for k in range(4):
+            f.boite("#b08a5a", x, y + 0.005, z + (k - 1.5) * 0.008, 0.032, 0.0018, 0.0055, ry=0)
+        for c in (-1, 0, 1):
+            f.boite("#b08a5a", x + c * 0.013, y, z, 0.0025, 0.005, 0.03)
+    for x, y, z in ((0.075, 0, 0.15), (0.075, 0.005, 0.151), (0.088, 0, 0.163)):
+        f.tour(
+            SOMBRE,
+            [
+                (0.008, y),
+                (0.0085, y + 0.0025),
+                (0.008, y + 0.005),
+                (0.0045, y + 0.005),
+                (0.0045, y),
+            ],
+            x,
+            0,
+            z,
+            n=12,
+            ferme=True,
+        )
+    for k in range(8):
+        x = -0.28 + k * 0.034
+        f.barre(
+            "#7e858a",
+            (x, 0, 0.225),
+            (x + 0.004 * (k % 3), 0.026 - 0.006 * (k % 3), 0.225 + 0.004 * (k % 2)),
+            0.001,
+            3,
+        )
+        if k % 3:
+            f.barre("#7e858a", (x - 0.034, 0.018, 0.225), (x, 0.02, 0.226), 0.0006, 3)
+    # Fissures de la cheminée, échelons et lierre des murs
+    for k in range(14):
+        y = 0.04 + k * 0.016
+        f.barre(sale, (0.196, y, -0.108 - y * 0.03), (0.204, y, -0.108 - y * 0.03), 0.0007, 3)
+    for k in range(16):
+        u, v = (k * 0.618) % 1, (k * 0.41) % 1
+        f.boule(
+            "#5f9a3c", -0.28 + u * 0.16, 0.01 + v * 0.07, -0.122, 0.008, 0.007, 0.004, k, bosses=0.5
+        )
+    for k in range(5):
+        f.boite(rouille, -0.29, 0.034 + k * 0.003, -0.1 + k * 0.03, 0.004, 0.03, 0.0014)
+
+
+def seveso_zoom(f):
+    # Sphères : escalier et passerelle de tête ; colonnes : échelles à crinoline ; rack : vannes
+    for x, z in ((-0.24, 0.1), (-0.1, 0.15), (-0.23, 0.25)):
+        garde_corps(f, cercle(0.019, 0.1325, 10, x, z), 0.009, 0.0006)
+        marches = [
+            (x + math.sin(a) * 0.066, 0.004 + k * 0.0066, z + math.cos(a) * 0.066)
+            for k in range(12)
+            for a in [1.0 + k * 0.22]
+        ]
+        for k, (u, y, w) in enumerate(marches):
+            f.boite(GRIS, u, y, w, 0.009, 0.0012, 0.006, ry=1.0 + k * 0.22)
+        garde_corps(f, marches, 0.009, 0.0005)
+        for y in (0.045, 0.105):
+            r = 0.0607 * math.sqrt(1 - ((y - 0.075) / 0.06) ** 2)
+            f.tour(
+                GRIS,
+                [(r, y), (r, y + 0.0012), (r - 0.003, y + 0.0012), (r - 0.003, y)],
+                x,
+                0,
+                z,
+                n=18,
+                ferme=True,
+            )
+    for x, z, d, h in (
+        (-0.02, -0.17, 0.045, 0.32),
+        (0.06, -0.2, 0.035, 0.26),
+        (0.12, -0.15, 0.05, 0.22),
+        (-0.09, -0.2, 0.035, 0.2),
+    ):
+        r = d / 2
+        echelle(
+            f,
+            (x, 0.02, z + r * 1.12),
+            (x, h, z + r * 1.12),
+            (0.0035, 0, 0),
+            0.0006,
+            round(h / 0.013),
+        )
+        f.tour(
+            "#59646a",
+            [(0.005, 0), (0.005, 0.003)],
+            x - r * 0.7,
+            0.03,
+            z + r * 0.72,
+            n=10,
+            ry=-0.78,
+            rx=TAU / 4,
+        )
+        f.boite("*#ff4433", x, h + r * 0.5, z, 0.004, 0.005, 0.004)
+    for k in range(-4, 4):
+        x = k * 0.07 + 0.035
+        z = (-0.05, -0.03, -0.01)[k % 3]
+        f.tour("#59646a", [(0.0066, 0), (0.0066, 0.005)], x, 0.081, z, n=10, rz=TAU / 4)
+        f.barre("#59646a", (x - 0.0025, 0.085, z), (x - 0.0025, 0.096, z), 0.0009, 4)
+        f.tour("#d2321e", [(0.005, 0.096), (0.005, 0.0975)], x - 0.0025, 0, z, n=10)
+    garde_corps(f, trajet((-0.29, 0.089, -0.063), (0.29, 0.089, -0.063), 16), 0.011, 0.0007)
+    for x, z in ((0.0, 0.03), (0.22, 0.03), (-0.17, 0.03)):
+        lampadaire(f, x, 0, z, 0.07, (0, 0.012))
+    for x in (-0.05, 0.05):
+        f.tour("#d2321e", [(0.0035, 0), (0.0035, 0.012), (0.002, 0.015)], x, 0, 0.055, n=8)
+
+
+def portique_zoom(f):
+    # Nez de flèche, passerelle le long du tablier, échelles des pieds et cabine
+    for c in (-1, 1):
+        garde_corps(
+            f, trajet((c * 0.0235, 0.2405, -0.06), (c * 0.0235, 0.2405, 0.22), 16), 0.008, 0.0006
+        )
+        echelle(f, (c * 0.0415, 0.01, -0.05), (c * 0.0415, 0.21, -0.05), (0, 0, 0.0035), 0.0006, 15)
+        for z in (-0.05, 0.05):
+            for d in (-0.008, 0.008):
+                f.roue(c * 0.034, 0.0028, z + d, 0.0028, 0.0145)
+            f.boite("#f0b23c", c * 0.034, 0.012, z, 0.0127, 0.01, 0.0157)
+        f.boite(AMBRE, c * 0.018, 0.2145, 0.12, 0.005, 0.003, 0.008)
+    f.boite(COQUE, 0.026, 0.2145, 0.062, 0.015, 0.0025, 0.016)
+    for z in (-0.052, -0.04, -0.028):
+        f.boite("#59646a", 0, 0.23, z, 0.0306, 0.01, 0.006)
+    f.boite("*#ff4433", 0, 0.287, 0.045, 0.004, 0.005, 0.004)
+
+
+def portique_rail_zoom(f):
+    for c in (-1, 1):
+        garde_corps(
+            f, trajet((c * 0.0245, 0.206, -0.2), (c * 0.0245, 0.206, 0.2), 14), 0.013, 0.0007
+        )
+        z = c * 0.185
+        echelle(f, (0.0425, 0.008, z), (0.0215, 0.196, z), (0, 0, 0.004), 0.0007, 15)
+        for x in (-0.034, 0.034):
+            f.roue(x, 0.003, z, 0.0042, 0.0165, "z")
+        f.boite("*#ff4433", 0, 0.2142, c * 0.2, 0.005, 0.005, 0.005)
+    f.boite(VERRE, 0, 0.183, 0.085, 0.016, 0.014, 0.016)
+    f.boite(COQUE, 0, 0.197, 0.085, 0.018, 0.002, 0.018)
+    for z in (0.04, 0.06):
+        f.tour("#59646a", [(0.007, 0.234), (0.007, 0.236)], 0, 0, z, n=10)
+
+
+def phare_zoom(f):
+    garde_corps(f, cercle(0.0162, 0.138, 12), 0.008, 0.0005)
+    for k in range(8):
+        s, c = math.sin(k * TAU / 8) * 0.0093, math.cos(k * TAU / 8) * 0.0093
+        f.barre(SOMBRE, (s, 0.138, c), (s, 0.156, c), 0.0005, 3)
+    f.boite("#5b4632", 0, 0.014, 0.0195, 0.007, 0.013, 0.002)
+    for k in range(3):
+        f.boite(VERRE, 0, 0.046 + k * 0.029, 0.0183 - k * 0.0021, 0.0035, 0.007, 0.0015)
+    for k in range(4):
+        f.boite("#cfc6b2", 0, 0.0105 - k * 0.0035, 0.032 + k * 0.004, 0.012, 0.004, 0.005)
+    f.boule(GRIS, 0, 0.176, 0, 0.0018, 0.0025, 0.0018, 1, bosses=0)
+
+
+def chateau_eau_zoom(f):
+    garde_corps(f, cercle(0.089, 0.346, 20), 0.012, 0.0009)
+    f.tour(GRIS, [(0.012, 0.364), (0.012, 0.372), (0.004, 0.378)], n=10)
+    f.boite("#59646a", 0, 0.004, 0.0385, 0.018, 0.028, 0.012)
+    for k in range(5):
+        f.boite(VERRE, 0, 0.06 + k * 0.028, 0.0292 - k * 0.0011, 0.007, 0.011, 0.002)
+    for k in range(12):
+        a = k * TAU / 12
+        s, c = math.sin(a), math.cos(a)
+        f.barre(GRIS, (s * 0.026, 0.202, c * 0.026), (s * 0.0905, 0.27, c * 0.0905), 0.0012, 3)
+    f.barre("#59727e", (0.03, 0, -0.03), (0.021, 0.2, -0.021), 0.004, 6)
+
+
+def borne_zoom(f):
+    # Écran cerclé, voyant de charge, pistolet et butée de roue
+    cadre(f, SOMBRE, 0, 0.098, 0.022, 0, 0.036, 0.034, 0.002, 0.0012, petits_bois=False)
+    decoupe_eclair = [
+        (0.004, 0.014),
+        (-0.008, -0.002),
+        (-0.001, -0.002),
+        (-0.004, -0.014),
+        (0.008, 0.003),
+    ]
+    f.peau(
+        "#ffffff",
+        [
+            [(x, 0.068 + y, z) for x, y in [*decoupe_eclair, (0.001, 0.003)]]
+            for z in (0.0195, 0.0215)
+        ],
+    )
+    f.boite(SOMBRE, 0.03, 0.052, 0.018, 0.008, 0.022, 0.009, 0.001)
+    f.boite("*#35d36a", 0, 0.1695, 0, 0.03, 0.002, 0.03)
+    for k in range(5):
+        f.boite("#59646a", 0, 0.02 + k * 0.005, -0.0205, 0.032, 0.002, 0.0015)
+    for x in (-0.03, 0.03):
+        f.tour("#f0b23c", [(0.0035, 0.008), (0.0035, 0.032)], x, 0, 0.025, n=8)
+
+
+def barrage_zoom(f):
+    # Garde-corps du couronnement, joints de plots, échelles, projecteurs
+    def sur(a, r):
+        return math.sin(a) * r, 0.2 - math.cos(a) * r
+
+    for r in (0.3695, 0.4325):
+        crete = [
+            (x, 0.26 if r > 0.4 else 0.27, z)
+            for k in range(-12, 13)
+            for x, z in [sur(k * 0.0575, r)]
+        ]
+        garde_corps(f, crete, 0.009, 0.0007)
+    for k in range(-6, 6):
+        a = (k + 0.5) * 0.1
+        if abs(a) > 0.26:
+            (x, z), (x2, z2) = sur(a, 0.3575), sur(a, 0.3735)
+            f.barre("#aeb6b6", (x, 0.004, z), (x2, 0.246, z2), 0.0011, 3)
+    for a in (-0.42, 0.42):
+        (x, z), (x2, z2) = sur(a, 0.3555), sur(a, 0.3715)
+        echelle(
+            f,
+            (x, 0.01, z),
+            (x2, 0.25, z2),
+            (math.cos(a) * 0.0035, 0, math.sin(a) * 0.0035),
+            0.0006,
+            15,
+        )
+    for k in range(-6, 7, 2):
+        x, z = sur(k * 0.1 + 0.05, 0.4)
+        f.boite("#f1efe6", x, 0.2602, z, 0.014, 0.0008, 0.002, ry=-(k * 0.1 + 0.05))
+    for a in (-0.17, 0, 0.17):
+        x, z = sur(a, 0.36)
+        f.tour("#59646a", [(0.005, -0.008), (0.005, 0.008)], x, 0.297, z, n=8, rz=TAU / 4)
+
+
+def maree_zoom(f):
+    for c in (-1, 1):
+        garde_corps(
+            f,
+            trajet((-0.36, 0.081, c * 0.0275), (0.36, 0.081, c * 0.0275), 20),
+            0.008,
+            0.0006,
+        )
+    for k in range(-6, 6):
+        x = k * 0.064 + 0.03
+        for c in (-1, 1):
+            f.barre(SOMBRE, (x + c * 0.01, 0.046, 0.034), (x + c * 0.01, 0.066, 0.034), 0.0008, 3)
+        f.boite("#f0b23c", x, 0.0665, 0.033, 0.026, 0.0035, 0.005)
+    for x in (-0.2, -0.15):
+        echelle(f, (x - 0.004, 0.075, -0.026), (x - 0.004, 0.135, -0.026), (0, 0, 0.003), 0.0005, 9)
+    f.boite(VERRE, -0.175, 0.149, 0.0455, 0.018, 0.006, 0.0012)
+    for k in range(-5, 6):
+        f.tour(SOMBRE, [(0.0022, 0.064), (0.003, 0.068)], k * 0.064, 0, 0.055, n=8)
+
+
+def eolienne_zoom(f):
+    # Porte et son escalier, passerelle de nacelle, anémomètre
+    for k in range(4):
+        f.boite("#8b989e", 0, 0.0025 * k, 0.0275 - k * 0.0025, 0.01, 0.0026, 0.0026)
+    for x in (-0.005, 0.005):
+        f.barre(GRIS, (x, 0.002, 0.028), (x, 0.014, 0.0275), 0.0003, 3)
+        f.barre(GRIS, (x, 0.014, 0.0275), (x, 0.021, 0.0195), 0.0003, 3)
+    f.boite(AMBRE, 0, 0.034, 0.017, 0.002, 0.0015, 0.002)
+    garde_corps(
+        f,
+        [
+            (-0.009, 0.516, -0.026),
+            (-0.009, 0.516, -0.002),
+            (0.009, 0.516, -0.002),
+            (0.009, 0.516, -0.026),
+        ],
+        0.004,
+        0.0003,
+    )
+    f.barre(GRIS, (0, 0.519, -0.034), (0, 0.529, -0.034), 0.0004, 3)
+    f.boite(GRIS, 0, 0.529, -0.034, 0.007, 0.0008, 0.0008)
+    for y in (0.17, 0.33):
+        r = 0.0172 - 0.0158 * y
+        f.tour("#cfd4d4", [(r, y), (r, y + 0.0012)], n=16)
+
+
+def pylone_zoom(f):
+    # Échelons, collerettes et plaque de pied : le mât passe de 0,0105 à 0,002 de rayon
+    for k in range(26):
+        y = 0.02 + k * 0.0045
+        r = 0.0095 - 0.047 * y
+        f.barre(OMBRE, (-0.0035, y, r + 0.0012), (0.0035, y, r + 0.0012), 0.0004, 3)
+    for y, r in ((0.05, 0.0072), (0.13, 0.0052)):
+        f.tour(OMBRE, [(r, y), (r, y + 0.002)], n=12)
+    for k in range(6):
+        a = k * TAU / 6
+        f.tour(
+            SOMBRE,
+            [(0.0011, 0.004), (0.0011, 0.0056)],
+            math.sin(a) * 0.0122,
+            0,
+            math.cos(a) * 0.0122,
+            n=6,
+        )
+    f.boite("#ffc93a", 0, 0.03, 0.0085, 0.006, 0.006, 0.0015)
+    f.boite("*#ff4433", 0, 0.172, 0, 0.003, 0.003, 0.003)
+
+
+def panneau_zoom(f):
+    # Onduleur, câbles et pieux ; deux traverses de rive
+    f.boite(GRIS, 0.028, 0.008, -0.006, 0.01, 0.012, 0.005)
+    f.boite(LUEUR, 0.028, 0.015, -0.0088, 0.004, 0.0015, 0.0008)
+    f.barre(SOMBRE, (0.028, 0.009, -0.006), (-0.028, 0.007, -0.004), 0.0008, 3)
+    for x in (-0.028, 0.028):
+        f.tour("#8b8070", [(0.006, 0), (0.005, 0.0025)], x, 0, 0, n=8)
+        f.barre("#7e858a", (x, 0.0165, 0.024), (x, 0.045, -0.023), 0.0013, 3)
+
+
+def biomasse_zoom(f):
+    # Ficelles des balles, cales des grumes, vannes du gaz, fourche
+    for k in range(9):
+        x, y = -0.27 + k % 3 * 0.055, k // 6 * 0.03
+        z = 0.06 + k // 3 % 2 * 0.05
+        for h in (0.008, 0.021):
+            f.tour("#8a6a2c", [(0.0237, y + h), (0.0237, y + h + 0.0009)], x, 0, z, n=12)
+    for z in (-0.122, -0.038):
+        for x in (-0.25, -0.15):
+            f.boite("#5b4632", x, 0, z, 0.006, 0.03, 0.005)
+    for x, z, a in ((0.1, 0.008, 0), (0.2, 0.075, 0)):
+        f.tour("#59646a", [(0.0065, -0.002), (0.0065, 0.002)], x, 0.012, z, n=10, rx=TAU / 4, ry=a)
+        f.barre("#59646a", (x, 0.012, z), (x, 0.024, z), 0.0008, 3)
+        f.tour("#d2321e", [(0.0045, 0.024), (0.0045, 0.0253)], x, 0, z, n=10)
+    for k in range(4):
+        f.boite("#59646a", 0.15, 0.004 + k * 0.004, 0.0463, 0.02, 0.0018, 0.0012)
+
+
+def entreprise_zoom(f):
+    x0, z0 = TOUR
+    # Garde-corps des dalles, traverse des façades, luminaires en sous-face
+    for k in range(ETAGES):
+        haut = PIED + (k + 1) * ETAGE
+        marge = 0.026 if k % 4 == 3 else 0.0145
+        bord = plan_de_tour(k + 1, haut - 0.002, marge)
+        garde_corps(f, [*bord, bord[0]], 0.0125, 0.0007, "#c3ccd0")
+        y = PIED + k * ETAGE + 0.034
+        contour = plan_de_tour(k + 0.45, y, 0.0024)
+        for j in range(1, 12, 2):
+            f.barre("#59646a", contour[j], contour[(j + 1) % 12], 0.0009, 3)
+        dessous = plan_de_tour(k + 1, haut - 0.0168, 0.008)
+        for j in range(0, 12, 2):
+            p = Vector(dessous[j]).lerp(Vector(dessous[j + 1]), 0.5)
+            f.boite(AMBRE, p.x, p.y, p.z, 0.007, 0.0014, 0.007)
+    # Portes, paillasson et bornes de l'entrée
+    for c in (-1, 1):
+        f.boite(COQUE, x0 + c * 0.0305, 0.0475, z0 + 0.1595, 0.002, 0.042, 0.002)
+        f.boite(SOMBRE, x0 + c * 0.004, 0.062, z0 + 0.1605, 0.0012, 0.014, 0.002)
+        f.barre(
+            COQUE, (x0 + c * 0.045, 0.047, z0 + 0.18), (x0 + c * 0.045, 0.098, z0 + 0.18), 0.0018, 6
+        )
+    f.boite(COQUE, x0, 0.0475, z0 + 0.1595, 0.0014, 0.042, 0.002)
+    f.boite("#59646a", x0, 0.0472, z0 + 0.174, 0.045, 0.0018, 0.018)
+    # Couronne : machines et échelle
+    toit = PIED + ETAGES * ETAGE
+    for k in range(3):
+        a = k * TAU / 3 + 0.4
+        extracteur(f, x0 + math.sin(a) * 0.074, toit + 0.0215, z0 + math.cos(a) * 0.074, 0.016)
+    # Serre : lisses, porte et bancs
+    x1, z1 = 0.22, 0.14
+    for a in (0.3, 0.75, 1.15):
+        r, y = 0.1915 * math.cos(a), 0.078 + 0.1715 * math.sin(a)
+        f.tour(
+            BLANC,
+            [(r, y), (r, y + 0.0025), (r - 0.004, y + 0.0025), (r - 0.004, y)],
+            x1,
+            0,
+            z1,
+            n=28,
+            ferme=True,
+        )
+    f.boite(BLANC, x1 - 0.02, 0.047, z1 + 0.193, 0.042, 0.056, 0.022, 0.002)
+    f.boite(FACADE, x1 - 0.02, 0.05, z1 + 0.205, 0.032, 0.046, 0.002)
+    f.boite(SOMBRE, x1 - 0.02, 0.05, z1 + 0.2064, 0.0012, 0.046, 0.001)
+    # Passerelle : main courante ; aire de drones : garde-corps et feux
+    x, z = -0.35, 0.16
+    garde_corps(f, cercle(0.0745, 0.262, 20, x, z), 0.011, 0.0007, "#c3ccd0")
+    echelle(f, (x + 0.0125, 0.075, z), (x + 0.0125, 0.235, z), (0, 0, 0.004), 0.0007, 18)
+    for k in range(6):
+        a = k * TAU / 6
+        f.boite(AMBRE, x + math.sin(a) * 0.056, 0.257, z + math.cos(a) * 0.056, 0.004, 0.003, 0.004)
+    # Parvis : lampadaires, fontaine du bassin, jardinières et arceaux à vélos
+    for a in (0.5, 1.9, 3.3, 4.3, 5.4):
+        lampadaire(f, math.sin(a) * 0.425, 0.047, math.cos(a) * 0.425, 0.062)
+    vasque = [(0.014, 0.054), (0.007, 0.064), (0.007, 0.078), (0.03, 0.086), (0.03, 0.09)]
+    f.tour(BLANC, vasque, -0.12, 0, 0.32, n=14)
+    f.tour("*#bfe6f2", [(0.0035, 0.09), (0.002, 0.108), (0.006, 0.116)], -0.12, 0, 0.32, n=7)
+    for k in range(5):
+        u = 0.09 + k * 0.013
+        for d in (-0.009, 0.009):
+            f.barre("#8b989e", (u, 0.047, -0.4 + d), (u, 0.06, -0.4 + d), 0.0009, 4)
+        f.barre("#8b989e", (u, 0.06, -0.409), (u, 0.06, -0.391), 0.0009, 4)
+    for u, v, a in ((-0.24, 0.24, 0.8), (-0.02, 0.2, -0.4), (0.17, -0.2, 2.4)):
+        banc(f, u, 0.0485, v, 0.042, a)
 
 
 # Nom, forme, angle sous lequel une arête s'adoucit (0 : facettes), triangles après simplification
@@ -2361,13 +3828,24 @@ MODELES = [
             bureaux_etage,
             bureaux_toit,
             banderole,
+            cle_locaux,
             enseigne_metier,
+            enseigne_zone,
             enseigne_risque,
+            enseigne_danger,
             enseigne_eau,
+            enseigne_eau_limitee,
             faculte,
+            if_cone,
+            if_boule,
+            haie,
+            vase,
             toque,
             salarie,
+            salarie_bureau,
+            salarie_labo,
             boutique,
+            maison,
             chateau_eau,
             borne,
             bloc,
@@ -2377,7 +3855,9 @@ MODELES = [
             conteneur,
             ecolodge,
             serre,
-            arbre_solaire,
+            feu_tricolore,
+            cable,
+            arbre_sec,
             hydrolienne,
             phare,
             aerogare,
@@ -2387,10 +3867,51 @@ MODELES = [
             panneau_route,
             lot,
             drapeau,
+            faculte_zoom,
+            etage_zoom,
+            etage_plante_zoom,
+            etage_rez_zoom,
+            immeuble_toit_zoom,
+            bureaux_etage_zoom,
+            bureaux_rez_zoom,
+            bureaux_toit_zoom,
+            halle_mur_zoom,
+            halle_pignon_zoom,
+            halle_voute_zoom,
+            halle_dent_zoom,
+            cheminee_zoom,
+            cuve_corps_zoom,
+            cuve_toit_zoom,
+            poste_zoom,
+            reacteur_zoom,
+            tour_refrigerante_zoom,
+            boutique_zoom,
+            maison_zoom,
+            ecolodge_zoom,
+            serre_zoom,
+            aerogare_zoom,
+            tour_controle_zoom,
+            autoroute_zoom,
+            thermique_zoom,
+            digesteur_zoom,
+            friche_zoom,
+            seveso_zoom,
+            portique_zoom,
+            portique_rail_zoom,
+            phare_zoom,
+            chateau_eau_zoom,
+            borne_zoom,
+            barrage_zoom,
+            maree_zoom,
+            eolienne_zoom,
+            pylone_zoom,
+            panneau_zoom,
+            biomasse_zoom,
+            entreprise_zoom,
         )
     ),
 ]
-SANS_LOIN = ("massif", "ilot", "entreprise", "socle", "bloc", "volute")
+SANS_LOIN = ("massif", "ilot", "entreprise", "socle", "bloc", "volute", "haie")
 
 # Rayons de l'ombre portée des creux, répartis sur la demi-sphère
 RAYONS = [(math.sqrt(1 - ((k + 0.5) / 40) ** 2), (k + 0.5) / 40, k * 2.39996) for k in range(40)]
@@ -2409,13 +3930,13 @@ def ciel(arbre, point, normale, portee):
     return 1 - 0.6 * bouche / sum(h for _, h, _ in RAYONS)
 
 
-VEGETAUX = ("feuillu", "conifere", "olivier", "buisson")
+VEGETAUX = ("feuillu", "conifere", "olivier", "buisson", "if_", "haie")
 ROCHES_NUES = ("rocher", "massif", "ilot", "assise", "piton")
 METALLIQUES = ("conteneur", "camion", "wagon", "motrice", "avion", "voiture", "cuve", "portique")
 METALLIQUES += ("pylone", "porte_conteneurs", "remorqueur", "halle_voute", "halle_dent", "drapeau")
 METALLIQUES += ("eolienne", "rotor", "seveso", "hydrolienne", "maree", "balise")
 SANS_TEXTURE = ("volute", "flamme", "passant", "salarie", "panneau", "enseigne", "toque")
-SANS_TEXTURE += ("banderole",)
+SANS_TEXTURE += ("banderole", "cle_locaux", "feu_tricolore", "cable")
 BOIS = ("#8a6a48", "#7d6a52", "#5b4632", "#c9a86a", "#6b4a2a", "#5e4338", "#b08a5a", "#6b4f2a")
 BOIS += ("#c9a06a", "#b98a55", "#4b3a2c")
 VERDURE = ("#6faa48", "#5f9a3c", "#3f8a3f", "#4f9a45", "#5d8f3a", "#6f9f3f", "#3b7f4a", "#7d8a45")
@@ -2424,7 +3945,7 @@ MACONNERIE = ("#9a5a44", "#7d4736", "#77695a", "#8b8271")
 
 # Texture d'une face : ce qu'est la pièce d'abord, sa couleur ensuite, un enduit sinon
 def texture(nom, teinte):
-    if teinte[0] in "*%" or nom.startswith(SANS_TEXTURE):
+    if teinte[0] in "*%" or teinte == SIGNAL or nom.startswith(SANS_TEXTURE):
         return None
     if teinte in BOIS:
         return "bois"
@@ -2519,7 +4040,7 @@ def poser_objet(nom, donnees, matrice, parent, **reglages):
 
 
 # Un sol peint est un pré ou un champ, sauf ces teintes de dalles, de quais et de chaussées
-SOLS = dict.fromkeys((PAVE, DALLE, "#e4dfd0"), "pave")
+SOLS = dict.fromkeys((PAVE, DALLE, "#e4dfd0", "#f6f1e1"), "pave")
 SOLS |= dict.fromkeys((QUAI, "#ece7da", "#4d565c"), "enduit")
 
 
@@ -2584,7 +4105,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for rang, (nom, modeler, lissage, triangles) in enumerate(MODELES):
         paire = [construire(nom, modeler, lissage, triangles)]
-        if not nom.startswith(SANS_LOIN):
+        if not nom.startswith(SANS_LOIN) and not nom.endswith("_zoom"):
             paire.append(construire(nom, modeler, lissage, None, loin=True))
         # Rangés en planche dans le .blend ; la carte ne lit que les maillages, pas ces places
         taille = max(max(o.dimensions) for o in paire) or 1

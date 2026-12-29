@@ -257,6 +257,7 @@ def test_verdict_without_power_leaves_connection_unknown(medallion_db: Path) -> 
         ("departage", "Prix des locaux"),
         ("departage", "Accès"),
         ("departage", "Tissu économique"),
+        ("departage", "Survie à 3 ans"),
         ("commun", "Délai"),
         ("commun", "Carbone"),
         ("commun", "Facture"),
@@ -613,7 +614,7 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
     limites = [
         limite for (limite,) in _rows(warehouse, "SELECT limite FROM gold.limites_methodologiques")
     ]
-    assert len(limites) == 49
+    assert len(limites) == 50
     for limite in limites:
         assert limite in texte
 
@@ -1023,6 +1024,14 @@ def test_data_dates_come_from_the_last_load_of_each_source(medallion_db: Path) -
         (
             {"eurostat_nrg_pc_205": date(2026, 10, 23), "gaspar_risques": date(2026, 10, 24)},
             "Données chargées du 23/10/2026 au 24/10/2026.",
+        ),
+        (
+            {
+                "eurostat_nrg_pc_205": date(2026, 10, 10),
+                "gaspar_risques": date(2026, 10, 10),
+                "ouvertures_sirene": date(2026, 10, 24),
+            },
+            "Données chargées du 10/10/2026 au 24/10/2026.",
         ),
         (
             {"eurostat_nrg_pc_205": date(2026, 9, 1), "gaspar_risques": date(2026, 10, 24)},

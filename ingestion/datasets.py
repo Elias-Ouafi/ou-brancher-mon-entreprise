@@ -692,6 +692,15 @@ ZONES_EMPLOI = DatasetSpec(
     description="Zone d'emploi 2020 de chaque commune (Insee)",
 )
 
+# Des comptes, jamais un établissement : ni nom, ni SIREN, ni adresse
+OUVERTURES_SIRENE = DatasetSpec(
+    dataset_id="ouvertures-sirene",
+    keys=(code("code_commune"), code("code_naf2"), code("type_ouverture"), period("annee")),
+    attributes=(),
+    measures=measures("nb_ouvertures", "nb_actives_3_ans"),
+    description="Établissements employeurs ouverts par des sociétés, et actifs 3 ans après (Insee)",
+)
+
 # Réseaux de chaleur recensés par France Chaleur Urbaine, un point tous les 100 m de tracé
 RESEAUX_CHALEUR = DatasetSpec(
     dataset_id="reseaux_chaleur",
@@ -770,6 +779,7 @@ BRONZE_SPECS: tuple[DatasetSpec, ...] = (
     RECRUTEMENTS_BMO,
     TISSU_ECONOMIQUE,
     ZONES_EMPLOI,
+    OUVERTURES_SIRENE,
     *TERRITORIAL_SPECS,
 )
 

@@ -11,6 +11,7 @@ Raccordement flexible : Enedis doit proposer une offre de raccordement alternati
 Électricité décarbonée : oui (France continentale), 51,9 gCO₂e/kWh en cycle de vie, sous le seuil de 100 gCO₂e/kWh
 Activité : data center, profil de charge : puissance constante, faute de courbe publiée. Régime d'accise : centres de stockage de données (E16, CIBS L312-64 et L312-70) : tarif réduit sur la fraction au-delà de 1 GWh par an, sous huit conditions cumulatives attestées au fournisseur, dont l'électro-sensibilité (2,25 % de la valeur ajoutée), la valorisation de la chaleur fatale et la limitation de l'eau de refroidissement.
 Locaux d'activité : 3 250 €/m² à la vente à Lyon (médiane de 6 ventes, quartiles 2 625 à 3 875 ; dernière vente en 07/2025 ; DVF)
+Survie à 3 ans : sur 150 établissements ouverts de 2018 à 2022 dans la zone d'emploi Lyon (information et communication), 90,0 % étaient encore actifs 3 ans après, comme en France à activités égales (90,0 %)
 À savoir : Le prix ne dépend pas de l'adresse mais de la consommation (péréquation, Corse et outre-mer compris). Le carbone est la moyenne annuelle du réseau de ce territoire, pas celle d'un contrat de fourniture.
 Zonage d'urbanisme : zone urbaine (UI)
 Périmètres de plans de prévention à moins de 250 m : aucun publié

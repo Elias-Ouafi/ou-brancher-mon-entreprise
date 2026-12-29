@@ -1,9 +1,8 @@
 # Plan du projet
 
-Objectif : aider ceux qui décident dans une entreprise à juger s'il est judicieux de s'implanter à une adresse donnée.
+Objectif : Aider les décideurs d'une entreprise à juger s'il est judicieux de s'implanter à une adresse donnée.
 Périmètre : la France (métropole, Corse, outre-mer), à la demande, en local. Ce fichier porte
 l'état, la suite et les décisions en vigueur ; le [README](README.md) dit comment s'en servir.
-Une étape terminée quitte « Prochaines étapes » et devient une ligne de « État » (skill `cloturer-etape`).
 
 ## Persona
 
@@ -53,16 +52,7 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 - **Carbone** : bas sur le continent ; décisif en Corse et outre-mer et pour les data centers.
 - **Risques du site** : plans de prévention, sismicité, ICPE voisines, eau, desserte.
 
-Exemples de référence : 12 MW et 70 000 MWh à Dunkerque (HTA, environ 5,3 M€ HTVA par an
-dont 1,4 M€ d'acheminement) ; 45 MW et 300 000 MWh (HTB 1, 3,79 M€ d'acheminement).
-
 ## Critères d'implantation
-
-Ce que regardent les décideurs, d'après la littérature. Aucune étude ne donne de classement universel :
-l'ordre change avec le type de site, et celui du tableau est un jugement de synthèse.
-
-**Trois conditions éliminatoires**, avant toute comparaison : puissance raccordable à la date voulue, terrain
-compatible (surface avec stationnement, zonage), hors zone inconstructible d'un plan de prévention.
 
 | Rang | KPI | Mesure | Ce que l'outil en dit |
 |---|---|---|---|
@@ -73,12 +63,7 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | 5 | Tissu économique | Établissements de la zone d'emploi, dont ceux du même secteur | Établissements et salariés de la commune et de la zone d'emploi, dont ceux du secteur du projet, en 17 secteurs ; consommation des entreprises voisines |
 | 6 | Exposition aux risques | €/an ; à défaut, zonages touchés | Zonages |
 | 7 | Carbone de l'électricité | tCO₂e/an | Facteur d'émission |
-
-- Le délai passe au rang 1 si la puissance ou une autorisation peut bloquer le projet : cas courant d'un data
-  center ou d'une industrie électro-intensive. Les rangs 2 à 4 sont trop proches pour que les enquêtes les départagent.
-- Le marché et les transports passent devant la main-d'œuvre pour les entreprises de taille intermédiaire, les compétences
-  viennent en tête pour des bureaux : l'ordre du tableau vaut d'abord pour l'industrie.
-- Pas de note globale : un mauvais délai ne se compense pas par un bon carbone.
+| 8 | Survie à 3 ans | Établissements comparables encore actifs 3 ans après l'ouverture ÷ ouverts, zone d'emploi face à la France à activités égales | La part observée et son effectif, dits « plus », « comme » ou « moins qu'en France » ; aucune probabilité pour le projet |
 
 | Constat | Source | Limite |
 |---|---|---|
@@ -124,19 +109,21 @@ compatible (surface avec stationnement, zonage), hors zone inconstructible d'un 
 | Permis d'activité | Permis d'industrie et d'entrepôt depuis 2013 (Sitadel), par commune en vigueur et par année ; surfaces par commune et année depuis 2002, pour le modèle d'implantation seulement ; `diagnose` compte ceux de 5 000 m² ou plus des cinq dernières années complètes, dans la commune et à 15 km | `ingestion/extract_sitadel.py`, `fct_permis_activite_commune`, `surfaces_activite_commune` |
 | Salariés par commune | Salariés du privé de l'industrie et de la logistique, par commune en vigueur et par année depuis 2006 (Urssaf) ; sert au modèle d'implantation, aucune sortie ne l'affiche | `ingestion/extract_main_oeuvre.py`, `salaries_activite_commune` |
 | Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence et moyenne de trois modèles (logistique, arbres boostés, forêt) évaluées ; conditions d'arrêt non tenues, donc rien d'affiché ; lien avec la consommation électrique mesuré | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py`, `lien_electricite.py` |
+| Survie à 3 ans | Part des établissements employeurs de sociétés commerciales ouverts dans la zone d'emploi de 2018 à 2022 et encore actifs trois ans après, face à la France à activités égales, selon `--activite` (Insee, Sirene ; `essentiel`, `diagnose`, `compare`, fiche) ; pour information | `ingestion/extract_sirene.py`, `ouvertures_sirene`, `fct_survie_zone_emploi` |
+| Modèle de survie | 784 533 ouvertures de 2008 à 2022, par commune, activité, type et année, avec test dbt contre les fuites du futur ; régression logistique, arbres boostés et leur moyenne face au secteur, puis au secteur et à la zone ; gain du lieu établi mais faible, fiabilité non tenue, donc aucune probabilité affichée | `fct_apprentissage_survie`, `python -m ingestion.modele_survie --jugement` |
 | Données | Médaillon bronze Parquet + `MERGE`, silver en vues, couche intermédiaire, gold, étoile (5 dimensions `dim_*`, 9 faits `fct_etoile_*`) ; grain écrit pour l'étoile et l'intermédiaire, unicité testée sur chaque modèle et chaque source ; `refresh` charge tout | `ingestion/`, `dbt/` |
 | Règles de calcul | Six tests unitaires dbt (prix, locaux, coût horaire, carbone) ; le TURPE, calculé en Python, a les siens dans `test_turpe.py` | `dbt/models/gold/_tests_unitaires.yml` |
 | Barèmes | Versions du TURPE et de l'accise gardées par snapshot ; aucune sortie ne les lit | `dbt/snapshots/`, schéma `historique` |
 | Métriques | Sept métriques MetricFlow sur l'étoile, pour la démonstration | `dbt/models/semantique/` |
 | Stockage | Warehouse sans index, compacté à la fin de `refresh` ; Parquet réutilisé quand la source n'a pas changé | `ingestion/compactage.py`, `transform.py` |
-| Carte 3D | Deux vues (Raccorder, Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, pôles de formation, zone à 45 min et entrée d'autoroute de l'adresse, curseur horaire des îles, comparaison épinglée, soleil et ciel réglés par vue, reflets du ciel sur les maquettes et le verre, ombres à pénombre constante et ombre de contact sous les maquettes (les pièces animées n'en portent pas), textures PBR sur les maquettes et la roche, étalonnage de « Territoire », grain calculé sur le sol et la mer (discret dans « Raccorder »), arbres réduits à une silhouette vus de loin, image calculée en 12 à 22 ms selon le zoom sur une puce graphique intégrée, son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
-| Modèles Blender de la carte | 24 types de tuiles à trois niveaux (socle à gradins, balises, contenu), pour la production, les accès, le territoire et les critères de l'adresse ; pièces communes (coques blanches, tours plantées, immeubles de bureaux, écolodges, serres, arbres solaires, véhicules, ouvrages), tuile de l'adresse, bâtiment de l'entreprise et son halo, massifs, arbres ; versions détaillée et lointaine ; sept matières PBR, pièces répétées en instances | `infra/modeliser_carte.py`, `infra/tuiles_carte.py`, `infra/matieres_carte.py`, `reporting/modeles/carte.glb` |
+| Carte 3D | Deux vues (Raccorder, Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, pôles de formation, zone à 45 min et entrée d'autoroute de l'adresse, curseur horaire des îles, comparaison épinglée, soleil et ciel réglés par vue, reflets du ciel sur les maquettes et le verre, ombres à pénombre constante et ombre de contact sous les maquettes (les pièces animées n'en portent pas), textures PBR sur les maquettes et la roche, étalonnage de « Territoire », grain calculé sur le sol et la mer (discret dans « Raccorder »), arbres réduits à une silhouette vus de loin, bâtiment de l'adresse dont le cercle et l'antenne prennent la couleur de la décision, confettis et acclamations ou alarme selon la conclusion, cases liées animées et reste estompé, aucun texte sur la carte (noms au survol et dans la fiche), fiche d'analyse repliable à critères dépliables, image calculée en 6 à 43 ms selon le zoom sur une puce graphique intégrée, son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
+| Modèles Blender de la carte | 24 types de tuiles à trois niveaux (socle à gradins, balises, contenu), pour la production, les accès, le territoire et les critères de l'adresse ; pièces communes (coques blanches, tours plantées, immeubles de bureaux, écolodges, serres, véhicules, ouvrages), université à dôme et portique, tuile de l'adresse, bâtiment de l'entreprise et son halo, massifs, arbres ; versions détaillée et lointaine, plus les détails de 41 pièces, visibles de près seulement ; sept matières PBR, pièces répétées en instances | `infra/modeliser_carte.py`, `infra/tuiles_carte.py`, `infra/matieres_carte.py`, `reporting/modeles/carte.glb` |
 | Application | Fenêtre d'accueil (type de projet, jauge de puissance), une ou deux adresses, courbe de charge, parcours des critères en deux temps, rapport PDF, comparaison en CSV | `reporting/app.py` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 pages) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 1010 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 1036 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
@@ -146,88 +133,32 @@ existe en open data officiel (skill `nouvelle-source`).
 
 | N° | Étape | Statut | Ce qu'elle apporterait | Condition |
 |---|---|---|---|---|
-| 1 | Bâtiment universitaire de la tuile « Formation » | À faire | Une université reconnaissable et soignée : corps de pierre claire à corniches, portique à colonnes et fronton vert-de-gris, grand dôme nervuré sur tambour à colonnade et lanternon, jardin clos d'ifs taillés et de vases | Pièce `faculte` de `infra/modeliser_carte.py` ; s'inspirer de l'image de référence sans la copier |
-| 2 | Retrait des panneaux solaires sur poteau | À faire | Des tuiles qui ne montrent que leur sujet : ces arbres solaires décorent les niveaux 2 et 3 de presque tous les types | Pièce `arbre_solaire` retirée des tuiles, des modèles et des instances de `carte.html` ; les panneaux au sol de la filière solaire restent |
-| 3 | Intensité carbone horaire du continent | Piste | Courbe horaire comme pour les îles | éCO2mix (RTE, officiel) ; ajouterait une source à la demande ou un bronze, jamais un fournisseur privé |
-| 4 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
-| 5 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
+| 1 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
+| 2 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
 
-## Modèle prédictif d'implantation (gain non établi)
+## KPI et métriques
 
-Le modèle classe un peu mieux qu'un simple tri des communes sur leurs permis passés, sans retrouver plus de communes, et sa
-calibration est à la limite des bornes : aucune sortie n'affiche de probabilité. Cette section garde la cible, les mesures et les sources.
+**Modèle de survie** : l'emplacement change-t-il les chances d'être encore ouvert trois ans après ? Appris sur les ouvertures de
+2014 à 2018, jugé une seule fois sur celles de 2022. Une probabilité ne s'affiche que si toutes les conditions sont tenues.
 
-### Ce que le modèle peut prédire
+| KPI | Définition | Seuil | Résultat (intervalle à 95 %) |
+|---|---|---|---|
+| Apport du lieu | Baisse de la log-perte face au secteur seul | > 0 | +1,19 % (0,35 à 2,35) : tenu |
+| Apport dans un département jamais vu | Même mesure, départements entiers mis de côté | > 0 | +0,97 % (0,28 à 1,84) : tenu |
+| Mieux qu'une simple moyenne | Même mesure, face au taux passé du secteur dans la zone d'emploi | > 0 | +0,54 % (0,08 à 1,23) : tenu |
+| Écart utile | Survie observée du cinquième de lieux le mieux noté moins celle du moins bien noté, à activité et type égaux | ≥ 5 points | 5,7 (3,4 à 10,3) : tenu |
+| Fiabilité du chiffre | Fermetures observées ÷ annoncées, par dixième | 0,8 à 1,25 partout | 0,79 à 1,27 : **non tenu** |
 
-**Non** : « ce lieu a la capacité électrique pour mon projet ». Aucune source ouverte trouvée ne donne, par
-poste, la capacité en soutirage, les demandes refusées ou les délais obtenus. Sans ces réponses passées, un
-modèle n'a rien à apprendre ; entraîné sur les critères du verdict, il ne ferait que recopier nos règles.
+Les seuils de 5 points et de 0,8 à 1,25 sont des objectifs de projet. Lecture hors protocole, faite après le jugement : le gain vient des
+sociétés nouvelles (+1,84 %) et n'est pas établi pour une antenne (−0,07 %, de −0,37 à +0,21) ; la Seine-Saint-Denis en porte plus de la
+moitié. L'activité et le type d'ouverture apportent environ trois fois plus que le lieu. Répondre « actif » partout donne 90,2 % d'exactitude
+sur 2022 : cette mesure est exclue. Les ouvertures de 2022 ont servi : le prochain jugement porte sur celles de 2023, lisibles dans le
+fichier Sirene de décembre 2027.
 
-**Oui** : « des projets industriels ou logistiques comparables s'autorisent-ils dans cette commune ? ».
+**Fait affiché à la place** : la survie observée dans la zone d'emploi, pour 99,4 % des communes (34 664 sur 34 875), sinon
+« non évalué » ; moins de 0,01 s ajouté à `essentiel`.
 
-| Élément | Choix |
-|---|---|
-| Unité | Commune de France continentale (34 386) × fenêtre de 3 ans. Pas l'adresse : trop peu de cas |
-| Cible | 1 si au moins un permis non annulé crée 5 000 m² ou plus d'industrie et d'entrepôt dans la fenêtre |
-| Source de la cible | Sitadel, locaux non résidentiels (SDES, Licence Ouverte 2.0), depuis 2013 |
-| Volume | 4 176 permis et 1 940 communes de 2013 à 2025 ; 810 communes positives sur 2023-2025, soit 2,36 % |
-| Sortie | Probabilité calibrée à 3 ans et trois facteurs principaux, dits « implantations observées » |
-| Hors champ | Corse et outre-mer (489 communes, réseaux insulaires) : « non évalué » |
-
-Limites de la cible, à afficher avec toute sortie :
-
-- Elle mesure où les projets **vont**, pas où ils **devraient** aller : elle favorise les territoires déjà
-  industriels. Une commune sans permis n'est pas un mauvais endroit, peut-être un endroit jamais demandé.
-- 5 000 m² ne disent rien des MW : un entrepôt peut consommer peu, un data center compact beaucoup.
-  Sitadel n'a pas de destination propre aux data centers, ni aux hubs de recharge.
-- Le permis est autorisé, pas toujours construit (135 des 345 grands permis de 2025 sont commencés) :
-  retenir les chantiers ouverts fausserait les années récentes.
-
-### Résultat : meilleure précision, gain de rappel non établi sur un simple tri
-
-Reproductible par `python -m ingestion.modele_implantation` (moins d'une minute, warehouse requis). Jugement sur
-2020-2022, apprentissage sur 2017-2019. Cette fenêtre a aussi servi à choisir les variables : les chiffres sont
-indicatifs, plutôt flatteurs, et seules des années postérieures à 2025 peuvent conclure. « Rappel à 5 % » : part des communes positives retrouvées
-dans les 5 % de communes les mieux notées.
-
-| Méthode | Précision moyenne | Rappel à 5 %, toutes | Rappel à 5 %, sans grand permis passé | Observé / annoncé, quatre derniers vingtièmes |
-|---|---|---|---|---|
-| Hasard | 0,02 | 5 % | 5 % | |
-| Population de 15 ans et plus | 0,19 | 43 % | 41 % | |
-| Années à 5 000 m² ou plus sur 15 ans, puis surface, puis population (**référence**) | 0,42 | 67 % | 57 % | |
-| Régression logistique, 16 variables | 0,43 | 67 % | 62 % | 1,00 à 1,20 |
-| Arbres boostés, 16 variables | 0,43 | 65 % | 61 % | 0,94 à 1,77 |
-| Forêt aléatoire, 16 variables | 0,43 | 66 % | 62 % | 0,86 à 1,17 |
-| **Combinaison des trois (retenue)** | 0,44 | 67 % | 62 % | 0,93 à 1,22 |
-| Combinaison, départements jamais vus | 0,44 | 67 % | 62 % | 0,88 à 1,24 |
-
-| Condition | Résultat | Tenue |
-|---|---|---|
-| Gain sur la référence, intervalle à 95 % sans zéro | Précision + 0,011 à + 0,037 ; rappel - 2,5 à + 3,5 points | Non : le rappel ne gagne pas |
-| Rappel d'au moins 65 % | 67 % ; 67 % dans des départements jamais vus | Oui, de peu |
-| Découverte d'au moins 55 % | 62 % | Oui |
-| Observé / annoncé entre 0,8 et 1,25 | 0,93 à 1,22 ; jusqu'à 1,38 selon l'ordre des variables | À la limite |
-
-### Variables essayées sans gain
-
-Écart de précision moyenne quand on ajoute une famille de variables au modèle ; intervalle à 95 % par département.
-
-| Variables ajoutées | Dans le temps | Départements mis de côté |
-|---|---|---|
-| Surfaces des permis passés | - 0,014 à + 0,006 | - 0,007 à + 0,013 |
-| Permis à 5 et 30 km, distance au plus proche | - 0,003 à + 0,008 | - 0,001 à + 0,009 |
-| Consommation des communes à 15 km | - 0,003 à + 0,006 | - 0,003 à + 0,005 |
-| Consommation par secteur fin, nombre de sites | + 0,001 à + 0,011 | - 0,009 à + 0,012 |
-| Évolution de la consommation sur 4 ans | - 0,007 à + 0,005 | - 0,007 à + 0,001 |
-| Population à 15 et 30 km | - 0,004 à + 0,009 | - 0,006 à + 0,001 |
-| Plans de prévention approuvés | - 0,001 à + 0,010 | - 0,005 à + 0,008 |
-| Permis, consommation et population de la zone d'emploi | - 0,001 à + 0,007 | - 0,004 à + 0,005 |
-| Foncier consommé pour l'activité, 4 ans, commune et 15 km ([Cerema](https://www.data.gouv.fr/datasets/6a01b9280dd2d45907e5fc61)) | - 0,023 à + 0,008 | - 0,006 à + 0,011 |
-| Part de diplômés, commune et 15 km (Insee, recensements 2012 et 2017) | - 0,000 à + 0,008 | - 0,009 à + 0,001 |
-
-### KPI et métriques
-
-**KPI du produit** : à quoi sert le modèle au porteur de projet.
+**Modèle d'implantation** (en attente) : à quoi il servirait au porteur de projet.
 
 | KPI | Définition | Seuil |
 |---|---|---|
@@ -239,7 +170,7 @@ dans les 5 % de communes les mieux notées.
 
 Les seuils de 65 % et 55 % sont des objectifs de projet ; aucune norme ne les donne.
 
-**Métriques du modèle** : comment on le juge.
+**Métriques du modèle d'implantation** : comment on le juge.
 
 | Métrique | Pourquoi |
 |---|---|
@@ -252,55 +183,9 @@ Les seuils de 65 % et 55 % sont des objectifs de projet ; aucune norme ne les do
 
 L'exactitude est exclue : répondre « non » partout donne 97,64 % sur 2023-2025.
 
-**Validation** : toujours dans le temps, variables arrêtées avant la fenêtre prédite, et par départements
-entiers mis de côté, contre l'apprentissage du voisinage. La fenêtre 2023-2025 a servi : elle ne peut plus
+**Validation des deux modèles** : toujours dans le temps, variables arrêtées avant la fenêtre prédite, et par départements
+entiers mis de côté, contre l'apprentissage du voisinage. Pour l'implantation, la fenêtre 2023-2025 a servi : elle ne peut plus
 départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucun choix n'a vue, à partir de 2026.
-
-### Sources : ce qui sert, ce qui manque
-
-**Déjà chargées**
-
-| Source (table) | Variable | Utilisable pour apprendre ? |
-|---|---|---|
-| Diplômes, Insee (`fct_diplomes_commune`) | Population de 15 ans et plus, qualification | Population oui : recensements 2012, 2017 et 2023 chargés (`population_commune`). Qualification : essayée sans gain, seul 2023 est chargé |
-| Trafic routier, pôles de fret (`fct_trafic_routier`, `fct_poles_fret`) | Distances, trafic | Oui : évolue lentement |
-| Plans de prévention (`fct_plans_prevention_commune`) | Plan approuvé avant la fenêtre | Oui, grâce à la date d'approbation ; essayé sans gain |
-| Permis d'activité, Sitadel (`fct_permis_activite_commune`) | Cible ; grands et petits permis passés, à la commune et autour | Oui : daté depuis 2013 |
-| [Surfaces par commune et par an](https://www.statistiques.developpement-durable.gouv.fr/catalogue?page=datafile&datafileRid=7ec53671-ce6e-4179-b77d-a2fb5e07faa8), Sitadel (`surfaces_activite_commune`) | Surface d'activité des 15 années précédentes, à la commune et autour | Oui : depuis 2002, totaux sans détail des permis |
-| [Salariés par commune et activité](https://www.data.gouv.fr/datasets/5efd242c72595ba1a48628f2), Urssaf (`salaries_activite_commune`) | Salariés de l'industrie et de la logistique, à la commune et autour | Oui : au 31 décembre depuis 2006 |
-| Sismicité, zones de répartition des eaux | Contrainte du site | Oui : évolue lentement |
-| Prix des locaux, DVF (`ventes_locaux`) | Prix au m², nombre de ventes | En partie : débute en 2021, 5 215 communes au prix fiable |
-| [Consommation par commune et secteur](https://opendata.enedis.fr/datasets/j75xc8cglfk5cp800y9uwqx9), Enedis (`fct_conso_activite_commune`) | Industrie et tertiaire de la commune avant la fenêtre | Oui : 2011-2025, aucune valeur d'entreprise masquée, pas de rupture en 2021-2022 à cette maille |
-| Consommation à l'adresse, Enedis (`fct_conso_entreprises_*`) | Tissu consommateur | Pas en l'état : seul 2025 est chargé, donc postérieur à la cible |
-| Friches (`fct_friches`) | Foncier disponible | Non : état actuel seulement, sans historique ; en information |
-| Zones prioritaires RTE, sites clés en main | Politique d'accueil | **Non** : choisis à cause de la demande industrielle, ils contiennent la réponse |
-| Postes RTE, contraintes, continuité | Réseau du département | À tester : maille grossière ; continuité seule historisée (2009-2024) |
-| Prix de l'électricité, carbone | Aucune | Non : identiques sur tout le continent |
-
-**À étudier** (skill `nouvelle-source`)
-
-| Source | Apport | Vérifié |
-|---|---|---|
-| Zonage d'urbanisme (Géoportail de l'urbanisme, IGN) | Terrain constructible pour l'activité | L'API répond ; zonage actuel, sans historique : inutilisable pour apprendre |
-| Zones d'activité (BD TOPO, IGN) | Surface d'activité par commune | Lue aujourd'hui autour d'une adresse ; extraction nationale à étudier |
-| Surface industrielle existante ([CORINE Land Cover](https://www.statistiques.developpement-durable.gouv.fr/corine-land-cover-0), SDES) | Zones industrielles et commerciales de la commune en 2012 et 2018 | Licence à vérifier ; maille grossière pour les petites communes |
-| Fonciers à usage d'activités ([FUSAC](https://www.data.gouv.fr/datasets/fusac-base-nationale-des-fonciers-a-usage-dactivites), Cerema) | Contours des terrains d'activité | Licence Ouverte 2.0 ; éditions 2023 à 2025 seulement. Le champ `site_creation_date` (année de création du site) permettrait de reconstituer le passé : **à vérifier**, son remplissage et son calcul ne sont pas documentés. Vacance annoncée absente |
-| Communes desservies par une entreprise locale de distribution | Distinguer consommation inconnue et absence d'entreprise | Liste officielle à trouver |
-
-### Critères d'implantation et modèle
-
-Les « Critères d'implantation » ne changent pas le modèle : ils disent ce qu'un porteur de projet doit regarder, le
-modèle apprend où les permis sont accordés.
-
-| Critère | Variable par commune | Suite |
-|---|---|---|
-| Vivier de compétences | Part des diplômés parmi les 15 ans et plus, dans la commune et à 15 km (l'isochrone de 45 min se calcule à l'adresse) | Essayée sans gain, avec les recensements 2012 et 2017 |
-| Tissu économique | Établissements et salariés, dont industrie et transports, de la commune et de sa zone d'emploi | Salariés de l'industrie et de la logistique dans le modèle, par l'Urssaf. [Flores](https://www.insee.fr/fr/statistiques/4990792) débute fin 2017 : rien pour la fenêtre 2017-2019 ; l'Insee ne garantit pas la comparaison entre millésimes |
-| Accès aux axes | Distance au réseau routier national et au pôle de fret | Déjà dans le modèle ; les minutes jusqu'à l'entrée d'autoroute se lisent à la demande, adresse par adresse |
-| Exposition aux risques | Plan de prévention approuvé avant la fenêtre | Essayée sans gain |
-| Délai, coût du retard | Aucune | Moyennes nationales et marge déclarée : rien ne distingue deux communes |
-| Coût du site | Aucune de plus | Énergie identique partout ; prix des locaux depuis 2021 seulement |
-| Carbone | Aucune | Identique sur tout le continent |
 
 ## Décisions en vigueur
 
@@ -326,6 +211,10 @@ modèle apprend où les permis sont accordés.
   sur la fenêtre de contrôle.
 - Modèle d'implantation : la référence à battre dispose du même historique que le modèle ; la commande d'évaluation ne lit plus
   2023-2025, qui a déjà servi à juger.
+- Modèle de survie : aucune probabilité tant que les cinq conditions ne sont pas toutes tenues ; seuils et cohorte de jugement fixés avant l'essai.
+- Sirene : agrégée à la lecture, ni nom ni SIRET en base, fichiers effacés après calcul. `refresh` ne télécharge les 4 Go que
+  lorsqu'une nouvelle cohorte est complète, une fois par an.
+- Survie : employeurs dès l'ouverture, de sociétés commerciales ; un déménagement ou une reprise avec continuité n'est pas une fermeture.
 - Sitadel : quand le SDES annonce un millésime sans le servir encore, le chargement reprend le précédent.
 - Modèle d'implantation : variables arrêtées avant la fenêtre prédite, contrôlées par un test dbt depuis les permis datés.
 - Consommation par commune : entreprises seulement, le périmètre des petits professionnels changeant en 2018 ; communes
@@ -364,6 +253,9 @@ modèle apprend où les permis sont accordés.
 - Raccordement flexible : l'offre et son échéance seulement ; ni délai gagné ni volume de limitation, non publiés.
 - Délais de mise en service : moyennes et repères nationaux affichés côte à côte, hors verdict, jamais additionnés ni
   présentés comme une prévision ; le régime d'autorisation du projet n'est pas déterminé.
+- Survie à 3 ans : un constat sur la zone d'emploi, pour information, hors verdict, lu en dernier ; ni probabilité ni cause. Le détail dit que
+  l'activité pèse davantage et qu'aucun effet du lieu n'est établi pour une antenne. Moins de 100 ouvertures dans le secteur : toutes activités ;
+  moins de 100 en tout : « non évalué ». « Plus » ou « moins qu'en France » demande un écart de deux erreurs types.
 - Tissu économique : pour information, hors verdict ; data center rapproché de l'information et communication, logistique des
   transports et entreposage, industrie des cinq secteurs manufacturiers, recharge d'aucun.
 - Accès à l'autoroute : entrée lue dans l'itinéraire vers trois tronçons proches ; la couche des échangeurs de la BD TOPO
@@ -400,10 +292,16 @@ modèle apprend où les permis sont accordés.
   La clientèle n'est pas mesurée : les habitants de la zone n'en sont qu'un repère.
 - Maquettes : un maillage par variante, partagé ; chacune se pose sur le point le plus haut du sol qu'elle couvre, son assise
   descend au plus bas. Sous 70 pixels à l'écran, une version lointaine la remplace : moins de facettes, sans les pièces minuscules.
-  Architecture commune d'inspiration Anno 2205, solarpunk et Humankind (coques blanches, verre, toits plantés, arbres solaires),
-  sauf les friches.
-- Tuile « Prix des locaux » : des bureaux et un entrepôt sous une banderole « À VENDRE », le prix venant des ventes et non des loyers.
-  Le sujet se lit sur les bâtiments, sans symbole monétaire ni décor commun ; de loin, la banderole garde ses lettres.
+  Au-delà de 260 pixels, elle reçoit ses détails fins (`<pièce>_zoom`), montés à la première approche.
+  Architecture commune d'inspiration Anno 2205, solarpunk et Humankind (coques blanches, verre, toits plantés), sauf les friches et
+  l'université, classique à dôme. Aucun panneau solaire sur poteau.
+- Aucun texte sur la carte : une tuile se comprend par ses objets, son nom vient au survol et dans la fiche. L'export en image garde
+  une légende sous la carte. « Prix des locaux » montre une grande clé et des bureaux, sans symbole monétaire.
+- Décision sur la carte : le cercle et l'antenne du bâtiment vont du vert (rien de bloquant) au rouge (obstacle), par l'orange, d'autant
+  plus foncé qu'il reste de conditions à lever. Confettis et acclamations, ou alarme, aux deux extrêmes seulement : « à lever d'abord »
+  n'est ni bon ni mauvais. La couleur suit la conclusion, elle n'est pas une note.
+- Liens entre tuiles : les cases dont dépend l'adresse gardent leurs couleurs et s'animent, le reste pâlit, au clic sur l'adresse comme sur l'une d'elles ; ni ligne ni pointillé.
+  Dans « Raccorder », le sol garde ses teintes, la couleur d'une case y étant une note.
 - Niveaux des tuiles : trois par type, pour l'importance et non la qualité ; seuils pris dans la répartition des données, repères de
   lecture sans valeur officielle, affichés en légende. Les tuiles d'une case ne se touchent pas.
 - Un critère non évalué n'a ni tuile ni ligne dans la fiche ; « Sources et limites » le nomme.
@@ -413,7 +311,7 @@ modèle apprend où les permis sont accordés.
   Une tuile est un nœud et ses pièces ; une pièce animée y nomme son mouvement, que `carte.html` calcule.
 - Textures PBR : calculées dans Blender, sans fichier tiers ; « @roche » à la fin d'un nom de matière désigne la texture. Projetées
   en boîte, sans dépliage, et ramenées à leur moyenne : elles ne changent pas la teinte d'une pièce.
-- Instances : les onze pièces les plus répétées (arbres, balises, conteneurs, halles, étages) partagent un maillage pour toute la carte ;
+- Instances : les pièces les plus répétées (arbres, balises, conteneurs, halles, étages) partagent un maillage pour toute la carte ;
   le reste d'une maquette est fondu en un seul. Tout instancier multiplierait les appels de dessin.
 - Étalonnage : ASC CDL réglé dans Blender, lu dans le `.glb`, appliqué par chaque matière sans seconde passe ; nul dans « Raccorder ».
 - Sons : enregistrements réels CC0, licence relue sur la page d'origine, même niveau moyen ; aucun son synthétisé.
@@ -422,8 +320,8 @@ modèle apprend où les permis sont accordés.
 - Charte unique dans `reporting/charte.py` ; ni Marianne ni identité de l'État.
 - Application : `http.server` standard sur 127.0.0.1, deux adresses au plus. Le PDF et la comparaison reprennent l'analyse affichée
   (une heure au plus), sans relire les sources. Markdown et JSON restent en ligne de commande.
-- Écran : un seul critère ouvert à la fois, commandes de carte repliées. Le jeu porte sur la lecture (critères lus), jamais sur
-  une note du site ; ni points, ni badges, ni classement.
+- Écran : la fiche donne la conclusion et la démarche suivante, puis chaque critère avec son état et sa valeur ; un clic déplie son détail,
+  un seul à la fois. Commandes de carte repliées. Ni points, ni badges, ni classement.
 - Application Windows : données figées au dernier `refresh`, aucun chargement ; ni identifiant ni bronze, sauf les fonds de carte.
 - PDF court : la limite qui pèse sur chaque critère et un conseil ; toutes les limites restent dans les sorties texte, Markdown et JSON.
 

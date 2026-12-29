@@ -35,6 +35,7 @@ from ingestion.datasets import (
     MOUVEMENTS_COMMUNES,
     NATIONAL_CONS_DEF,
     NATIONAL_TR,
+    OUVERTURES_SIRENE,
     PERMIS_ACTIVITE,
     POPULATION_COMMUNE,
     PORTS_FRET,
@@ -1093,6 +1094,30 @@ def zones_emploi() -> list[dict[str, Any]]:
     ]
 
 
+# Lyon par arrondissements, assez d'ouvertures en informatique (150 en cinq ans), trop peu dans
+# l'industrie (50) ; Ajaccio sous 100 en tout ; une commune disparue, reversée à 01001
+def ouvertures_sirene() -> list[dict[str, Any]]:
+    return [
+        {
+            "code_commune": commune,
+            "code_naf2": naf2,
+            "type_ouverture": type_ouverture,
+            "annee": str(annee),
+            "nb_ouvertures": ouvertures,
+            "nb_actives_3_ans": actives,
+        }
+        for annee in range(2008, 2023)
+        for commune, naf2, type_ouverture, ouvertures, actives in [
+            ("69381", "62", "entreprise", 20.0, 18.0),
+            ("69382", "62", "entreprise", 10.0, 9.0),
+            ("69123", "10", "entreprise", 10.0, 9.0),
+            ("69290", "56", "antenne", 40.0, 36.0),
+            ("2A004", "56", "antenne", 10.0, 5.0),
+            ("01990", "56", "antenne", 2.0, 1.0),
+        ]
+    ]
+
+
 def load_bronze(
     database: Path,
     tmp_path: Path,
@@ -1186,6 +1211,7 @@ def build_warehouse(tmp_path: Path, *, with_tempo: bool = True) -> Path:
     load_bronze(database, tmp_path, RECRUTEMENTS_BMO, recrutements_bmo())
     load_bronze(database, tmp_path, TISSU_ECONOMIQUE, tissu_economique())
     load_bronze(database, tmp_path, ZONES_EMPLOI, zones_emploi())
+    load_bronze(database, tmp_path, OUVERTURES_SIRENE, ouvertures_sirene())
     ensure_bronze_tables(settings=Settings(_env_file=None, duckdb_path=database))
     dbt_build(database, tmp_path)
     return database
