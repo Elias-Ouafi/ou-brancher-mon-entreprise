@@ -49,20 +49,14 @@ def lire_csv(contenu: bytes) -> list[dict[str, Any]]:
     ]
 
 
-def telecharger_intensites(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_intensites(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    http = client or httpx.Client(
+    with httpx.Client(
         timeout=settings.http_timeout_seconds,
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
-    )
-    try:
+    ) as http:
         response = _retrying(settings)(lambda: _verifier(http.get(settings.ember_url)))
-    finally:
-        if client is None:
-            http.close()
     lignes = lire_csv(response.content)
     logger.info("ember lignes=%d octets=%d", len(lignes), len(response.content))
     return lignes

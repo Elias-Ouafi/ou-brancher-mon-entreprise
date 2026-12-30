@@ -249,7 +249,6 @@ def construire_donnees(
     territoire: Territoire | None = None,
     verdict_adresse: dict[str, Any] | None = None,
     autres: list[Seconde] | None = None,
-    genere_le: datetime | None = None,
     monde: Monde | None = None,
 ) -> dict[str, Any]:
     cases: list[list[Any]] = []
@@ -274,7 +273,7 @@ def construire_donnees(
                 ]
             )
     return {
-        "genereLe": (genere_le or datetime.now(UTC)).date().isoformat(),
+        "genereLe": datetime.now(UTC).date().isoformat(),
         "rayonScene": RAYON_SCENE,
         "grilles": [
             {

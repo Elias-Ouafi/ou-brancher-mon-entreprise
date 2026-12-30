@@ -95,7 +95,6 @@ def lire_image_site(
     latitude: float,
     longitude: float,
     settings: Settings | None = None,
-    client: httpx.Client | None = None,
 ) -> ImageSite:
     reglages = settings or get_settings()
     boite = (
@@ -111,34 +110,24 @@ def lire_image_site(
         "OUTPUTFORMAT": "application/json",
         "BBOX": boite,
     }
-    proprietaire = client is None
-    http = client or _client(reglages)
     try:
-        reponse = _retrying(reglages)(
-            lambda: _verifier(http.get(reglages.geoplateforme_wfs_url, params=params))
-        )
-        debut, fin = lire_dates(reponse.json())
+        with _client(reglages) as http:
+            reponse = _retrying(reglages)(
+                lambda: _verifier(http.get(reglages.geoplateforme_wfs_url, params=params))
+            )
+            debut, fin = lire_dates(reponse.json())
     except (httpx.HTTPError, RetryableStatusError, ValueError) as error:
         raise ImageSiteError(f"graphe de mosaiquage : {type(error).__name__} {error}") from error
-    finally:
-        if proprietaire:
-            http.close()
     return ImageSite(debut, fin, COTE_M, url_image(latitude, longitude, reglages))
 
 
-def telecharger_image(
-    image: ImageSite, *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> bytes:
+def telecharger_image(image: ImageSite, *, settings: Settings | None = None) -> bytes:
     reglages = settings or get_settings()
-    proprietaire = client is None
-    http = client or _client(reglages)
     try:
-        reponse = _retrying(reglages)(lambda: _verifier(http.get(image.url)))
+        with _client(reglages) as http:
+            reponse = _retrying(reglages)(lambda: _verifier(http.get(image.url)))
     except (httpx.HTTPError, RetryableStatusError, ValueError) as error:
         raise ImageSiteError(f"image BD ORTHO : {type(error).__name__} {error}") from error
-    finally:
-        if proprietaire:
-            http.close()
     # Une erreur WMS revient en XML avec un code 200 : seul un JPEG est une image
     if not reponse.content.startswith(b"\xff\xd8"):
         raise ImageSiteError("image BD ORTHO : la reponse n'est pas un JPEG")

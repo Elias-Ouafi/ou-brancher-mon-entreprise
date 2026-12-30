@@ -95,14 +95,11 @@ def lire_page(contenu: bytes) -> list[dict[str, Any]]:
 
 def telecharger_conso_entreprises(
     *,
-    annee: str | None = None,
     settings: Settings | None = None,
-    client: httpx.Client | None = None,
 ) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    http = client or _client(settings)
-    try:
-        annee = annee or derniere_annee(http, settings)
+    with _client(settings) as http:
+        annee = derniere_annee(http, settings)
         url = f"{JEU_ENTREPRISES}/lines"
         params = {
             "format": "csv",
@@ -112,9 +109,6 @@ def telecharger_conso_entreprises(
             "select": ",".join(CHAMPS),
         }
         lignes, pages = _toutes_les_pages(http, url, params, lire_page, settings)
-    finally:
-        if client is None:
-            http.close()
     logger.info("enedis entreprises annee=%s lignes=%d pages=%d", annee, len(lignes), pages)
     return lignes
 
@@ -147,12 +141,9 @@ def lire_continuite(contenu: bytes, colonnes: list[str]) -> list[dict[str, Any]]
     return lignes
 
 
-def telecharger_continuite(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_continuite(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    http = client or _client(settings)
-    try:
+    with _client(settings) as http:
         schema = _retrying(settings)(lambda: _verifier(http.get(JEU_CONTINUITE))).json()["schema"]
         colonnes = colonnes_annees(schema)
         params = {
@@ -164,9 +155,6 @@ def telecharger_continuite(
         reponse = _retrying(settings)(
             lambda: _verifier(http.get(f"{JEU_CONTINUITE}/lines", params=params))
         )
-    finally:
-        if client is None:
-            http.close()
     lignes = lire_continuite(reponse.content, colonnes)
     logger.info("enedis continuite lignes=%d annees=%d", len(lignes), len(colonnes))
     return lignes
@@ -220,12 +208,9 @@ def lire_page_profils(contenu: bytes) -> list[dict[str, Any]]:
     return lignes
 
 
-def telecharger_profils_charge(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_profils_charge(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    http = client or _client(settings)
-    try:
+    with _client(settings) as http:
         derniere = _retrying(settings)(
             lambda: _verifier(
                 http.get(
@@ -247,9 +232,6 @@ def telecharger_profils_charge(
             "select": ",".join(CHAMPS_PROFILS),
         }
         lignes, pages = _toutes_les_pages(http, url, params, lire_page_profils, settings)
-    finally:
-        if client is None:
-            http.close()
     logger.info(
         "enedis profils de charge du %s au %s lignes=%d pages=%d", debut, fin, len(lignes), pages
     )
@@ -289,11 +271,8 @@ def lire_page_secteurs(contenu: bytes) -> list[dict[str, Any]]:
     ]
 
 
-def telecharger_conso_secteurs(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_conso_secteurs(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    http = client or _client(settings)
     params = {
         "format": "csv",
         "size": TAILLE_PAGE,
@@ -301,13 +280,10 @@ def telecharger_conso_secteurs(
         "sort": "_i",
         "select": ",".join(CHAMPS_SECTEURS),
     }
-    try:
+    with _client(settings) as http:
         lignes, pages = _toutes_les_pages(
             http, f"{JEU_SECTEURS}/lines", params, lire_page_secteurs, settings
         )
-    finally:
-        if client is None:
-            http.close()
     if not lignes:
         raise EnedisError("consommation par secteur Enedis : aucune ligne publiée")
     logger.info("enedis secteurs lignes=%d pages=%d", len(lignes), pages)

@@ -67,53 +67,43 @@ def _lignes(contenu: bytes, colonnes: set[str], separateur: str, source: str) ->
 
 def _telecharger(
     settings: Settings,
-    client: httpx.Client | None,
     url: str,
     params: dict[str, str] | None = None,
 ) -> bytes:
-    http = client or httpx.Client(
+    with httpx.Client(
         timeout=max(settings.http_timeout_seconds, 120),
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
-    )
-    try:
+    ) as http:
         return _retrying(settings)(lambda: _verifier(http.get(url, params=params))).content
-    finally:
-        if client is None:
-            http.close()
 
 
 # Quelques jours par mois, le SDES annonce un millésime sans le servir encore (erreur 400) : la
 # fiche du fichier nomme alors le précédent, toujours public
-def _telecharger_sitadel(
-    settings: Settings, client: httpx.Client | None, url: str, params: dict[str, str]
-) -> bytes:
+def _telecharger_sitadel(settings: Settings, url: str, params: dict[str, str]) -> bytes:
     params = _FORMAT_CSV | params
     try:
-        return _telecharger(settings, client, url, params)
+        return _telecharger(settings, url, params)
     except httpx.HTTPStatusError as error:
         if error.response.status_code != 400:
             raise
-        fiche = json.loads(_telecharger(settings, client, url.removesuffix("/csv")))
+        fiche = json.loads(_telecharger(settings, url.removesuffix("/csv")))
         lien = urlsplit(fiche.get("next_millesime_href") or "")
         precedent = parse_qs(lien.query).get("datafileMillesime")
         if precedent is None:
             raise
         logger.warning("Sitadel : millesime courant non publie, repli sur %s", precedent[0])
-        return _telecharger(settings, client, url, params | {"millesime": precedent[0]})
+        return _telecharger(settings, url, params | {"millesime": precedent[0]})
 
 
 # L'API ne sait pas dire « industrie ou entrepôt » : une requête par surface, et un permis qui
 # crée les deux n'est gardé qu'une fois
-def telecharger_permis(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_permis(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
     permis: dict[tuple[str, str], dict[str, Any]] = {}
     for surface in _SURFACES:
         contenu = _telecharger_sitadel(
             settings,
-            client,
             settings.sitadel_locaux_url,
             {"columns": ",".join(_COLONNES_PERMIS), surface: "gt:0"},
         )
@@ -130,13 +120,10 @@ def telecharger_permis(
 
 # « SDP_AUT » ne compte que les projets autorisés mais pas commencés, à la date du permis ;
 # « SDP_COM » les chantiers, à la date d'ouverture. Seule leur somme approche les permis délivrés
-def telecharger_surfaces(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_surfaces(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
     contenu = _telecharger_sitadel(
         settings,
-        client,
         settings.sitadel_surfaces_url,
         {
             "columns": "ANNEE,COMM,DESTINATION,SDP_AUT,SDP_COM",
@@ -167,11 +154,9 @@ def telecharger_surfaces(
 
 # Sitadel garde le code de la commune au jour du permis : les mouvements de l'Insee mènent
 # au code en vigueur
-def telecharger_mouvements(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_mouvements(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    contenu = _telecharger(settings, client, settings.mouvements_communes_url)
+    contenu = _telecharger(settings, settings.mouvements_communes_url)
     mouvements = [
         {nom: ligne[colonne] for colonne, nom in _COLONNES_MOUVEMENTS.items()}
         for ligne in _lignes(contenu, set(_COLONNES_MOUVEMENTS), ",", "mouvements de communes")

@@ -28,17 +28,13 @@ class FretError(ExtractionError):
     pass
 
 
-def _telecharger(settings: Settings, client: httpx.Client | None, url: str) -> httpx.Response:
-    http = client or httpx.Client(
+def _telecharger(settings: Settings, url: str) -> httpx.Response:
+    with httpx.Client(
         timeout=settings.http_timeout_seconds,
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
-    )
-    try:
+    ) as http:
         return _retrying(settings)(lambda: _verifier(http.get(url)))
-    finally:
-        if client is None:
-            http.close()
 
 
 def _nombre(valeur: str | None) -> float:
@@ -134,22 +130,18 @@ def lire_chantiers(contenu: bytes) -> list[dict[str, Any]]:
     return list(cumul.values())
 
 
-def telecharger_ports(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_ports(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    lignes = lire_ports(_telecharger(settings, client, settings.ports_fret_url).content)
+    lignes = lire_ports(_telecharger(settings, settings.ports_fret_url).content)
     logger.info("ports SDES lignes=%d", len(lignes))
     return lignes
 
 
 # L'archive DGAC change d'adresse à chaque publication : elle se retrouve par le catalogue
-def telecharger_aeroports(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_aeroports(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
     try:
-        jeu = _telecharger(settings, client, settings.aeroports_fret_dataset_url).json()
+        jeu = _telecharger(settings, settings.aeroports_fret_dataset_url).json()
     except ValueError as error:
         raise FretError(f"catalogue DGAC illisible ({error})") from error
     ressources = jeu.get("resources", [])
@@ -157,16 +149,14 @@ def telecharger_aeroports(
     if not archives:
         raise FretError("catalogue DGAC sans archive ASP_APT_<debut>_<fin>.zip")
     url = max(archives, key=lambda r: r["title"])["url"]
-    lignes = lire_aeroports(_telecharger(settings, client, url).content)
+    lignes = lire_aeroports(_telecharger(settings, url).content)
     logger.info("aeroports DGAC lignes=%d", len(lignes))
     return lignes
 
 
-def telecharger_chantiers(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_chantiers(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    reponse = _telecharger(settings, client, settings.chantiers_rail_route_url)
+    reponse = _telecharger(settings, settings.chantiers_rail_route_url)
     lignes = lire_chantiers(reponse.content)
     logger.info("chantiers rail-route lignes=%d", len(lignes))
     return lignes

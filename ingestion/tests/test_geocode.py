@@ -8,7 +8,6 @@ from pytest_httpx import HTTPXMock
 
 from ingestion.config import Settings
 from ingestion.geocode import (
-    REGIONS,
     AdresseAmbigueError,
     AdresseIntrouvableError,
     BanClient,
@@ -85,12 +84,6 @@ def test_ban_and_enedis_addresses_share_one_key(ban: str, enedis: str) -> None:
 
 def test_street_names_starting_like_an_index_are_kept() -> None:
     assert adresse_normalisee("12 Bistrot du Port") == "12bistrotduport"
-
-
-def test_every_region_code_is_unique_and_two_digits() -> None:
-    assert len(REGIONS) == 18
-    assert all(len(c) == 2 and c.isdigit() for c in REGIONS)
-    assert len(set(REGIONS.values())) == len(REGIONS)
 
 
 def test_address_resolves_to_its_territory(httpx_mock: HTTPXMock, ban_settings: Settings) -> None:

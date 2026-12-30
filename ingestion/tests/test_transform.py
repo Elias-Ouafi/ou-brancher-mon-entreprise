@@ -10,9 +10,7 @@ import pytest
 from ingestion.datasets import KEY_COLUMN, NATIONAL_TR
 from ingestion.transform import (
     NonExistentLocalTimeError,
-    normalize_datetimes,
     records_to_table,
-    to_utc,
     write_parquet,
 )
 
@@ -22,6 +20,16 @@ INGESTED_AT = datetime(2026, 9, 7, 6, 30, tzinfo=UTC)
 
 def utc(*args: int) -> datetime:
     return datetime(*args, tzinfo=UTC)
+
+
+def normalize_datetimes(valeurs: list[str]) -> list[datetime]:
+    lignes = [{"date_heure": v, "perimetre": "France", "consommation": 1} for v in valeurs]
+    table = records_to_table(lignes, spec=NATIONAL_TR, ingested_at=INGESTED_AT)
+    return table.column(KEY_COLUMN).to_pylist()
+
+
+def to_utc(valeur: str) -> datetime:
+    return normalize_datetimes([valeur])[0]
 
 
 @pytest.mark.parametrize(

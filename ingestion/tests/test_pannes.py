@@ -26,16 +26,20 @@ pytestmark = [
 
 LYON = territoire("69123", "Lyon", latitude=45.76, longitude=4.83)
 
-# (source à la demande, champ qui porte son échec dans le diagnostic)
+# (source à la demande, champ qui porte son échec dans le diagnostic, phrase qui le dit)
 SOURCES = [
-    ("completer_risques", "risques_erreur"),
-    ("completer_voisinage", "voisinage_erreur"),
-    ("completer_urbanisme", "urbanisme_erreur"),
-    ("completer_eau", "eau_erreur"),
-    ("completer_solaire", "solaire_erreur"),
-    ("completer_acces_routier", "acces_routier_erreur"),
-    ("completer_zones_activite", "zones_activite_erreur"),
-    ("completer_main_oeuvre", "main_oeuvre_erreur"),
+    ("completer_risques", "risques_erreur", "Risques recensés"),
+    (
+        "completer_voisinage",
+        "voisinage_erreur",
+        "sols pollués) non consulté",
+    ),
+    ("completer_urbanisme", "urbanisme_erreur", "Zonage d'urbanisme non consulté"),
+    ("completer_eau", "eau_erreur", "Restrictions d'eau non consultées"),
+    ("completer_solaire", "solaire_erreur", "Bâtiment et solaire non évalués"),
+    ("completer_acces_routier", "acces_routier_erreur", "Accès routier non évalué"),
+    ("completer_zones_activite", "zones_activite_erreur", "Zones d'activité non consultées"),
+    ("completer_main_oeuvre", "main_oeuvre_erreur", "Main-d'œuvre non évaluée"),
 ]
 
 
@@ -75,6 +79,8 @@ def _liste_vide(mock: HTTPXMock) -> None:
 PANNES_FRANCHES = [_delai, _coupure, _erreur_500, _sans_corps, _page_de_maintenance]
 # Le service répond un JSON inattendu : un échec ou « rien trouvé », jamais une donnée inventée
 REPONSES_DOUTEUSES = [_introuvable, _forme_inattendue, _liste_vide]
+# Chaque source subit toutes les pannes ; toutes ensemble, une de chaque sorte suffit
+PANNES_GENERALES = [_delai, _forme_inattendue]
 
 
 @pytest.fixture
@@ -97,7 +103,7 @@ def _etats(d: Diagnostic) -> list[tuple[str, str]]:
     return [(critere.nom, critere.etat) for critere in verdict(d)]
 
 
-@pytest.mark.parametrize(("source", "champ"), SOURCES)
+@pytest.mark.parametrize(("source", "champ", "message"), SOURCES)
 @pytest.mark.parametrize("panne", PANNES_FRANCHES + REPONSES_DOUTEUSES)
 def test_une_source_en_panne_ne_casse_ni_le_diagnostic_ni_le_verdict(
     httpx_mock: HTTPXMock,
@@ -105,6 +111,7 @@ def test_une_source_en_panne_ne_casse_ni_le_diagnostic_ni_le_verdict(
     projet: Diagnostic,
     source: str,
     champ: str,
+    message: str,
     panne: Callable[[HTTPXMock], None],
 ) -> None:
     panne(httpx_mock)
@@ -112,15 +119,16 @@ def test_une_source_en_panne_ne_casse_ni_le_diagnostic_ni_le_verdict(
 
     # Sans donnée nouvelle, aucun critère ne change d'état
     assert _etats(complete) == _etats(diagnostic.avec_risques_locaux(projet, settings=reglages))
-    assert "Brancher ici ?" in formater_diagnostic(complete)
+    texte = formater_diagnostic(complete)
+    assert "Brancher ici ?" in texte
     if panne not in PANNES_FRANCHES:
         return
     # Risques : le repli sur l'export GASPAR local dit l'échec par sa maille
     replie = source == "completer_risques" and complete.risques.maille == "commune"
-    assert replie or getattr(complete, champ), f"{source} : échec passé sous silence"
+    assert replie or (getattr(complete, champ) and message in texte), f"{source} : échec tu"
 
 
-@pytest.mark.parametrize("panne", PANNES_FRANCHES + REPONSES_DOUTEUSES)
+@pytest.mark.parametrize("panne", PANNES_GENERALES)
 @pytest.mark.parametrize("commande", ["diagnose", "compare"])
 def test_toutes_les_sources_en_panne_la_commande_aboutit(
     httpx_mock: HTTPXMock,
@@ -140,7 +148,7 @@ def test_toutes_les_sources_en_panne_la_commande_aboutit(
     assert "Brancher ici ?" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("panne", PANNES_FRANCHES + REPONSES_DOUTEUSES)
+@pytest.mark.parametrize("panne", PANNES_GENERALES)
 def test_toutes_les_sources_en_panne_l_application_repond(
     httpx_mock: HTTPXMock,
     reglages: Settings,

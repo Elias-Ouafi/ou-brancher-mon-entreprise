@@ -111,26 +111,20 @@ def lire_trafic(contenu: bytes, *, seulement: str | None = None) -> list[dict[st
     return list(sections.values())
 
 
-def _telecharger(urls: list[str], settings: Settings, client: httpx.Client | None) -> list[bytes]:
-    http = client or httpx.Client(
+def _telecharger(urls: list[str], settings: Settings) -> list[bytes]:
+    with httpx.Client(
         timeout=settings.http_timeout_seconds,
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
-    )
-    try:
+    ) as http:
         return [
             _retrying(settings)(lambda url=url: _verifier(http.get(url))).content for url in urls
         ]
-    finally:
-        if client is None:
-            http.close()
 
 
-def telecharger_bornes(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_bornes(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    [contenu] = _telecharger([settings.bornes_url], settings, client)
+    [contenu] = _telecharger([settings.bornes_url], settings)
     bornes = lire_bornes(contenu)
     logger.info("IRVE emplacements=%d", len(bornes))
     return bornes
@@ -138,12 +132,10 @@ def telecharger_bornes(
 
 # Le dernier millésime ne couvre que les autoroutes concédées ; le réseau non concédé vient du
 # dernier millésime complet, et chaque section garde son année
-def telecharger_trafic(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_trafic(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
     recent, complet = _telecharger(
-        [settings.trafic_concede_url, settings.trafic_national_url], settings, client
+        [settings.trafic_concede_url, settings.trafic_national_url], settings
     )
     # Une autoroute peut être concédée sur une partie seulement : le tri se fait par section
     sections = lire_trafic(recent, seulement="C") + lire_trafic(complet, seulement="N")

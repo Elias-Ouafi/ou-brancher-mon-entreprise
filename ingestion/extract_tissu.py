@@ -8,7 +8,6 @@ import zipfile
 from collections import defaultdict
 from typing import Any
 
-import httpx
 import openpyxl
 
 from ingestion.config import Settings, get_settings
@@ -141,19 +140,15 @@ def lire_zones_emploi(contenu: bytes) -> list[dict[str, Any]]:
     return communes
 
 
-def telecharger_tissu(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_tissu(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    lignes = lire_tissu(_telecharger(settings.flores_url, settings, client))
+    lignes = lire_tissu(_telecharger(settings.flores_url, settings))
     logger.info("Flores zones x secteurs=%d", len(lignes))
     return lignes
 
 
-def telecharger_zones_emploi(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_zones_emploi(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    lignes = lire_zones_emploi(_telecharger(settings.zones_emploi_url, settings, client))
+    lignes = lire_zones_emploi(_telecharger(settings.zones_emploi_url, settings))
     logger.info("zones d'emploi communes=%d", len(lignes))
     return lignes

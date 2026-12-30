@@ -123,7 +123,7 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | PDF et charte | PDF court (3 ou 4 pages selon les réponses des sources) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 1040 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 998 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
@@ -133,10 +133,8 @@ existe en open data officiel (skill `nouvelle-source`).
 
 | N° | Étape | Statut | Ce qu'elle apporterait | Condition |
 |---|---|---|---|---|
-| 1 | Retirer le code mort | À faire | Un dépôt plus court et plus simple à lire | Rien de ce qu'appellent la ligne de commande, l'application, dbt ou les scripts `infra` ne part ; vérification complète verte |
-| 2 | Retirer les tests inutiles ou peu utiles | À faire | Moins de tests à lire et à maintenir, une suite plus rapide | Après le code mort, dont les tests partent avec lui ; la couverture reste au-dessus du plancher de 92,5 % |
-| 3 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
-| 4 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
+| 1 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
+| 2 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
 
 ## KPI et métriques
 

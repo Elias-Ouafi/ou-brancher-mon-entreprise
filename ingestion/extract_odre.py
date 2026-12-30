@@ -104,13 +104,13 @@ class ExtractionWindow:
     def duration_hours(self) -> float:
         return (self.end - self.start).total_seconds() / 3600
 
-    def estimated_rows(self, rows_per_hour: int = EXPECTED_ROWS_PER_HOUR) -> int:
-        return int(self.duration_hours * rows_per_hour) + 1
+    def estimated_rows(self) -> int:
+        return int(self.duration_hours * EXPECTED_ROWS_PER_HOUR) + 1
 
-    def to_odsql(self, column: str = "date_heure") -> str:
+    def to_odsql(self) -> str:
         start = self.start.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         end = self.end.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-        return f"{column} >= date'{start}' AND {column} < date'{end}'"
+        return f"date_heure >= date'{start}' AND date_heure < date'{end}'"
 
     def __str__(self) -> str:
         return f"[{self.start.isoformat()} -> {self.end.isoformat()})"
@@ -122,13 +122,11 @@ class OdreClient:
         settings: Settings | None = None,
         *,
         dataset_id: str | None = None,
-        client: httpx.Client | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         self.dataset_id = dataset_id or self.settings.dataset_id
         self.calls = ApiCallCounter()
-        self._owns_client = client is None
-        self._client = client or httpx.Client(
+        self._client = httpx.Client(
             base_url=self.settings.api_base_url,
             timeout=self.settings.http_timeout_seconds,
             headers={"User-Agent": USER_AGENT},
@@ -153,8 +151,7 @@ class OdreClient:
             self.calls.quota_limit,
             self.calls.quota_reset,
         )
-        if self._owns_client:
-            self._client.close()
+        self._client.close()
 
     def __enter__(self) -> OdreClient:
         return self
@@ -176,9 +173,7 @@ class OdreClient:
 
     def fetch_records(
         self,
-        window: ExtractionWindow | None,
-        *,
-        order_by: str | None = "date_heure",
+        window: ExtractionWindow,
     ) -> list[dict[str, Any]]:
         path = f"catalog/datasets/{self.dataset_id}/records"
         records: list[dict[str, Any]] = []
@@ -189,8 +184,8 @@ class OdreClient:
                 path,
                 params=_compact(
                     {
-                        "where": None if window is None else window.to_odsql(),
-                        "order_by": order_by,
+                        "where": window.to_odsql(),
+                        "order_by": "date_heure",
                         "limit": RECORDS_PAGE_SIZE,
                         "offset": offset,
                         "timezone": "UTC",

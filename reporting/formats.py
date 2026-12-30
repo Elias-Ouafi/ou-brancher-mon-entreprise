@@ -22,8 +22,8 @@ def nombre(valeur: float, decimales: int = 0) -> str:
     return f"{valeur:,.{decimales}f}".replace(",", " ").replace(".", ",")
 
 
-def euros(valeur: float | None, decimales: int = 2) -> str:
-    return "n.d." if valeur is None else f"{nombre(valeur, decimales)} €"
+def euros(valeur: float | None) -> str:
+    return "n.d." if valeur is None else f"{nombre(valeur, 2)} €"
 
 
 def prix(valeur: float | None) -> str:

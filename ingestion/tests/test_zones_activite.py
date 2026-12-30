@@ -5,7 +5,6 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
@@ -13,7 +12,6 @@ from ingestion.comparaison import lignes
 from ingestion.config import Settings
 from ingestion.diagnostic import (
     completer_aires,
-    completer_zones_activite,
     essentiel_en_dict,
     formater_diagnostic,
     lire_diagnostic,
@@ -103,25 +101,6 @@ def test_query_filters_the_nature_in_a_box_around_the_address(
     assert "nature='Zone industrielle'" in requete.url.params["cql_filter"]
     assert requete.url.params["typeNames"] == "BDTOPO_V3:zone_d_activite_ou_d_interet"
     assert requete.headers["User-Agent"].startswith("ou-brancher-mon-entreprise")
-
-
-def test_dropped_connections_are_retried(httpx_mock: HTTPXMock, reglages: Settings) -> None:
-    httpx_mock.add_exception(httpx.RemoteProtocolError("Server disconnected"))
-    httpx_mock.add_response(json=collection())
-    assert lire_zones_activite(latitude=LAT, longitude=LON, settings=reglages) == (0, [])
-
-
-@avec_dbt
-def test_failure_never_breaks_the_diagnosis(
-    httpx_mock: HTTPXMock, reglages: Settings, medallion_db: Path
-) -> None:
-    httpx_mock.add_response(status_code=400, is_reusable=True)
-    diagnostic = lire_diagnostic(territoire("69123", "Lyon"), database=medallion_db)
-
-    diagnostic = completer_zones_activite(diagnostic, settings=reglages)
-
-    assert diagnostic.nb_zones_activite is None and diagnostic.zones_activite_erreur
-    assert "Zones d'activité non consultées" in formater_diagnostic(diagnostic)
 
 
 @avec_dbt

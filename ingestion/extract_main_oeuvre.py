@@ -52,13 +52,9 @@ def _client(settings: Settings) -> httpx.Client:
     )
 
 
-def _telecharger(url: str, settings: Settings, client: httpx.Client | None) -> bytes:
-    http = client or _client(settings)
-    try:
+def _telecharger(url: str, settings: Settings) -> bytes:
+    with _client(settings) as http:
         return _retrying(settings)(lambda: _verifier(http.get(url))).content
-    finally:
-        if client is None:
-            http.close()
 
 
 # Le fichier mêle toutes les mailles (commune, arrondissement, zone d'emploi…), les deux sexes
@@ -230,45 +226,37 @@ def lire_recrutements(contenu: bytes) -> list[dict[str, Any]]:
     return list(cumuls.values())
 
 
-def telecharger_diplomes(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_diplomes(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    lignes = lire_diplomes(_telecharger(settings.diplomes_url, settings, client))
+    lignes = lire_diplomes(_telecharger(settings.diplomes_url, settings))
     logger.info("diplomes Insee communes=%d", len(lignes))
     return lignes
 
 
-def telecharger_population(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_population(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    lignes = lire_population(_telecharger(settings.diplomes_url, settings, client))
+    lignes = lire_population(_telecharger(settings.diplomes_url, settings))
     logger.info("population Insee communes x millesimes=%d", len(lignes))
     return lignes
 
 
-def telecharger_etudiants(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_etudiants(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
     requete = httpx.QueryParams(
         select="com_code,rentree,categorie_etablissement,sum(effectifhdccpge) as etudiants",
         group_by="com_code,rentree,categorie_etablissement",
         delimiter=";",
     )
-    contenu = _telecharger(f"{settings.etudiants_url}?{requete}", settings, client)
+    contenu = _telecharger(f"{settings.etudiants_url}?{requete}", settings)
     lignes = lire_etudiants(contenu)
     logger.info("etudiants communes=%d", len(lignes))
     return lignes
 
 
 # La fiche du jeu donne les années publiées ; le filtre évite un million de lignes hors sujet
-def telecharger_salaries(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_salaries(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    fiche = json.loads(_telecharger(settings.salaries_url, settings, client))
+    fiche = json.loads(_telecharger(settings.salaries_url, settings))
     annees = [c["name"] for c in fiche.get("fields", []) if c["name"].startswith(_PREFIXE_SALARIES)]
     logistique = [f'startswith(code_ape,"{ape}")' for ape in APE_LOGISTIQUE]
     requete = httpx.QueryParams(
@@ -276,16 +264,14 @@ def telecharger_salaries(
         where=" or ".join(['startswith(secteur_na17,"C")', *logistique]),
         delimiter=";",
     )
-    contenu = _telecharger(f"{settings.salaries_url}/exports/csv?{requete}", settings, client)
+    contenu = _telecharger(f"{settings.salaries_url}/exports/csv?{requete}", settings)
     lignes = lire_salaries(contenu)
     logger.info("salaries Urssaf communes x annees=%d", len(lignes))
     return lignes
 
 
-def telecharger_recrutements(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_recrutements(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    lignes = lire_recrutements(_telecharger(settings.bmo_url, settings, client))
+    lignes = lire_recrutements(_telecharger(settings.bmo_url, settings))
     logger.info("BMO departements x metiers=%d", len(lignes))
     return lignes

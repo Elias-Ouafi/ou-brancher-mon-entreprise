@@ -64,15 +64,8 @@ def lire_zones(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return lignes
 
 
-def telecharger_zones(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_zones(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    http = client or httpx.Client(
-        timeout=max(settings.http_timeout_seconds, 120),
-        headers={"User-Agent": USER_AGENT},
-        follow_redirects=True,
-    )
     base = {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeNames": COUCHE}
 
     def lire(parametres: dict[str, Any]) -> httpx.Response:
@@ -80,14 +73,15 @@ def telecharger_zones(
             lambda: _verifier(http.get(settings.zones_repartition_eaux_url, params=parametres))
         )
 
-    try:
+    with httpx.Client(
+        timeout=max(settings.http_timeout_seconds, 120),
+        headers={"User-Agent": USER_AGENT},
+        follow_redirects=True,
+    ) as http:
         if not (nombre := _NOMBRE.search(lire({**base, "resultType": "hits"}).text)):
             raise ZonesRepartitionError("nombre de zones non annonce par le service WFS")
         attendu = int(nombre.group(1))
         lignes = lire_zones(lire({**base, "outputFormat": "geojson", "sortBy": "gid"}).json())
-    finally:
-        if client is None:
-            http.close()
     if (distincts := len({ligne["gid"] for ligne in lignes})) != attendu:
         raise ZonesRepartitionError(f"zones de repartition incompletes : {distincts} sur {attendu}")
     logger.info("zones de repartition des eaux=%d", len(lignes))

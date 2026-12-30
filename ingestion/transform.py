@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -141,19 +141,6 @@ def _tout(conditions: list[SparkColumn]) -> SparkColumn:
 
 def _au_schema(table: pa.Table, schema: pa.Schema) -> pa.Table:
     return pa.Table.from_arrays([table.column(f.name).cast(f.type) for f in schema], schema=schema)
-
-
-def normalize_datetimes(raw_values: Iterable[str]) -> list[datetime]:
-    valeurs = list(raw_values)
-    if not valeurs:
-        return []
-    table = pa.table({"t": pa.array(valeurs, pa.string()), ORDRE: range(len(valeurs))})
-    df = _instant_utc(session().createDataFrame(table), "t", []).orderBy(ORDRE)
-    return [v.replace(tzinfo=UTC) for v in df.toArrow().column("t").to_pylist()]
-
-
-def to_utc(raw: str) -> datetime:
-    return normalize_datetimes([raw])[0]
 
 
 # Même contenu que le dernier fichier du jeu, date de chargement mise à part

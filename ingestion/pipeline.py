@@ -340,10 +340,9 @@ def check_month_coverage(
     *,
     settings: Settings | None = None,
     spec: DatasetSpec,
-    now: datetime | None = None,
 ) -> CoverageReport:
     settings = settings or get_settings()
-    reference = (now or datetime.now(UTC)).astimezone(PARIS_TZ)
+    reference = datetime.now(PARIS_TZ)
 
     loader = build_loader(settings, spec=spec, read_only=True)
     try:
@@ -421,22 +420,20 @@ def run_ecowatt_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     with RteEcowattClient(settings) as client:
         lignes = client.fetch_signaux()
-    return _charger_fichier(lignes, RTE_ECOWATT, settings, run_id, now)
+    return _charger_fichier(lignes, RTE_ECOWATT, settings, run_id)
 
 
 def run_prix_entreprises_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
-    ingested_at = (now or datetime.now(UTC)).astimezone(UTC)
+    ingested_at = datetime.now(UTC)
     with EurostatClient(settings) as client:
         records = client.fetch_prix_entreprises()
         api_calls = client.calls
@@ -463,7 +460,11 @@ def run_prix_entreprises_ingestion(
 
 # Un fichier téléchargé d'un bloc devient un lot du bronze, rechargé par clé sans doublon
 def _charger_fichier(
-    lignes: list[dict], spec: DatasetSpec, settings: Settings, run_id: str, now: datetime | None
+    lignes: list[dict],
+    spec: DatasetSpec,
+    settings: Settings,
+    run_id: str,
+    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     ingested_at = (now or datetime.now(UTC)).astimezone(UTC)
     table = records_to_table(lignes, spec=spec, ingested_at=ingested_at)
@@ -488,49 +489,45 @@ def run_gaspar_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     contenu = telecharger_archive(settings=settings)
-    _charger_fichier(lire_plans(contenu), GASPAR_PLANS, settings, run_id, now)
-    return _charger_fichier(lire_export(contenu), GASPAR_RISQUES, settings, run_id, now)
+    _charger_fichier(lire_plans(contenu), GASPAR_PLANS, settings, run_id)
+    return _charger_fichier(lire_export(contenu), GASPAR_RISQUES, settings, run_id)
 
 
 def run_zonage_sismique_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     lignes = telecharger_zonage(settings=settings)
-    return _charger_fichier(lignes, ZONAGE_SISMIQUE, settings, run_id, now)
+    return _charger_fichier(lignes, ZONAGE_SISMIQUE, settings, run_id)
 
 
 def run_zones_repartition_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     lignes = telecharger_zones(settings=settings)
-    return _charger_fichier(lignes, ZONES_REPARTITION_EAUX, settings, run_id, now)
+    return _charger_fichier(lignes, ZONES_REPARTITION_EAUX, settings, run_id)
 
 
 def run_europe_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> list[tuple[ExtractionOutcome, LoadResult]]:
     settings = settings or get_settings()
     with EurostatClient(settings) as client:
         prix = client.fetch_prix_entreprises_ue()
     carbone = telecharger_intensites(settings=settings)
     return [
-        _charger_fichier(prix, EUROSTAT_PRIX_UE, settings, run_id, now),
-        _charger_fichier(carbone, EMBER_INTENSITE_CARBONE, settings, run_id, now),
+        _charger_fichier(prix, EUROSTAT_PRIX_UE, settings, run_id),
+        _charger_fichier(carbone, EMBER_INTENSITE_CARBONE, settings, run_id),
     ]
 
 
@@ -538,14 +535,11 @@ def run_production_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
-    _charger_fichier(
-        telecharger_centres(settings=settings), COMMUNES_CENTRES, settings, run_id, now
-    )
+    _charger_fichier(telecharger_centres(settings=settings), COMMUNES_CENTRES, settings, run_id)
     return _charger_fichier(
-        telecharger_sites(settings=settings), SITES_PRODUCTION, settings, run_id, now
+        telecharger_sites(settings=settings), SITES_PRODUCTION, settings, run_id
     )
 
 
@@ -553,15 +547,12 @@ def run_fret_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
-    _charger_fichier(telecharger_ports(settings=settings), PORTS_FRET, settings, run_id, now)
-    _charger_fichier(
-        telecharger_aeroports(settings=settings), AEROPORTS_FRET, settings, run_id, now
-    )
+    _charger_fichier(telecharger_ports(settings=settings), PORTS_FRET, settings, run_id)
+    _charger_fichier(telecharger_aeroports(settings=settings), AEROPORTS_FRET, settings, run_id)
     return _charger_fichier(
-        telecharger_chantiers(settings=settings), CHANTIERS_RAIL_ROUTE, settings, run_id, now
+        telecharger_chantiers(settings=settings), CHANTIERS_RAIL_ROUTE, settings, run_id
     )
 
 
@@ -569,11 +560,10 @@ def run_locaux_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     lignes = telecharger_ventes_locaux(settings=settings)
-    return _charger_fichier(lignes, VENTES_LOCAUX, settings, run_id, now)
+    return _charger_fichier(lignes, VENTES_LOCAUX, settings, run_id)
 
 
 # Les mouvements d'abord : sans eux, les permis des communes fusionnées seraient perdus
@@ -581,37 +571,34 @@ def run_permis_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     mouvements = telecharger_mouvements(settings=settings)
-    _charger_fichier(mouvements, MOUVEMENTS_COMMUNES, settings, run_id, now)
+    _charger_fichier(mouvements, MOUVEMENTS_COMMUNES, settings, run_id)
     surfaces = telecharger_surfaces(settings=settings)
-    _charger_fichier(surfaces, SURFACES_ACTIVITE_COMMUNE, settings, run_id, now)
+    _charger_fichier(surfaces, SURFACES_ACTIVITE_COMMUNE, settings, run_id)
     lignes = telecharger_permis(settings=settings)
-    return _charger_fichier(lignes, PERMIS_ACTIVITE, settings, run_id, now)
+    return _charger_fichier(lignes, PERMIS_ACTIVITE, settings, run_id)
 
 
 def run_bornes_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     lignes = telecharger_bornes(settings=settings)
-    return _charger_fichier(lignes, BORNES_RECHARGE, settings, run_id, now)
+    return _charger_fichier(lignes, BORNES_RECHARGE, settings, run_id)
 
 
 def run_trafic_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     lignes = telecharger_trafic(settings=settings)
-    return _charger_fichier(lignes, TRAFIC_ROUTIER, settings, run_id, now)
+    return _charger_fichier(lignes, TRAFIC_ROUTIER, settings, run_id)
 
 
 # Friches référencées : le foncier déjà bâti, souvent déjà desservi, qu'un projet peut reprendre
@@ -619,10 +606,9 @@ def run_friches_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
-    return _charger_fichier(telecharger_friches(settings=settings), FRICHES, settings, run_id, now)
+    return _charger_fichier(telecharger_friches(settings=settings), FRICHES, settings, run_id)
 
 
 # Réseaux de chaleur : le débouché de la chaleur fatale d'un data center (accise réduite, L312-70)
@@ -630,31 +616,25 @@ def run_reseaux_chaleur_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     lignes = telecharger_reseaux_chaleur(settings=settings)
-    return _charger_fichier(lignes, RESEAUX_CHALEUR, settings, run_id, now)
+    return _charger_fichier(lignes, RESEAUX_CHALEUR, settings, run_id)
 
 
 def run_main_oeuvre_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
+    _charger_fichier(telecharger_diplomes(settings=settings), DIPLOMES_COMMUNE, settings, run_id)
     _charger_fichier(
-        telecharger_diplomes(settings=settings), DIPLOMES_COMMUNE, settings, run_id, now
+        telecharger_population(settings=settings), POPULATION_COMMUNE, settings, run_id
     )
-    _charger_fichier(
-        telecharger_population(settings=settings), POPULATION_COMMUNE, settings, run_id, now
-    )
-    _charger_fichier(
-        telecharger_etudiants(settings=settings), ETUDIANTS_COMMUNE, settings, run_id, now
-    )
+    _charger_fichier(telecharger_etudiants(settings=settings), ETUDIANTS_COMMUNE, settings, run_id)
     return _charger_fichier(
-        telecharger_recrutements(settings=settings), RECRUTEMENTS_BMO, settings, run_id, now
+        telecharger_recrutements(settings=settings), RECRUTEMENTS_BMO, settings, run_id
     )
 
 
@@ -662,25 +642,21 @@ def run_salaries_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     lignes = telecharger_salaries(settings=settings)
-    return _charger_fichier(lignes, SALARIES_ACTIVITE_COMMUNE, settings, run_id, now)
+    return _charger_fichier(lignes, SALARIES_ACTIVITE_COMMUNE, settings, run_id)
 
 
 def run_tissu_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
-    _charger_fichier(
-        telecharger_zones_emploi(settings=settings), ZONES_EMPLOI, settings, run_id, now
-    )
+    _charger_fichier(telecharger_zones_emploi(settings=settings), ZONES_EMPLOI, settings, run_id)
     return _charger_fichier(
-        telecharger_tissu(settings=settings), TISSU_ECONOMIQUE, settings, run_id, now
+        telecharger_tissu(settings=settings), TISSU_ECONOMIQUE, settings, run_id
     )
 
 
@@ -713,56 +689,50 @@ def run_edf_sei_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     lignes = telecharger_production(settings=settings)
-    return _charger_fichier(lignes, EDF_SEI_PRODUCTION, settings, run_id, now)
+    return _charger_fichier(lignes, EDF_SEI_PRODUCTION, settings, run_id)
 
 
 def run_enedis_entreprises_ingestion(
     *,
     settings: Settings | None = None,
-    annee: str | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
-    lignes = telecharger_conso_entreprises(annee=annee, settings=settings)
-    return _charger_fichier(lignes, ENEDIS_CONSO_ENTREPRISES, settings, run_id, now)
+    lignes = telecharger_conso_entreprises(settings=settings)
+    return _charger_fichier(lignes, ENEDIS_CONSO_ENTREPRISES, settings, run_id)
 
 
 def run_enedis_secteurs_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     lignes = telecharger_conso_secteurs(settings=settings)
-    return _charger_fichier(lignes, ENEDIS_CONSO_SECTEURS, settings, run_id, now)
+    return _charger_fichier(lignes, ENEDIS_CONSO_SECTEURS, settings, run_id)
 
 
 def run_profils_charge_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     lignes = telecharger_profils_charge(settings=settings)
-    return _charger_fichier(lignes, PROFILS_CHARGE_SUP36, settings, run_id, now)
+    return _charger_fichier(lignes, PROFILS_CHARGE_SUP36, settings, run_id)
 
 
 def run_continuite_ingestion(
     *,
     settings: Settings | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     lignes = telecharger_continuite(settings=settings)
-    return _charger_fichier(lignes, CONTINUITE_ALIMENTATION, settings, run_id, now)
+    return _charger_fichier(lignes, CONTINUITE_ALIMENTATION, settings, run_id)
 
 
 def run_consolidation(
@@ -771,9 +741,8 @@ def run_consolidation(
     spec: DatasetSpec,
     months: int | None = None,
     run_id: str = "manual",
-    now: datetime | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     months = months if months is not None else settings.consolidation_lookback_months
-    window = last_months_window(months, now=now)
-    return run_ingestion(settings=settings, spec=spec, window=window, run_id=run_id, now=now)
+    window = last_months_window(months)
+    return run_ingestion(settings=settings, spec=spec, window=window, run_id=run_id)

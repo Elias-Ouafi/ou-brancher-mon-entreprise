@@ -23,8 +23,6 @@ class Settings(BaseSettings):
 
     dataset_id: str = "eco2mix-national-tr"
 
-    consolidation_dataset_id: str = "eco2mix-national-cons-def"
-
     rte_api_base_url: str = "https://digital.iservices.rte-france.com"
 
     ban_base_url: str = "https://data.geopf.fr/geocodage"

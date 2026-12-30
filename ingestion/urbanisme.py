@@ -199,16 +199,8 @@ def lire_urbanisme(
     latitude: float,
     longitude: float,
     settings: Settings | None = None,
-    client: httpx.Client | None = None,
 ) -> Urbanisme:
     reglages = settings or get_settings()
-    proprietaire = client is None
-    http = client or httpx.Client(
-        base_url=reglages.apicarto_gpu_base_url,
-        timeout=min(DELAI_S, reglages.http_timeout_seconds),
-        headers={"User-Agent": USER_AGENT},
-        follow_redirects=True,
-    )
     d = DEMI_COTE_DEGRES
     est, ouest, nord, sud = longitude + d, longitude - d, latitude + d, latitude - d
     point = f'{{"type":"Point","coordinates":[{longitude},{latitude}]}}'
@@ -238,15 +230,19 @@ def lire_urbanisme(
             echecs.append(f"{nom} : {type(error).__name__} {error}")
             return None
 
-    try:
-        with ThreadPoolExecutor(len(CATEGORIES) + 1) as executeur:
-            futur_zones = executeur.submit(zonage)
-            futurs = {c: executeur.submit(perimetres, c) for c in CATEGORIES}
-            zones = resultat(futur_zones, COUCHE_ZONES)
-            lus = {CATEGORIES[c]: resultat(f, c) for c, f in futurs.items()}
-    finally:
-        if proprietaire:
-            http.close()
+    with (
+        httpx.Client(
+            base_url=reglages.apicarto_gpu_base_url,
+            timeout=min(DELAI_S, reglages.http_timeout_seconds),
+            headers={"User-Agent": USER_AGENT},
+            follow_redirects=True,
+        ) as http,
+        ThreadPoolExecutor(len(CATEGORIES) + 1) as executeur,
+    ):
+        futur_zones = executeur.submit(zonage)
+        futurs = {c: executeur.submit(perimetres, c) for c in CATEGORIES}
+        zones = resultat(futur_zones, COUCHE_ZONES)
+        lus = {CATEGORIES[c]: resultat(f, c) for c, f in futurs.items()}
     if zones is None and all(p is None for p in lus.values()):
         raise UrbanismeError(" ; ".join(echecs))
     for echec in echecs:

@@ -80,7 +80,6 @@ def lire_production_pvgis(
     longitude: float,
     puissance_kwc: float,
     settings: Settings | None = None,
-    client: httpx.Client | None = None,
 ) -> dict[tuple[int, int, int], float]:
     reglages = settings or get_settings()
     params = {
@@ -94,25 +93,21 @@ def lire_production_pvgis(
         "optimalangles": 1,
         "outputformat": "json",
     }
-    proprietaire = client is None
-    http = client or httpx.Client(
-        timeout=reglages.http_timeout_seconds,
-        headers={"User-Agent": USER_AGENT},
-        follow_redirects=True,
-    )
     try:
-        url = reglages.pvgis_url.replace("PVcalc", "seriescalc")
-        reponse = _retrying(reglages)(lambda: _verifier(http.get(url, params=params)))
-        horaires = json.loads(reponse.content)["outputs"]["hourly"]
-        production = {
-            _cle(datetime.strptime(h["time"], "%Y%m%d:%H%M").replace(tzinfo=UTC)): h["P"] / 1000
-            for h in horaires
-        }
+        with httpx.Client(
+            timeout=reglages.http_timeout_seconds,
+            headers={"User-Agent": USER_AGENT},
+            follow_redirects=True,
+        ) as http:
+            url = reglages.pvgis_url.replace("PVcalc", "seriescalc")
+            reponse = _retrying(reglages)(lambda: _verifier(http.get(url, params=params)))
+            horaires = json.loads(reponse.content)["outputs"]["hourly"]
+            production = {
+                _cle(datetime.strptime(h["time"], "%Y%m%d:%H%M").replace(tzinfo=UTC)): h["P"] / 1000
+                for h in horaires
+            }
     except (httpx.HTTPError, RetryableStatusError, ValueError, KeyError, TypeError) as error:
         raise SolaireError(f"PVGIS : {type(error).__name__} {error}") from error
-    finally:
-        if proprietaire:
-            http.close()
     if not production:
         raise SolaireError("PVGIS : série horaire vide")
     return production

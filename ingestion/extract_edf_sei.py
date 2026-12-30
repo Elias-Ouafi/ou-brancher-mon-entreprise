@@ -56,20 +56,14 @@ def lire_csv(contenu: bytes) -> list[dict[str, Any]]:
     ]
 
 
-def telecharger_production(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_production(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    http = client or httpx.Client(
+    with httpx.Client(
         timeout=max(settings.http_timeout_seconds, 120),
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
-    )
-    try:
+    ) as http:
         response = _retrying(settings)(lambda: _verifier(http.get(settings.edf_sei_url)))
-    finally:
-        if client is None:
-            http.close()
     lignes = lire_csv(response.content)
     logger.info("edf_sei lignes=%d octets=%d", len(lignes), len(response.content))
     return lignes

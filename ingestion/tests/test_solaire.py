@@ -7,13 +7,11 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
 from ingestion.config import Settings
 from ingestion.diagnostic import (
-    completer_solaire,
     essentiel_en_dict,
     formater_diagnostic,
     lignes_obligations_solaires,
@@ -115,25 +113,6 @@ def test_queries_ask_a_one_kwc_system_and_a_box_around_the_address(
     pvgis, wfs = (r.url.params for r in httpx_mock.get_requests())
     assert (pvgis["peakpower"], pvgis["loss"], pvgis["optimalangles"]) == ("1", "14", "1")
     assert wfs["typeNames"] == "BDTOPO_V3:batiment" and "BBOX(geometrie" in wfs["cql_filter"]
-
-
-def test_dropped_connections_are_retried(httpx_mock: HTTPXMock, reglages: Settings) -> None:
-    httpx_mock.add_exception(httpx.RemoteProtocolError("Server disconnected"))
-    httpx_mock.add_response(json=PVGIS)
-    assert lire_productible_pvgis(latitude=LAT, longitude=LON, settings=reglages)
-
-
-@avec_dbt
-def test_failure_never_breaks_the_diagnosis(
-    httpx_mock: HTTPXMock, reglages: Settings, medallion_db: Path
-) -> None:
-    httpx_mock.add_response(status_code=400, is_reusable=True)
-    diagnostic = lire_diagnostic(territoire("69123", "Lyon"), database=medallion_db)
-
-    diagnostic = completer_solaire(diagnostic, settings=reglages)
-
-    assert diagnostic.productible is None and diagnostic.solaire_erreur
-    assert "Bâtiment et solaire non évalués" in formater_diagnostic(diagnostic)
 
 
 @avec_dbt

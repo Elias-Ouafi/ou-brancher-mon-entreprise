@@ -50,30 +50,25 @@ class Pays:
 
 
 # Pays d'une adresse hors de France (Nominatim, OpenStreetMap) : la BAN ne couvre que la France
-def localiser(
-    adresse: str, *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> Localisation:
+def localiser(adresse: str, *, settings: Settings | None = None) -> Localisation:
     settings = settings or get_settings()
-    http = client or httpx.Client(
-        timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
-    )
     try:
-        response = http.get(
-            settings.nominatim_url,
-            params={
-                "q": adresse,
-                "format": "jsonv2",
-                "limit": 1,
-                "addressdetails": 1,
-                "accept-language": "fr",
-            },
-        )
-        response.raise_for_status()
+        with httpx.Client(
+            timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
+        ) as http:
+            response = http.get(
+                settings.nominatim_url,
+                params={
+                    "q": adresse,
+                    "format": "jsonv2",
+                    "limit": 1,
+                    "addressdetails": 1,
+                    "accept-language": "fr",
+                },
+            )
+            response.raise_for_status()
     except httpx.HTTPError as error:
         raise GeocodingError(f"Nominatim injoignable : {error}") from error
-    finally:
-        if client is None:
-            http.close()
     resultats = response.json()
     if not resultats:
         raise AdresseIntrouvableError(adresse)

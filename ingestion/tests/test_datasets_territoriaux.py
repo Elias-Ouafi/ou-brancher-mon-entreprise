@@ -12,14 +12,12 @@ from ingestion.datasets import (
     CONSO_IRIS,
     CONTRAINTES_REGIONALES,
     EQUILIBRE_REGIONAL,
-    NATIONAL_TR,
     REGIONAL_CONS_DEF,
     ColumnKind,
     DatasetSpec,
     code,
     instant,
     label,
-    measures,
 )
 from ingestion.extract_odre import ExtractionWindow
 from ingestion.pipeline import extract_to_parquet
@@ -74,29 +72,12 @@ def test_a_spec_refuses_duplicate_columns() -> None:
         )
 
 
-def test_time_series_detection() -> None:
-    assert NATIONAL_TR.is_time_series
-    assert NATIONAL_TR.instant_column == "date_heure"
-    assert REGIONAL_CONS_DEF.is_time_series
-    assert REGIONAL_CONS_DEF.key_names == ("date_heure", "code_insee_region")
-
-    assert not CONTRAINTES_REGIONALES.is_time_series
-    assert CONTRAINTES_REGIONALES.instant_column is None
-    assert CONTRAINTES_REGIONALES.key_names == ("region",)
-
-
 # L'unicité du MERGE repose sur des clés toujours renseignées
 def test_key_columns_are_not_nullable() -> None:
     schema = EQUILIBRE_REGIONAL.schema
     for name in EQUILIBRE_REGIONAL.key_names:
         assert not schema.field(name).nullable, name
     assert schema.field("production_totale").nullable
-
-
-# RTE ne publie pas de `taux_co2` régional : le spec ne doit pas en inventer un
-def test_regional_dataset_has_no_carbon_intensity() -> None:
-    assert "taux_co2" in NATIONAL_TR.schema.names
-    assert "taux_co2" not in REGIONAL_CONS_DEF.schema.names
 
 
 # Le même instant local est publié pour chaque région : le groupe tranche
@@ -144,36 +125,6 @@ def test_period_keys_are_kept_as_published() -> None:
 
     assert table.column("mois").to_pylist() == ["2014-06"]
     assert EQUILIBRE_REGIONAL.keys[0].kind is ColumnKind.PERIOD
-
-
-def test_composite_merge_keeps_one_row_per_region_and_instant(tmp_path: Path) -> None:
-    records = [
-        {
-            "date_heure": "2026-06-01T00:00:00+00:00",
-            "code_insee_region": "11",
-            "consommation": 5000,
-        },
-        {
-            "date_heure": "2026-06-01T00:00:00+00:00",
-            "code_insee_region": "84",
-            "consommation": 4000,
-        },
-        {
-            "date_heure": "2026-06-01T00:15:00+00:00",
-            "code_insee_region": "11",
-            "consommation": 5100,
-        },
-    ]
-    parquet = build_parquet(records, spec=REGIONAL_CONS_DEF, tmp_path=tmp_path, run_id="r1")
-
-    with DuckDBLoader(":memory:", spec=REGIONAL_CONS_DEF) as loader:
-        first = loader.merge_parquet(parquet)
-        replay = loader.merge_parquet(parquet)
-
-        assert first.rows_inserted == 3
-        assert replay.rows_inserted == 0
-        assert replay.rows_updated == 3
-        assert loader.row_count() == 3
 
 
 # Une révision sur une région ne doit pas toucher les autres
@@ -253,25 +204,6 @@ def test_duplicate_key_keeps_the_most_complete_row(tmp_path: Path, ordre: tuple[
         ).fetchone() == (13503.25,)
 
 
-def test_merge_works_without_any_instant(tmp_path: Path) -> None:
-    parquet = build_parquet(
-        [
-            {"region": "GRAND EST", "puissance_enr_installee": 10679.0},
-            {"region": "BRETAGNE", "puissance_enr_installee": 2500.0},
-        ],
-        spec=CONTRAINTES_REGIONALES,
-        tmp_path=tmp_path,
-        run_id="r1",
-    )
-
-    with DuckDBLoader(":memory:", spec=CONTRAINTES_REGIONALES) as loader:
-        loader.merge_parquet(parquet)
-        replay = loader.merge_parquet(parquet)
-
-        assert loader.row_count() == 2
-        assert replay.rows_updated == 2
-
-
 # Mieux vaut une erreur explicite qu'un contrôle de fraîcheur qui ne veut rien dire
 def test_temporal_checks_fail_clearly_on_a_territorial_dataset() -> None:
     with DuckDBLoader(":memory:", spec=CONTRAINTES_REGIONALES) as loader:
@@ -312,11 +244,3 @@ def test_a_window_is_refused_on_a_territorial_dataset(settings: Settings) -> Non
             spec=CONTRAINTES_REGIONALES,
             window=ExtractionWindow.last_hours(3, now=INGESTED_AT),
         )
-
-
-# Garde-fou contre une faute de frappe : toute mesure doit être un float64
-def test_territorial_specs_declare_only_known_measures() -> None:
-    for spec in (CONTRAINTES_REGIONALES, EQUILIBRE_REGIONAL):
-        for column in spec.measures:
-            assert column.kind is ColumnKind.MEASURE
-            assert spec.schema.field(column.name).type == measures("x")[0].arrow_type

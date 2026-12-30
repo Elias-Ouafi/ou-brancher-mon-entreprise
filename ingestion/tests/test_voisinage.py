@@ -6,13 +6,11 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
 from ingestion.config import Settings
 from ingestion.diagnostic import (
-    completer_voisinage,
     diagnostic_en_dict,
     formater_diagnostic,
     lire_diagnostic,
@@ -198,18 +196,3 @@ def test_neighbourhood_is_written_without_changing_the_verdict(medallion_db: Pat
     texte = formater_diagnostic(sans)
     assert "Seveso en exploitation à moins de 5 km : aucun" in texte
     assert "territoire non couvert par la carte d'exposition" in texte
-
-
-@avec_dbt
-def test_failure_never_breaks_the_diagnosis(
-    httpx_mock: HTTPXMock, reglages: Settings, medallion_db: Path
-) -> None:
-    httpx_mock.add_exception(httpx.RemoteProtocolError("Server disconnected"), is_reusable=True)
-    diagnostic = lire_diagnostic(territoire("69123", "Lyon"), database=medallion_db)
-
-    diagnostic = completer_voisinage(diagnostic, settings=reglages)
-
-    assert diagnostic.voisinage is None and diagnostic.voisinage_erreur is not None
-    assert "Voisinage (argiles, Seveso, sols pollués) non consulté" in formater_diagnostic(
-        diagnostic
-    )

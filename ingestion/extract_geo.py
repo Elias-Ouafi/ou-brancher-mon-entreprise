@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -73,24 +73,16 @@ def telecharger_geojson(
     url: str,
     *,
     settings: Settings | None = None,
-    client: httpx.Client | None = None,
-    today: date | None = None,
 ) -> Path:
     settings = settings or get_settings()
-    http = client or httpx.Client(
+    with httpx.Client(
         timeout=settings.http_timeout_seconds,
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
-    )
-    try:
+    ) as http:
         response = _retrying(settings)(lambda: _verifier(http.get(url)))
-    finally:
-        if client is None:
-            http.close()
     partition = (
-        Path(settings.bronze_dir)
-        / jeu
-        / f"ingest_date={(today or datetime.now(UTC).date()).isoformat()}"
+        Path(settings.bronze_dir) / jeu / f"ingest_date={datetime.now(UTC).date().isoformat()}"
     )
     partition.mkdir(parents=True, exist_ok=True)
     path = partition / url.rsplit("/", 1)[-1]
@@ -106,11 +98,10 @@ def dernier_geojson(jeu: str, settings: Settings | None = None) -> Path | None:
 
 
 class AltimetrieClient:
-    def __init__(self, settings: Settings | None = None, *, client: httpx.Client | None = None):
+    def __init__(self, settings: Settings | None = None):
         self.settings = settings or get_settings()
         self.calls = 0
-        self._owns_client = client is None
-        self._client = client or httpx.Client(
+        self._client = httpx.Client(
             base_url=self.settings.altimetrie_base_url,
             timeout=max(self.settings.http_timeout_seconds, 60.0),
             headers={"User-Agent": USER_AGENT},
@@ -119,8 +110,7 @@ class AltimetrieClient:
 
     def close(self) -> None:
         logger.info("altimetrie_api_calls=%d", self.calls)
-        if self._owns_client:
-            self._client.close()
+        self._client.close()
 
     def __enter__(self) -> AltimetrieClient:
         return self
@@ -165,7 +155,6 @@ def completer_altitudes(
     points: Iterable[tuple[float, float]],
     *,
     settings: Settings | None = None,
-    client: AltimetrieClient | None = None,
     run_id: str = "manual",
 ) -> dict[tuple[float, float], float | None]:
     settings = settings or get_settings()
@@ -173,12 +162,8 @@ def completer_altitudes(
     manquants = sorted({arrondir(*p) for p in points} - altitudes.keys())
     if not manquants:
         return altitudes
-    altimetrie = client or AltimetrieClient(settings)
-    try:
+    with AltimetrieClient(settings) as altimetrie:
         nouvelles = altimetrie.altitudes(manquants)
-    finally:
-        if client is None:
-            altimetrie.close()
     maintenant = datetime.now(UTC)
     table = pa.table(
         {

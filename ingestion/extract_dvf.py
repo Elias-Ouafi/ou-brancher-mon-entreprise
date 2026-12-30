@@ -129,18 +129,16 @@ def _telecharger_annee(
 def telecharger_ventes_locaux(
     *,
     settings: Settings | None = None,
-    client: httpx.Client | None = None,
     aujourd_hui: datetime | None = None,
 ) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    http = client or httpx.Client(
+    ventes: list[dict[str, Any]] = []
+    retenues = 0
+    with httpx.Client(
         timeout=settings.http_timeout_seconds,
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
-    )
-    ventes: list[dict[str, Any]] = []
-    retenues = 0
-    try:
+    ) as http:
         for annee in _annees(settings, aujourd_hui):
             if retenues == settings.dvf_nb_annees:
                 break
@@ -151,9 +149,6 @@ def telecharger_ventes_locaux(
             retenues += 1
             logger.info("DVF %d ventes de locaux d'activite=%d", annee, len(lignes))
             ventes.extend(lignes)
-    finally:
-        if client is None:
-            http.close()
     if not ventes:
         raise DvfError("DVF : aucune vente de local d'activite lue")
     return ventes
