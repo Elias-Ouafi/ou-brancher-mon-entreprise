@@ -1,11 +1,11 @@
 version: 2
 
-# Couche sémantique (MetricFlow) sur l'étoile : chaque métrique se définit une fois et s'interroge
-# avec `mf query`. Aucune sortie du projet ne passe par elle.
+# Couche sémantique (MetricFlow) sur l'étoile et le bilan journalier de gold : chaque métrique se
+# définit une fois et s'interroge avec `mf query`. Aucune sortie du projet ne passe par elle.
 semantic_models:
   - name: mix_journalier
     description: Bilan électrique national par jour civil complet ou partiel (`est_complet`).
-    model: ref('fct_etoile_mix_journalier')
+    model: ref('fct_mix_journalier')
     defaults:
       agg_time_dimension: jour
     primary_entity: jour_national
@@ -25,13 +25,14 @@ semantic_models:
         agg: sum
 
   - name: conso_entreprises
-    description: Consommation des entreprises raccordées à Enedis, par commune.
-    model: ref('fct_etoile_conso_entreprises')
+    description: Consommation des entreprises raccordées à Enedis, par adresse et secteur.
+    model: ref('fct_conso_entreprises')
     defaults:
       agg_time_dimension: jour_reference
+    primary_entity: consommation
     entities:
       - name: commune
-        type: primary
+        type: foreign
         expr: code_insee_commune
     dimensions:
       - name: jour_reference
@@ -43,6 +44,7 @@ semantic_models:
         agg: sum
       - name: consommation_industrie_mwh
         agg: sum
+        expr: case when grand_secteur = 'INDUSTRIE' then consommation_mwh end
 
   - name: communes
     description: Territoire de chaque commune, pour découper les mesures.

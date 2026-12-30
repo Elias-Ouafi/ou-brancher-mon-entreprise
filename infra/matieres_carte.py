@@ -19,7 +19,7 @@ MATIERES = {
 }
 
 # Étalonnage ASC CDL, en lumière linéaire : pente et puissance par canal, puis saturation.
-# Hautes lumières à peine dorées, ombres à peine bleutées ; « Raccorder » ne le subit pas
+# Hautes lumières à peine dorées, ombres à peine bleutées ; « Décider » ne le subit pas
 ETALONNAGE = {
     "pente": [1.07, 1.04, 0.99],
     "decalage": [-0.004, -0.002, 0.003],

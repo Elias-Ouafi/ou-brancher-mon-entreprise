@@ -281,9 +281,9 @@ def ligne_survie(s: Survie, activite: str | None) -> str:
     else:
         perimetre = "toutes activités"
     return (
-        f"sur {nombre_fr(s.nb_ouvertures)} établissements ouverts de {s.premiere_annee} à"
-        f" {s.derniere_annee} dans la zone d'emploi {s.zone_emploi} ({perimetre}),"
-        f" {pourcentage(s.part_active)} étaient encore actifs 3 ans après,"
+        f"{pourcentage(s.part_active)} des {nombre_fr(s.nb_ouvertures)} établissements ouverts"
+        f" de {s.premiere_annee} à {s.derniere_annee} dans la zone d'emploi {s.zone_emploi}"
+        f" ({perimetre}) étaient encore actifs 3 ans après,"
         f" {POSITIONS_SURVIE[s.position_france]} à activités égales"
         f" ({pourcentage(s.part_active_france)})"
     )

@@ -17,6 +17,7 @@ from ingestion.diagnostic.lignes_facture import (
     ligne_entreprises_adresse,
     ligne_flexible,
     ligne_locaux,
+    ligne_proposes,
     ligne_souscription,
     lignes_ecretage,
     lignes_montee,
@@ -25,7 +26,6 @@ from ingestion.diagnostic.lignes_facture import (
     prix_court,
 )
 from ingestion.diagnostic.lignes_site import (
-    ligne_survie,
     lignes_obligations_solaires,
     lignes_urbanisme,
 )
@@ -36,7 +36,13 @@ from ingestion.diagnostic.requetes import (
     RAYON_PERMIS_KM,
     RAYON_RESEAUX_CHALEUR_KM,
 )
-from ingestion.diagnostic.verdict import phrase_verdict, prochaine_demarche, verdict
+from ingestion.diagnostic.verdict import (
+    facteurs,
+    lignes_reponse,
+    phrase_verdict,
+    prochaine_demarche,
+    verdict,
+)
 from ingestion.zones_activite import (
     RAYON_KM as RAYON_ZONES_ACTIVITE_KM,
 )
@@ -51,6 +57,8 @@ def entete(diagnostic: Diagnostic) -> list[str]:
     ]
     if not t.est_precis:
         lignes.append(f"Attention : adresse résolue à la maille « {t.precision} » seulement.")
+    if proposes := ligne_proposes(d):
+        lignes.append(proposes)
     lignes.append(ligne_chargements(d.chargements))
     return lignes
 
@@ -66,8 +74,7 @@ def essentiel(diagnostic: Diagnostic) -> Section:
     d = diagnostic
     section = Section("L'essentiel à cette adresse", [])
     criteres = verdict(d)
-    section.elements.append(("texte", f"Brancher ici ? {phrase_verdict(criteres)}"))
-    section.elements.append(("texte", f"Démarche suivante : {prochaine_demarche(criteres)}."))
+    section.elements.extend(("texte", ligne) for ligne in lignes_reponse(d, criteres))
     section.elements.append(("texte", f"Prix moyen : {prix_court(d)}"))
     if d.acheminement is not None:
         section.elements.append(("texte", f"Acheminement : {ligne_acheminement(d.acheminement)}"))
@@ -114,9 +121,6 @@ def essentiel(diagnostic: Diagnostic) -> Section:
     if (locaux := d.prix_locaux) is not None:
         ligne = ligne_locaux(locaux, d.surface_m2, d.territoire.commune)
         section.elements.append(("texte", f"Locaux d'activité : {ligne}"))
-    if d.survie is not None:
-        ligne = ligne_survie(d.survie, d.activite)
-        section.elements.append(("texte", f"Survie à 3 ans : {ligne}"))
     section.elements.append(("texte", f"À savoir : {A_SAVOIR}"))
     if d.urbanisme is not None:
         for ligne in lignes_urbanisme(d.urbanisme):
@@ -289,7 +293,12 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
         },
         "locaux": None
         if d.prix_locaux is None
-        else {**asdict(d.prix_locaux), "surface_m2": d.surface_m2, "source": "DVF (DGFiP)"},
+        else {
+            **asdict(d.prix_locaux),
+            "avis": d.prix_locaux.avis,
+            "surface_m2": d.surface_m2,
+            "source": "DVF (DGFiP)",
+        },
         "survie": None
         if d.survie is None
         else {**asdict(d.survie), "source": "Insee, base Sirene"},
@@ -301,6 +310,7 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
         else {**asdict(d.urbanisme), "source": "Géoportail de l'urbanisme (API Carto, IGN)"},
         "verdict": {
             "phrase": phrase_verdict(criteres := verdict(d)),
+            "facteurs": facteurs(criteres),
             "demarche": prochaine_demarche(criteres),
             "criteres": [asdict(c) for c in criteres],
         },
@@ -315,6 +325,7 @@ def essentiel_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
                 ("accise_activite", d.activite is not None),
                 ("entreprises_enedis", d.entreprises_adresse is not None),
                 ("prix_locaux", d.prix_locaux is not None),
+                ("ordres_grandeur", bool(d.proposes)),
                 ("survie_3_ans", d.survie is not None),
                 ("urbanisme", d.urbanisme is not None),
                 ("friches", d.nb_friches is not None),

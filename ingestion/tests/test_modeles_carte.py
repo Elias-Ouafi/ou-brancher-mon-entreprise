@@ -117,6 +117,26 @@ def test_une_chute_par_niveau_de_barrage(glb: dict) -> None:
         assert sum(_poses(glb, [c, *_descendants(glb, c)], "bloc") for c in chutes) == niveau
 
 
+def _modeles_poses(glb: dict, tuile: str) -> set[str]:
+    [racine] = [n for n in glb["nodes"] if n["name"] == f"tuile_{tuile}"]
+    return {glb["meshes"][p["mesh"]]["name"] for p in _descendants(glb, racine) if "mesh" in p}
+
+
+# Le sujet de chaque tuile se comprend par ses objets, aux trois niveaux
+def test_sujets_des_tuiles_de_l_adresse(glb: dict) -> None:
+    allee = {"poissonnerie", "boucherie", "primeur", "banque", "camion_marche", "billet"}
+    chantier = {"cle_locaux", "chantier_etage", "chantier_toit", "grue_mat", "grue_fleche"}
+    for niveau in (1, 2, 3):
+        tissu = _modeles_poses(glb, f"tissu_{niveau}")
+        assert allee <= tissu
+        assert chantier <= _modeles_poses(glb, f"locaux_{niveau}")
+        # Le triangle jaune reste à Seveso
+        risques = _modeles_poses(glb, f"risques_{niveau}")
+        assert f"crue_{niveau}" in risques
+        assert not any(n.startswith("enseigne_") for n in tissu | risques)
+        assert "enseigne_danger" in _modeles_poses(glb, f"seveso_{niveau}")
+
+
 def _matrice(t: list[float], q: list[float], s: list[float]) -> np.ndarray:
     x, y, z, w = q
     m = np.eye(4)
@@ -249,9 +269,17 @@ def test_pieces_animees_centrees_sur_leur_pivot(glb: dict, modeles: dict) -> Non
     bas, haut = _bornes(glb, modeles["flamme"])
     assert bas[1] == pytest.approx(0, abs=0.001)
     assert max(abs(bas[a] + haut[a]) for a in (0, 2)) < 0.1 * (haut[0] - bas[0])
-    for vehicule in ("camion", "avion", "porte_conteneurs", "remorqueur", "motrice", "wagon"):
+    for vehicule in (
+        "camion",
+        "camion_marche",
+        "avion",
+        "porte_conteneurs",
+        "remorqueur",
+        "motrice",
+        "wagon",
+    ):
         bas, haut = _bornes(glb, modeles[vehicule])
-        travers, long = (0, 2) if vehicule == "camion" else (2, 0)
+        travers, long = (0, 2) if vehicule.startswith("camion") else (2, 0)
         assert -bas[travers] == pytest.approx(haut[travers], rel=0.02), vehicule
         # L'étrave du remorqueur dépasse un peu : 15 % de jeu en long
         assert abs(bas[long] + haut[long]) < 0.15 * (haut[long] - bas[long]), vehicule

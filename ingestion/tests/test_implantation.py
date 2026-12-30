@@ -96,7 +96,11 @@ def test_markdown_report_carries_every_limit_and_its_charts(
     medallion_db: Path, reglages: Settings
 ) -> None:
     # À 30 MW, Enedis ou RTE : les limites des deux s'affichent
-    diagnostic = replace(_lyon(medallion_db, 30), urbanisme=Urbanisme([], [], ()))
+    diagnostic = replace(
+        _lyon(medallion_db, 30),
+        urbanisme=Urbanisme([], [], ()),
+        proposes=("puissance_mw",),
+    )
     chemin = generer_rapport_implantation(
         diagnostic, format="md", settings=reglages, now=MAINTENANT
     )

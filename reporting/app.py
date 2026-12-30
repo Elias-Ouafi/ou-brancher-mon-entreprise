@@ -73,6 +73,11 @@ class Projet:
     courbe: Courbe | None = None
     courbe_nom: str | None = None
     solaire_kwc: float | None = None
+    # Ordres de grandeur laissés tels que proposés : le rapport ne les dit pas saisis
+    proposes: tuple[str, ...] = ()
+
+
+CHAMPS_PROPOSES = ("puissance_mw", "conso_mwh", "surface_m2")
 
 
 def _nombre(corps: dict[str, Any], cle: str, libelle: str) -> float | None:
@@ -119,6 +124,7 @@ def lire_projet(corps: dict[str, Any]) -> Projet:
         courbe=courbe,
         courbe_nom=str(corps.get("courbe_nom") or "courbe.csv") if courbe else None,
         solaire_kwc=_nombre(corps, "solaire_kwc", "solaire"),
+        proposes=tuple(c for c in CHAMPS_PROPOSES if c in (corps.get("proposes") or ())),
     )
     if projet.solaire_kwc is not None and courbe is None:
         raise ProjetInvalideError("le solaire se compare à la courbe de charge : la joindre")
@@ -199,6 +205,7 @@ def diagnostiquer(projet: Projet, settings: Settings) -> Diagnostic:
         montee=projet.montee,
         settings=settings,
     )
+    diagnostic = replace(diagnostic, proposes=projet.proposes)
     if projet.solaire_kwc is not None:
         diagnostic = completer_solaire_courbe(
             diagnostic, projet.courbe, projet.solaire_kwc, settings=settings

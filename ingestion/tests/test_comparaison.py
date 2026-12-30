@@ -67,6 +67,8 @@ def test_rows_depend_on_the_address_only(medallion_db: Path) -> None:
     tableau = lignes(_diagnostics(medallion_db))
 
     assert [ligne.indicateur for ligne in tableau] == [
+        "Survie à 3 ans (Sirene)",
+        "Facteurs",
         "Brancher ici ?",
         "Démarche suivante",
         "Territoire",
@@ -76,7 +78,6 @@ def test_rows_depend_on_the_address_only(medallion_db: Path) -> None:
         "Recrutements techniques (BMO)",
         "Locaux d'activité (vente DVF)",
         "Tissu économique (Flores)",
-        "Survie à 3 ans (Sirene)",
         "Électricité décarbonée",
         "Industrie : commune",
         "Industrie : département",

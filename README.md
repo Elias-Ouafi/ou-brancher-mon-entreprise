@@ -17,8 +17,9 @@ opérations, quels que soient la taille et le secteur. Qui décide et sur quoi :
 
 ## Ce que l'outil répond
 
-Une adresse (et, si on les connaît, le type de projet, la puissance et la consommation) donne une conclusion
-et la démarche suivante :
+Une adresse (et, si on les connaît, le type de projet, la puissance et la consommation) donne la survie à 3 ans observée dans la
+zone d'emploi, le compte des critères favorables, à vérifier, défavorables et non évalués (sans note ni total), une conclusion et
+la démarche suivante. Un obstacle passe devant tout le reste. La conclusion est l'une des trois :
 
 - **Obstacle relevé** : par exemple, un terrain en zone agricole ou naturelle.
 - **À lever d'abord** : un point peut bloquer, par exemple un plan de prévention des risques.
@@ -31,7 +32,7 @@ Elle se lit en deux temps, puis à part ce qui ne change pas d'une adresse à l'
 | Conditions à remplir | Raccordement | Domaine de tension (HTA, HTB), gestionnaire (Enedis, RTE, EDF SEI en Corse et outre-mer), distance à la ligne HTA d'Enedis et coût minimal pour la rejoindre, zone prioritaire RTE la plus proche |
 | | Terrain | Zone du plan local d'urbanisme au point de l'adresse ; friches, zones d'activité et sites clés en main autour |
 | | Risques | Périmètre des plans de prévention à l'adresse ou à moins de 250 m, sinon plans de la commune |
-| Ce qui départage | Compétences, prix des locaux, accès, tissu économique, survie à 3 ans | Diplômés à 45 min (atout, dans la moyenne ou point faible face aux autres établissements français), ventes de locaux, minutes jusqu'à l'autoroute, établissements, part de ceux ouverts dans la zone d'emploi encore actifs 3 ans après ; trafic pour la recharge |
+| Ce qui départage | Compétences, prix des locaux, accès, tissu économique, survie à 3 ans | Diplômés à 45 min (atout, dans la moyenne ou point faible face aux autres établissements français), prix des locaux vendus (atout, dans la moyenne ou point faible face à la médiane nationale, à 25 % près), minutes jusqu'à l'autoroute, établissements, part de ceux ouverts dans la zone d'emploi encore actifs 3 ans après ; trafic pour la recharge |
 | Identique partout | Délai, carbone, facture | Repères nationaux ; en Corse et outre-mer, le carbone départage |
 
 L'ordre de ce qui départage suit le type de projet : c'est un jugement de synthèse, pas une note. Le zonage est lu en un
@@ -92,7 +93,9 @@ pour les rafraîchir) :
 ```
 
 **Application** : le navigateur s'ouvre sur `http://127.0.0.1:8770/` ; on saisit une ou deux adresses,
-le type de projet et sa puissance si on les connaît, puis « Analyser ». La conclusion et la démarche suivante s'affichent d'abord,
+le type de projet et sa puissance si on les connaît, puis « Analyser ». Choisir un type propose un ordre de grandeur, avec sa source, pour la puissance, la
+consommation et la surface quand une source officielle sous licence ouverte en donne un (aucun pour un data center) ; une valeur saisie n'est jamais remplacée, et le rapport dit ce qui est
+proposé et non saisi. La survie, le compte des critères, la conclusion et la démarche suivante s'affichent d'abord,
 puis chaque critère avec son état et sa valeur ; un clic en déplie le détail. Le rapport PDF s'ouvre dans le navigateur
 et s'enregistre sous `ou-brancher-son-entreprise.pdf`.
 
@@ -107,13 +110,15 @@ et s'enregistre sous `ou-brancher-son-entreprise.pdf`.
 ```
 
 ```
+Survie à 3 ans : 90,3 % des 714 établissements ouverts de 2018 à 2022 dans la zone d'emploi Dunkerque (toutes activités) étaient encore actifs 3 ans après, comme en France à activités égales (89,9 %).
+Facteurs : 2 favorables (raccordement, prix des locaux), 1 à vérifier (risques), 0 défavorable ; 2 non évalués (compétences, accès).
 Brancher ici ? À lever d'abord : risques.
 Démarche suivante : lire le règlement et la carte du plan de prévention, en mairie ou sur georisques.gouv.fr.
 Prix moyen : 0,0754 €/kWh HTVA, soit environ 5 280 000 € par an pour 70 000 MWh (tranche IF ; Eurostat)
 Acheminement : environ 1 370 000 € HTVA par an, déjà compris dans le prix moyen (TURPE 7 HTA)
 Coût du raccordement : au moins 8 090 € à 9 770 € HT pour rejoindre la ligne HTA souterraine d'Enedis à 24 m à vol d'oiseau ; si elle doit partir du poste source, environ 64 200 € par kilomètre hors grande agglomération
 Électricité décarbonée : oui (France continentale), 51,9 gCO₂e/kWh, sous le seuil de 100
-Locaux d'activité : 976 €/m² à la vente à Dunkerque (médiane de 321 ventes ; DVF)
+Locaux d'activité : 976 €/m² à la vente à Dunkerque (médiane de 321 ventes ; DVF), atout face à la médiane nationale de 1 429 €/m²
 Zonage d'urbanisme : zone urbaine (UA1ap)
 Périmètres de plans de prévention à moins de 250 m : PPRN Littoral Dunkerque Bray Dunes (à 240 m)
 ```
@@ -138,7 +143,7 @@ Toutes s'écrivent `.\.venv\Scripts\python.exe -m ingestion.cli <commande>` ; `-
 
 | Commande | Effet |
 |---|---|
-| `essentiel` | Réponse courte : conclusion et démarche suivante, puis prix, carbone, locaux d'activité et survie à 3 ans |
+| `essentiel` | Réponse courte : survie à 3 ans, compte des critères, conclusion et démarche suivante, puis prix, carbone et locaux d'activité |
 | `diagnose` | Diagnostic complet (texte, PDF, Markdown, JSON) |
 | `compare` | 2 à 6 adresses : les différences d'abord, sans classement (texte, Markdown, CSV, JSON) |
 | `sites` | `--departement 59 [--surface m²] [--puissance MW]` : friches et sites clés en main (texte, CSV, JSON) |
@@ -176,9 +181,11 @@ Les identifiants RTE (`tempo`, `ecowatt` seulement) se mettent dans `identifiant
 ## La carte
 
 Une carte 3D hors ligne, générée en une page HTML (three.js embarqué). Deux vues, aux touches 1
-et 2 : **Raccorder** (cases notées du rouge au vert, zones RTE, sites clés en main, centrales) et
-**Territoire** (relief, massifs, forêts et parcelles de décor, prix moyen, carbone, friches, zones d'activité, Seveso,
-fret et pôles de formation), affichée à l'ouverture. Après un diagnostic complet, elle trace la zone à 45 min en voiture de l'adresse, avec les
+et 2 : **Décider** (chaque case prend la couleur de la survie à 3 ans dans sa zone d'emploi face à la France, à activités égales : vert au-dessus,
+rouge en dessous, blanc si l'écart n'est pas établi, gris si non évalué ; zones RTE et domaines de tension) et
+**Territoire** (relief, massifs, forêts et parcelles de décor, prix moyen, carbone), affichée à l'ouverture. Les deux portent les mêmes
+tuiles : critères de l'adresse, centrales, fret, formation, sites clés en main, friches, zones d'activité et Seveso.
+La couleur est un constat sur la zone, ni l'effet du lieu ni les chances du projet : une case verte peut porter un obstacle, que ses tuiles signalent. Après un diagnostic complet, elle trace la zone à 45 min en voiture de l'adresse, avec les
 diplômés et les habitants de 15 ans ou plus qu'elle compte, et place l'entrée d'autoroute la plus rapide à rejoindre. Un clic sur une case ouvre sa fiche et joue un son bref, celui de son attrait principal
 (centrale, port, gare, montagne…) ; le bouton « Son » le coupe. Les seuls noms écrits sur la carte sont ceux des villes des adresses et des 18 chefs-lieux de
 région ; ceux des autres lieux apparaissent au survol et dans la fiche. Un curseur horaire suit le carbone des îles.
@@ -191,17 +198,19 @@ données, sont des repères de lecture sans valeur officielle ; la légende les 
 évalué a sa tuile (raccordement, plan de prévention, compétences, prix des locaux, tissu économique, trafic, restriction
 d'eau) ; un critère non évalué n'en a pas. La crue du plan de prévention monte et se retire sur la sienne, et son eau transparente
 laisse voir les maisons et l'usine englouties. « Compétences » montre une diplômée sous la loupe d'un recruteur, rejointe par
-un technicien puis une chercheuse selon le nombre de diplômés à 45 min.
+un technicien puis une chercheuse selon le nombre de diplômés à 45 min. « Tissu économique » est une allée commerçante où passe un camion de
+ravitaillement et d'où s'envolent des billets ; « Prix des locaux » montre une clé géante et un immeuble en chantier : des décors, pas des mesures.
 
 La case choisie reste en pleine lumière, avec celles dont elle dépend (pôle de fret le plus proche de chaque mode, entrée
-d'autoroute) ; une brume froide couvre les autres, plus légère dans « Raccorder », où la couleur d'une case est une note.
-Si une case qui partage un bord avec elle est nettement mieux notée dans « Raccorder » (plus de 0,15 point, sur une échelle de
--1 à +1), des flèches et un liseré verts la désignent et la fiche en donne la raison principale. Cette note est indicative et
-ne dit rien de l'adresse exacte.
+d'autoroute) ; une brume froide couvre les autres. Sous la tuile, la fiche liste ce que porte la case : ce qui peut bloquer, ce qui
+départage dans l'ordre du projet, puis le contexte. Si une case qui partage un bord avec elle est dans une zone d'emploi mieux placée face à la
+France, un liseré vert la désigne sur la carte et la fiche montre les deux tuiles à leur place réelle, la meilleure en pleines couleurs ; la raison
+se lit au survol et au lecteur d'écran. C'est indicatif et ne dit rien de l'adresse exacte.
 
 Toutes les tuiles sont hexagonales et leur socle donne un avis : **vert** si la tuile sert le projet (fret, formation, zone
-d'activité, site clé en main, raccordement courant…), **rouge** si elle le dessert (Seveso, périmètre d'un plan de prévention,
-restriction d'eau, vivier faible, locaux chers), **noir** si cela dépend du projet ou reste à vérifier (centrale, friche, trafic).
+d'activité, site clé en main, raccordement courant, centrale nucléaire…), **rouge** si elle le dessert (Seveso, périmètre d'un plan de prévention,
+restriction d'eau, vivier faible, locaux chers), **noir** si cela dépend du projet ou reste à vérifier (autre centrale, friche, trafic). L'atout
+du nucléaire, électricité peu carbonée et production abondante, vaut pour tout le réseau : être à côté ne change ni le carbone ni la puissance raccordable.
 C'est un repère de lecture : la conclusion ne vient que de la fiche.
 
 La case de l'adresse porte la conclusion. Le cercle et l'antenne du bâtiment sont verts quand rien ne s'oppose au projet, orange
@@ -214,8 +223,8 @@ Les pièces et les tuiles sont modélisées dans [Blender](https://www.blender.o
 `infra/modeliser_carte.py` fait les pièces, `infra/tuiles_carte.py` en compose les tuiles, `infra/matieres_carte.py`
 calcule les textures PBR (enduit, tôle, bois, feuillage, roche, herbe, pavé : teinte, relief et rugosité) et règle
 l'étalonnage des couleurs ; le premier écrit `reporting/modeles/carte.glb`, où une pièce répétée n'est stockée qu'une
-fois. La carte ne calcule que les mouvements, l'eau et le terrain. L'étalonnage ne touche pas « Raccorder », où la
-couleur d'une case est une note.
+fois. La carte ne calcule que les mouvements, l'eau et le terrain. L'étalonnage ne touche pas « Décider », où la
+couleur d'une case est un constat.
 Blender ne sert qu'à changer ces modèles ; le fichier `.blend` en option permet de les ouvrir :
 
 ```powershell
@@ -226,7 +235,7 @@ Les sons et les musiques sont sous licence CC0 (libres de droits), trouvés sur 
 `infra/preparer_sons.py` (même commande, avec ce script) ; ils illustrent la case, ce ne sont pas des données. Origine :
 [vent](https://freesound.org/people/eguaus/sounds/321719) (eguaus), [montagne](https://freesound.org/people/kyles/sounds/454092) (kyles), [bourdonnement](https://freesound.org/people/alienistcog/sounds/125168) (alienistcog), [eau](https://freesound.org/people/kaldark/sounds/240333) (kaldark), [ressac](https://freesound.org/people/Yoyodaman234/sounds/331220) (Yoyodaman234), [port](https://freesound.org/people/coalcon/sounds/636075) (coalcon), [avion](https://freesound.org/people/PostProdDog/sounds/536510) (PostProdDog), [train](https://freesound.org/people/kyles/sounds/455775) (kyles), [oiseaux](https://freesound.org/people/BurghRecords/sounds/554513) (BurghRecords), et pour les musiques « [Good Morning Heaven](https://freesound.org/people/Drakensson/sounds/529624) » (Drakensson, rien ne s'oppose), « [Curious Ambience](https://freesound.org/people/Reg1n0ld/sounds/503244) » (Reg1n0ld, à lever) et « [Calm And Sad Ambient](https://freesound.org/people/Sami_Hiltunen/sounds/652432) » (Sami_Hiltunen, obstacle).
 
-Les noms suivis d'une année, au survol dans la vue « Raccorder », sont les zones industrielles où RTE prévoit de renforcer
+Les noms suivis d'une année, au survol dans la vue « Décider », sont les zones industrielles où RTE prévoit de renforcer
 son réseau (schéma décennal SDDR 2025, fiche 5, février 2025). L'année est celle à partir de laquelle la
 capacité supplémentaire est visée.
 
@@ -239,7 +248,7 @@ capacité supplémentaire est visée.
 Être proche d'une zone ne donne aucun droit d'accès au réseau, et la zone est placée sur une commune de référence,
 pas sur le poste. L'indication compte surtout pour un raccordement à RTE.
 
-![La France en vue Raccorder : cases notées du rouge (défavorable) au vert (favorable)](docs/exemples/carte_france.png)
+![La France en vue Décider : survie à 3 ans de la zone d'emploi, du rouge (moins qu'en France) au vert (plus qu'en France)](docs/exemples/carte_france.png)
 
 ## Le rapport PDF
 
@@ -253,14 +262,15 @@ Le diagnostic complet de l'exemple tient en quatre pages :
 ```mermaid
 flowchart LR
     SRC[("Sources publiques<br>RTE · Enedis · Eurostat · ADEME<br>GASPAR · DVF · IGN · Insee · …")] -->|"ingestion/ (PySpark)"| B["Bronze<br>Parquet + DuckDB (MERGE)"]
-    B -->|dbt| S["Silver<br>nettoyé, codes INSEE"]
+    B -->|dbt| S["Silver<br>nettoyé, étoile (dimensions et faits)"]
     S -->|dbt| I["Intermédiaire<br>calculs isolés"]
     I --> G
     S -->|dbt| G["Gold<br>prix, carbone, risques, diagnostic"]
     SEEDS[("Seeds<br>tarifs, barèmes, limites")] --> G
     SEEDS -->|snapshots| H["Historique<br>versions des barèmes"]
-    G --> ETOILE["Étoile<br>dimensions et faits"]
-    ETOILE --> SEM["Sémantique<br>métriques MetricFlow"]
+    S --> SEM["Sémantique<br>métriques MetricFlow"]
+    G --> SEM
+    S --> OUT
     G --> OUT(["essentiel · diagnose · compare · carte · app"])
     API[("À la demande<br>BAN · Géorisques · Urbanisme · Réseau HTA · BD TOPO · VigiEau · PVGIS")] --> OUT
 ```
@@ -268,14 +278,15 @@ flowchart LR
 - **Bronze** : chaque lot est typé par PySpark, écrit en Parquet immuable
   (`data/bronze/<jeu>/ingest_date=…/`), puis fusionné par `MERGE` dans DuckDB : relancer ne duplique rien. Une source
   relue sans changement réutilise le Parquet déjà écrit ; seule sa date de chargement avance.
-- **Silver** : dbt-duckdb (`dbt/`), en vues : la donnée nettoyée n'est pas stockée une fois de plus.
-- **Intermédiaire** : étapes isolées d'un modèle gold trop long pour se lire d'une traite (`int_*`).
-- **Gold** : tables reconstruites à chaque `refresh`. Les barèmes datés
+- **Silver** : dbt-duckdb (`dbt/`). Le nettoyage reste en vues ; l'étoile (`dbt/models/silver/etoile/`, dimensions `dim_*` et faits `fct_*` au grain le
+  plus fin) s'écrit une seule fois, en tables, pour gold, les sorties et l'analyse en SQL ou en outil de BI.
+- **Intermédiaire** : étapes isolées d'un modèle trop long pour se lire d'une traite (`int_*`), calculs horaires et tables d'apprentissage des
+  modèles statistiques.
+- **Gold** : tables de décision reconstruites à chaque `refresh`. Les barèmes datés
   (TURPE, accise, facteurs ADEME) sont des seeds ; `limites_methodologiques` porte la limite de chaque indicateur.
 - **Historique** : snapshots des grilles du TURPE et de l'accise. Une valeur corrigée dans un seed garde sa version d'avant,
   datée du chargement local ; effacer le warehouse efface cet historique.
-- **Étoile** : `dbt/models/etoile/` (dimensions `dim_*`, faits `fct_etoile_*` tirés des `fct_*` de gold), pour l'analyse en SQL ou en outil de BI.
-- **Sémantique** : `dbt/models/semantique/`, sept métriques sur l'étoile (consommation, production, émissions, intensité
+- **Sémantique** : `dbt/models/semantique/`, sept métriques sur l'étoile et le bilan journalier de gold (consommation, production, émissions, intensité
   carbone, part de l'industrie). Aucune sortie du projet ne passe par elles.
 - **À la demande** : ce qui dépend du point et change sans prévenir (urbanisme, réseau HTA, eau, solaire, itinéraires)
   est appelé au moment de la question, jamais stocké ; une source en panne est signalée dans sa section
@@ -288,7 +299,7 @@ les lignes vivantes dans une base neuve, compare le nombre de lignes de chaque t
 l'ancienne reste en place. Fermer l'application avant : Windows refuse de remplacer un fichier ouvert.
 
 Les tables bronze n'ont pas de clé primaire, dont l'index pesait près d'un tiers de la base : la fusion garantit l'unicité et un test dbt la
-contrôle sur chaque table. Avec 42 tables bronze chargées, le warehouse occupe 719 Mo.
+contrôle sur chaque table. Avec 42 tables bronze chargées, le warehouse occupe environ 700 Mo.
 
 ### Interroger les métriques
 
@@ -315,7 +326,7 @@ $env:ECO2MIX_DUCKDB_PATH = "$PWD\data\warehouse\eco2mix.duckdb"; $env:PYTHONUTF8
 | `ingestion/diagnostic/` | `requetes` et `lecture` (warehouse), `modeles`, `lignes_*` (une ligne de sortie par indicateur), `verdict` (critères et conclusion), `essentiel`, `sections`, `completer` (sources à la demande) |
 | `reporting/` | Carte 3D (`carte.py`, `carte.html`), application (`app.py` ; `lanceur.py` pour Windows), PDF, Markdown, charte graphique |
 | `infra/` | Construction de l'application Windows (`construire_windows.py`), notice et licences livrées avec elle |
-| `dbt/` | Modèles silver, intermédiaires, gold, étoile et sémantiques ; seeds, snapshots, tests de données et tests unitaires |
+| `dbt/` | Modèles silver (dont l'étoile), intermédiaires, gold et sémantiques ; seeds, snapshots, tests de données et tests unitaires |
 | `ingestion/tests/` | Tests sans réseau et base synthétique (`medallion.py`) |
 
 Ajouter une source : producteur officiel, licence ouverte, extraction vers un Parquet bronze, `MERGE`,
@@ -327,7 +338,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (998 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (1 005 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

@@ -35,8 +35,7 @@ from ingestion.diagnostic import (
     entete,
     euros_arrondis,
     libelle_prise_de_vue,
-    phrase_verdict,
-    prochaine_demarche,
+    reponse,
     verdict,
 )
 from ingestion.image_site import ImageSiteError, telecharger_image
@@ -108,6 +107,7 @@ REPERES_ECARTES = {
     "Friches (Cartofriches)",
     "Brancher ici ?",
     "Démarche suivante",
+    "Facteurs",
     "Zonage d'urbanisme",
     "Plans de prévention",
     "Accès routier (voiture)",
@@ -209,8 +209,15 @@ def _carte_adresse(
     )
     info = [
         Paragraph("Brancher ici ?", STYLES["h1_serre"]),
-        Paragraph(f"<b>{_pdf(phrase_verdict(criteres))}</b>", STYLES["texte"]),
-        Paragraph(_pdf(f"Démarche suivante : {prochaine_demarche(criteres)}."), STYLES["texte"]),
+        *(
+            Paragraph(
+                f"<b>{_pdf(texte)}</b>"
+                if nom == "Brancher ici ?"
+                else f"<b>{_pdf(nom)}</b> : {_pdf(texte)}",
+                STYLES["texte"],
+            )
+            for nom, texte in reponse(diagnostic, criteres)
+        ),
         tableau,
     ]
     if tuile is None:
@@ -588,15 +595,20 @@ def rendre(
     blocs.append(Paragraph(_pdf(f"{_projet(diagnostic)} · {lieu}"), STYLES["note"]))
     criteres = verdict(diagnostic)
     for groupe, intitule in GROUPES.items():
-        blocs.append(Paragraph(intitule, STYLES["h1"]))
+        intitules = [Paragraph(intitule, STYLES["h1"])]
         du_groupe = [c for c in criteres if c.groupe == groupe]
         if groupe == "departage":
+            blocs += intitules
+            intitules = []
             blocs += [_departage([c for c in du_groupe if c.nom not in VISUELS]), Spacer(1, 3)]
             blocs += [Paragraph(_pdf(CONSEIL_DEPARTAGE), STYLES["note"]), Spacer(1, 6)]
             # Le carbone d'une île garde son dessin heure par heure
             du_groupe = [c for c in du_groupe if c.nom in VISUELS]
         for critere in du_groupe:
-            blocs += [KeepTogether([_fiche(diagnostic, critere, comparaisons)]), Spacer(1, 8)]
+            # Un titre de groupe ne reste jamais seul en bas de page
+            fiche = _fiche(diagnostic, critere, comparaisons)
+            blocs += [KeepTogether([*intitules, fiche]), Spacer(1, 8)]
+            intitules = []
     blocs += _reperes(diagnostic)
     blocs += _territoire(diagnostic, comparaisons)
     fin = [

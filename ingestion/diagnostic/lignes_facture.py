@@ -291,13 +291,33 @@ def ligne_accise(d: Diagnostic) -> str | None:
     )
 
 
+def ligne_proposes(d: Diagnostic) -> str | None:
+    valeurs = {
+        "puissance_mw": ("puissance", d.seuil and d.seuil.puissance_mw, "MW"),
+        "conso_mwh": ("consommation", d.conso_mwh, "MWh/an"),
+        "surface_m2": ("surface", d.surface_m2, "m²"),
+    }
+    morceaux = [
+        f"{nom} {nombre_fr(valeur, 2 if valeur < 1 else 0)} {unite}"
+        for champ, (nom, valeur, unite) in valeurs.items()
+        if champ in d.proposes and valeur
+    ]
+    if not morceaux:
+        return None
+    return (
+        f"Proposé d'après l'activité, non saisi : {', '.join(morceaux)}."
+        " Ordre de grandeur, à remplacer par les chiffres du projet."
+    )
+
+
 def ligne_locaux(p: PrixLocaux, surface_m2: float | None, commune: str) -> str:
     lieu = commune if p.niveau == "commune" else "le département (peu de ventes dans la commune)"
     ligne = (
         f"{nombre_fr(p.prix_m2_median)} €/m² à la vente"
         f"{' à ' if p.niveau == 'commune' else ' dans '}{lieu}"
         f" (médiane de {nombre_fr(p.nb_ventes)} ventes, quartiles {nombre_fr(p.prix_m2_q1)} à"
-        f" {nombre_fr(p.prix_m2_q3)} ; dernière vente en {p.derniere_vente:%m/%Y} ; DVF)"
+        f" {nombre_fr(p.prix_m2_q3)} ; dernière vente en {p.derniere_vente:%m/%Y} ; DVF),"
+        f" {p.avis} face à la médiane nationale de {nombre_fr(p.prix_m2_france)} €/m²"
     )
     if surface_m2:
         bas, haut = p.prix_m2_q1 * surface_m2, p.prix_m2_q3 * surface_m2

@@ -53,8 +53,8 @@ logger = logging.getLogger(__name__)
 
 _GASPAR_SQL = """
 select risques.code_insee_commune, risques.num_risque, types.libelle_risque, risques.jour_millesime
-from etoile.fct_etoile_risque_commune as risques
-inner join etoile.dim_risque as types using (num_risque)
+from silver.fct_risques_commune as risques
+inner join silver.dim_risque as types using (num_risque)
 where risques.code_insee_commune in (select unnest(?))
 order by risques.code_insee_commune, risques.num_risque
 """

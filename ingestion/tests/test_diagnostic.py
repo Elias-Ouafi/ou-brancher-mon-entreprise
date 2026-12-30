@@ -20,6 +20,7 @@ from ingestion.diagnostic import (
     ACTIVITES,
     Critere,
     DiagnosticIndisponibleError,
+    DonneesAbsentesError,
     PlanPrevention,
     code_departement,
     diagnostic_en_dict,
@@ -31,6 +32,7 @@ from ingestion.diagnostic import (
     prochaine_demarche,
     verdict,
 )
+from ingestion.diagnostic.requetes import ENTREPRISES_ADRESSE_SQL
 from ingestion.diagnostic.verdict import ORDRES
 from ingestion.eau import SituationEau
 from ingestion.geocode import Territoire, code_commune_parent
@@ -609,12 +611,13 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
         urbanisme=Urbanisme([ZoneUrbanisme("UI", "U")], [], ()),
         image_site=ImageSite(date(2024, 8, 22), date(2024, 8, 27), 400, "https://wms.test/"),
         main_oeuvre=MainOeuvre(45, 2, 250_700.0, 101_100.0, 452_500.0, "2023"),
+        proposes=("puissance_mw",),
     )
     texte = formater_diagnostic(diagnostic)
     limites = [
         limite for (limite,) in _rows(warehouse, "SELECT limite FROM gold.limites_methodologiques")
     ]
-    assert len(limites) == 50
+    assert len(limites) == 51
     for limite in limites:
         assert limite in texte
 
@@ -672,6 +675,16 @@ def test_warehouse_without_gold_layer_is_reported(tmp_path: Path) -> None:
     duckdb.connect(str(database)).close()
     with pytest.raises(DiagnosticIndisponibleError, match="gold incomplete : Catalog Error"):
         lire_diagnostic(territoire("69123"), database=database)
+
+
+# Un warehouse antérieur au code : la table existe, la colonne non
+def test_warehouse_anterieur_au_code_demande_un_refresh(tmp_path: Path, medallion_db: Path) -> None:
+    ancien = tmp_path / medallion_db.name
+    ancien.write_bytes(medallion_db.read_bytes())
+    with duckdb.connect(str(ancien)) as connection:
+        connection.execute("alter table gold.fct_prix_locaux drop column prix_m2_france")
+    with pytest.raises(DonneesAbsentesError, match="gold incomplete : Binder Error"):
+        lire_diagnostic(territoire("69123"), database=ancien)
 
 
 @pytest.mark.usefixtures("urbanisme_injoignable")
@@ -783,6 +796,32 @@ def test_essentiel_command_answers_price_and_carbon(
     assert reponse["verdict"]["criteres"][1]["groupe"] == "condition"
 
 
+# Un critère identique partout et la survie n'entrent pas dans le compte ; l'avis d'un prix y entre
+def test_compte_des_facteurs_et_obstacle_en_tete(medallion_db: Path) -> None:
+    from ingestion.diagnostic.verdict import facteurs, reponse
+
+    criteres = [
+        Critere("Raccordement", "ok", "HTA", ""),
+        Critere("Risques", "attention", "au bord", ""),
+        Critere("Terrain", "obstacle", "inconstructible", ""),
+        Critere("Prix des locaux", "info", "3 000 €/m²", "", "departage", avis="point faible"),
+        Critere("Accès", "inconnu", "non évalué", "", "departage"),
+        Critere("Survie à 3 ans", "info", "90 %", "", "departage"),
+        Critere("Carbone", "ok", "40 g", "", "commun"),
+    ]
+    assert facteurs(criteres) == {
+        "favorables": ["raccordement"],
+        "a_verifier": ["risques"],
+        "defavorables": ["terrain", "prix des locaux"],
+        "non_evalues": ["accès"],
+    }
+    d = lire_diagnostic(territoire("69123", "Lyon"), database=medallion_db)
+    ordre = ["Survie à 3 ans", "Facteurs", "Brancher ici ?", "Démarche suivante"]
+    sans_obstacle = [c for c in criteres if c.etat != "obstacle"]
+    assert [nom for nom, _ in reponse(d, sans_obstacle)] == ordre
+    assert [nom for nom, _ in reponse(d, criteres)] == [ordre[2], *ordre[:2], ordre[3]]
+
+
 def test_essentiel_text_fits_in_a_few_lines(medallion_db: Path) -> None:
     from ingestion.diagnostic import formater_essentiel
 
@@ -790,10 +829,11 @@ def test_essentiel_text_fits_in_a_few_lines(medallion_db: Path) -> None:
         # Paris : aucun plan de prévention dans la base synthétique, rien de bloquant
         lire_diagnostic(territoire("75056", "Paris"), conso_mwh=350, database=medallion_db)
     )
-    assert len(texte.splitlines()) <= 9
-    # La réponse à la question posée ouvre la sortie, avant les chiffres
+    assert len(texte.splitlines()) <= 11
+    # La réponse à la question posée ouvre la sortie : survie, compte, conclusion
     assert "Brancher ici ? Poursuivre l'étude : rien de bloquant" in texte
-    assert texte.index("Brancher ici ?") < texte.index("Démarche suivante") < texte.index("Prix")
+    ordre = ["Survie à 3 ans", "Facteurs", "Brancher ici ?", "Démarche suivante", "Prix moyen"]
+    assert [texte.index(mot) for mot in ordre] == sorted(texte.index(mot) for mot in ordre)
     assert "Prix moyen : 0,1925 €/kWh HTVA, soit environ 67 400 € par an pour 350 MWh" in texte
     assert "Électricité décarbonée : oui (France continentale), 51,9 gCO₂e/kWh" in texte
 
@@ -1061,14 +1101,16 @@ def test_essentiel_lists_the_candidates_of_an_ambiguous_address(
 def test_enedis_addresses_are_grouped_on_the_latest_year(
     warehouse: duckdb.DuckDBPyConnection,
 ) -> None:
-    assert _rows(
-        warehouse,
-        "select annee, adresse_normalisee, nb_sites, consommation_mwh, grand_secteur, code_naf2,"
-        " nb_lignes from gold.fct_conso_entreprises_adresse where code_insee_commune = '69123'"
-        " order by adresse_normalisee",
-    ) == [
-        (2025, "13bruejouffroydabbans", 1, 20.0, "TERTIAIRE", "62", 1),
-        (2025, "9rueampere", 3, 350.0, "INDUSTRIE", "24", 2),
+    lignes = [
+        warehouse.execute(
+            ENTREPRISES_ADRESSE_SQL, {"commune": "69123", "adresse": adresse}
+        ).fetchall()
+        for adresse in ("13bruejouffroydabbans", "9rueampere", "absente")
+    ]
+    assert [[(a, n, mwh, s, naf) for a, _, n, mwh, s, naf, _ in ligne] for ligne in lignes] == [
+        [(2025, 1, 20.0, "TERTIAIRE", "62")],
+        [(2025, 3, 350.0, "INDUSTRIE", "24")],
+        [],
     ]
 
 

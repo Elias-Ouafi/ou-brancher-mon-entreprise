@@ -83,7 +83,7 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 
 | Domaine | Ce qui existe | Où |
 |---|---|---|
-| Réponses | `essentiel` (1,5 s hors lecture de l'urbanisme), `diagnose`, `compare` (2 à 6 adresses, sans classement), verdict en deux temps (conditions, puis ce qui départage) avec conclusion et démarche suivante, ordre selon `--activite` ; `compare` montre d'abord les différences ; adresse ambiguë ou approximative refusée | `ingestion/diagnostic/`, `ingestion/geocode.py`, `ingestion/comparaison.py` |
+| Réponses | `essentiel` (1,5 s hors lecture de l'urbanisme), `diagnose`, `compare` (2 à 6 adresses, sans classement), verdict en deux temps (conditions, puis ce qui départage) ouvert par la survie à 3 ans et le compte des critères (favorables, à vérifier, défavorables, non évalués), puis conclusion et démarche suivante, ordre selon `--activite` ; `compare` montre d'abord les différences ; adresse ambiguë ou approximative refusée | `ingestion/diagnostic/`, `ingestion/geocode.py`, `ingestion/comparaison.py` |
 | Prix et facture | Tranches Eurostat, scénarios à 3 ans ; TURPE 7 HTA-BT et HTB 1 à 3 selon domaine, puissance et courbe de charge ; accise normale et réduite selon l'activité ; parts du CA et de la valeur ajoutée | `fct_prix_entreprise_tranche`, `ingestion/turpe.py`, seeds `turpe_*`, `accise_electricite` |
 | Montée en charge et seuils | `--montee` : gestionnaire, domaine de tension et acheminement par année ; de 1 MW à plus, le projet de part et d'autre de 20 et 40 MW (`diagnose`) | `ingestion/diagnostic/lecture.py`, `lignes_facture.py` |
 | Puissance à souscrire | Avec un an de `--courbe` en HTA ou HTB 1 : puissance par classe temporelle, dépassements et économie | `ingestion/turpe.py` |
@@ -96,7 +96,7 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | Coût du retard | Avec `--marge-mensuelle` : marge non réalisée par mois, et sur l'écart entre délai attendu et délai long (HTA, HTB, enregistrement) (`diagnose`, `compare`) | seed `delais_mise_en_service`, `ingestion/diagnostic/lignes_facture.py` |
 | Risques | GASPAR, plans de prévention, zonage sismique (WFS), voisinage Géorisques (argiles, cavités, Seveso, ICPE, sols pollués) | `fct_risques_commune`, `ingestion/georisques.py` |
 | Terrain et plans de prévention à l'adresse | Zone d'urbanisme au point et périmètres des plans de prévention (servitudes PM1 et PM3) à 250 m, lus à la demande ; sur 80 friches de communes à plan approuvé : zonage obtenu pour 75, 0,64 s de temps médian | `ingestion/urbanisme.py` |
-| Foncier et site | Friches, zones d'activité, réseaux de chaleur, prix des locaux (DVF), bâtiment et solaire, obligations de solarisation, vue aérienne datée, accès routier (entrée d'autoroute comprise) | `ingestion/zones_activite.py`, `solaire.py`, `image_site.py`, `acces_routier.py`, `extract_*.py` |
+| Foncier et site | Friches, zones d'activité, réseaux de chaleur, prix des locaux (DVF) dit atout, dans la moyenne ou point faible face à la médiane nationale (1 429 €/m², 219 564 ventes, 2021 à 2025), bâtiment et solaire, obligations de solarisation, vue aérienne datée, accès routier (entrée d'autoroute comprise) | `ingestion/zones_activite.py`, `solaire.py`, `image_site.py`, `acces_routier.py`, `extract_*.py` |
 | Demande de recharge | Points de charge ouverts au public à 10 km, trafic de la section du réseau national la plus proche (`diagnose`) | `ingestion/extract_mobilite.py` |
 | Aires de repos ou de service | Pour un projet de recharge, sur le continent : les trois plus proches à moins de 5 km (BD TOPO) et la procédure de raccordement d'Enedis propre aux autoroutes concédées (`diagnose`, `compare`, critère Trafic) | `ingestion/zones_activite.py`, `ligne_aires` dans `ingestion/diagnostic/lignes_site.py` |
 | Recherche de sites | `sites` : friches et sites clés en main d'un département compatibles avec le projet, sans classement | `ingestion/sites.py` |
@@ -111,19 +111,19 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence et moyenne de trois modèles (logistique, arbres boostés, forêt) évaluées ; conditions d'arrêt non tenues, donc rien d'affiché ; lien avec la consommation électrique mesuré | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py`, `lien_electricite.py` |
 | Survie à 3 ans | Part des établissements employeurs de sociétés commerciales ouverts dans la zone d'emploi de 2018 à 2022 et encore actifs trois ans après, face à la France à activités égales, selon `--activite` (Insee, Sirene ; `essentiel`, `diagnose`, `compare`, fiche) ; pour information | `ingestion/extract_sirene.py`, `ouvertures_sirene`, `fct_survie_zone_emploi` |
 | Modèle de survie | 784 533 ouvertures de 2008 à 2022, par commune, activité, type et année, avec test dbt contre les fuites du futur ; régression logistique, arbres boostés et leur moyenne face au secteur, puis au secteur et à la zone ; gain du lieu établi mais faible, fiabilité non tenue, donc aucune probabilité affichée | `fct_apprentissage_survie`, `python -m ingestion.modele_survie --jugement` |
-| Données | Médaillon bronze Parquet + `MERGE`, silver en vues, couche intermédiaire, gold, étoile (5 dimensions `dim_*`, 9 faits `fct_etoile_*`) ; grain écrit pour l'étoile et l'intermédiaire, unicité testée sur chaque modèle et chaque source ; `refresh` charge tout | `ingestion/`, `dbt/` |
-| Règles de calcul | Six tests unitaires dbt (prix, locaux, coût horaire, carbone) ; le TURPE, calculé en Python, a les siens dans `test_turpe.py` | `dbt/models/gold/_tests_unitaires.yml` |
+| Données | Médaillon bronze Parquet + `MERGE`, silver en vues, étoile écrite une fois en silver (dimensions `dim_*`, 10 faits `fct_*` au grain le plus fin), couche intermédiaire, gold ; grain écrit pour l'étoile et l'intermédiaire, unicité testée sur chaque modèle et chaque source ; `refresh` charge tout | `ingestion/`, `dbt/` |
+| Règles de calcul | Sept tests unitaires dbt (prix, locaux, coût horaire, carbone, ordres de grandeur) ; le TURPE, calculé en Python, a les siens dans `test_turpe.py` | `dbt/models/gold/_tests_unitaires.yml` |
 | Barèmes | Versions du TURPE et de l'accise gardées par snapshot ; aucune sortie ne les lit | `dbt/snapshots/`, schéma `historique` |
-| Métriques | Sept métriques MetricFlow sur l'étoile, pour la démonstration | `dbt/models/semantique/` |
+| Métriques | Sept métriques MetricFlow sur l'étoile et le bilan journalier de gold, pour la démonstration | `dbt/models/semantique/` |
 | Stockage | Warehouse sans index, compacté à la fin de `refresh` ; Parquet réutilisé quand la source n'a pas changé | `ingestion/compactage.py`, `transform.py` |
-| Carte 3D | Deux vues (Raccorder, Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, pôles de formation, zone à 45 min et entrée d'autoroute de l'adresse, curseur horaire des îles, comparaison épinglée, soleil et ciel réglés par vue, reflets du ciel sur les maquettes et le verre, ombres à pénombre constante et ombre de contact sous les maquettes (les pièces animées n'en portent pas), textures PBR sur les maquettes et la roche, étalonnage de « Territoire », grain calculé sur le sol et la mer (discret dans « Raccorder »), arbres réduits à une silhouette vus de loin, bâtiment de l'adresse dont le cercle et l'antenne prennent la couleur de la décision, musique d'ambiance selon la conclusion, brume animée hors de la case choisie et de celles qui lui sont liées, flèches vers une case voisine mieux notée, seules les villes des adresses et les chefs-lieux de région nommés sur la carte, fiche d'analyse repliable à critères dépliables, image calculée en 6 à 43 ms selon le zoom sur une puce graphique intégrée, son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
+| Carte 3D | Deux vues aux mêmes tuiles (Décider, colorée par la survie à 3 ans de la zone d'emploi ; Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, pôles de formation, zone à 45 min et entrée d'autoroute de l'adresse, curseur horaire des îles, comparaison épinglée, soleil et ciel réglés par vue, reflets du ciel sur les maquettes et le verre, ombres à pénombre constante et ombre de contact sous les maquettes (les pièces animées n'en portent pas), textures PBR sur les maquettes et la roche, étalonnage de « Territoire », grain calculé sur le sol et la mer (discret dans « Décider »), arbres réduits à une silhouette vus de loin, bâtiment de l'adresse dont le cercle et l'antenne prennent la couleur de la décision, musique d'ambiance selon la conclusion, brume animée hors de la case choisie et de celles qui lui sont liées, liseré vert sur une voisine mieux notée, montrée dans la fiche à côté de la case choisie, liste de la case triée par importance, seules les villes des adresses et les chefs-lieux de région nommés sur la carte, fiche d'analyse repliable à critères dépliables, image calculée en 16 à 18 ms à l'ouverture (1 024 × 768 points, puce graphique intégrée), son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
 | Modèles Blender de la carte | 24 types de tuiles hexagonales à trois niveaux (socle à gradins vert, rouge ou noir selon l'avis, balises, contenu), pour la production, les accès, le territoire et les critères de l'adresse ; pièces communes (coques blanches, tours plantées, immeubles de bureaux, écolodges, véhicules, ouvrages), université à dôme et portique, tuile de l'adresse, bâtiment de l'entreprise et son halo, massifs, arbres ; versions détaillée et lointaine, plus les détails de 41 pièces, visibles de près seulement ; sept matières PBR, pièces répétées en instances | `infra/modeliser_carte.py`, `infra/tuiles_carte.py`, `infra/matieres_carte.py`, `reporting/modeles/carte.glb` |
-| Application | Fenêtre d'accueil (type de projet, jauge de puissance), une ou deux adresses, courbe de charge, parcours des critères en deux temps, rapport PDF, comparaison en CSV | `reporting/app.py` |
+| Application | Fenêtre d'accueil (type de projet, jauge de puissance, ordres de grandeur proposés selon l'activité), une ou deux adresses, courbe de charge, parcours des critères en deux temps, rapport PDF, comparaison en CSV | `reporting/app.py`, `fct_ordres_grandeur_activite` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 ou 4 pages selon les réponses des sources) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 998 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 1 005 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
@@ -133,8 +133,9 @@ existe en open data officiel (skill `nouvelle-source`).
 
 | N° | Étape | Statut | Ce qu'elle apporterait | Condition |
 |---|---|---|---|---|
-| 1 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
-| 2 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
+| 1 | Modèle de survie : suivre le niveau national récent | Piste | Corriger sa fiabilité, seule condition non tenue : la survie nationale bouge d'une année à l'autre et le modèle, appris sur des années closes, la suit en retard. Avec le niveau exact, le gain sur le secteur passe de 0,30 à 0,73 % en 2018 et de 0,75 à 1,08 % en 2020, sans changement en 2019 et 2021 : c'est un plafond, ce niveau n'étant pas connu d'avance | Remplacer ce niveau par la survie à 1 et 2 ans des ouvertures récentes, lisible dans les mêmes fichiers Sirene ; activité plus fine en second. Effet du lieu séparé pour les antennes : essayé, sans gain établi. Jugement unique sur les ouvertures de 2023, en décembre 2027 ; aucun affichage avant |
+| 2 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
+| 3 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
 
 ## KPI et métriques
 
@@ -203,9 +204,10 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 - Bronze : un Parquet n'est jamais écrasé (suffixe `-2`, `-3`…), puis `MERGE` DuckDB. Seeds recréés à chaque `dbt build`.
 - Bronze : pas de nouveau Parquet pour un contenu identique au dernier du jeu ; la date de chargement avance dans DuckDB seulement.
 - Warehouse : pas de clé primaire, dont l'index pèse près d'un tiers de la base ; l'unicité tient à la fusion et à un test dbt.
-- Silver en vues, sauf `prix_entreprises`, copiée dans l'application Windows. Les tables gold restent des tables, l'application
-  ne copiant pas les vues.
-- Intermédiaire : seulement pour un gold illisible ; `fct_apprentissage_implantation` est le seul cas.
+- Silver en vues, sauf l'étoile (`silver/etoile`), écrite une fois en tables, et `prix_entreprises`. Un fait n'entre dans l'étoile que si gold ou une
+  sortie le lit. L'application Windows ne copie pas les vues : toute table silver qu'elle lit figure dans `SILVER_INCLUS`.
+- Gold : les tables de décision seulement, bâties sur les faits, jamais une copie d'un fait.
+- Intermédiaire : étapes d'un modèle illisible d'une traite, calculs horaires et tables d'apprentissage ; aucune sortie ne la lit.
 - Chaque sortie donne la date de chargement de ses sources ; au-delà de 45 jours, elle demande un `refresh`.
 - Modèle d'implantation : aucune probabilité affichée tant que les quatre conditions ne sont pas tenues ; jamais de réglage
   sur la fenêtre de contrôle.
@@ -246,14 +248,18 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
   0,04·b·√ΣΔP² par mois et par classe (CRE, délibérations 2025-39 et 2025-40).
 - TURPE HTB dès 40 MW, HTB 1 par défaut, calendrier propre (délibération CRE 2025-77).
 - Accise : tarif normal au seed daté (26,35 €/MWh depuis le 1er août 2026) ; tarif réduit sous conditions que l'outil dit sans les vérifier.
-- Prix des locaux : ventes DVF seulement, aucun loyer (aucune source ouverte).
+- Prix des locaux : ventes DVF seulement, aucun loyer (aucune source ouverte). Atout, dans la moyenne ou point faible : médiane de la commune (à défaut
+  du département) face à la médiane nationale, la moyenne étant tirée par les ventes les plus chères. La marge de 25 % est un choix de lecture ; hors conclusion.
+- Facteurs : un compte, jamais une note ni un total. Les critères identiques partout et la survie n'y entrent pas ; ceux qui ne sont pas évalués sont nommés.
+- Ordres de grandeur proposés au formulaire : un site courant du pays, à deux chiffres significatifs, avec sa source ; champ vide sans source officielle sous licence ouverte (data center). Une valeur
+  saisie n'est jamais remplacée ; puissance ou consommation saisie, l'autre n'est plus proposée. Le rapport dit ce qui n'a pas été saisi.
 - Corse et outre-mer : gestionnaire insulaire à toute puissance ; seuils de 20 et 40 MW dits indicatifs.
 - UE-27 : moyennes nationales seulement ; hors UE refusé.
 - Écrêtage : capacité minimale, sans pertes ni dimensionnement de batterie ; aucun rendement ni coût, faute de source.
 - Raccordement flexible : l'offre et son échéance seulement ; ni délai gagné ni volume de limitation, non publiés.
 - Délais de mise en service : moyennes et repères nationaux affichés côte à côte, hors verdict, jamais additionnés ni
   présentés comme une prévision ; le régime d'autorisation du projet n'est pas déterminé.
-- Survie à 3 ans : un constat sur la zone d'emploi, pour information, hors verdict, lu en dernier ; ni probabilité ni cause. Le détail dit que
+- Survie à 3 ans : un constat sur la zone d'emploi, pour information, hors verdict, lu en premier sauf devant un obstacle ; ni probabilité ni cause, jamais « vos chances ». Le détail dit que
   l'activité pèse davantage et qu'aucun effet du lieu n'est établi pour une antenne. Moins de 100 ouvertures dans le secteur : toutes activités ;
   moins de 100 en tout : « non évalué ». « Plus » ou « moins qu'en France » demande un écart de deux erreurs types.
 - Tissu économique : pour information, hors verdict ; data center rapproché de l'information et communication, logistique des
@@ -284,8 +290,12 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 - Réseau maillé : une zone prioritaire ou un poste voisin ne vaut pas capacité à l'adresse.
 
 **Carte, application et PDF**
-- Carte : page HTML autonome, three.js embarqué, grille hexagonale maison, fausses couleurs réservées à « Raccorder », qui garde une lumière neutre ;
+- Carte : page HTML autonome, three.js embarqué, grille hexagonale maison, fausses couleurs réservées à « Décider », qui garde une lumière neutre ;
   elle s'ouvre sur « Territoire ».
+- « Décider » : couleur de la survie à 3 ans de la zone d'emploi face à la France, toutes activités (trop peu d'ouvertures par secteur), blanche si l'écart n'est pas
+  établi, grise si non évalué. Une case prend la zone de la commune la plus proche de son centre, celle de l'adresse la zone de l'adresse. Un constat, ni l'effet du
+  lieu ni les chances du projet. La note électrique d'une case se lit dans la fiche, indicative.
+- Les deux vues portent les mêmes tuiles ; seuls le sol et le paysage changent.
 - Pôles de formation : pour information, hors verdict ; ils disent où l'on forme, pas qui est disponible. Les communes d'une
   même case s'additionnent ; campus à l'étranger écartés.
 - Zone à 45 min : contour de l'IGN, enclaves non tracées, arrêté à la frontière ; il ne sort que sur la carte, pas en JSON.
@@ -296,25 +306,28 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
   Architecture commune d'inspiration Anno 2205, solarpunk et Humankind (coques blanches, verre, toits plantés), sauf les friches et
   l'université, classique à dôme. Aucun panneau solaire sur poteau.
 - Texte sur la carte : les villes des adresses et les 18 chefs-lieux de région (INSEE), rien d'autre. Une tuile se comprend par ses objets,
-  son nom vient au survol et dans la fiche. L'export en image garde une légende sous la carte. Conventions : triangle jaune pour un danger, médaillon rond pour une activité, aucun arbre devant le sujet.
-  « Prix des locaux » montre une grande clé, une étiquette à code-barres et des bureaux, sans symbole monétaire ; « Raccordement », une
+  son nom vient au survol et dans la fiche. L'export en image garde une légende sous la carte. Conventions : triangle jaune pour un danger (Seveso), médaillon rond pour une activité, aucun arbre devant le sujet.
+  « Prix des locaux » montre une grande clé, une étiquette à code-barres des bureaux et un immeuble en chantier sous sa grue (décor : les ventes sur plan n'entrent pas dans le prix), sans symbole monétaire ; « Tissu économique »,
+  une allée commerçante (poissonnier, boucher, primeur, banque) dont le camion et les billets sont un décor, sans texte ni symbole monétaire ; « Raccordement », une
   fiche électrique géante dans sa prise ; « Compétences », une diplômée sous une loupe, trois personnages au plus, chacun avec un visage.
 - Forme : tuiles, dalles et parvis sont des hexagones tournés comme la grille ; hors pièces mobiles, rien ne dépasse du socle de plus de 0,025 (un
   test le mesure).
 - Socle d'une tuile : vert favorable, rouge défavorable, noir si cela dépend du projet ou reste à vérifier. Il suit l'état du critère, le
-  niveau ou le type : centrales, friches et trafic restent noirs ; « à vérifier » aussi. Repère de lecture, sans effet sur la conclusion.
-- Crue : l'eau, seule matière transparente des tuiles, monte et se retire en 14 s ; contenue par une digue hors périmètre, dans la plaine au
+  niveau ou le type : une centrale nucléaire est verte, atout qui vaut pour tout le réseau et non pour l'adresse ; les autres centrales, friches et trafic restent noirs ; « à vérifier » aussi. Repère de lecture, sans effet sur la conclusion.
+- Crue, sans panneau : l'eau, seule matière transparente des tuiles, monte et se retire en 14 s ; contenue par une digue hors périmètre, dans la plaine au
   bord, par-dessus maisons et usine dans le périmètre. Sans animation, la carte la montre au plus haut.
 - Décision sur la carte : le cercle et l'antenne du bâtiment vont du vert (rien de bloquant) au rouge (obstacle), par l'orange, d'autant
   plus foncé qu'il reste de conditions à lever. Une musique d'ambiance par conclusion (rien de bloquant, à lever, obstacle) ;
   confettis dans le premier cas seulement. La couleur suit la conclusion, elle n'est pas une note.
 - Case choisie : elle et celles dont elle dépend restent en lumière chaude et s'animent ; le reste passe sous une brume froide, au clic sur l'adresse
-  comme sur toute autre case ; ni ligne ni pointillé. Dans « Raccorder », la brume est légère et le sol garde ses teintes, la couleur d'une case y étant une note.
-- Voisine mieux notée : flèches et liseré verts vers toute case mitoyenne dont la note « Raccorder » dépasse de plus de 0,15 celle de la case choisie, l'écart
-  du milieu de « neutre » au seuil de « favorable » ; choix de lecture, sans valeur officielle. Elle compare des cases, jamais des adresses, et n'entre pas dans la conclusion.
+  comme sur toute autre case ; ni ligne ni pointillé. La brume est la même dans les deux vues ; sans sélection, toute la carte est nette.
+- Voisine mieux notée : liseré vert sur toute case mitoyenne dont la zone d'emploi est mieux placée face à la France (couleur de « Décider »), donc à la limite de
+  deux zones seulement ; jamais face à une zone non évaluée. La fiche montre la meilleure et la case choisie à leur place réelle ; raison et caractère indicatif au
+  survol et au lecteur d'écran. Elle compare des cases, jamais des adresses, et n'entre pas dans la conclusion.
 - Niveaux des tuiles : trois par type, pour l'importance et non la qualité ; seuils pris dans la répartition des données, repères de
   lecture sans valeur officielle, affichés en légende. Les tuiles d'une case ne se touchent pas.
-- Un critère non évalué n'a ni tuile ni ligne dans la fiche ; « Sources et limites » le nomme.
+- Un critère non évalué n'a ni tuile ni ligne dans la fiche ; le compte des facteurs le nomme. Sources, limites et dates de chargement se lisent dans le PDF et sous l'image exportée.
+- Liste d'une case : ce qui peut bloquer (raccordement, plan de prévention, eau), ce qui départage dans l'ordre de l'activité, puis le contexte ; à rang égal, défavorable, à vérifier, favorable.
   Parcelles, arbres, détail des bâtiments et mouvements sont un décor, et la légende le dit.
 - Modèles Blender : le script est la source, le `.glb` son résultat. Le nom d'une matière est une teinte de la charte de la
   carte (« * » lueur, « % » verre, `accent` au choix de la pose) ; les creux sont assombris dans les couleurs de sommets.
@@ -323,14 +336,14 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
   en boîte, sans dépliage, et ramenées à leur moyenne : elles ne changent pas la teinte d'une pièce.
 - Instances : les pièces les plus répétées (arbres, balises, conteneurs, halles, étages) partagent un maillage pour toute la carte ;
   le reste d'une maquette est fondu en un seul. Tout instancier multiplierait les appels de dessin.
-- Étalonnage : ASC CDL réglé dans Blender, lu dans le `.glb`, appliqué par chaque matière sans seconde passe ; nul dans « Raccorder ».
+- Étalonnage : ASC CDL réglé dans Blender, lu dans le `.glb`, appliqué par chaque matière sans seconde passe ; nul dans « Décider ».
 - Sons : œuvres existantes sous CC0, licence relue par le script, même niveau moyen. Bruits réels et brefs pour une case, musique d'ambiance en boucle de 32 s pour une conclusion.
 - Animations : chaque pièce mobile suit une fonction du temps, sans état ; l'eau coule dans la matière. Seules les maquettes
   proches du regard s'animent, sans ombre portée, et rien ne bouge si le système demande moins d'animations.
 - Charte unique dans `reporting/charte.py` ; ni Marianne ni identité de l'État.
 - Application : `http.server` standard sur 127.0.0.1, deux adresses au plus. Le PDF et la comparaison reprennent l'analyse affichée
   (une heure au plus), sans relire les sources. Markdown et JSON restent en ligne de commande.
-- Écran : la fiche donne la conclusion et la démarche suivante, puis chaque critère avec son état et sa valeur ; un clic déplie son détail,
+- Écran : la fiche donne la survie à 3 ans, le compte des facteurs, la conclusion et la démarche suivante (la conclusion d'abord devant un obstacle), puis chaque critère avec son état et sa valeur ; un clic déplie son détail,
   un seul à la fois. Commandes de carte repliées. Ni points, ni badges, ni classement.
 - Application Windows : données figées au dernier `refresh`, aucun chargement ; ni identifiant ni bronze, sauf les fonds de carte.
 - PDF court : la limite qui pèse sur chaque critère et un conseil ; toutes les limites restent dans les sorties texte, Markdown et JSON.

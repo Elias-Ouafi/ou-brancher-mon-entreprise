@@ -29,11 +29,11 @@ Modèle à suivre : le commit `a0a1e48` (DVF), `git show a0a1e48`.
 | Chargement bronze (Parquet immuable puis `MERGE`) | `ingestion/pipeline.py` |
 | Intégration au `refresh` | `ingestion/refresh.py` |
 | Source dbt et test d'unicité sur la clé (aucune clé primaire en base) | `dbt/models/bronze/_bronze__sources.yml` |
-| Silver nettoyé (codes INSEE en texte) | `dbt/models/silver/<jeu>.sql` + `_silver__models.yml` |
+| Silver nettoyé (codes INSEE en texte) | `dbt/models/silver/<jeu>.sql` + `_silver__models.yml` ; dimension ou fait : `dbt/models/silver/etoile/` |
 | Gold | `dbt/models/gold/fct_<indicateur>.sql` + `_gold__models.yml` (tests de données) |
 | Limite de l'indicateur | `dbt/seeds/limites_methodologiques.csv` (chiffres de `diagnose` seulement) |
 | Sortie | `ingestion/diagnostic/` (libellé dans les chargements, `lignes_*` pour la ligne affichée) |
-| Application Windows | `infra/windows/SOURCES-ET-LICENCES.txt` ; `ingestion/export_app.py` si l'application lit une table silver (`SILVER_INCLUS`) ou n'a pas besoin d'une grosse table gold (`GOLD_EXCLU`) |
+| Application Windows | `infra/windows/SOURCES-ET-LICENCES.txt` ; `ingestion/export_app.py` si l'application lit une table silver (`SILVER_INCLUS`) |
 | Base synthétique qui reproduit les pièges | `ingestion/tests/medallion.py` |
 | Tests sans réseau (`pytest-httpx`) | `ingestion/tests/test_<source>.py`, `test_refresh.py` |
 

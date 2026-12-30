@@ -41,11 +41,13 @@ unit_tests:
 
   - name: prix_des_locaux_sur_cinq_ans
     model: fct_prix_locaux
-    description: Une vente de plus de cinq ans ne compte pas ; sous le minimum de ventes, non fiable.
+    description: >
+      Une vente de plus de cinq ans ne compte pas ; sous le minimum de ventes, non fiable. Médiane
+      des trois ventes retenues : 2 000 €/m², « comparable » de 1 500 à 2 500 bornes comprises.
     overrides:
       vars: {locaux_min_ventes: 3}
     given:
-      - input: ref('ventes_locaux')
+      - input: ref('fct_ventes_locaux')
         rows:
           - {code_insee_commune: '59183', code_departement: '59', date_mutation: 2025-06-30, prix_m2: 1000}
           - {code_insee_commune: '59183', code_departement: '59', date_mutation: 2024-01-01, prix_m2: 2000}
@@ -53,9 +55,9 @@ unit_tests:
           - {code_insee_commune: '59350', code_departement: '59', date_mutation: 2020-06-30, prix_m2: 9000}
     expect:
       rows:
-        - {niveau: commune, code_zone: '59183', nb_ventes: 2, prix_m2_median: 1500, fiable: false}
-        - {niveau: commune, code_zone: '59350', nb_ventes: 1, prix_m2_median: 3000, fiable: false}
-        - {niveau: departement, code_zone: '59', nb_ventes: 3, prix_m2_median: 2000, fiable: true}
+        - {niveau: commune, code_zone: '59183', nb_ventes: 2, prix_m2_median: 1500, fiable: false, prix_m2_france: 2000, position_france: comparable}
+        - {niveau: commune, code_zone: '59350', nb_ventes: 1, prix_m2_median: 3000, fiable: false, prix_m2_france: 2000, position_france: au-dessus}
+        - {niveau: departement, code_zone: '59', nb_ventes: 3, prix_m2_median: 2000, fiable: true, prix_m2_france: 2000, position_france: comparable}
 
   - name: cout_horaire_au_tarif_du_jour
     model: fct_cout_horaire_profil
@@ -142,3 +144,31 @@ unit_tests:
             case when h < 12 then 500.0 else 1000.0 end as intensite_estimee_g_co2e_kwh,
             36500.0 as production_mwh
         from range(24) as t(h)
+
+  - name: ordres_de_grandeur_par_activite
+    model: fct_ordres_grandeur_activite
+    description: >
+      Médiane des communes et des permis d'au moins 1 000 m², à deux chiffres significatifs ; aucune
+      ligne pour ce qu'aucune source ne donne.
+    given:
+      - input: ref('conso_secteurs_commune')
+        rows:
+          - {annee: 2025, code_insee_commune: '59183', grand_secteur: INDUSTRIE, code_naf2: '24', nb_sites: 2, consommation_mwh: 246}
+          - {annee: 2024, code_insee_commune: '59183', grand_secteur: INDUSTRIE, code_naf2: '24', nb_sites: 1, consommation_mwh: 9000}
+          - {annee: 2025, code_insee_commune: '59183', grand_secteur: TERTIAIRE, code_naf2: '52', nb_sites: 1, consommation_mwh: 80}
+          - {annee: 2025, code_insee_commune: '59183', grand_secteur: TERTIAIRE, code_naf2: '47', nb_sites: 1, consommation_mwh: 7000}
+      - input: ref('permis_activite')
+        rows:
+          - {type_autorisation: PC, etat: autorisé, date_autorisation: 2025-03-01, surface_industrie_m2: 2129, surface_entrepot_m2: 300}
+          - {type_autorisation: PC, etat: annulé, date_autorisation: 2025-03-01, surface_industrie_m2: 90000, surface_entrepot_m2: 0}
+          - {type_autorisation: PC, etat: autorisé, date_autorisation: 2026-03-01, surface_industrie_m2: 50000, surface_entrepot_m2: 0}
+      - input: ref('fct_bornes_recharge')
+        rows:
+          - {puissance_kw: 744, nb_pdc_rapides: 4}
+          - {puissance_kw: 22, nb_pdc_rapides: 0}
+    expect:
+      rows:
+        - {activite: irve, champ: puissance_mw, valeur: 0.74}
+        - {activite: industrie, champ: conso_mwh, valeur: 120}
+        - {activite: logistique, champ: conso_mwh, valeur: 80}
+        - {activite: industrie, champ: surface_m2, valeur: 2100}

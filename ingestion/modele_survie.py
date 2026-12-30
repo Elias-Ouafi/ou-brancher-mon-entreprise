@@ -90,7 +90,7 @@ def lire_cohortes(base: Path, annees: tuple[int, ...]) -> Cohorte:
         lignes = connection.execute(
             "select nb_ouvertures, nb_actives_3_ans, code_departement, code_naf2, type_ouverture,"
             f" taux_secteur, {', '.join(VARIABLES_LIEU)}"
-            " from gold.fct_apprentissage_survie where cohorte in (select unnest(?))"
+            " from intermediaire.fct_apprentissage_survie where cohorte in (select unnest(?))"
             " order by cohorte, code_insee_commune, code_naf2, type_ouverture",
             [list(annees)],
         ).fetchnumpy()

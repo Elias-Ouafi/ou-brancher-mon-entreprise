@@ -3,40 +3,6 @@ version: 2
 # Couche gold : tables métier prêtes à l'emploi (dashboard, analyses).
 # Unités dans le nom des colonnes : _mw (puissance), _gwh / _mwh (énergie).
 models:
-  - name: fct_production_filiere
-    description: Production par filière au format long, au pas de mesure.
-    data_tests:
-      - unique_combination:
-          arguments:
-            columns: [date_heure, filiere]
-    columns:
-      - name: filiere
-        data_tests:
-          - not_null
-          - relationships:
-              arguments:
-                to: ref('dim_filiere')
-                field: filiere
-
-  - name: fct_mix
-    description: Mix électrique au pas de mesure, avec regroupements par famille et parts.
-    columns:
-      - name: date_heure
-        data_tests: [unique, not_null]
-      - name: part_bas_carbone
-        description: Part de la production issue de filières bas-carbone (0 à 1).
-        data_tests:
-          - accepted_range:
-              arguments:
-                min_value: 0
-                max_value: 1
-      - name: part_renouvelable
-        data_tests:
-          - accepted_range:
-              arguments:
-                min_value: 0
-                max_value: 1
-
   - name: fct_mix_journalier
     description: Bilan énergétique et carbone par jour civil (heure de Paris).
     columns:
@@ -86,20 +52,6 @@ models:
         data_tests: [unique, not_null]
       - name: est_minorant
         description: Vrai si au moins un IRIS est sous secret statistique.
-
-  - name: fct_conso_entreprises_adresse
-    description: >
-      Entreprises raccordées à Enedis à une adresse, dernière année publiée : une ligne par
-      commune et adresse normalisée, secteurs additionnés. Une consommation déjà présente à
-      l'adresse demandée signale un raccordement existant ; son absence ne prouve rien
-      (adresse libellée autrement, site raccordé à RTE ou à une ELD).
-    data_tests:
-      - unique_combination:
-          arguments:
-            columns: [code_insee_commune, adresse_normalisee]
-    columns:
-      - name: consommation_mwh
-        data_tests: [not_null]
 
   - name: fct_conso_entreprises_commune
     description: >
@@ -224,24 +176,6 @@ models:
           - accepted_range:
               arguments:
                 min_value: 0
-
-  - name: fct_cout_horaire_profil
-    description: >
-      Coût (€ HTVA, option Heures Creuses non résidentielle) et carbone d'un profil type,
-      heure par heure. Ne dépend pas de l'adresse : prix péréqué, intensité nationale.
-    data_tests:
-      - unique_combination:
-          arguments:
-            columns: [profil, heure_utc]
-    columns:
-      - name: conso_kwh
-        data_tests:
-          - not_null
-          - accepted_range:
-              arguments:
-                min_value: 0
-      - name: prix_htva_eur_kwh
-        description: Nul hors de la grille `tarifs_hphc`.
 
   - name: fct_cout_mensuel_profil
     description: >
@@ -454,16 +388,6 @@ models:
           - accepted_values:
               arguments:
                 values: [eaux superficielles, eaux souterraines, eaux superficielles et souterraines]
-  - name: fct_diplomes_commune
-    description: >
-      Diplômés du supérieur et titulaires d'un CAP-BEP ou d'un bac par commune (Insee), avec
-      le centre de la commune ; le diagnostic somme les communes à moins de 45 minutes en
-      voiture de l'adresse.
-    columns:
-      - name: code_insee_commune
-        data_tests: [unique, not_null]
-      - name: latitude
-        data_tests: [not_null]
   - name: zone_emploi_commune
     description: Zone d'emploi 2020 de chaque commune (Insee).
     columns:
@@ -563,69 +487,6 @@ models:
         data_tests: [not_null]
       - name: est_annee_complete
         data_tests: [not_null]
-  - name: fct_conso_activite_commune
-    description: >
-      Consommation annuelle des entreprises raccordées à Enedis par commune en vigueur depuis 2011,
-      industrie et tertiaire. Une commune sans ligne une année n'a aucune entreprise raccordée à
-      Enedis. Limites : ni clients de RTE, ni réseaux des entreprises locales de distribution, ni
-      petits professionnels.
-    data_tests:
-      - unique_combination:
-          arguments:
-            columns: [code_insee_commune, annee]
-    columns:
-      - name: consommation_mwh
-        data_tests: [not_null]
-  - name: fct_apprentissage_implantation
-    description: >
-      Table d'apprentissage du modèle d'implantation : une ligne par commune continentale et par
-      fenêtre de 3 ans (`annee_debut` : 2017, 2020, 2023). Cible : au moins un grand permis
-      d'industrie ou d'entrepôt non annulé dans la fenêtre. Variables arrêtées avant la fenêtre :
-      grands et petits permis des 4 et 7 années précédentes, dans la commune et dans les autres
-      communes à 15 km de centre à centre (7 ans absents en 2017, la liste des permis débutant en 2013) ;
-      surfaces d'activité des 15 années précédentes, de la commune et à 15 km, et nombre de ces
-      années à 5 000 m² ou plus (série communale depuis 2002) ; salariés de l'industrie et de la
-      logistique au 31 décembre précédent, de la commune et à 15 km (Urssaf) ;
-      population du dernier recensement entièrement collecté avant ; consommation des entreprises
-      (Enedis) de l'année précédente, vide hors réseau Enedis ou sans entreprise. Limites : routes et pôles de
-      fret à leur état actuel, faute d'historique ; un permis annulé depuis est retiré du passé,
-      la date d'annulation n'étant pas publiée.
-    data_tests:
-      - unique_combination:
-          arguments:
-            columns: [code_insee_commune, annee_debut]
-    columns:
-      - name: est_positive
-        data_tests: [not_null]
-      - name: grands_permis_4_ans
-        data_tests: [not_null]
-      - name: surface_15_ans_m2
-        data_tests: [not_null]
-      - name: salaries_industrie
-        data_tests: [not_null]
-      - name: salaries_logistique
-        data_tests: [not_null]
-      - name: distance_route_km
-        data_tests: [not_null]
-      - name: distance_fret_km
-        data_tests: [not_null]
-  - name: fct_apprentissage_survie
-    description: >
-      Table d'apprentissage du modèle de survie : une ligne par commune, division NAF, type et année
-      d'ouverture (`cohorte`, depuis 2014). Cible : établissements encore actifs trois ans après,
-      sur le nombre d'ouvertures. Variables du lieu arrêtées au 1er janvier de la cohorte : écarts de survie passés
-      de la zone d'emploi et de la commune, sur trois cohortes aux trois ans finis avant cette date ;
-      ouvertures des trois années précédentes ; salariés, surfaces d'activité et consommation des
-      années précédentes. Limite : zones d'emploi dans leur tracé de 2020.
-    data_tests:
-      - unique_combination:
-          arguments:
-            columns: [cohorte, code_insee_commune, code_naf2, type_ouverture]
-    columns:
-      - name: taux_secteur
-        data_tests: [not_null]
-      - name: code_departement
-        data_tests: [not_null]
   - name: fct_survie_zone_emploi
     description: >
       Établissements employeurs ouverts par des sociétés dans la zone d'emploi sur cinq années, et
@@ -648,11 +509,38 @@ models:
                 values: [au-dessus, comparable, en dessous]
       - name: part_active_france
         data_tests: [not_null]
+  - name: fct_ordres_grandeur_activite
+    description: >
+      Puissance, consommation et surface proposées au formulaire selon l'activité, à deux chiffres
+      significatifs. Une valeur sans source officielle n'a pas de ligne : le champ reste vide.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [activite, champ]
+    columns:
+      - name: activite
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [irve, industrie, logistique]
+      - name: champ
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [puissance_mw, conso_mwh, surface_m2]
+      - name: valeur
+        data_tests: [not_null]
+      - name: source
+        data_tests: [not_null]
   - name: fct_prix_locaux
     description: >
       Prix de vente au m² des locaux d'activité (DVF) sur les cinq dernières années de ventes :
       médiane et quartiles par commune et par département. `fiable` dit si la zone compte assez
       de ventes (variable `locaux_min_ventes`) ; sinon l'appelant se replie sur le département.
+      `position_france` compare la médiane de la zone à celle de toutes les ventes du pays, à
+      25 % près (variable `locaux_marge_france`).
     data_tests:
       - unique_combination:
           arguments:
@@ -666,6 +554,14 @@ models:
                 values: [commune, departement]
       - name: prix_m2_median
         data_tests: [not_null]
+      - name: prix_m2_france
+        data_tests: [not_null]
+      - name: position_france
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [en dessous, comparable, au-dessus]
       - name: nb_ventes
         data_tests: [not_null]
   - name: fct_continuite_departement
@@ -680,57 +576,6 @@ models:
       - name: part_mal_alimentes_pct
         data_tests: [not_null]
       - name: depasse_seuil
-        data_tests: [not_null]
-  - name: fct_plans_prevention_commune
-    description: >
-      Plans de prévention des risques (PPRN, PPRT, PPRM) en vigueur dans chaque commune, selon
-      le dernier export GASPAR : approuvés ou prescrits, les caducs écartés. Un plan impose un
-      règlement aux constructions de ses zones : c'est ce qui fait passer le critère « risques »
-      du verdict à vérifier, à la maille commune (le zonage à la parcelle n'est pas publié ici).
-    data_tests:
-      - unique_combination:
-          arguments:
-            columns: [code_insee_commune, code_procedure]
-    columns:
-      - name: code_insee_commune
-        data_tests:
-          - not_null
-          - exact_length:
-              arguments:
-                length: 5
-      - name: type_plan
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: [PPRN, PPRT, PPRM]
-      - name: etat
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: [approuvé, prescrit]
-      - name: millesime
-        data_tests: [not_null]
-  - name: fct_risques_commune
-    description: >
-      Risques recensés dans chaque commune selon le dernier export GASPAR. Repli du
-      diagnostic quand l'API Géorisques ne répond pas : maille commune, jamais l'adresse.
-    data_tests:
-      - unique_combination:
-          arguments:
-            columns: [code_insee_commune, num_risque]
-    columns:
-      - name: code_insee_commune
-        data_tests:
-          - not_null
-          - exact_length:
-              arguments:
-                length: 5
-      - name: famille
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: [naturel, technologique]
-      - name: millesime
         data_tests: [not_null]
   - name: fct_poles_fret
     description: >

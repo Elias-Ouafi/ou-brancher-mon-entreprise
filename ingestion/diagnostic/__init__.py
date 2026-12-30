@@ -35,6 +35,7 @@ from ingestion.diagnostic.lignes_facture import (
     ligne_activite,
     ligne_cout_raccordement,
     ligne_cout_site,
+    ligne_proposes,
 )
 from ingestion.diagnostic.lignes_site import (
     LIBELLES_ACCES,
@@ -74,8 +75,13 @@ from ingestion.diagnostic.verdict import (
     ETATS_CRITERE,
     GROUPES,
     Critere,
+    a_un_obstacle,
+    facteurs,
+    phrase_facteurs,
+    phrase_survie,
     phrase_verdict,
     prochaine_demarche,
+    reponse,
     verdict,
 )
 
@@ -98,6 +104,7 @@ __all__ = [
     "Friche",
     "PlanPrevention",
     "ZoneRte",
+    "a_un_obstacle",
     "avec_risques_locaux",
     "calendrier_zone",
     "code_commune_parent",
@@ -124,6 +131,7 @@ __all__ = [
     "essentiel",
     "essentiel_en_dict",
     "euros_arrondis",
+    "facteurs",
     "formater_diagnostic",
     "formater_essentiel",
     "gwh_fr",
@@ -136,6 +144,7 @@ __all__ = [
     "ligne_cout_site",
     "ligne_diplomes_par_poste",
     "ligne_meme_secteur",
+    "ligne_proposes",
     "ligne_survie",
     "ligne_tissu",
     "lignes_obligations_solaires",
@@ -147,9 +156,12 @@ __all__ = [
     "liste_risques",
     "nombre_court",
     "nombre_fr",
+    "phrase_facteurs",
+    "phrase_survie",
     "phrase_verdict",
     "pourcentage",
     "prochaine_demarche",
+    "reponse",
     "sections",
     "verdict",
 ]

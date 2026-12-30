@@ -23,10 +23,12 @@ models:
     # plus simple à raisonner qu'un modèle incrémental.
     +materialized: table
     # Nettoyage sans calcul lourd : une vue évite de stocker la donnée une fois de plus, sans
-    # allonger la construction
+    # allonger la construction. L'étoile, lue par gold et par les sorties, s'écrit en tables
     silver:
       +schema: silver
       +materialized: view
+      etoile:
+        +materialized: table
       # Copiée telle quelle dans l'application Windows (`export_app.py`)
       prix_entreprises:
         +materialized: table
@@ -35,8 +37,6 @@ models:
       +materialized: view
     gold:
       +schema: gold
-    etoile:
-      +schema: etoile
 
 snapshots:
   eco2mix:
@@ -51,3 +51,12 @@ seeds:
     +schema: gold
     # Recréés à chaque run : un seed qui gagne une colonne ne bloque pas le warehouse existant
     +full_refresh: true
+    # Dimensions de l'étoile
+    dim_departement:
+      +schema: silver
+    dim_region:
+      +schema: silver
+    dim_naf2:
+      +schema: silver
+    dim_filiere:
+      +schema: silver

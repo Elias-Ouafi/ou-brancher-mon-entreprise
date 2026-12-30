@@ -89,7 +89,7 @@ def chercher_sites(
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
             connu = connection.execute(
-                "select count(*) from etoile.dim_departement_region where code_departement = ?",
+                "select count(*) from silver.dim_departement_region where code_departement = ?",
                 [departement],
             ).fetchone()[0]
             if not connu:

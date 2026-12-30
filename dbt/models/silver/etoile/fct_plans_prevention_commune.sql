@@ -20,8 +20,8 @@ select
     -- Familles d'aléas du plan (« Inondation, Mouvement de terrain »), sans doublon
     string_agg(distinct libelle_risque, ', ' order by libelle_risque) as risques,
     case any_value(etat) when 'Opposable' then 'approuvé' else 'prescrit' end as etat,
-    cast(nullif(any_value(date_prescription), '') as date) as date_prescription,
-    cast(nullif(any_value(date_approbation), '') as date) as date_approbation,
+    cast(nullif(any_value(date_prescription), '') as date) as jour_prescription,
+    cast(nullif(any_value(date_approbation), '') as date) as jour_approbation,
     cast(any_value(millesime) as date) as millesime
 from dernier_export
 where etat in ('Opposable', 'Prescrit')

@@ -872,7 +872,6 @@ def risques(t):
         t.pose("cheminee", x + 0.15, z - 0.02, 0.04, sy=0.22, r=0.03)
     with t.mobile("crue", [CRUES[t.niv - 1]]):
         t.pose(f"crue_{t.niv}", 0, 0, 1, 0, "~crue")
-    t.enseigne("risque", -0.26, 0.2)
     if t.niv == 3:
         t.verdure(8, buissons=0)
         return
@@ -905,14 +904,14 @@ def competences(t):
 
 
 # Bureaux et entrepôt à vendre : un petit bâtiment, puis un immeuble, puis un quartier d'affaires.
-# Aucun décor commun : la clé et son immeuble miniature disent seuls le sujet
+# La clé et son immeuble miniature disent le sujet ; un immeuble neuf monte à côté, sous sa grue
 def locaux(t):
     t.fond(HERBE)
     t.parvis(PAVE, 0.41)
-    long, etages = t.selon(0.33, 0.35, 0.37), t.selon(3, 5, 7)
-    x, z = t.selon(0.1, 0.1, 0.04), t.selon(-0.04, -0.06, -0.06)
+    long, etages = t.selon(0.33, 0.35, 0.33), t.selon(3, 5, 7)
+    x, z = t.selon(0.1, 0.1, 0.06), t.selon(-0.04, -0.06, -0.06)
     t.immeuble(x, z, long, etages, 0.17)
-    s = t.selon(0.95, 1.05, 1.15)
+    s = t.selon(0.95, 1.05, 1.05)
     haut = t.selon(0.035, 0.09, 0.15)
     t.pose("banderole", x, z + 0.093, s, 0, BORD, y=haut)
     # Rien ne pousse devant la banderole ; une autre à l'arrière, la carte se regarde de partout
@@ -923,39 +922,70 @@ def locaux(t):
         t.pose("banderole", 0.06, -0.358, 0.8, math.pi, BORD, y=0.28)
     else:
         t.pose("banderole", x, z - 0.093, s, math.pi, BORD, y=haut)
-    t.halle(t.selon(-0.23, -0.24, -0.27), t.selon(-0.06, -0.05, -0.05), 0.2, 0.07, 0.18)
-    for k, x in enumerate((-0.29, -0.2)[: t.selon(1, 2, 2)]):
-        t.pose("camion", x, 0.1, 1, math.pi, VIFS[k + 1], r=0.03)
+    t.halle(0.29, 0.17, 0.16, 0.045, 0.1)
+    if t.niv > 1:
+        t.pose("camion", 0.29, 0.25, 0.9, TAU / 4, VIFS[2], r=0.03)
+    chantier(t, -0.26, -0.07, t.selon(2, 4, 6))
     t.allee([(0.1, 0.07), (0.1, 0.18), (0.04, 0.3), (0, 0.44)], 0.05, "#f6f1e1")
-    t.garees(0.25, 0.17, t.selon(3, 4, 5))
-    t.garees(-0.27, 0.19, t.selon(3, 4, 5))
+    t.garees(-0.28, 0.17, t.selon(3, 4, 5))
     t.foule(0.1, 0.13, 0.08, 0.06, 2 * t.niv)
     t.pose("cle_locaux", -0.07, 0.24, t.selon(0.85, 0.95, 1.05), 0.2, r=0.1)
     t.degage(-0.02, 0.2, 0.3, 0.2)
     t.verdure(15)
 
 
-# Commerces, ateliers et bureaux mêlés : une rue, puis une place, puis un quartier d'affaires
+# Structure apparente sous sa grue : la flèche balaie l'immeuble sans sortir du socle
+def chantier(t, x, z, etages):
+    pas = 0.045
+    terre = [(x - 0.12, z - 0.12), (x + 0.15, z - 0.12), (x + 0.15, z + 0.12), (x - 0.12, z + 0.12)]
+    t.plat("#b8996b", terre, 0.0025)
+    for k in range(etages):
+        t.pose("chantier_etage", x, z, 0.18, y=k * pas, sy=pas, sz=0.15)
+    t.pose("chantier_toit", x, z, 0.18, y=etages * pas, sy=pas, sz=0.15)
+    t.pris += [(x + q, z + w, 0.07) for q in (-0.06, 0.06) for w in (-0.05, 0.06)]
+    troncons = math.ceil((etages * pas + 0.13) / 0.06)
+    mat = x + 0.125
+    for k in range(troncons):
+        t.pose("grue_mat", mat, z - 0.02, y=k * 0.06)
+    t.pose("bloc", mat, z - 0.02, 0.04, 0, "#a29e93", sy=0.012, r=0.03)
+    with t.mobile("grue", [0.3, 26], mat, troncons * 0.06, z - 0.02):
+        t.pose("grue_fleche", 0, 0, 1, math.pi + 0.3)
+    for q in (-0.075, 0, 0.075):
+        t.pose("barriere", x + q, z + 0.108)
+
+
+# Une allée commerçante : poissonnier, boucher, primeur et banque alignés, puis un marché en face,
+# puis la ville derrière. Le camion ravitaille ; un billet s'envole d'un étal, une vente
 def tissu(t):
     t.fond(PRE)
     t.parvis(PAVE, 0.42)
-    stores = ("#b23a2e", "#2f6fa8", "#3b7f4a", "#d9a733", "#8a5fa8")
-    for k, x in enumerate(rangee(4, 0.135)):
-        t.pose("boutique", x - 0.02, 0.05, 1.15, 0, stores[k], r=0.09)
-    t.halle(-0.2, -0.16, 0.2, 0.07, 0.12, forme="dent", accent="#e06a3a")
-    t.immeuble(0.02, -0.17, 0.16, t.selon(3, 5, 6), 0.12)
+    t.plat("#f6f1e1", [(-0.5, -0.02), (0.5, -0.02), (0.5, 0.1), (-0.5, 0.1)], 0.003)
+    commerces = ("poissonnerie", "boucherie", "primeur", "banque")
+    for nom, x in zip(commerces, rangee(4, 0.194), strict=True):
+        t.pose(nom, x, -0.08, 1.08, r=0.1)
+        t.pris.append((x, 0.04, 0.09))
+    ventes = [(x + 0.055, 0.16, 0.05) for x in rangee(4, 0.194)]
+    t.route([(-0.4, 0.15), (0.4, 0.15)], 0.075)
+    # Au départ, seul instant d'une carte sans animation, les camions sont entre deux étals
+    departs = t.selon((0.25,), (0.25,), (0.195, 0.695))
+    for depart, teinte in zip(departs, ("#2f8fb8", "#e06a3a"), strict=False):
+        t.navette(0.15, -0.33, 0.33, 15, depart, teinte, "camion_marche", 1.35)
+    etals = t.selon((), (-0.13, 0.13), (-0.21, 0, 0.21))
+    for k, x in enumerate(etals):
+        t.pose("etal", x, 0.29, 1.15, 0, ("#e06a3a", "#2f8fb8", "#d9a733")[k], r=0.09)
+        ventes.append((x + 0.04, 0.14, 0.31))
+    for k, (x, y, z) in enumerate(ventes):
+        with t.mobile("billet", [k], x, y, z):
+            t.pose("billet", 0, 0, 1.15)
     if t.niv > 1:
-        t.halle(0.24, -0.16, 0.18, 0.08, 0.13, accent="#2f8fb8")
-        for k, x in enumerate((0.13, 0.27)):
-            t.pose("boutique", x, 0.23, 1.05, 0, stores[k + 3], r=0.085)
+        t.immeuble(-0.16, -0.23, 0.2, t.selon(0, 5, 7), 0.11)
+        t.immeuble(0.14, -0.23, 0.2, t.selon(0, 4, 6), 0.11)
     if t.niv > 2:
-        t.immeuble(-0.14, -0.32, 0.16, 9, 0.1)
-        t.tour(0.1, -0.33, 0.1, 15)
-        t.pose("boutique", -0.01, 0.23, 1.05, 0, stores[1], r=0.085)
-    t.enseigne("metier", -0.29, 0.21)
-    t.foule(0, 0.15, 0.55, 0.05, 8 * t.niv)
-    t.degage(0, 0.17, 0.6, 0.14)
-    t.verdure(11)
+        t.tour(0, -0.35, 0.11, 15)
+    t.foule(0, 0.075, 0.68, 0.03, 6 * t.niv)
+    t.foule(0, 0.23, 0.6, 0.03, 4 * t.niv)
+    t.degage(0, 0.22, 0.6, 0.2)
+    t.verdure(13)
 
 
 # Files de voitures sous un feu : une voie, puis deux, puis trois, de plus en plus denses

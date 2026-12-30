@@ -420,9 +420,7 @@ def build_parser() -> argparse.ArgumentParser:
     sites.add_argument("--format", choices=["texte", "csv", "json"], default="texte")
     sites.add_argument("--output", help="fichier de sortie (défaut : sortie standard)")
 
-    carte = subparsers.add_parser(
-        "carte", help="carte 3D par système électrique : raccorder et territoire"
-    )
+    carte = subparsers.add_parser("carte", help="carte 3D : décider et territoire")
     carte.add_argument("--adresse", help="adresse à épingler sur la carte, entre guillemets")
     carte.add_argument(
         "--puissance", type=_parse_puissance, help="puissance du projet en MW : qui raccorde"

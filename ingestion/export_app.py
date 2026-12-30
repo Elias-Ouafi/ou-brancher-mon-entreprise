@@ -15,27 +15,24 @@ from ingestion.extract_geo import (
     dernier_geojson,
 )
 
-# Tables volumineuses que l'application ne lit pas : calculs intermédiaires, apprentissage des
-# modèles d'implantation et de survie, rapport mensuel
-GOLD_EXCLU = frozenset(
+# Tables silver lues par l'application : l'étoile garde le reste, au grain le plus fin, pour gold
+SILVER_INCLUS = frozenset(
     {
-        "fct_apprentissage_implantation",
-        "fct_apprentissage_survie",
-        "fct_conso_activite_commune",
-        "fct_production_filiere",
-        "fct_cout_horaire_profil",
-        "fct_mix",
-        "fct_mix_journalier",
+        "prix_entreprises",
+        "dim_commune",
+        "dim_departement_region",
+        "dim_naf2",
+        "dim_risque",
+        "fct_conso_entreprises",
+        "fct_diplomes_commune",
+        "fct_plans_prevention_commune",
+        "fct_risques_commune",
     }
 )
-# Seule table silver lue par le rapport PDF (historique des prix)
-SILVER_INCLUS = frozenset({"prix_entreprises"})
 
 
 def _a_copier(schema: str, table: str) -> bool:
-    if schema == "silver":
-        return table in SILVER_INCLUS
-    return schema == "etoile" or (schema == "gold" and table not in GOLD_EXCLU)
+    return schema == "gold" or (schema == "silver" and table in SILVER_INCLUS)
 
 
 # Mêmes schémas et mêmes noms que le warehouse complet : les requêtes ne changent pas
@@ -46,7 +43,7 @@ def exporter_base(source: Path, destination: Path) -> None:
         tables = connection.execute(
             "select schema_name, table_name from duckdb_tables() where database_name = 'source'"
         ).fetchall()
-        for schema in ("bronze", "silver", "gold", "etoile"):
+        for schema in ("bronze", "silver", "gold"):
             connection.execute(f"create schema {schema}")
         for schema, table in tables:
             if _a_copier(schema, table):

@@ -23,11 +23,14 @@ from ingestion.diagnostic import (
     DiagnosticIndisponibleError,
     DonneesAbsentesError,
     cout_raccordement_court,
+    facteurs,
     ligne_chargements,
     ligne_cout_raccordement,
+    ligne_proposes,
     lire_chargements,
     phrase_verdict,
     prochaine_demarche,
+    reponse,
     verdict,
 )
 from ingestion.eau import LIBELLES_NIVEAU, NIVEAUX
@@ -147,6 +150,25 @@ select commune as n, code_departement as c, rentree as a, etudiants as e,
     universites as u, ecoles as ec, lycees as ly, latitude as la, longitude as lo
 from gold.fct_poles_formation order by etudiants desc, commune
 """
+# Survie toutes activités : par secteur, une vingtaine de zones seulement ont assez d'ouvertures
+_SURVIE_SQL = """
+select code_zone_emploi as code, libelle_zone_emploi as n, part_active as p,
+    part_active_france as pf, position_france as pos, nb_ouvertures as o,
+    premiere_annee as a0, derniere_annee as a1
+from gold.fct_survie_zone_emploi where activite = 'ensemble' order by code_zone_emploi
+"""
+_COMMUNES_SQL = """
+select communes.longitude as lo, communes.latitude as la, communes.code_departement as c,
+    zones.code_zone_emploi as z
+from silver.dim_commune as communes
+inner join gold.zone_emploi_commune as zones using (code_insee_commune)
+where communes.longitude is not null
+order by code_insee_commune
+"""
+_ORDRES_SQL = """
+select activite as a, champ as c, valeur as v, source as s
+from gold.fct_ordres_grandeur_activite order by activite, champ
+"""
 _HORAIRE_SQL = """
 select code_insee_region as r, heure_locale as h, round(intensite_estimee_g_co2e_kwh) as g
 from gold.fct_carbone_horaire_zni order by code_insee_region, heure_locale
@@ -193,6 +215,17 @@ def lire_donnees_gold(database: Path) -> dict[str, Any]:
             gold["formation"] = _lignes(connection, _FORMATION_SQL)
         except duckdb.CatalogException:
             gold["formation"] = []
+        # De même pour la survie : la vue « Décider » est alors grise
+        try:
+            gold["survie"] = _lignes(connection, _SURVIE_SQL)
+            gold["communes"] = _lignes(connection, _COMMUNES_SQL)
+        except duckdb.CatalogException:
+            gold["survie"] = gold["communes"] = []
+        # Sans elles, le formulaire ne propose rien
+        try:
+            gold["ordres"] = _lignes(connection, _ORDRES_SQL)
+        except duckdb.CatalogException:
+            gold["ordres"] = []
         # Corse et outre-mer seulement ; absent d'un warehouse antérieur au curseur horaire
         try:
             gold["horaire"] = _lignes(connection, _HORAIRE_SQL)
@@ -241,6 +274,24 @@ def _formation_par_case(grilles: list[Grille], poles: list[dict[str, Any]]) -> l
     return list(par_case.values())
 
 
+# Zone d'emploi d'une case : celle de la commune de son département la plus proche de son centre.
+def _zones_emploi(communes: list[dict[str, Any]]) -> dict[str, list[tuple[float, float, str]]]:
+    par_departement: dict[str, list[tuple[float, float, str]]] = {}
+    for c in communes:
+        par_departement.setdefault(c["c"], []).append((c["lo"], c["la"], c["z"]))
+    return par_departement
+
+
+def _zone_proche(communes: list[tuple[float, float, str]], lon: float, lat: float) -> str | None:
+    resserre = math.cos(math.radians(lat))
+    proche = min(
+        communes,
+        key=lambda c: ((c[0] - lon) * resserre) ** 2 + (c[1] - lat) ** 2,
+        default=None,
+    )
+    return proche[2] if proche else None
+
+
 def construire_donnees(
     grilles: list[Grille],
     altitudes: dict[tuple[float, float], float | None],
@@ -251,10 +302,14 @@ def construire_donnees(
     autres: list[Seconde] | None = None,
     monde: Monde | None = None,
 ) -> dict[str, Any]:
+    survie = gold.get("survie", [])
+    rangs_zones = {z["code"]: k for k, z in enumerate(survie)}
+    communes = _zones_emploi(gold.get("communes", []))
     cases: list[list[Any]] = []
     for indice, grille in enumerate(grilles):
         for case in grille.cases:
-            # Mer : 3 valeurs ; terre voisine : 4 ; case française : 8
+            # Mer : 3 valeurs ; terre voisine : 4 ; case française : 9, la dernière étant le rang de
+            # sa zone d'emploi, nul si la survie n'y est pas évaluée
             if not case.departement:
                 cases.append([indice, case.c, case.r, *([1] if case.etranger else [])])
                 continue
@@ -270,6 +325,9 @@ def construire_donnees(
                     round(max(mesures)) if mesures else 0,
                     round(case.lat, 2),
                     round(case.lon, 2),
+                    rangs_zones.get(
+                        _zone_proche(communes.get(case.departement, []), case.lon, case.lat)
+                    ),
                 ]
             )
     return {
@@ -286,6 +344,7 @@ def construire_donnees(
             for g in grilles
         ],
         "cases": cases,
+        "survie": survie,
         "monde": _monde_en_donnees(monde),
         "departements": gold["departements"],
         "sites": [
@@ -329,6 +388,7 @@ def construire_donnees(
         "prix": gold.get("prix", []),
         "horaire": _horaire_par_region(gold.get("horaire", [])),
         "seuils": gold.get("seuils", []),
+        "ordres": gold.get("ordres", []),
         "donnees": gold.get("donnees"),
         "adresse": construire_adresse(grilles, territoire, verdict_adresse, autres),
     }
@@ -433,7 +493,8 @@ def facteurs_carte(d: Diagnostic) -> list[dict[str, Any]]:
     if m := d.main_oeuvre:
         mesures["competences"] = ("Compétences", m.nb_diplomes)
     if d.prix_locaux:
-        mesures["locaux"] = ("Prix des locaux", d.prix_locaux.prix_m2_median)
+        rang = {"atout": 1, "dans la moyenne": 2, "point faible": 3}[d.prix_locaux.avis]
+        mesures["locaux"] = ("Prix des locaux", rang)
     if d.tissu:
         mesures["tissu"] = ("Tissu économique", d.tissu.zone.nb_etablissements)
     if d.trafic:
@@ -473,8 +534,20 @@ def verdict_carte(diagnostic: Diagnostic) -> dict[str, Any]:
     return {
         "phrase": phrase_verdict(criteres),
         "demarche": prochaine_demarche(criteres),
+        # Ordre de lecture de la fiche, le même que dans `essentiel`
+        "reponse": reponse(diagnostic, criteres),
+        "facteurs_compte": facteurs(criteres),
+        "survie": None
+        if (vie := diagnostic.survie) is None
+        else {
+            "valeur": next(c.valeur for c in criteres if c.nom == "Survie à 3 ans"),
+            "code": vie.code_zone_emploi,
+            "zone": vie.zone_emploi,
+            "annees": [vie.premiere_annee, vie.derniere_annee],
+        },
         "criteres": [asdict(c) for c in criteres],
         "resume": resume_adresse(diagnostic),
+        "proposes": ligne_proposes(diagnostic),
         "cout_raccordement": cout_raccordement_court(diagnostic)
         if ligne_cout_raccordement(diagnostic)
         else None,

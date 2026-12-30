@@ -368,11 +368,8 @@ def rotor(f):
 
 
 # Avant vers z, posé sur la route
-def camion(f):
+def cabine(f):
     f.boite(SOMBRE, 0, 0.0055, -0.002, 0.02, 0.005, 0.08)
-    f.boite(ACCENT, 0, 0.0115, -0.012, 0.027, 0.033, 0.064, 0.0016)
-    f.boite(COQUE, 0, 0.0435, -0.012, 0.02, 0.002, 0.056)
-    f.boite(GRIS, 0, 0.0135, -0.0445, 0.022, 0.028, 0.0015)
     cote = [(0.022, 0.0065), (0.044, 0.0065), (0.0455, 0.018), (0.04, 0.034), (0.034, 0.039)]
     cote += [(0.022, 0.039)]
     f.peau(COQUE, [[(x, y, z) for z, y in cote] for x in (-0.013, 0.013)])
@@ -383,10 +380,42 @@ def camion(f):
         f.boite(AMBRE, s * 0.0095, 0.0085, -0.0445, 0.005, 0.0022, 0.002)
         for z in (0.034, -0.017, -0.031):
             f.roue(s * 0.0108, 0.0058, z, 0.0058, 0.0042)
+
+
+def camion(f):
+    cabine(f)
+    f.boite(ACCENT, 0, 0.0115, -0.012, 0.027, 0.033, 0.064, 0.0016)
+    f.boite(COQUE, 0, 0.0435, -0.012, 0.02, 0.002, 0.056)
+    f.boite(GRIS, 0, 0.0135, -0.0445, 0.022, 0.028, 0.0015)
     if not f.loin:
         for k in range(6):
             for s in (-1, 1):
                 f.boite(ACCENT, s * 0.0137, 0.0145, -0.038 + k * 0.0104, 0.0012, 0.026, 0.0024)
+
+
+# Plateau découvert : ce sont les cageots qui disent le ravitaillement
+def camion_marche(f):
+    cabine(f)
+    f.boite("#c9a06a", 0, 0.0115, -0.012, 0.028, 0.003, 0.066)
+    for c in (-1, 1):
+        f.boite(ACCENT, c * 0.0137, 0.0125, -0.012, 0.0014, 0.011, 0.066)
+    f.boite(ACCENT, 0, 0.0125, -0.0445, 0.028, 0.011, 0.0014)
+    teintes = (
+        "#d8392b",
+        "#6fae3c",
+        "#f0982c",
+        "#7fa9c4",
+        "#f2cf3a",
+        "#6fae3c",
+        "#d8392b",
+        "#f0982c",
+    )
+    for k, teinte in enumerate(teintes):
+        x, z = (k % 2 - 0.5) * 0.0125, -0.0355 + k // 2 * 0.0157
+        etage = 0.0145 + (0.013 if k in (2, 3, 4) else 0)
+        if etage > 0.02:
+            f.boite("#c9a06a", x, 0.0145, z, 0.0118, 0.012, 0.0148)
+        cageot(f, teinte, x, etage, z, 0.0118, 0.0148, 0.009)
 
 
 # Avant vers x, roues au sol
@@ -1989,18 +2018,6 @@ def enseigne_reseau(f):
     decoupe(f, "*#ffc93a", [*eclair, (0.006, 0.02)], 0.022, HAUT_ENSEIGNE)
 
 
-# Mallette : l'activité économique, de l'atelier au bureau
-def enseigne_metier(f):
-    medaillon(f, "#ffffff")
-    cuir, y = "#6b4a2a", HAUT_ENSEIGNE
-    for c in (-1, 1):
-        f.boite(cuir, c * 0.022, y + 0.03, 0, 0.009, 0.032, 0.03)
-    f.boite(cuir, 0, y + 0.056, 0, 0.053, 0.009, 0.03)
-    f.boite(cuir, 0, y - 0.058, 0, 0.15, 0.092, 0.042, 0.004)
-    f.boite("#4a3220", 0, y - 0.018, 0, 0.152, 0.006, 0.045)
-    f.boite(AMBRE, 0, y - 0.027, 0, 0.022, 0.022, 0.05, 0.002)
-
-
 # Usine à toit en dents de scie et sa cheminée : le panneau d'entrée d'une zone d'activité
 def enseigne_zone(f):
     medaillon(f, "#ffffff")
@@ -2021,20 +2038,6 @@ def triangle(f):
             for da in (0,) if f.loin else (-0.12, -0.04, 0.04, 0.12):
                 points.append((math.sin(a + da) * r, math.cos(a + da) * r))
         decoupe(f, teinte, points, ep, 0.28)
-
-
-# Maison prise par les flots : un aléa naturel, quand le Seveso porte une flamme
-def enseigne_risque(f):
-    triangle(f)
-    maison = [(-0.034, -0.02), (0.034, -0.02), (0.034, 0.018), (0.047, 0.018), (0, 0.066)]
-    decoupe(f, SOMBRE, [*maison, (-0.047, 0.018), (-0.034, 0.018)], 0.022, 0.28)
-    n = 6 if f.loin else 16
-    for y, demi in ((-0.033, 0.074), (-0.054, 0.086)):
-        crete = [
-            ((2 * k / n - 1) * demi, y + 0.006 * math.sin(k / n * 3 * TAU)) for k in range(n + 1)
-        ]
-        vague = [(x, v + 0.006) for x, v in crete] + [(x, v - 0.006) for x, v in reversed(crete)]
-        decoupe(f, "#1f5fa8", vague, 0.023, 0.28)
 
 
 def enseigne_danger(f):
@@ -2322,16 +2325,318 @@ def loupe(f):
 
 
 # Petit commerce : vitrine, store rayé, enseigne à la couleur demandée
-def boutique(f):
-    f.boite(COQUE, 0, 0, 0, 0.12, 0.1, 0.1, 0.003)
-    f.boite(OMBRE, 0, 0.1, 0, 0.128, 0.008, 0.108, 0.002)
-    f.boite(VERRE, -0.018, 0.012, 0.0505, 0.066, 0.042, 0.003)
-    f.boite("#5b4632", 0.038, 0, 0.0505, 0.024, 0.056, 0.003)
-    f.boite(ACCENT, 0, 0.078, 0.052, 0.1, 0.016, 0.005, 0.001)
-    n = 2 if f.loin else 8
+# Corps effilé le long de x : sections (x, demi-hauteur, demi-épaisseur)
+def fuseau(f, teinte, sections, ou, n=10):
+    n = 5 if f.loin else n
+    contours = [
+        [(x, math.cos(k * TAU / n) * h, math.sin(k * TAU / n) * w) for k in range(n)]
+        for x, h, w in sections
+    ]
+    f.peau(teinte, contours, ou)
+
+
+# Pastille ronde face à z
+def pastille(f, teinte, x, y, r, ep, ou, n=10):
+    tour = [(x + math.cos(k * TAU / n) * r, y + math.sin(k * TAU / n) * r) for k in range(n)]
+    f.peau(teinte, [[(u, v, z) for u, v in tour] for z in (-ep, ep)], ou)
+
+
+# Poisson long de 0,125, tête vers x
+def poisson(f, teinte, ou, n=10):
+    corps = [(-0.046, 0.005, 0.003), (-0.03, 0.013, 0.008), (-0.005, 0.024, 0.013)]
+    corps += [(0.018, 0.025, 0.014), (0.036, 0.018, 0.011), (0.05, 0.004, 0.003)]
+    fuseau(f, teinte, corps, ou, n)
+    queue = [(-0.042, 0), (-0.074, 0.027), (-0.064, 0), (-0.074, -0.027)]
+    f.peau(teinte, [[(x, y, z) for x, y in queue] for z in (-0.003, 0.003)], ou)
+
+
+def cageot(f, teinte, x, y, z, long, large, h, rx=0.0, graine=1):
+    f.boite("#c9a06a", x, y, z, long, h, large, rx=rx)
+    if f.loin:
+        f.boite(teinte, x, y + h * 0.9, z, long * 0.84, h * 0.45, large * 0.84, rx=rx)
+        return
+    r = long * 0.2
+    ou = pose(x, y, z, rx=rx)
+    n = max(2, round(large / long * 2))
+    for i in range(2):
+        for k in range(n):
+            c = ou @ Vector(
+                ((i - 0.5) * long * 0.42, h + r * 0.35, ((k + 0.5) / n - 0.5) * large * 0.86)
+            )
+            f.boule(teinte, *c, r, r, r, graine + i + k, bosses=0)
+
+
+# Échoppe large de 0,17, façade vers z : sa marchandise géante se dresse sur le toit
+def echoppe(f, mur, store):
+    f.boite(mur, 0, 0, 0, 0.17, 0.105, 0.1, 0.003)
+    f.boite(COQUE, 0, 0.105, 0, 0.178, 0.01, 0.108, 0.002)
+    f.boite(VERRE, -0.024, 0.014, 0.0505, 0.1, 0.048, 0.003)
+    f.boite("#5b4632", 0.058, 0, 0.0505, 0.028, 0.062, 0.003)
+    n = 3 if f.loin else 9
     for k in range(n):
-        x, large = (k + 0.5) / n * 0.12 - 0.06, 0.12 / n
-        f.boite(ACCENT if k % 2 else "#ffffff", x, 0.058, 0.066, large, 0.005, 0.036, rx=0.35)
+        x, large = ((k + 0.5) / n - 0.5) * 0.17, 0.17 / n
+        f.boite("#ffffff" if k % 2 else store, x, 0.068, 0.07, large, 0.005, 0.05, rx=0.38)
+
+
+# Étal de glace et ses poissons
+def poissonnerie(f):
+    echoppe(f, "#d3e6ee", "#1f6fb5")
+    f.boite("#2f7fb8", 0, 0, 0.112, 0.15, 0.03, 0.044)
+    f.boite("#f4fbff", 0, 0.028, 0.112, 0.154, 0.008, 0.048, rx=0.2)
+    for k in range(3 if f.loin else 5):
+        teinte = ("#7fa9c4", "#ee8262", "#5f8fae")[k % 3]
+        x = (k - (1 if f.loin else 2)) * (0.05 if f.loin else 0.029)
+        ou = pose(x, 0.041, 0.112, ry=TAU / 4 + 0.25, rz=-0.1) @ Matrix.Scale(0.33, 4)
+        poisson(f, teinte, ou, 6)
+    for x in (-0.028, 0.028):
+        f.barre(OMBRE, (x, 0.112, 0.02), (x, 0.15, 0.02), 0.0035, 6)
+    ou = pose(0.008, 0.166, 0.02) @ Matrix.Scale(1.3, 4)
+    poisson(f, "#3f8fc4", ou, 14)
+    nageoire = [(-0.02, 0.018), (0.02, 0.021), (-0.002, 0.04), (-0.024, 0.036)]
+    f.peau("#1f5f94", [[(x, y, z) for x, y in nageoire] for z in (-0.0025, 0.0025)], ou)
+    pastille(f, "#ffffff", 0.033, 0.006, 0.0062, 0.0125, ou)
+    pastille(f, SOMBRE, 0.034, 0.006, 0.0034, 0.0135, ou)
+    if not f.loin:
+        for x in (-0.016, -0.002, 0.012):
+            for c in (-1, 1):
+                f.boite("#1f5f94", 0.008 + x * 1.3, 0.152, 0.02 + c * 0.0175, 0.003, 0.026, 0.002)
+
+
+def jambon(f, ou, n=12):
+    chair = [(-0.05, 0.02, 0.018), (-0.044, 0.03, 0.026), (-0.02, 0.036, 0.031)]
+    chair += [(0.008, 0.029, 0.025), (0.03, 0.014, 0.013), (0.042, 0.01, 0.009)]
+    fuseau(f, "#c2523f", chair, ou, n)
+    fuseau(f, "#fbf3e2", [(0.036, 0.006, 0.006), (0.066, 0.0055, 0.0055)], ou, 8)
+    for c in (-1, 1):
+        bout = [(-0.008, 0.004, 0.004), (-0.004, 0.0085, 0.0085), (0.004, 0.0085, 0.0085)]
+        bout.append((0.008, 0.004, 0.004))
+        fuseau(f, "#fbf3e2", bout, ou @ Matrix.Translation((0.07, c * 0.0065, 0)), 8)
+
+
+# Tranche de viande bordée de gras, posée à plat
+def cotelette(f, x, y, z, e, ry):
+    ou = pose(x, y, z, rx=-TAU / 4 + 0.2, ry=ry) @ Matrix.Scale(e, 4)
+    contour = [(-0.5, -0.1), (-0.3, -0.42), (0.15, -0.4), (0.5, -0.05), (0.42, 0.3), (0, 0.4)]
+    contour.append((-0.4, 0.28))
+    for teinte, r, ep in (("#fbeede", 1, 0.09), ("#c22f2a", 0.82, 0.13)):
+        f.peau(teinte, [[(u * r, v * r, w) for u, v in contour] for w in (-ep, ep)], ou)
+    pastille(f, "#fbeede", 0.12, 0.04, 0.11, 0.17, ou, 7)
+
+
+# Côtelettes et saucisses en vitrine réfrigérée, jambon géant sur le toit
+def boucherie(f):
+    echoppe(f, "#f3e2da", "#b3261e")
+    f.boite("#8f1f1a", 0, 0, 0.112, 0.15, 0.03, 0.044)
+    f.boite("#ffffff", 0, 0.028, 0.112, 0.154, 0.006, 0.048, rx=0.2)
+    for k in range(2 if f.loin else 3):
+        cotelette(f, -0.054 + k * 0.034, 0.038, 0.112, 0.034, 0.3 * k)
+    for k in range(2 if f.loin else 4):
+        ou = pose(0.044 + k % 2 * 0.004, 0.041, 0.096 + k * 0.0105, rz=0.05) @ Matrix.Scale(0.4, 4)
+        saucisse = [(-0.05, 0.003, 0.003), (-0.04, 0.012, 0.012), (0.04, 0.012, 0.012)]
+        fuseau(f, "#a8402e", [*saucisse, (0.05, 0.003, 0.003)], ou, 6)
+    for x in (-0.03, 0.02):
+        f.barre(OMBRE, (x, 0.112, 0.02), (x, 0.145, 0.02), 0.0035, 6)
+    jambon(f, pose(-0.012, 0.17, 0.02, rz=0.35) @ Matrix.Scale(1.25, 4), 14)
+
+
+# Cageots en gradins, une couleur par produit ; pomme et carotte géantes sur le toit
+def primeur(f):
+    echoppe(f, "#eef0d8", "#3b8f3f")
+    produits = ("#d8392b", "#f0982c", "#6fae3c", "#f2cf3a", "#7a3f8a")
+    for rang, (y, z) in enumerate(((0.022, 0.104), (0.008, 0.132))):
+        f.boite("#8a6a48", 0, 0, z, 0.154, y, 0.024)
+        for k in range(5):
+            teinte = produits[(k + rang * 2) % 5]
+            cageot(f, teinte, (k - 2) * 0.031, y, z, 0.029, 0.027, 0.009, 0.3, k)
+    x, y, z = -0.034, 0.15, 0.015
+    f.boule("#d8392b", x, y, z, 0.04, 0.037, 0.038, 1, finesse=3, bosses=0)
+    f.barre("#5b4632", (x, y + 0.03, z), (x + 0.006, y + 0.052, z), 0.0032, 6)
+    feuille = [(0.004, 0.04), (0.018, 0.053), (0.038, 0.052), (0.024, 0.04)]
+    f.peau("#4f9a45", [[(x + u, y + v, z + w) for u, v in feuille] for w in (-0.003, 0.003)])
+    ou = pose(0.044, 0.156, 0.02, rz=1.35)
+    racine = [(-0.045, 0.002, 0.002), (-0.02, 0.0105, 0.0105), (0.012, 0.0165, 0.0165)]
+    fuseau(f, "#f0812c", [*racine, (0.028, 0.014, 0.014), (0.032, 0.005, 0.005)], ou, 12)
+    for a in (-0.45, 0, 0.45):
+        fane = [(0.026, 0.002, 0.002), (0.045, 0.006, 0.005), (0.064, 0.002, 0.002)]
+        tourne = Matrix.Translation((0.026, 0, 0)) @ Matrix.Rotation(a, 4, "Z")
+        fuseau(f, "#4f9a45", fane, ou @ tourne @ Matrix.Translation((-0.026, 0, 0)), 6)
+
+
+# Petit temple à fronton et porte de coffre-fort : pas de dôme, qui dirait l'université
+def banque(f):
+    pierre = "#e9e2cf"
+    f.boite(pierre, 0, 0, 0, 0.17, 0.125, 0.09, 0.002)
+    for k in range(3):
+        f.boite(PIERRE_CLAIRE, 0, k * 0.005, 0.062, 0.172, 0.005, 0.062 - k * 0.012)
+    for x in (-0.074, -0.05, 0.05, 0.074):
+        colonne(f, x, 0.015, 0.072, 0.098, 0.0075)
+    f.boite(PIERRE_CLAIRE, 0, 0.113, 0.034, 0.18, 0.014, 0.1, 0.002)
+    for r, h, long, teinte in (
+        (0.09, 0.042, 0.049, PIERRE_CLAIRE),
+        (0.07, 0.028, 0.0505, "#2f6b4f"),
+    ):
+        bas = 0.127 if r > 0.08 else 0.132
+        fronton = [(-r, bas), (r, bas), (0, bas + h)]
+        f.peau(teinte, [[(x, y, 0.034 + z) for x, y in fronton] for z in (-long, long)])
+    # Porte ronde du coffre : acier, verrous et volant doré
+    n, y, z = 28, 0.062, 0.045
+    acier = "#a9b4ba"
+    f.tour("#59646a", [(0.041, 0), (0.041, 0.008)], 0, y, z, n=n, rx=TAU / 4)
+    f.tour(acier, [(0.035, 0), (0.035, 0.013), (0.03, 0.016)], 0, y, z, n=n, rx=TAU / 4)
+    if not f.loin:
+        for k in range(8):
+            a = (k + 0.5) * TAU / 8
+            x, v = math.sin(a) * 0.0285, y + math.cos(a) * 0.0285
+            f.tour(SOMBRE, [(0.0026, 0), (0.0026, 0.0185)], x, v, z, n=6, rx=TAU / 4)
+    volant = [(0.0185, 0.018), (0.0185, 0.022), (0.0145, 0.022), (0.0145, 0.018)]
+    f.tour("#e2a52a", volant, 0, y, z, n=20, ferme=True, rx=TAU / 4)
+    for k in range(3):
+        f.boite("#e2a52a", 0, y, z + 0.02, 0.005, 0.0185, 0.004, rz=k * TAU / 3)
+    f.tour("#e2a52a", [(0.006, 0.012), (0.006, 0.025)], 0, y, z, n=10, rx=TAU / 4)
+    # Distributeur : l'étal de la banque, un billet à demi sorti
+    x, z = -0.062, 0.118
+    f.boite("#2f6b4f", x, 0, z, 0.034, 0.052, 0.024, 0.002)
+    f.boite(LUEUR, x, 0.031, z + 0.0125, 0.022, 0.014, 0.002)
+    f.boite(SOMBRE, x, 0.017, z + 0.0125, 0.026, 0.005, 0.002)
+    f.boite("#8fcf8a", x, 0.0185, z + 0.019, 0.02, 0.0015, 0.014, rx=0.25)
+    # Lingots empilés
+    for u, v in ((-0.012, 0), (0.012, 0), (0, 0.0105)):
+        lingot = [(-0.0105, 0), (0.0105, 0), (0.0075, 0.0095), (-0.0075, 0.0095)]
+        ou = pose(0.06 + u, v, 0.118)
+        f.peau("#f0b52c", [[(a, b, w) for a, b in lingot] for w in (-0.018, 0.018)], ou)
+
+
+# Étal de marché sous sa toile, ouvert vers z
+def etal(f):
+    for x in (-0.05, 0.05):
+        f.barre("#8a6a48", (x, 0, -0.024), (x, 0.088, -0.024), 0.0022, 5)
+        f.barre("#8a6a48", (x, 0, 0.018), (x, 0.07, 0.018), 0.0022, 5)
+    n = 3 if f.loin else 7
+    for k in range(n):
+        x, large = ((k + 0.5) / n - 0.5) * 0.116, 0.116 / n
+        f.boite("#ffffff" if k % 2 else ACCENT, x, 0.077, -0.003, large, 0.004, 0.058, rx=0.36)
+    f.boite("#a87c4c", 0, 0, 0.024, 0.104, 0.024, 0.04)
+    for k, teinte in enumerate(("#6fae3c", "#e8c987", "#d8392b", "#f0982c")):
+        cageot(f, teinte, (k - 1.5) * 0.0255, 0.0235, 0.03, 0.024, 0.032, 0.008, 0.25, k)
+
+
+# Billet cintré au portrait muet : ni chiffre, ni lettre, ni symbole monétaire. Origine au centre
+def billet(f):
+    def feuille(teinte, contour, ep):
+        f.peau(teinte, [[(x, y, w - 9 * x * x) for x, y in contour] for w in (-ep, ep)])
+
+    def bande_pleine(demi, h, n=2 if f.loin else 8):
+        haut = [((2 * k / n - 1) * demi, h) for k in range(n + 1)]
+        return haut + [(x, -h) for x, _ in reversed(haut)]
+
+    def ovale(x, y, a, b, n=8 if f.loin else 18):
+        return [(x + math.sin(k * TAU / n) * a, y + math.cos(k * TAU / n) * b) for k in range(n)]
+
+    vert, clair = "#2f8a4c", "#d9f0cf"
+    feuille(clair, bande_pleine(0.04, 0.0205), 0.001)
+    feuille(vert, bande_pleine(0.0365, 0.017), 0.0016)
+    feuille(clair, bande_pleine(0.034, 0.0145), 0.0022)
+    feuille(vert, ovale(0, 0, 0.0125, 0.0135), 0.0028)
+    feuille(clair, ovale(0, 0.004, 0.0042, 0.005), 0.0036)
+    feuille(
+        clair, [(-0.0075, -0.009), (0.0075, -0.009), (0.0048, -0.002), (-0.0048, -0.002)], 0.0036
+    )
+    for c in (-1, 1):
+        feuille(vert, ovale(c * 0.025, 0, 0.0042, 0.0055), 0.0028)
+
+
+BETON, BETON_SOMBRE = "#c3bfb4", "#a29e93"
+
+
+# Étage en chantier dans un cube unité : dalle, poteaux et noyau, aucune façade
+def chantier_etage(f):
+    f.boite(BETON, 0, 0, 0, 1, 0.17, 1)
+    f.boite(BETON_SOMBRE, 0.12, 0.17, -0.2, 0.24, 0.83, 0.34)
+    for i in range(4):
+        for k in (0, 2) if f.loin else range(3):
+            f.boite(BETON, (i / 3 - 0.5) * 0.9, 0.17, (k / 2 - 0.5) * 0.88, 0.055, 0.83, 0.07)
+    if f.loin:
+        return
+    # Garde-corps de chantier
+    for z in (-0.495, 0.495):
+        f.boite("#f07a24", 0, 0.42, z, 1, 0.06, 0.012)
+    for x in (-0.495, 0.495):
+        f.boite("#f07a24", x, 0.42, 0, 0.01, 0.06, 1)
+
+
+# Dernière dalle : fers en attente, un poteau coulé, un coffrage
+def chantier_toit(f):
+    f.boite(BETON, 0, 0, 0, 1, 0.17, 1)
+    f.boite(BETON_SOMBRE, 0.12, 0.17, -0.2, 0.24, 0.55, 0.34)
+    f.boite("#e8b23a", -0.3, 0.17, 0.44, 0.3, 0.6, 0.03)
+    for i in range(4):
+        for k in range(3):
+            x, z = (i / 3 - 0.5) * 0.9, (k / 2 - 0.5) * 0.88
+            if f.loin:
+                f.boite("#9a4a2e", x, 0.17, z, 0.03, 0.6, 0.035)
+                continue
+            f.boite(BETON, x, 0.17, z, 0.055, 0.12, 0.07)
+            for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                f.boite("#9a4a2e", x + a * 0.018, 0.29, z + b * 0.023, 0.009, 0.6, 0.011)
+
+
+JAUNE = "#f5b81f"
+
+
+# Tronçon de mât haut de 0,06, à empiler
+def grue_mat(f):
+    e, h = 0.0095, 0.06
+    if f.loin:
+        f.boite(JAUNE, 0, 0, 0, 0.017, h, 0.017)
+        return
+    coins = [(-e, -e), (e, -e), (e, e), (-e, e)]
+    for x, z in coins:
+        f.boite(JAUNE, x, 0, z, 0.0042, h, 0.0042)
+    for (x0, z0), (x1, z1) in pairwise([*coins, coins[0]]):
+        for y in (0, h / 2):
+            f.barre(JAUNE, (x0, y, z0), (x1, y + h / 2, z1), 0.0013, 4)
+        f.barre(JAUNE, (x0, 0.001, z0), (x1, 0.001, z1), 0.0013, 4)
+
+
+# Flèche vers x, contre-flèche lestée et charge au crochet ; l'origine est l'axe du mât
+def grue_fleche(f):
+    f.tour(SOMBRE, [(0.014, 0), (0.014, 0.008)], n=14)
+    f.boite(JAUNE, 0, 0.008, 0, 0.022, 0.03, 0.022)
+    f.boite(COQUE, 0.006, 0.006, 0.021, 0.026, 0.03, 0.02, 0.002)
+    f.boite(VERRE, 0.0195, 0.013, 0.021, 0.002, 0.018, 0.016)
+    pointe, bout = (0, 0.085, 0), 0.25
+    for x, z in ((-0.009, -0.009), (0.009, -0.009), (0.009, 0.009), (-0.009, 0.009)):
+        f.barre(JAUNE, (x, 0.036, z), pointe, 0.002, 4)
+    for z in (-0.008, 0.008):
+        f.boite(JAUNE, (bout - 0.09) / 2, 0.036, z, bout + 0.09, 0.0042, 0.0036)
+    f.boite(JAUNE, bout / 2, 0.054, 0, bout, 0.0042, 0.0036)
+    if not f.loin:
+        n = 12
+        for k in range(n):
+            u, v = k * bout / n, (k + 1) * bout / n
+            for z in (-0.008, 0.008):
+                f.barre(JAUNE, (u, 0.038, z), ((u + v) / 2, 0.056, 0), 0.0011, 3)
+                f.barre(JAUNE, ((u + v) / 2, 0.056, 0), (v, 0.038, z), 0.0011, 3)
+    f.barre(SOMBRE, pointe, (bout * 0.72, 0.057, 0), 0.0011, 4)
+    f.barre(SOMBRE, pointe, (-0.08, 0.04, 0), 0.0011, 4)
+    f.boite(BETON_SOMBRE, -0.076, 0.014, 0, 0.026, 0.026, 0.026, 0.002)
+    # Chariot, câble et panneau de coffrage suspendu
+    x = 0.17
+    f.boite(SOMBRE, x, 0.03, 0, 0.018, 0.006, 0.02)
+    f.barre(SOMBRE, (x, -0.022, 0), (x, 0.031, 0), 0.0012, 4)
+    for c in (-1, 1):
+        f.barre(SOMBRE, (x, -0.022, 0), (x + c * 0.026, -0.042, 0), 0.001, 4)
+    f.boite("#d2622a", x, -0.05, 0, 0.062, 0.008, 0.016)
+
+
+# Barrière de chantier rouge et blanche, longue de 0,06
+def barriere(f):
+    for x in (0,) if f.loin else (-0.022, 0.022):
+        f.boite(OMBRE, x, 0, 0, 0.004, 0.02, 0.012)
+    n = 3 if f.loin else 7
+    for k in range(n):
+        x = ((k + 0.5) / n - 0.5) * 0.06
+        f.boite("#ffffff" if k % 2 else "#d8321f", x, 0.013, 0, 0.06 / n, 0.011, 0.004)
 
 
 # Maison de village au toit de tuiles : même noyée, son toit dit une habitation
@@ -3157,42 +3462,17 @@ def tour_refrigerante_zoom(f):
         f.boite("*#ff4433", math.sin(a) * r_haut, 0.358, math.cos(a) * r_haut, 0.004, 0.004, 0.004)
 
 
-def boutique_zoom(f):
-    cadre(f, COQUE, -0.018, 0.012, 0.0515, 0, 0.066, 0.042, 0.0022, 0.0018, petits_bois=False)
-    for x in (-0.034, -0.002):
-        f.boite(COQUE, x, 0.0125, 0.0518, 0.0012, 0.041, 0.0024)
-    # Marchandises en vitrine, porte vitrée, poignée, lanterne et pot de fleurs
-    for k in range(5):
-        teinte = ("#c4553a", "#f0b23c", "#4aa36a", "#2f8fb8", "#e58fb0")[k]
-        f.boite(teinte, -0.044 + k * 0.013, 0.0125, 0.0528, 0.007, 0.008 + k % 2 * 0.005, 0.0022)
-    f.boite(VERRE, 0.038, 0.02, 0.0522, 0.016, 0.03, 0.0012)
-    f.boite("#e2a52a", 0.047, 0.026, 0.053, 0.0015, 0.006, 0.0015)
-    f.boite("#cfc6b2", 0.038, 0, 0.0575, 0.03, 0.003, 0.012)
-    f.boite(AMBRE, 0.0545, 0.05, 0.0535, 0.004, 0.007, 0.005)
-    f.tour("#c4553a", [(0.0045, 0), (0.006, 0.009)], 0.0555, 0, 0.058, n=8)
-    f.boule("#5f9a3c", 0.0555, 0.013, 0.058, 0.007, 0.007, 0.007, 3)
-    # Bras du store, étal, toit : climatiseur et souche
-    for x in (-0.056, 0.056):
-        f.barre(SOMBRE, (x, 0.044, 0.051), (x, 0.053, 0.08), 0.0008, 3)
-    f.boite("#c9a06a", -0.036, 0, 0.066, 0.034, 0.011, 0.012)
-    for k in range(6):
-        f.boule(
-            ("#c4553a", "#f0b23c", "#6f9f3f")[k % 3],
-            -0.05 + k * 0.0056,
-            0.012,
-            0.066,
-            0.0028,
-            0.0028,
-            0.004,
-            1,
-            bosses=0,
-        )
-    extracteur(f, 0.03, 0.108, -0.02, 0.018)
-    f.boite("#9a5a44", -0.042, 0.108, -0.03, 0.012, 0.016, 0.01)
-    f.boite("#59646a", 0, 0, -0.0508, 0.02, 0.05, 0.002)
-    for c in (-1, 1):
-        cadre(f, COQUE, c * 0.0605, 0.035, 0, c * TAU / 4, 0.03, 0.032, 0.002, 0.0014)
-        f.boite(VERRE, c * 0.0602, 0.035, 0, 0.0015, 0.032, 0.03)
+def devanture_zoom(f):
+    cadre(f, COQUE, -0.024, 0.014, 0.0515, 0, 0.1, 0.048, 0.0026, 0.0018, petits_bois=False)
+    for x in (-0.049, -0.024, 0.001):
+        f.boite(COQUE, x, 0.0145, 0.0518, 0.0014, 0.047, 0.0024)
+    f.boite(VERRE, 0.058, 0.022, 0.0522, 0.019, 0.034, 0.0012)
+    f.boite("#e2a52a", 0.0685, 0.028, 0.053, 0.0015, 0.007, 0.0015)
+    f.boite(AMBRE, 0.0785, 0.05, 0.0535, 0.004, 0.008, 0.005)
+    for x in (-0.08, 0.08):
+        f.barre(SOMBRE, (x, 0.05, 0.051), (x, 0.062, 0.09), 0.0009, 3)
+    extracteur(f, 0.05, 0.115, -0.025, 0.02)
+    f.boite("#59646a", 0, 0, -0.0508, 0.022, 0.055, 0.002)
 
 
 def maison_zoom(f):
@@ -3901,9 +4181,7 @@ MODELES = [
             bureaux_toit,
             banderole,
             cle_locaux,
-            enseigne_metier,
             enseigne_zone,
-            enseigne_risque,
             enseigne_danger,
             enseigne_eau,
             enseigne_eau_limitee,
@@ -3917,7 +4195,18 @@ MODELES = [
             diplomee,
             salarie_labo,
             loupe,
-            boutique,
+            poissonnerie,
+            boucherie,
+            primeur,
+            banque,
+            etal,
+            billet,
+            camion_marche,
+            chantier_etage,
+            chantier_toit,
+            grue_mat,
+            grue_fleche,
+            barriere,
             maison,
             chateau_eau,
             borne,
@@ -3957,7 +4246,6 @@ MODELES = [
             poste_zoom,
             reacteur_zoom,
             tour_refrigerante_zoom,
-            boutique_zoom,
             maison_zoom,
             ecolodge_zoom,
             aerogare_zoom,
@@ -3981,6 +4269,11 @@ MODELES = [
             biomasse_zoom,
             entreprise_zoom,
         )
+    ),
+    # Les trois échoppes ont la même devanture
+    *(
+        (f"{nom}_zoom", devanture_zoom, 38, None)
+        for nom in ("poissonnerie", "boucherie", "primeur")
     ),
 ]
 SANS_LOIN = ("massif", "ilot", "entreprise", "socle", "bloc", "volute", "haie", "terrasse", "crue")
@@ -4006,7 +4299,7 @@ VEGETAUX = ("feuillu", "conifere", "olivier", "buisson", "if_", "haie")
 ROCHES_NUES = ("rocher", "massif", "ilot", "assise", "piton")
 METALLIQUES = ("conteneur", "camion", "wagon", "motrice", "avion", "voiture", "cuve", "portique")
 METALLIQUES += ("pylone", "porte_conteneurs", "remorqueur", "halle_voute", "halle_dent", "drapeau")
-METALLIQUES += ("eolienne", "rotor", "seveso", "hydrolienne", "maree", "balise")
+METALLIQUES += ("eolienne", "rotor", "seveso", "hydrolienne", "maree", "balise", "grue")
 SANS_TEXTURE = (
     "volute",
     "flamme",
@@ -4018,7 +4311,7 @@ SANS_TEXTURE = (
     "enseigne",
     "toque",
 )
-SANS_TEXTURE += ("banderole", "cle_locaux", "feu_tricolore", "cable", "crue", "prise")
+SANS_TEXTURE += ("billet", "banderole", "cle_locaux", "feu_tricolore", "cable", "crue", "prise")
 BOIS = ("#8a6a48", "#7d6a52", "#5b4632", "#c9a86a", "#6b4a2a", "#5e4338", "#b08a5a", "#6b4f2a")
 BOIS += ("#c9a06a", "#b98a55", "#4b3a2c")
 VERDURE = ("#6faa48", "#5f9a3c", "#3f8a3f", "#4f9a45", "#5d8f3a", "#6f9f3f", "#3b7f4a", "#7d8a45")

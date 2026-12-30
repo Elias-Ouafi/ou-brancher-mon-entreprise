@@ -1,7 +1,8 @@
 version: 2
 
-# Couche intermédiaire : jointures et calculs isolés d'un modèle gold trop long pour se lire d'une
-# traite. Aucune sortie ne la lit ; en vues, sauf le voisinage, lu plusieurs fois.
+# Couche intermédiaire : jointures et calculs isolés d'un modèle trop long pour se lire d'une traite,
+# et tables d'apprentissage des modèles statistiques. Aucune sortie ne la lit ; en vues, sauf les
+# tables lues plusieurs fois ou par Python.
 models:
   - name: int_implantation_fenetres
     description: "Grain : une fenêtre de 3 ans (`annee_debut`), cible du modèle d'implantation."
@@ -50,3 +51,99 @@ models:
     columns:
       - name: code_insee_commune
         data_tests: [unique, not_null]
+
+  - name: fct_conso_activite_commune
+    description: >
+      Grain : une commune et une année.
+      Consommation annuelle des entreprises raccordées à Enedis par commune en vigueur depuis 2011,
+      industrie et tertiaire. Une commune sans ligne une année n'a aucune entreprise raccordée à
+      Enedis. Limites : ni clients de RTE, ni réseaux des entreprises locales de distribution, ni
+      petits professionnels.
+    config:
+      materialized: table
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, annee]
+    columns:
+      - name: consommation_mwh
+        data_tests: [not_null]
+
+  - name: fct_cout_horaire_profil
+    description: >
+      Grain : un profil type et une heure (UTC).
+      Coût (€ HTVA, option Heures Creuses non résidentielle) et carbone d'un profil type,
+      heure par heure. Ne dépend pas de l'adresse : prix péréqué, intensité nationale.
+    config:
+      materialized: table
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [profil, heure_utc]
+    columns:
+      - name: conso_kwh
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 0
+      - name: prix_htva_eur_kwh
+        description: Nul hors de la grille `tarifs_hphc`.
+
+  - name: fct_apprentissage_implantation
+    description: >
+      Grain : une commune continentale et une fenêtre de 3 ans (`annee_debut`).
+      Table d'apprentissage du modèle d'implantation : une ligne par commune continentale et par
+      fenêtre de 3 ans (`annee_debut` : 2017, 2020, 2023). Cible : au moins un grand permis
+      d'industrie ou d'entrepôt non annulé dans la fenêtre. Variables arrêtées avant la fenêtre :
+      grands et petits permis des 4 et 7 années précédentes, dans la commune et dans les autres
+      communes à 15 km de centre à centre (7 ans absents en 2017, la liste des permis débutant en 2013) ;
+      surfaces d'activité des 15 années précédentes, de la commune et à 15 km, et nombre de ces
+      années à 5 000 m² ou plus (série communale depuis 2002) ; salariés de l'industrie et de la
+      logistique au 31 décembre précédent, de la commune et à 15 km (Urssaf) ;
+      population du dernier recensement entièrement collecté avant ; consommation des entreprises
+      (Enedis) de l'année précédente, vide hors réseau Enedis ou sans entreprise. Limites : routes et pôles de
+      fret à leur état actuel, faute d'historique ; un permis annulé depuis est retiré du passé,
+      la date d'annulation n'étant pas publiée.
+    config:
+      materialized: table
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, annee_debut]
+    columns:
+      - name: est_positive
+        data_tests: [not_null]
+      - name: grands_permis_4_ans
+        data_tests: [not_null]
+      - name: surface_15_ans_m2
+        data_tests: [not_null]
+      - name: salaries_industrie
+        data_tests: [not_null]
+      - name: salaries_logistique
+        data_tests: [not_null]
+      - name: distance_route_km
+        data_tests: [not_null]
+      - name: distance_fret_km
+        data_tests: [not_null]
+
+  - name: fct_apprentissage_survie
+    description: >
+      Grain : une commune, une division NAF, un type et une année d'ouverture (`cohorte`).
+      Table d'apprentissage du modèle de survie : une ligne par commune, division NAF, type et année
+      d'ouverture (`cohorte`, depuis 2014). Cible : établissements encore actifs trois ans après,
+      sur le nombre d'ouvertures. Variables du lieu arrêtées au 1er janvier de la cohorte : écarts de survie passés
+      de la zone d'emploi et de la commune, sur trois cohortes aux trois ans finis avant cette date ;
+      ouvertures des trois années précédentes ; salariés, surfaces d'activité et consommation des
+      années précédentes. Limite : zones d'emploi dans leur tracé de 2020.
+    config:
+      materialized: table
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [cohorte, code_insee_commune, code_naf2, type_ouverture]
+    columns:
+      - name: taux_secteur
+        data_tests: [not_null]
+      - name: code_departement
+        data_tests: [not_null]
