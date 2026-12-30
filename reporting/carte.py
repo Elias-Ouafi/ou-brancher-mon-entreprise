@@ -75,6 +75,28 @@ MARQUEUR_SCRIPTS = "<!--__SCRIPTS__-->"
 MARQUEUR_CHARTE = "/*__CHARTE__*/"
 # Gardé dans la page générée : l'adresse se remplace sans reconstruire la carte
 MARQUEUR_ADRESSE = "/*__ADRESSE__*/"
+# Seules villes nommées sur la carte avec celles des adresses : les 18 chefs-lieux de région (code
+# officiel géographique de l'INSEE), au centre de la commune (geo.api.gouv.fr)
+CHEFS_LIEUX = (
+    ("Paris", "75", 2.35, 48.86),
+    ("Orléans", "45", 1.91, 47.87),
+    ("Dijon", "21", 5.03, 47.33),
+    ("Rouen", "76", 1.09, 49.44),
+    ("Lille", "59", 3.05, 50.63),
+    ("Strasbourg", "67", 7.76, 48.57),
+    ("Nantes", "44", -1.56, 47.24),
+    ("Rennes", "35", -1.69, 48.12),
+    ("Bordeaux", "33", -0.58, 44.86),
+    ("Toulouse", "31", 1.43, 43.60),
+    ("Lyon", "69", 4.84, 45.76),
+    ("Marseille", "13", 5.38, 43.28),
+    ("Ajaccio", "2A", 8.71, 41.92),
+    ("Basse-Terre", "971", -61.73, 16.00),
+    ("Fort-de-France", "972", -61.07, 14.65),
+    ("Cayenne", "973", -52.33, 4.95),
+    ("Saint-Denis", "974", 55.44, -20.94),
+    ("Mamoudzou", "976", 45.20, -12.79),
+)
 Seconde = tuple[Territoire, dict[str, Any] | None]
 _LIGNE_ADRESSE = re.compile(r"^(DATA\.adresse = /\*__ADRESSE__\*/).*$", re.MULTILINE)
 
@@ -301,6 +323,10 @@ def construire_donnees(
             for p in gold.get("fret", [])
         ],
         "formation": _formation_par_case(grilles, gold.get("formation", [])),
+        "villes": [
+            {"n": nom, "case": reperer(grilles, lon, lat, departement)}
+            for nom, departement, lon, lat in CHEFS_LIEUX
+        ],
         "prix": gold.get("prix", []),
         "horaire": _horaire_par_region(gold.get("horaire", [])),
         "seuils": gold.get("seuils", []),
@@ -530,6 +556,7 @@ def construire_adresse(
         return None
     adresse = {
         "libelle": territoire.adresse,
+        "commune": territoire.commune,
         "departement": territoire.code_departement,
         "case": reperer(
             grilles, territoire.longitude, territoire.latitude, territoire.code_departement

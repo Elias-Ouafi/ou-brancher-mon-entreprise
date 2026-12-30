@@ -180,8 +180,8 @@ et 2 : **Raccorder** (cases notées du rouge au vert, zones RTE, sites clés en 
 **Territoire** (relief, massifs, forêts et parcelles de décor, prix moyen, carbone, friches, zones d'activité, Seveso,
 fret et pôles de formation), affichée à l'ouverture. Après un diagnostic complet, elle trace la zone à 45 min en voiture de l'adresse, avec les
 diplômés et les habitants de 15 ans ou plus qu'elle compte, et place l'entrée d'autoroute la plus rapide à rejoindre. Un clic sur une case ouvre sa fiche et joue un son bref, celui de son attrait principal
-(centrale, port, gare, montagne…) ; le bouton « Son » le coupe. Aucun texte n'est écrit sur la carte : le nom d'un lieu
-apparaît au survol et dans la fiche. Un curseur horaire suit le carbone des îles.
+(centrale, port, gare, montagne…) ; le bouton « Son » le coupe. Les seuls noms écrits sur la carte sont ceux des villes des adresses et des 18 chefs-lieux de
+région ; ceux des autres lieux apparaissent au survol et dans la fiche. Un curseur horaire suit le carbone des îles.
 Touche 0 : le monde en tuiles.
 
 Chaque type de tuile (filières de production, ports, aéroports, chantiers rail-route, autoroute, formation, sites clés
@@ -190,8 +190,14 @@ gradin par niveau et des balises, la tuile grandit et son contenu s'étoffe : un
 données, sont des repères de lecture sans valeur officielle ; la légende les donne. Sur la case de l'adresse, chaque critère
 évalué a sa tuile (raccordement, plan de prévention, compétences, prix des locaux, tissu économique, trafic, restriction
 d'eau) ; un critère non évalué n'en a pas. La crue du plan de prévention monte et se retire sur la sienne, et son eau transparente
-laisse voir les maisons et l'usine englouties. Quand une case dépend d'autres cases (pôle de fret le plus proche de chaque
-mode, entrée d'autoroute), celles-ci s'animent et les autres pâlissent.
+laisse voir les maisons et l'usine englouties. « Compétences » montre une diplômée sous la loupe d'un recruteur, rejointe par
+un technicien puis une chercheuse selon le nombre de diplômés à 45 min.
+
+La case choisie reste en pleine lumière, avec celles dont elle dépend (pôle de fret le plus proche de chaque mode, entrée
+d'autoroute) ; une brume froide couvre les autres, plus légère dans « Raccorder », où la couleur d'une case est une note.
+Si une case qui partage un bord avec elle est nettement mieux notée dans « Raccorder » (plus de 0,15 point, sur une échelle de
+-1 à +1), des flèches et un liseré verts la désignent et la fiche en donne la raison principale. Cette note est indicative et
+ne dit rien de l'adresse exacte.
 
 Toutes les tuiles sont hexagonales et leur socle donne un avis : **vert** si la tuile sert le projet (fret, formation, zone
 d'activité, site clé en main, raccordement courant…), **rouge** si elle le dessert (Seveso, périmètre d'un plan de prévention,
@@ -200,8 +206,9 @@ C'est un repère de lecture : la conclusion ne vient que de la fiche.
 
 La case de l'adresse porte la conclusion. Le cercle et l'antenne du bâtiment sont verts quand rien ne s'oppose au projet, orange
 quand une condition reste à lever, d'autant plus rouges qu'il y en a, et rouges devant un obstacle. À l'arrivée puis à
-chaque clic sur la case viennent des confettis et des acclamations dans le premier cas, une alarme dans le dernier ; le navigateur
-peut retenir le son jusqu'au premier clic.
+chaque clic sur la case, une musique d'ambiance tourne en boucle, une par conclusion : lumineuse si rien ne s'oppose, avec des
+confettis, en suspens si une condition reste à lever, mélancolique devant un obstacle. Le navigateur peut retenir le son jusqu'au
+premier clic.
 
 Les pièces et les tuiles sont modélisées dans [Blender](https://www.blender.org) 4.5 LTS par trois scripts :
 `infra/modeliser_carte.py` fait les pièces, `infra/tuiles_carte.py` en compose les tuiles, `infra/matieres_carte.py`
@@ -215,9 +222,9 @@ Blender ne sert qu'à changer ces modèles ; le fichier `.blend` en option perme
 & "C:\Program Files\Blender Foundation\Blender 4.5\blender.exe" --background --factory-startup --python infra/modeliser_carte.py -- build/carte.blend
 ```
 
-Les sons sont des enregistrements réels sous licence CC0, trouvés sur [Openverse](https://openverse.org) et taillés par
+Les sons et les musiques sont sous licence CC0 (libres de droits), trouvés sur [Openverse](https://openverse.org) et taillés par
 `infra/preparer_sons.py` (même commande, avec ce script) ; ils illustrent la case, ce ne sont pas des données. Origine :
-[vent](https://freesound.org/people/eguaus/sounds/321719) (eguaus), [montagne](https://freesound.org/people/kyles/sounds/454092) (kyles), [bourdonnement](https://freesound.org/people/alienistcog/sounds/125168) (alienistcog), [eau](https://freesound.org/people/kaldark/sounds/240333) (kaldark), [ressac](https://freesound.org/people/Yoyodaman234/sounds/331220) (Yoyodaman234), [port](https://freesound.org/people/coalcon/sounds/636075) (coalcon), [avion](https://freesound.org/people/PostProdDog/sounds/536510) (PostProdDog), [train](https://freesound.org/people/kyles/sounds/455775) (kyles), [oiseaux](https://freesound.org/people/BurghRecords/sounds/554513) (BurghRecords), [alarme](https://freesound.org/people/monosfera/sounds/569842) (monosfera), [acclamations](https://freesound.org/people/misjoc/sounds/400586) (misjoc).
+[vent](https://freesound.org/people/eguaus/sounds/321719) (eguaus), [montagne](https://freesound.org/people/kyles/sounds/454092) (kyles), [bourdonnement](https://freesound.org/people/alienistcog/sounds/125168) (alienistcog), [eau](https://freesound.org/people/kaldark/sounds/240333) (kaldark), [ressac](https://freesound.org/people/Yoyodaman234/sounds/331220) (Yoyodaman234), [port](https://freesound.org/people/coalcon/sounds/636075) (coalcon), [avion](https://freesound.org/people/PostProdDog/sounds/536510) (PostProdDog), [train](https://freesound.org/people/kyles/sounds/455775) (kyles), [oiseaux](https://freesound.org/people/BurghRecords/sounds/554513) (BurghRecords), et pour les musiques « [Good Morning Heaven](https://freesound.org/people/Drakensson/sounds/529624) » (Drakensson, rien ne s'oppose), « [Curious Ambience](https://freesound.org/people/Reg1n0ld/sounds/503244) » (Reg1n0ld, à lever) et « [Calm And Sad Ambient](https://freesound.org/people/Sami_Hiltunen/sounds/652432) » (Sami_Hiltunen, obstacle).
 
 Les noms suivis d'une année, au survol dans la vue « Raccorder », sont les zones industrielles où RTE prévoit de renforcer
 son réseau (schéma décennal SDDR 2025, fiche 5, février 2025). L'année est celle à partir de laquelle la
@@ -320,7 +327,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (1039 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (1040 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

@@ -2221,7 +2221,8 @@ def toque(f):
 PEAU = "#d9b48f"
 
 
-# Personnage debout, face à z : teintes de la veste et du pantalon, place de chaque main
+# Personnage debout, face à z : teintes de la veste et du pantalon, place de chaque main. La tête,
+# un peu grosse, porte un visage qui se lit à la distance de la carte
 def silhouette(f, haut, bas, mains):
     for c in (-1, 1):
         f.barre(bas, (c * 0.013, 0.008, 0), (c * 0.014, 0.066, 0), 0.0125, 8)
@@ -2233,20 +2234,37 @@ def silhouette(f, haut, bas, mains):
     f.tour(
         haut, [(0.025, 0.058), (0.029, 0.075), (0.036, 0.108), (0.03, 0.12), (0.01, 0.127)], n=16
     )
-    f.barre(PEAU, (0, 0.122, 0), (0, 0.136, 0), 0.009, 8)
-    f.boule(PEAU, 0, 0.152, 0, 0.022, 0.025, 0.022, 1, finesse=2, bosses=0)
+    f.barre(PEAU, (0, 0.122, 0), (0, 0.136, 0), 0.01, 8)
+    f.boule(PEAU, 0, TETE, 0, 0.032, 0.034, 0.031, 0, finesse=3, bosses=0)
+    if f.loin:
+        return
+    for c in (-1, 1):
+        f.boule("#ffffff", c * 0.0115, TETE + 0.004, 0.0262, 0.0068, 0.0078, 0.004, 0, 2, 0)
+        f.boule("#1d2b45", c * 0.0112, TETE + 0.0035, 0.0292, 0.0038, 0.005, 0.0028, 0, 2, 0)
+        f.barre(
+            "#4a3220", (c * 0.006, TETE + 0.0145, 0.029), (c * 0.017, TETE + 0.0145, 0.0258), 0.0014
+        )
+        f.boule(PEAU, c * 0.032, TETE, 0, 0.005, 0.008, 0.006, 0, 2, 0)
+    f.boule("#c99a72", 0, TETE - 0.004, 0.0315, 0.004, 0.0045, 0.0045, 0, 2, 0)
+    sourire = [(0.0125 * u, TETE - 0.0165 + 0.005 * u * u, 0.0272 - 0.003 * u * u) for u in ARC]
+    for a, b in pairwise(sourire):
+        f.barre("#8c2f2a", a, b, 0.0019, 5)
+
+
+TETE, ARC = 0.162, (-1, -0.5, 0, 0.5, 1)
 
 
 # Technicien : casque de chantier, gilet à bandes claires, clé plate levée
 def salarie(f):
-    main = {-1: (-0.036, 0.066, 0.022), 1: (0.052, 0.118, 0.024)}
+    main = {-1: (-0.036, 0.066, 0.022), 1: (0.06, 0.118, 0.024)}
     silhouette(f, ACCENT, "#2f3f55", main)
     for y, r in ((0.078, 0.0305), (0.094, 0.0342)):
         f.tour("#f4ec9a", [(r, y), (r, y + 0.006)], n=16)
-    casque = [(0.0295, 0.158), (0.0295, 0.161), (0.0255, 0.163), (0.023, 0.176), (0.012, 0.185)]
-    f.tour("#f0b23c", casque, n=18)
-    f.boite("#f0b23c", 0, 0.158, 0.027, 0.03, 0.003, 0.018, 0.001)
-    f.boite("#f0b23c", 0, 0.176, 0, 0.007, 0.011, 0.032, 0.002)
+    y0 = TETE + 0.018
+    casque = [(0.037, 0), (0.037, 0.004), (0.033, 0.006), (0.029, 0.02), (0.015, 0.031)]
+    f.tour("#f0b23c", [(r, y0 + h) for r, h in casque], n=18)
+    f.boite("#f0b23c", 0, y0, 0.036, 0.04, 0.004, 0.022, 0.001)
+    f.boite("#f0b23c", 0, y0 + 0.02, 0, 0.009, 0.014, 0.04, 0.002)
     x, y, z = main[1]
     f.boite("#8b989e", x, y - 0.014, z + 0.004, 0.008, 0.06, 0.005)
     machoire = [(-0.007, 0), (0.007, 0), (0.014, 0.012), (0.012, 0.026), (0.005, 0.026)]
@@ -2256,26 +2274,51 @@ def salarie(f):
     )
 
 
-# Cadre : cheveux, chemise claire sous la veste, ordinateur portable ouvert
-def salarie_bureau(f):
-    silhouette(f, ACCENT, "#3a3f4a", {-1: (-0.024, 0.086, 0.034), 1: (0.024, 0.086, 0.034)})
-    f.boule("#4a3220", 0, 0.16, -0.004, 0.0245, 0.022, 0.0235, 1, finesse=2, bosses=0.1)
-    f.peau(
-        "#ffffff", [[(-0.009, 0.121, z), (0.009, 0.121, z), (0, 0.09, z)] for z in (0.02, 0.0365)]
+# Chevelure : une calotte en arrière du visage
+def cheveux(f, teinte):
+    f.boule(teinte, 0, TETE + 0.01, -0.0075, 0.0345, 0.032, 0.031, 1, finesse=2, bosses=0.06)
+
+
+# Diplômée : toque à pompon, écharpe claire et diplôme roulé au ruban rouge, levé
+def diplomee(f):
+    main = {-1: (-0.036, 0.066, 0.022), 1: (0.058, 0.124, 0.026)}
+    silhouette(f, ACCENT, "#2f3f55", main)
+    cheveux(f, "#4a3220")
+    nuit, y = "#1d2b45", TETE + 0.024
+    f.tour(nuit, [(0.031, y - 0.004), (0.031, y + 0.014)], n=20)
+    f.boite(nuit, 0, y + 0.014, 0, 0.076, 0.005, 0.076, 0.001, ry=TAU / 8)
+    f.barre(AMBRE, (0, y + 0.02, 0), (0.042, y + 0.02, 0.018), 0.0018, 6)
+    f.barre(AMBRE, (0.042, y + 0.02, 0.018), (0.043, y - 0.012, 0.019), 0.0018, 6)
+    f.tour(AMBRE, [(0.0055, 0), (0.0025, 0.012)], 0.043, y - 0.022, 0.019, n=8)
+    for c in (-1, 1):
+        f.barre("#f6f1e1", (c * 0.012, 0.122, 0.02), (c * 0.014, 0.08, 0.033), 0.0045, 6)
+    x, y, z = main[1]
+    f.barre(
+        "#f6f1e1", (x - 0.03, y + 0.004, z + 0.006), (x + 0.036, y + 0.03, z + 0.006), 0.0105, 14
     )
-    f.boite(GRIS, 0, 0.088, 0.048, 0.056, 0.004, 0.036, 0.001)
-    f.boite(GRIS, 0, 0.09, 0.068, 0.056, 0.038, 0.004, 0.001, rx=0.3)
-    f.boite(LUEUR, 0, 0.0935, 0.0665, 0.048, 0.031, 0.003, rx=0.3)
+    f.barre(
+        "#b23a2e", (x - 0.002, y + 0.015, z + 0.006), (x + 0.008, y + 0.019, z + 0.006), 0.0116, 14
+    )
 
 
 # Chercheuse : blouse blanche, chignon et fiole
 def salarie_labo(f):
-    silhouette(f, "#ffffff", ACCENT, {-1: (-0.036, 0.066, 0.02), 1: (0.034, 0.1, 0.036)})
+    silhouette(f, "#ffffff", ACCENT, {-1: (-0.036, 0.066, 0.02), 1: (0.05, 0.1, 0.036)})
     f.tour("#ffffff", [(0.031, 0.036), (0.029, 0.062)], n=16)
-    f.boule("#7a4a2a", 0, 0.16, -0.004, 0.0245, 0.022, 0.0235, 2, finesse=2, bosses=0.1)
-    f.boule("#7a4a2a", 0, 0.178, -0.014, 0.011, 0.011, 0.011, 3, bosses=0)
-    fiole = [(0.018, 0), (0.018, 0.004), (0.0065, 0.024), (0.0065, 0.036), (0.0085, 0.038)]
-    f.tour("*#4fd68a", fiole, 0.034, 0.108, 0.042, n=12)
+    cheveux(f, "#7a4a2a")
+    f.boule("#7a4a2a", 0, TETE + 0.042, -0.014, 0.014, 0.013, 0.014, 3, bosses=0)
+    fiole = [(0.022, 0), (0.022, 0.004), (0.008, 0.03), (0.008, 0.044), (0.0105, 0.047)]
+    f.tour("*#4fd68a", fiole, 0.052, 0.108, 0.044, n=12)
+
+
+# Loupe de recruteur, face à z : la monture entoure un visage, le manche descend vers la droite
+def loupe(f):
+    monture = [(0.118, -0.012), (0.118, 0.012), (0.098, 0.012), (0.098, -0.012)]
+    f.tour("#e2a52a", monture, 0, 0, 0, n=40, ferme=True, rx=TAU / 4)
+    a = math.radians(38)
+    s, c = math.sin(a), -math.cos(a)
+    f.barre("#e2a52a", (0.112 * s, 0.112 * c, 0), (0.15 * s, 0.15 * c, 0), 0.011, 12)
+    f.barre("#1d2b45", (0.146 * s, 0.146 * c, 0), (0.29 * s, 0.29 * c, 0), 0.0185, 14)
 
 
 # Petit commerce : vitrine, store rayé, enseigne à la couleur demandée
@@ -3871,8 +3914,9 @@ MODELES = [
             vase,
             toque,
             salarie,
-            salarie_bureau,
+            diplomee,
             salarie_labo,
+            loupe,
             boutique,
             maison,
             chateau_eau,
@@ -3963,7 +4007,17 @@ ROCHES_NUES = ("rocher", "massif", "ilot", "assise", "piton")
 METALLIQUES = ("conteneur", "camion", "wagon", "motrice", "avion", "voiture", "cuve", "portique")
 METALLIQUES += ("pylone", "porte_conteneurs", "remorqueur", "halle_voute", "halle_dent", "drapeau")
 METALLIQUES += ("eolienne", "rotor", "seveso", "hydrolienne", "maree", "balise")
-SANS_TEXTURE = ("volute", "flamme", "passant", "salarie", "panneau", "enseigne", "toque")
+SANS_TEXTURE = (
+    "volute",
+    "flamme",
+    "passant",
+    "salarie",
+    "diplomee",
+    "loupe",
+    "panneau",
+    "enseigne",
+    "toque",
+)
 SANS_TEXTURE += ("banderole", "cle_locaux", "feu_tricolore", "cable", "crue", "prise")
 BOIS = ("#8a6a48", "#7d6a52", "#5b4632", "#c9a86a", "#6b4a2a", "#5e4338", "#b08a5a", "#6b4f2a")
 BOIS += ("#c9a06a", "#b98a55", "#4b3a2c")

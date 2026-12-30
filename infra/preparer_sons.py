@@ -29,9 +29,15 @@ SONS = {
     "avion": ("4683c9f2-d4b4-4419-a297-7fd1284c51e5", 8, 5, 60),
     "train": ("fa0e5a8c-0fd1-4566-a214-cc17c0bcc550", 5, 5, 60),
     "oiseaux": ("4a3822b4-2eb1-4ed0-8dfd-31bc31389537", 2.2, 5, 400),
-    "alarme": ("715f9a04-13df-4789-aae9-0896f4f85a4c", 0.8, 4.2, 200),
-    "joie": ("c80ae9c9-9f84-4b03-8bc1-27c87feef9dd", 0, 5, 80),
 }
+# Ambiance de chaque conclusion : identifiant Openverse, début en secondes, coupe-bas en hertz.
+# BOUCLE vaut autant dans carte.html ; la fin se fond dans le début, puis MARGE se répète
+MUSIQUES = {
+    "serein": ("0d1c0350-b572-4e32-9af0-378316c667f8", 8, 60),
+    "attente": ("240ba5e2-82b8-4a1f-8482-4a758f858815", 32, 60),
+    "grave": ("5be71d9a-ae46-400a-85e1-3679eddd1773", 16, 40),
+}
+BOUCLE, FONDU, MARGE = 32, 4, 1
 # Niveau moyen commun, crête bornée : aucun son ne surprend après un autre
 NIVEAU, CRETE = 10 ** (-21 / 20), 0.8
 
@@ -55,12 +61,28 @@ def fiche(identifiant):
     return f, son
 
 
-def tailler(son, debut, duree, coupe):
+def lire_son(son, debut, duree, coupe):
     s = aud.Sound.file(str(son)).rechannel(1).resample(CADENCE).highpass(coupe)
     s = s.limit(debut, debut + duree)
     donnees = s.data()
-    gain = min(NIVEAU / np.sqrt((donnees**2).mean()), CRETE / np.abs(donnees).max())
-    return aud.Sound.buffer((donnees * gain).astype(np.float32), CADENCE).fadein(0, 0.12)
+    return donnees * min(NIVEAU / np.sqrt((donnees**2).mean()), CRETE / np.abs(donnees).max())
+
+
+def en_son(donnees):
+    return aud.Sound.buffer(donnees.astype(np.float32), CADENCE)
+
+
+def tailler(son, debut, duree, coupe):
+    s = en_son(lire_son(son, debut, duree, coupe))
+    return s.fadein(0, 0.12).fadeout(duree - 0.9, 0.9)
+
+
+def boucler(son, debut, coupe):
+    donnees, n, m = lire_son(son, debut, BOUCLE + FONDU, coupe), BOUCLE * CADENCE, FONDU * CADENCE
+    u = np.linspace(0, np.pi / 2, m)[:, None]
+    boucle = donnees[:n].copy()
+    boucle[:m] = donnees[:m] * np.sin(u) + donnees[n : n + m] * np.cos(u)
+    return en_son(np.concatenate([boucle, boucle[: MARGE * CADENCE]]))
 
 
 def main():
@@ -68,9 +90,10 @@ def main():
     SORTIE.mkdir(exist_ok=True)
     sources = {}
     with ThreadPoolExecutor(3) as executeur:
-        fiches = list(executeur.map(fiche, [son[0] for son in SONS.values()]))
-    for (nom, (_, debut, duree, coupe)), (f, son) in zip(SONS.items(), fiches, strict=True):
-        s = tailler(son, debut, duree, coupe).fadeout(duree - 0.9, 0.9)
+        choix = SONS | MUSIQUES
+        fiches = list(executeur.map(fiche, [reglages[0] for reglages in choix.values()]))
+    for (nom, (_, *reglages)), (f, son) in zip(choix.items(), fiches, strict=True):
+        s = (boucler if nom in MUSIQUES else tailler)(son, *reglages)
         path = SORTIE / f"{nom}.mp3"
         s.write(
             str(path),
