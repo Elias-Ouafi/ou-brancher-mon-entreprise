@@ -29,8 +29,8 @@ class ProductionError(ExtractionError):
     pass
 
 
-def _client(settings: Settings, client: httpx.Client | None) -> httpx.Client:
-    return client or httpx.Client(
+def _client(settings: Settings) -> httpx.Client:
+    return httpx.Client(
         timeout=settings.http_timeout_seconds,
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
@@ -41,27 +41,20 @@ def _diviser(valeur: float | None, par: float) -> float | None:
     return None if valeur is None else valeur / par
 
 
-def _json(settings: Settings, client: httpx.Client | None, url: str, params: dict) -> Any:
-    http = _client(settings, client)
-    try:
+def _json(settings: Settings, url: str, params: dict) -> Any:
+    with _client(settings) as http:
         response = _retrying(settings)(lambda: _verifier(http.get(url, params=params)))
-    finally:
-        if client is None:
-            http.close()
     try:
         return response.json()
     except ValueError as error:
         raise ProductionError(f"{url} : reponse illisible ({error})") from error
 
 
-def telecharger_sites(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_sites(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
     url = f"{settings.api_base_url}/catalog/datasets/{REGISTRE_DATASET}/exports/json"
     lignes = _json(
         settings,
-        client,
         url,
         {
             "select": _SELECT,
@@ -86,13 +79,10 @@ def telecharger_sites(
     ]
 
 
-def telecharger_centres(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_centres(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
     communes = _json(
         settings,
-        client,
         settings.geo_communes_url,
         {"fields": "code,nom,centre,codeDepartement", "format": "json"},
     )

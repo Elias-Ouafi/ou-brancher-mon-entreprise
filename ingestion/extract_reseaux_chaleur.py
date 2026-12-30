@@ -137,21 +137,15 @@ def _url_derniere_archive(http: httpx.Client, settings: Settings) -> str:
     return max(archives, key=lambda r: r.get("last_modified") or "")["url"]
 
 
-def telecharger_reseaux_chaleur(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_reseaux_chaleur(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    http = client or httpx.Client(
+    with httpx.Client(
         timeout=settings.http_timeout_seconds,
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
-    )
-    try:
+    ) as http:
         url = _url_derniere_archive(http, settings)
         reponse = _retrying(settings)(lambda: _verifier(http.get(url)))
-    finally:
-        if client is None:
-            http.close()
     lignes = lire_reseaux(reponse.content)
     if not lignes:
         raise ReseauxChaleurError("France Chaleur Urbaine : aucun réseau situé")

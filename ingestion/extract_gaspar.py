@@ -108,19 +108,13 @@ def lire_plans(contenu: bytes) -> list[dict[str, Any]]:
         return list(plans.values())
 
 
-def telecharger_archive(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> bytes:
+def telecharger_archive(*, settings: Settings | None = None) -> bytes:
     settings = settings or get_settings()
-    http = client or httpx.Client(
+    with httpx.Client(
         timeout=settings.http_timeout_seconds,
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
-    )
-    try:
+    ) as http:
         response = _retrying(settings)(lambda: _verifier(http.get(settings.gaspar_url)))
-    finally:
-        if client is None:
-            http.close()
     logger.info("gaspar octets=%d", len(response.content))
     return response.content

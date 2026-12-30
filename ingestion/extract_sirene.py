@@ -244,15 +244,13 @@ def telecharger_ouvertures(
     cohorte_chargee: int | None,
     *,
     settings: Settings | None = None,
-    client: httpx.Client | None = None,
 ) -> list[dict[str, Any]] | None:
     settings = settings or get_settings()
-    # En-têtes par défaut de httpx : ni projet ni personne n'y est nommé
-    http = client or httpx.Client(
-        timeout=max(settings.http_timeout_seconds, 120), follow_redirects=True
-    )
     dossier = Path(settings.sirene_dir)
-    try:
+    # En-têtes par défaut de httpx : ni projet ni personne n'y est nommé
+    with httpx.Client(
+        timeout=max(settings.http_timeout_seconds, 120), follow_redirects=True
+    ) as http:
         fiche = _retrying(settings)(lambda: _verifier(http.get(settings.sirene_jeu_url))).json()
         ressources = {r.get("id"): r for r in fiche.get("resources", [])}
         if absentes := [nom for nom, cle in RESSOURCES.items() if cle not in ressources]:
@@ -269,9 +267,6 @@ def telecharger_ouvertures(
         for nom, fichier in fichiers.items():
             ressource = ressources[RESSOURCES[nom]]
             _retrying(settings)(_telecharger_fichier, http, ressource, fichier)
-    finally:
-        if client is None:
-            http.close()
     lignes = compter_ouvertures(fichiers, cohorte)
     if not lignes:
         raise SireneError("Sirene : aucune ouverture lue")

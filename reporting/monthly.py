@@ -8,19 +8,12 @@ from typing import Literal
 import duckdb
 
 from ingestion.config import Settings, get_settings
-from reporting.data import Options, collect
+from reporting.data import collect
 
 logger = logging.getLogger(__name__)
 
 Format = Literal["pdf", "md"]
 FORMATS: tuple[Format, ...] = ("pdf", "md")
-
-
-def parse_month(value: str) -> date:
-    try:
-        return datetime.strptime(value, "%Y-%m").date()
-    except ValueError:
-        raise ValueError(f"mois invalide : {value!r} (format attendu AAAA-MM)") from None
 
 
 def report_path(mois: date, *, settings: Settings | None = None, format: Format = "pdf") -> Path:
@@ -32,7 +25,6 @@ def generate_monthly_report(
     mois: date,
     *,
     settings: Settings | None = None,
-    options: Options | None = None,
     output: Path | None = None,
     format: Format = "pdf",
     graphiques: bool = True,
@@ -43,7 +35,7 @@ def generate_monthly_report(
     settings = settings or get_settings()
     connection = duckdb.connect(str(settings.duckdb_path), read_only=True)
     try:
-        rapport = collect(connection, mois, options, now=now)
+        rapport = collect(connection, mois, now=now)
     finally:
         connection.close()
 

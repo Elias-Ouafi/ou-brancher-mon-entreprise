@@ -52,11 +52,11 @@ class DayRange:
         next_year, next_month = (year + 1, 1) if month == 12 else (year, month + 1)
         return cls(start=date(year, month, 1), end=date(next_year, next_month, 1))
 
-    def chunks(self, max_days: int = MAX_DAYS_PER_CALL) -> list[DayRange]:
+    def chunks(self) -> list[DayRange]:
         result = []
         current = self.start
         while current < self.end:
-            stop = min(current + timedelta(days=max_days), self.end)
+            stop = min(current + timedelta(days=MAX_DAYS_PER_CALL), self.end)
             result.append(DayRange(current, stop))
             current = stop
         return result
@@ -70,14 +70,13 @@ def _paris_midnight(day: date) -> str:
 
 
 class RteTempoClient:
-    def __init__(self, settings: Settings | None = None, *, client: httpx.Client | None = None):
+    def __init__(self, settings: Settings | None = None):
         self.settings = settings or get_settings()
         self._identifiants()
         self.calls = 0
         self._token: str | None = None
         self._token_expires_at = 0.0
-        self._owns_client = client is None
-        self._client = client or httpx.Client(
+        self._client = httpx.Client(
             base_url=self.settings.rte_api_base_url,
             timeout=self.settings.http_timeout_seconds,
             headers={"User-Agent": USER_AGENT},
@@ -103,8 +102,7 @@ class RteTempoClient:
 
     def close(self) -> None:
         logger.info("rte_api_calls=%d", self.calls)
-        if self._owns_client:
-            self._client.close()
+        self._client.close()
 
     def __enter__(self) -> RteTempoClient:
         return self

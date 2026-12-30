@@ -199,9 +199,9 @@ def test_chaine_de_chargement_idempotente(
             monkeypatch.setattr(pipeline, nom, lambda *a, _r=remplacant, **k: _r())
     lancer = getattr(pipeline, enchainement)
 
-    lancer(settings=settings, now=MAINTENANT)
+    lancer(settings=settings)
     premier = {spec.table_name: _lignes(settings, spec) for spec, _ in tables}
-    lancer(settings=settings, now=MAINTENANT)
+    lancer(settings=settings)
 
     for spec, lignes in tables:
         assert 0 < premier[spec.table_name] <= len(lignes())

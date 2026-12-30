@@ -131,7 +131,6 @@ def lire_batiment(
     latitude: float,
     longitude: float,
     settings: Settings | None = None,
-    client: httpx.Client | None = None,
 ) -> Batiment | None:
     reglages = settings or get_settings()
     demi_lat = RAYON_BATIMENT_M / 1000 / KM_PAR_DEGRE
@@ -149,22 +148,18 @@ def lire_batiment(
         "propertyName": "usage_1,nature,hauteur,geometrie",
         "cql_filter": f"BBOX(geometrie,{boite},'EPSG:4326')",
     }
-    proprietaire = client is None
-    http = client or httpx.Client(
-        timeout=reglages.http_timeout_seconds,
-        headers={"User-Agent": USER_AGENT},
-        follow_redirects=True,
-    )
     try:
-        reponse = _retrying(reglages)(
-            lambda: _verifier(http.get(reglages.geoplateforme_wfs_url, params=params))
-        )
-        return lire_batiments(reponse.json(), latitude=latitude, longitude=longitude)
+        with httpx.Client(
+            timeout=reglages.http_timeout_seconds,
+            headers={"User-Agent": USER_AGENT},
+            follow_redirects=True,
+        ) as http:
+            reponse = _retrying(reglages)(
+                lambda: _verifier(http.get(reglages.geoplateforme_wfs_url, params=params))
+            )
+            return lire_batiments(reponse.json(), latitude=latitude, longitude=longitude)
     except (httpx.HTTPError, RetryableStatusError, ValueError) as error:
         raise SolaireError(f"WFS BD TOPO : {type(error).__name__} {error}") from error
-    finally:
-        if proprietaire:
-            http.close()
 
 
 def lire_productible_pvgis(
@@ -172,7 +167,6 @@ def lire_productible_pvgis(
     latitude: float,
     longitude: float,
     settings: Settings | None = None,
-    client: httpx.Client | None = None,
 ) -> Productible:
     reglages = settings or get_settings()
     params = {
@@ -183,19 +177,15 @@ def lire_productible_pvgis(
         "optimalangles": 1,
         "outputformat": "json",
     }
-    proprietaire = client is None
-    http = client or httpx.Client(
-        timeout=reglages.http_timeout_seconds,
-        headers={"User-Agent": USER_AGENT},
-        follow_redirects=True,
-    )
     try:
-        reponse = _retrying(reglages)(
-            lambda: _verifier(http.get(reglages.pvgis_url, params=params))
-        )
-        return lire_productible(json.loads(reponse.content))
+        with httpx.Client(
+            timeout=reglages.http_timeout_seconds,
+            headers={"User-Agent": USER_AGENT},
+            follow_redirects=True,
+        ) as http:
+            reponse = _retrying(reglages)(
+                lambda: _verifier(http.get(reglages.pvgis_url, params=params))
+            )
+            return lire_productible(json.loads(reponse.content))
     except (httpx.HTTPError, RetryableStatusError, ValueError) as error:
         raise SolaireError(f"PVGIS : {type(error).__name__} {error}") from error
-    finally:
-        if proprietaire:
-            http.close()

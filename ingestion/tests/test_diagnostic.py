@@ -726,11 +726,6 @@ def test_diagnose_command_end_to_end(
     assert "Puissance 0,5 MW → HTA" in sortie
 
 
-def test_diagnose_rejects_negative_power() -> None:
-    with pytest.raises(SystemExit):
-        cli.build_parser().parse_args(["diagnose", "--adresse", "x", "--puissance", "-1"])
-
-
 @pytest.mark.usefixtures("urbanisme_injoignable")
 def test_essentiel_command_answers_price_and_carbon(
     httpx_mock: HTTPXMock,

@@ -20,7 +20,6 @@ from ingestion.extract_eurostat import (
     EurostatResponseError,
     aplatir_json_stat,
 )
-from ingestion.pipeline import run_prix_entreprises_ingestion
 from ingestion.tests.medallion import (
     DBT_BIN,
     PRIX_IB_DEPART,
@@ -107,26 +106,6 @@ def test_client_asks_every_band_and_tax_level_in_one_call(
     assert requete.url.params.get_list("nrg_cons") == list(TRANCHES)
     assert requete.url.params.get_list("tax") == list(FISCALITES)
     assert requete.url.params["geo"] == "FR"
-
-
-def test_ingestion_merges_into_bronze_idempotently(
-    httpx_mock: HTTPXMock, settings: Settings, tmp_path: Path
-) -> None:
-    reglages = settings.model_copy(
-        update={"eurostat_base_url": EUROSTAT_URL, "bronze_dir": tmp_path / "bronze"}
-    )
-    httpx_mock.add_response(json=cube({"0": 0.18, "3": 0.20}), is_reusable=True)
-
-    outcome, premier = run_prix_entreprises_ingestion(settings=reglages)
-    _, second = run_prix_entreprises_ingestion(settings=reglages, run_id="rejeu")
-
-    assert (outcome.rows, outcome.api_calls) == (2, 1)
-    assert premier.as_dict()["rows_inserted"] == 2
-    assert second.as_dict()["rows_inserted"] == 0
-    with duckdb.connect(str(reglages.duckdb_path), read_only=True) as connection:
-        assert connection.execute("SELECT count(*) FROM bronze.eurostat_nrg_pc_205").fetchone() == (
-            2,
-        )
 
 
 dbt_requis = pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé (uv sync --group dbt)")

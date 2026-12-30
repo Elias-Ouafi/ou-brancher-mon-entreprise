@@ -94,22 +94,17 @@ def lire_situation_eau(
     latitude: float,
     longitude: float,
     settings: Settings | None = None,
-    client: httpx.Client | None = None,
 ) -> SituationEau:
     reglages = settings or get_settings()
-    proprietaire = client is None
-    http = client or httpx.Client(
-        base_url=reglages.vigieau_base_url,
-        timeout=reglages.http_timeout_seconds,
-        headers={"User-Agent": USER_AGENT},
-        follow_redirects=True,
-    )
     params = {"lon": longitude, "lat": latitude, "profil": "entreprise"}
     try:
-        reponse = _retrying(reglages)(lambda: _verifier(http.get(ZONES_PATH, params=params)))
-        return lire_zones(reponse.json())
+        with httpx.Client(
+            base_url=reglages.vigieau_base_url,
+            timeout=reglages.http_timeout_seconds,
+            headers={"User-Agent": USER_AGENT},
+            follow_redirects=True,
+        ) as http:
+            reponse = _retrying(reglages)(lambda: _verifier(http.get(ZONES_PATH, params=params)))
+            return lire_zones(reponse.json())
     except (httpx.HTTPError, RetryableStatusError, ValueError) as error:
         raise EauError(f"{ZONES_PATH} : {type(error).__name__} {error}") from error
-    finally:
-        if proprietaire:
-            http.close()

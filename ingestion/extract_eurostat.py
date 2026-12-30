@@ -51,13 +51,10 @@ class EurostatClient:
     def __init__(
         self,
         settings: Settings | None = None,
-        *,
-        client: httpx.Client | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         self.calls = 0
-        self._owns_client = client is None
-        self._client = client or httpx.Client(
+        self._client = httpx.Client(
             base_url=self.settings.eurostat_base_url,
             timeout=self.settings.http_timeout_seconds,
             headers={"User-Agent": USER_AGENT},
@@ -75,8 +72,7 @@ class EurostatClient:
 
     def close(self) -> None:
         logger.info("eurostat_api_calls=%d", self.calls)
-        if self._owns_client:
-            self._client.close()
+        self._client.close()
 
     def __enter__(self) -> EurostatClient:
         return self
@@ -84,11 +80,11 @@ class EurostatClient:
     def __exit__(self, *exc_info: object) -> None:
         self.close()
 
-    def fetch_prix_entreprises(self, *, geo: str = "FR") -> list[dict[str, Any]]:
+    def fetch_prix_entreprises(self) -> list[dict[str, Any]]:
         params: list[tuple[str, str]] = [
             ("format", "JSON"),
             ("lang", "fr"),
-            ("geo", geo),
+            ("geo", "FR"),
             ("currency", "EUR"),
             ("unit", "KWH"),
             ("sinceTimePeriod", PREMIER_SEMESTRE),

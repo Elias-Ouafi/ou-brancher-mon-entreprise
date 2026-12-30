@@ -87,14 +87,8 @@ def lire_zone_trajet(
     latitude: float,
     longitude: float,
     settings: Settings | None = None,
-    client: httpx.Client | None = None,
 ) -> list[list[list[list[float]]]]:
     reglages = settings or get_settings()
-    http = client or httpx.Client(
-        timeout=reglages.http_timeout_seconds,
-        headers={"User-Agent": USER_AGENT},
-        follow_redirects=True,
-    )
     params = {
         "resource": reglages.isochrone_ressource,
         "point": f"{longitude},{latitude}",
@@ -106,14 +100,16 @@ def lire_zone_trajet(
         "geometryFormat": "geojson",
     }
     try:
-        reponse = _retrying(reglages)(
-            lambda: _verifier(http.get(reglages.isochrone_url, params=params))
-        )
-        return lire_isochrone(reponse.json())
+        with httpx.Client(
+            timeout=reglages.http_timeout_seconds,
+            headers={"User-Agent": USER_AGENT},
+            follow_redirects=True,
+        ) as http:
+            reponse = _retrying(reglages)(
+                lambda: _verifier(http.get(reglages.isochrone_url, params=params))
+            )
+            return lire_isochrone(reponse.json())
     except (httpx.HTTPError, RetryableStatusError, ValueError, KeyError) as error:
         raise MainOeuvreError(
             f"isochrone Geoplateforme : {type(error).__name__} {error}"
         ) from error
-    finally:
-        if client is None:
-            http.close()

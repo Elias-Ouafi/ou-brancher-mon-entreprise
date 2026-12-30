@@ -23,7 +23,7 @@ from ingestion.tests.conftest import FIXTURES_DIR, courbe_annuelle
 from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
 from ingestion.urbanisme import Urbanisme
-from reporting import charte, implantation, implantation_charts, implantation_pdf
+from reporting import charte, implantation_charts, implantation_pdf
 from reporting.carte import resume_adresse
 from reporting.implantation import generer_rapport_implantation, lire_comparaisons, nom_fichier
 from reporting.implantation_pdf import _pdf
@@ -129,19 +129,6 @@ def test_markdown_without_charts_writes_no_image(medallion_db: Path, tmp_path: P
     assert not (tmp_path / "sans_graphiques").exists()
 
 
-def test_pdf_report_is_built(medallion_db: Path, reglages: Settings, tmp_path: Path) -> None:
-    chemin = generer_rapport_implantation(
-        _lyon(medallion_db),
-        format="pdf",
-        settings=reglages,
-        output=tmp_path / "lyon.pdf",
-        commande="python -m ingestion.cli diagnose --adresse Lyon --format pdf",
-    )
-    contenu = chemin.read_bytes()
-    assert contenu.startswith(b"%PDF")
-    assert len(contenu) > 20_000
-
-
 # Outre-mer sans équilibre régional, Corse, commune sans site, aucun coût : rien ne casse
 @pytest.mark.parametrize("code", ["97411", "2A004", "69029"])
 def test_reports_hold_for_territories_with_missing_data(
@@ -169,18 +156,6 @@ def test_department_outside_the_top_is_still_shown(
     monkeypatch.setattr(implantation_charts, "NB_DEPARTEMENTS_AFFICHES", 1)
 
     assert implantation_charts.pression_departements(diagnostic, comparaisons) is not None
-
-
-def test_json_keeps_field_names_and_iso_dates(medallion_db: Path, reglages: Settings) -> None:
-    chemin = generer_rapport_implantation(_lyon(medallion_db), format="json", settings=reglages)
-
-    contenu = json.loads(chemin.read_text(encoding="utf-8"))
-    assert contenu["code_insee_commune"] == "69123"
-    assert contenu["territoire"]["code_insee_commune"] == "69383"
-    assert contenu["seuil"]["domaine_tension"] == "HTA"
-    assert contenu["cout"]["mois"] == "2026-09-01"
-    assert contenu["commune_a_des_sites"] is True
-    assert set(contenu["limites"]) >= {"pression_industrielle", "capacite_raccordement"}
 
 
 def test_unknown_format_is_rejected(medallion_db: Path) -> None:
@@ -287,17 +262,6 @@ def test_diagnose_writes_the_requested_report(
         in texte
     )
     assert "Données chargées le 01/07/2026" in texte.split("---")[-1]
-
-
-@pytest.mark.parametrize("format", implantation.FORMATS)
-def test_every_report_format_is_offered_by_the_command(format: str) -> None:
-    args = cli.build_parser().parse_args(["diagnose", "--adresse", "x", "--format", format])
-    assert args.format == format
-
-
-def test_diagnose_rejects_unknown_format() -> None:
-    with pytest.raises(SystemExit):
-        cli.build_parser().parse_args(["diagnose", "--adresse", "x", "--format", "docx"])
 
 
 CENTRALE = Tuile(

@@ -86,20 +86,14 @@ def lire_friches(contenu: bytes) -> list[dict[str, Any]]:
     return friches
 
 
-def telecharger_friches(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_friches(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    http = client or httpx.Client(
+    with httpx.Client(
         timeout=settings.http_timeout_seconds,
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
-    )
-    try:
+    ) as http:
         reponse = _retrying(settings)(lambda: _verifier(http.get(settings.friches_url)))
-    finally:
-        if client is None:
-            http.close()
     friches = lire_friches(reponse.content)
     if not friches:
         raise FrichesError("Cartofriches : aucune friche geolocalisee lue")

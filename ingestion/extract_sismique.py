@@ -63,15 +63,8 @@ def lire_page(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return lignes
 
 
-def telecharger_zonage(
-    *, settings: Settings | None = None, client: httpx.Client | None = None
-) -> list[dict[str, Any]]:
+def telecharger_zonage(*, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
-    http = client or httpx.Client(
-        timeout=max(settings.http_timeout_seconds, 120),
-        headers={"User-Agent": USER_AGENT},
-        follow_redirects=True,
-    )
     base = {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeNames": COUCHE}
 
     def lire(parametres: dict[str, Any]) -> httpx.Response:
@@ -80,7 +73,11 @@ def telecharger_zonage(
         )
 
     lignes: list[dict[str, Any]] = []
-    try:
+    with httpx.Client(
+        timeout=max(settings.http_timeout_seconds, 120),
+        headers={"User-Agent": USER_AGENT},
+        follow_redirects=True,
+    ) as http:
         if not (nombre := _NOMBRE.search(lire({**base, "resultType": "hits"}).text)):
             raise ZonageSismiqueError("nombre de polygones non annonce par le service WFS")
         attendu = int(nombre.group(1))
@@ -100,9 +97,6 @@ def telecharger_zonage(
             if not page:
                 break
             lignes += page
-    finally:
-        if client is None:
-            http.close()
     if (distincts := len({ligne["gid"] for ligne in lignes})) != attendu:
         raise ZonageSismiqueError(f"zonage sismique incomplet : {distincts} sur {attendu}")
     logger.info("zonage sismique polygones=%d", len(lignes))

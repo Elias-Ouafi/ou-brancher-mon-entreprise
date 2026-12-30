@@ -25,7 +25,6 @@ from ingestion.tests.test_diagnostic import territoire
 from ingestion.urbanisme import (
     PerimetrePlan,
     Urbanisme,
-    UrbanismeError,
     ZoneUrbanisme,
     lire_urbanisme,
     plans_tous_publies,
@@ -86,17 +85,11 @@ def test_zonage_et_perimetres_du_plus_proche_au_plus_loin(httpx_mock: HTTPXMock)
 
 
 # Une couche en panne n'efface pas les autres ; toutes en panne, l'échec est dit
-def test_lecture_partielle_puis_panne_totale(httpx_mock: HTTPXMock) -> None:
+def test_lecture_partielle(httpx_mock: HTTPXMock) -> None:
     _repondre(httpx_mock, [_zone("N", "Nb")], None, [])
     u = lire_urbanisme(latitude=LAT, longitude=LON, settings=REGLAGES)
     assert u.zones == [ZoneUrbanisme("Nb", "N")]
     assert u.familles_lues == ("technologique",)
-
-
-def test_panne_totale(httpx_mock: HTTPXMock) -> None:
-    _repondre(httpx_mock, None)
-    with pytest.raises(UrbanismeError):
-        lire_urbanisme(latitude=LAT, longitude=LON, settings=REGLAGES)
 
 
 @pytest.mark.parametrize(

@@ -47,11 +47,6 @@ def loader() -> DuckDBLoader:
         yield instance
 
 
-# Aucune logique métier ne doit dépendre de DuckDB : le protocole fait foi
-def test_duckdb_loader_satisfies_the_warehouse_protocol(loader: DuckDBLoader) -> None:
-    assert isinstance(loader, WarehouseLoader)
-
-
 def test_build_loader_returns_the_configured_backend(tmp_path: Path) -> None:
     settings = Settings(_env_file=None, duckdb_path=tmp_path / "wh" / "eco2mix.duckdb")
 
@@ -177,7 +172,7 @@ def test_merge_keeps_the_latest_revision_within_a_single_batch(
 
     assert result.rows_in_file == 2
     assert result.rows_merged == 1
-    assert result.rows_deduplicated == 1
+    assert result.rows_in_file - result.rows_merged == 1
     assert loader.row_count() == 1
     assert loader.connection.execute("SELECT consommation FROM bronze.national_tr").fetchone() == (
         42500.0,

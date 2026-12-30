@@ -15,8 +15,9 @@ from ingestion.transform import PARIS_TZ
 pytest.importorskip("matplotlib", reason="groupe report non installé (uv sync --group report)")
 pytest.importorskip("reportlab", reason="groupe report non installé (uv sync --group report)")
 
+from ingestion.cli import main
 from reporting.data import Options, collect
-from reporting.monthly import generate_monthly_report, parse_month, report_path
+from reporting.monthly import generate_monthly_report, report_path
 
 JUIN = date(2026, 6, 1)
 NOW = datetime(2026, 7, 2, 9, 0, tzinfo=PARIS_TZ)
@@ -190,6 +191,7 @@ def test_unknown_format_is_rejected(medallion_db: Path) -> None:
 
 
 @pytest.mark.parametrize("value", ["2026-13", "juin", "2026/06"])
-def test_invalid_month_is_rejected(value: str) -> None:
-    with pytest.raises(ValueError, match="AAAA-MM"):
-        parse_month(value)
+def test_invalid_month_is_rejected(value: str, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(["report", "--month", value])
+    assert "AAAA-MM" in capsys.readouterr().err

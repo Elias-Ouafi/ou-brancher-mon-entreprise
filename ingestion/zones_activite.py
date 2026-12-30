@@ -102,7 +102,6 @@ def lire_zones_activite(
     couche: str = COUCHE,
     nature: str = NATURE,
     settings: Settings | None = None,
-    client: httpx.Client | None = None,
 ) -> tuple[int, list[ZoneActivite]]:
     reglages = settings or get_settings()
     demi_lat = RAYON_KM / KM_PAR_DEGRE
@@ -120,24 +119,20 @@ def lire_zones_activite(
         "propertyName": "toponyme,geometrie",
         "cql_filter": f"nature='{nature}' AND BBOX(geometrie,{boite},'EPSG:4326')",
     }
-    proprietaire = client is None
-    http = client or httpx.Client(
-        timeout=reglages.http_timeout_seconds,
-        headers={"User-Agent": USER_AGENT},
-        follow_redirects=True,
-    )
     try:
-        reponse = _retrying(reglages)(
-            lambda: _verifier(http.get(reglages.geoplateforme_wfs_url, params=params))
-        )
-        zones = [
-            z
-            for z in lire_zones(reponse.json(), latitude=latitude, longitude=longitude)
-            if z.distance_km <= RAYON_KM
-        ]
+        with httpx.Client(
+            timeout=reglages.http_timeout_seconds,
+            headers={"User-Agent": USER_AGENT},
+            follow_redirects=True,
+        ) as http:
+            reponse = _retrying(reglages)(
+                lambda: _verifier(http.get(reglages.geoplateforme_wfs_url, params=params))
+            )
+            zones = [
+                z
+                for z in lire_zones(reponse.json(), latitude=latitude, longitude=longitude)
+                if z.distance_km <= RAYON_KM
+            ]
     except (httpx.HTTPError, RetryableStatusError, ValueError) as error:
         raise ZonesActiviteError(f"WFS BD TOPO : {type(error).__name__} {error}") from error
-    finally:
-        if proprietaire:
-            http.close()
     return len(zones), zones[:NB_AFFICHEES]

@@ -225,17 +225,14 @@ def lire_acces(
     longitude: float,
     poles: list[tuple[str, str, float, float]],
     settings: Settings | None = None,
-    client: httpx.Client | None = None,
 ) -> list[Acces]:
     reglages = settings or get_settings()
-    proprietaire = client is None
-    http = client or httpx.Client(
+    acces = []
+    with httpx.Client(
         timeout=reglages.http_timeout_seconds,
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
-    )
-    acces = []
-    try:
+    ) as http:
         if autoroute := acces_autoroute(http, reglages, latitude=latitude, longitude=longitude):
             acces.append(autoroute)
         for type_acces, nom, lat, lon in poles:
@@ -251,7 +248,4 @@ def lire_acces(
                     longitude=lon,
                 )
             )
-    finally:
-        if proprietaire:
-            http.close()
     return acces

@@ -32,10 +32,6 @@ class LoadResult:
     rows_inserted: int
     rows_updated: int
 
-    @property
-    def rows_deduplicated(self) -> int:
-        return self.rows_in_file - self.rows_merged
-
     def as_dict(self) -> dict[str, int | str]:
         return {
             "target": self.target,

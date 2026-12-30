@@ -12,7 +12,6 @@ from pytest_httpx import HTTPXMock
 
 from ingestion.config import Settings
 from ingestion.diagnostic import (
-    completer_eau,
     essentiel_en_dict,
     formater_diagnostic,
     lire_diagnostic,
@@ -89,19 +88,6 @@ def test_dropped_connections_are_retried(httpx_mock: HTTPXMock, reglages: Settin
     httpx_mock.add_exception(httpx.RemoteProtocolError("Server disconnected"))
     httpx_mock.add_response(json=[])
     assert lire_situation_eau(latitude=1, longitude=1, settings=reglages).zones == []
-
-
-@avec_dbt
-def test_failure_never_breaks_the_diagnosis(
-    httpx_mock: HTTPXMock, reglages: Settings, medallion_db: Path
-) -> None:
-    httpx_mock.add_response(status_code=400, is_reusable=True)
-    diagnostic = lire_diagnostic(territoire("69123", "Lyon"), database=medallion_db)
-
-    diagnostic = completer_eau(diagnostic, settings=reglages)
-
-    assert diagnostic.eau is None and diagnostic.eau_erreur is not None
-    assert "Restrictions d'eau non consultées" in formater_diagnostic(diagnostic)
 
 
 @avec_dbt

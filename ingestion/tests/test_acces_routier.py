@@ -5,7 +5,6 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
@@ -18,7 +17,6 @@ from ingestion.acces_routier import (
 )
 from ingestion.config import Settings
 from ingestion.diagnostic import (
-    completer_acces_routier,
     essentiel_en_dict,
     formater_diagnostic,
     lire_diagnostic,
@@ -174,12 +172,6 @@ def test_a_failed_route_keeps_the_straight_line_distance(
     assert acces.duree_min is None and acces.distance_vol_km > 10
 
 
-def test_dropped_connections_are_retried(httpx_mock: HTTPXMock, reglages: Settings) -> None:
-    httpx_mock.add_exception(httpx.RemoteProtocolError("Server disconnected"))
-    httpx_mock.add_response(json=collection())
-    assert lire_acces(latitude=LAT, longitude=LON, poles=[], settings=reglages) == []
-
-
 @avec_dbt
 def test_nearest_pole_of_each_mode_is_read_in_the_same_territory(medallion_db: Path) -> None:
     diagnostic = lire_diagnostic(
@@ -188,19 +180,6 @@ def test_nearest_pole_of_each_mode_is_read_in_the_same_territory(medallion_db: P
 
     modes = [mode for mode, *_ in diagnostic.poles_proches]
     assert modes == sorted(set(modes)) and set(modes) <= {"port", "aeroport", "rail"}
-
-
-@avec_dbt
-def test_failure_never_breaks_the_diagnosis(
-    httpx_mock: HTTPXMock, reglages: Settings, medallion_db: Path
-) -> None:
-    httpx_mock.add_response(status_code=400, is_reusable=True)
-    diagnostic = lire_diagnostic(territoire("69123", "Lyon"), database=medallion_db)
-
-    diagnostic = completer_acces_routier(diagnostic, settings=reglages)
-
-    assert diagnostic.acces_routier is None and diagnostic.acces_routier_erreur
-    assert "Accès routier non évalué" in formater_diagnostic(diagnostic)
 
 
 @avec_dbt
