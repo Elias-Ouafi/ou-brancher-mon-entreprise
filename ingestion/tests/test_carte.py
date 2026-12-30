@@ -270,6 +270,9 @@ def test_donnees_de_la_carte(settings_carte: Settings, grilles: list) -> None:
     assert donnees["horaire"]
     assert all(len(heures) == 24 for heures in donnees["horaire"].values())
     assert donnees["adresse"]["departement"] == territoire().code_departement
+    # Villes nommées sur la carte : celle de l'adresse et les 18 chefs-lieux de région
+    assert donnees["adresse"]["commune"] == territoire().commune
+    assert len(donnees["villes"]) == 18
     assert donnees["donnees"].startswith("Données chargées le 01/07/2026")
 
 
@@ -383,12 +386,25 @@ def test_sons_embarques_et_sources(settings_carte: Settings, grilles: list) -> N
     assert set(sources) <= joues
 
 
-# Aucun texte dans la scène : ni étiquette HTML, ni sprite
-def test_aucun_texte_ni_pointille_sur_la_carte() -> None:
+# Une ambiance par conclusion possible, en fichier assez long pour la boucle de la page
+def test_ambiance_par_conclusion() -> None:
+    page = carte.GABARIT.read_text(encoding="utf-8")
+    ambiances = dict(re.findall(r'(\w+): "(\w+)"', page.split("AMBIANCE = {")[1].split("}")[0]))
+    assert set(ambiances) == {"ok", "attention", "inconnu", "obstacle"}
+    assert len({ambiances[e] for e in ("ok", "attention", "obstacle")}) == 3
+    boucle = int(re.search(r"BOUCLE = (\d+)", page)[1])
+    for nom in ambiances.values():
+        # MP3 à 64 kbit/s, soit 8 000 octets par seconde
+        assert (carte.SONS / f"{nom}.mp3").stat().st_size / 8000 > boucle + 0.5
+
+
+# Seul texte de la scène : les villes des adresses et les chefs-lieux de région
+def test_seules_les_villes_sont_nommees_sur_la_carte() -> None:
     page = (carte.SONS.parent / "carte.html").read_text(encoding="utf-8")
     assert 'id="labels"' not in page
     assert "LineDashedMaterial" not in page
-    assert "new THREE.Sprite" not in page
+    assert page.count("new THREE.Sprite(") == 1
+    assert re.findall(r"(?<!function) nommer\((.+?), t,", page) == ['[...noms].join(" · ")', "v.n"]
 
 
 # Ce que la carte attend du fichier de Blender : textures par matière, instances, étalonnage

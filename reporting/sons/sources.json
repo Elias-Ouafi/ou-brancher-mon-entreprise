@@ -53,16 +53,22 @@
     "page": "https://freesound.org/people/BurghRecords/sounds/554513",
     "licence": "CC0 1.0"
   },
-  "alarme": {
-    "titre": "fire_alarm.wav",
-    "auteur": "monosfera",
-    "page": "https://freesound.org/people/monosfera/sounds/569842",
+  "serein": {
+    "titre": "Good Morning Heaven",
+    "auteur": "Drakensson",
+    "page": "https://freesound.org/people/Drakensson/sounds/529624",
     "licence": "CC0 1.0"
   },
-  "joie": {
-    "titre": "Medium crowd cheering 02",
-    "auteur": "misjoc",
-    "page": "https://freesound.org/people/misjoc/sounds/400586",
+  "attente": {
+    "titre": "Curious Ambience.wav",
+    "auteur": "Reg1n0ld",
+    "page": "https://freesound.org/people/Reg1n0ld/sounds/503244",
+    "licence": "CC0 1.0"
+  },
+  "grave": {
+    "titre": "Calm And Sad Ambient",
+    "auteur": "Sami_Hiltunen",
+    "page": "https://freesound.org/people/Sami_Hiltunen/sounds/652432",
     "licence": "CC0 1.0"
   }
 }

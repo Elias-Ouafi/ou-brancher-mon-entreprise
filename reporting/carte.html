@@ -197,6 +197,7 @@ a.btn { text-decoration: none; }
 .tuile-contenu { list-style: none; margin: 0; padding: 0 12px 12px; display: grid; gap: 6px; font-size: 12.5px; line-height: 1.35; color: var(--parch-dim); }
 .tuile-contenu li { position: relative; padding-left: 16px; overflow-wrap: anywhere; }
 .tuile-contenu i { position: absolute; left: 0; top: 4px; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--parch-dim); }
+.meilleure { margin: 0 12px 12px; padding: 8px 10px; border-left: 3px solid var(--good); background: color-mix(in srgb, var(--good) 10%, transparent); font-size: 12.5px; line-height: 1.35; }
 .tuile-contenu b { color: var(--parch); font-weight: 600; }
 .tuile-info { min-width: 0; padding: 10px; display: grid; gap: 8px; align-content: start; transition: opacity .5s ease .5s; }
 .tuile-info.attente { opacity: 0; transition: none; }
@@ -820,10 +821,10 @@ function fondre(g, loin = false, sol = true) { g.updateMatrixWorld(true); const 
       pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); cl.push(c.r * pied * (gc ? gc.getX(k) : 1), c.g * pied * (gc ? gc.getY(k) : 1), c.b * pied * (gc ? gc.getZ(k) : 1)); ef.push(...effet); } };
   visiter(g); const geo = new THREE.BufferGeometry(); for (const [nom, v] of [["position", pos], ["normal", nor], ["color", cl]]) geo.setAttribute(nom, new THREE.Float32BufferAttribute(v, 3)); geo.setAttribute("effet", new THREE.Float32BufferAttribute(ef, 4)); return geo; }
 const PEINTURE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, envMap: CIEL, shadowSide: THREE.DoubleSide }), modeles = new Map();
-// Foyers : cercles au sol (x, z, rayon, retard du saut ; négatif, il ne saute pas) où la carte garde ses couleurs quand une adresse est
-// choisie. Tout est calculé dans les matières : ni matrice ni ombre à refaire quand une tuile saute
+// Foyers : cercles au sol (x, z, rayon, retard du saut ; négatif, il ne saute pas) où la carte garde ses couleurs quand une case est
+// choisie : lumière chaude dedans, froide et éteinte dehors, sous la brume. Tout est calculé dans les matières : ni matrice ni ombre à refaire quand une tuile saute
 const NB_MAX_FOYERS = 48, FOYERS = { value: Array.from({ length: NB_MAX_FOYERS }, () => new THREE.Vector4()) }, NB_FOYERS = { value: 0 }, VOILE = { value: 0 }, VOILE_SOL = { value: 0 };
-const mise = { nb: 0, voile: 0, sol: 0 };
+const mise = { nb: 0, voile: 0, sol: 0, brume: 0, cartes: new Set() };
 const voiler = (materiau, voile = VOILE, saute = false) => { const avant = materiau.onBeforeCompile, cle = materiau.customProgramCacheKey(); materiau.onBeforeCompile = (sh, r) => { avant.call(materiau, sh, r); Object.assign(sh.uniforms, { temps: TEMPS, foyers: FOYERS, nbFoyers: NB_FOYERS, voile });
   sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nuniform float temps, voile; uniform int nbFoyers; uniform vec4 foyers[${NB_MAX_FOYERS}]; varying float vVoile;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 vVoile = voile;
@@ -834,9 +835,9 @@ lieu = lieu * batchingMatrix;
 #ifdef USE_INSTANCING
 lieu = lieu * instanceMatrix;
 #endif
-vec2 ici = (lieu * vec4(position, 1.)).xz; for (int i = 0; i < ${NB_MAX_FOYERS}; i++) { if (i >= nbFoyers) break; vec4 f = foyers[i]; if (distance(ici, f.xy) > f.z) continue; vVoile = 0.;
+vec2 ici = (lieu * vec4(position, 1.)).xz; for (int i = 0; i < ${NB_MAX_FOYERS}; i++) { if (i >= nbFoyers) break; vec4 f = foyers[i]; if (distance(ici, f.xy) > f.z) continue; vVoile = -voile;
   ${saute ? "float u = fract(temps / 3.6 - f.w) / .16; if (f.w >= 0. && u < 1.) { transformed += vec3(lieu[0].y / dot(lieu[0].xyz, lieu[0].xyz), lieu[1].y / dot(lieu[1].xyz, lieu[1].xyz), lieu[2].y / dot(lieu[2].xyz, lieu[2].xyz)) * f.z * .4 * sin(u * 3.1416); break; }" : ""} } }`);
-  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vVoile;").replace("#include <opaque_fragment>", "outgoingLight = mix(outgoingLight, mix(vec3(dot(outgoingLight, vec3(.2126, .7152, .0722))), vec3(.6, .61, .57), .55), vVoile);\n#include <opaque_fragment>"); };
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vVoile;").replace("#include <opaque_fragment>", "if (vVoile > 0.) outgoingLight = mix(outgoingLight, mix(outgoingLight, vec3(dot(outgoingLight, vec3(.2126, .7152, .0722))), .6) * vec3(.52, .62, .76) + vec3(.07, .1, .135), vVoile);\nelse outgoingLight *= 1. - vVoile * vec3(.24, .17, .05);\n#include <opaque_fragment>"); };
   materiau.customProgramCacheKey = () => cle + "voile" + saute; return materiau; };
 // Arbres et massifs sont des volumes ouverts : sans leurs deux faces dans la carte d'ombre, l'ombre serait trouée.
 // La matière est partagée avec la tuile de l'encart, qui a sa propre lumière
@@ -858,6 +859,25 @@ if (vEffet.w > .01 && vEffet.w < 1.5) { float v = length(vEffet.xyz); vec3 d = v
 else if (vEffet.w > 2.5) { roughnessFactor = .18; float rasant = 1. - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(.16, .36, .46) * (.12 + .75 * rasant * rasant); }
 else if (vEffet.w > 1.5) totalEmissiveRadiance += diffuseColor.rgb * .85;`); };
 voiler(PEINTURE, VOILE, !REDUCED); voiler(landMesh.material, VOILE_SOL);
+// Brume des cases non choisies : le relief répété en nappes de plus en plus trouées, dont les maquettes émergent. Le soleil
+// dore les bords tournés vers lui, le creux reste bleu ; elle s'arrête au rivage et s'écarte des foyers
+// Son bruit est une petite texture qui se répète : calculé à chaque pixel de chaque nappe, il divisait le débit par trois
+const NUEES = (() => { const N = 128, d = new Uint8Array(N * N), P = 16, h = (x, y) => hash((x + P) % P + 3, (y + P) % P + 11), lisse = f => f * f * (3 - 2 * f), mele = (a, b, k) => a + (b - a) * k;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * P, v = y / N * P, i = Math.floor(u), j = Math.floor(v), a = lisse(u - i), b = lisse(v - j); d[y * N + x] = 255 * mele(mele(h(i, j), h(i + 1, j), a), mele(h(i, j + 1), h(i + 1, j + 1), a), b); }
+  const t = new THREE.DataTexture(d, N, N, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return { value: t }; })();
+const NAPPES = 3, HAUT_BRUME = .5 * R, BRUME = { value: 0 }, SOLEIL_BRUME = { value: new THREE.Vector2() }, JOUR = { value: 1 };
+const brume = new THREE.InstancedMesh(geoTerre, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+  uniforms: { nuees: NUEES, temps: TEMPS, foyers: FOYERS, nbFoyers: NB_FOYERS, brume: BRUME, soleil: SOLEIL_BRUME, jour: JOUR },
+  vertexShader: `varying vec3 vP; varying float vN; void main() { vN = (float(gl_InstanceID) + 1.) / ${NAPPES}.; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(0., vN * ${HAUT_BRUME.toFixed(3)}, 0.), 1.); }`,
+  fragmentShader: `uniform sampler2D nuees; uniform float temps, brume, jour; uniform vec2 soleil; uniform int nbFoyers; uniform vec4 foyers[${NB_MAX_FOYERS}]; varying vec3 vP; varying float vN;
+void main() { vec2 p = vP.xz + vN * vec2(.35, .2), g = p * .42 + vec2(temps * .035, temps * .02);
+  float gros = texture2D(nuees, g / 16.).r, m = gros * .6 + texture2D(nuees, (p * 1.15 + vec2(-temps * .05, temps * .03)) / 16.).r * .4, a = mix(.75 - .6 * vN, 1., smoothstep(.12 + .4 * vN, .5 + .42 * vN, m)) * smoothstep(.14, .4, vP.y) * brume * .56; if (a < .01) discard;
+  float bord = 9.; for (int i = 0; i < ${NB_MAX_FOYERS}; i++) { if (i >= nbFoyers) break; bord = min(bord, distance(vP.xz, foyers[i].xy) - foyers[i].z); }
+  float clair = clamp(.5 + (gros - texture2D(nuees, (g + soleil * .13) / 16.).r) * 2. + .25 * vN, 0., 1.);
+  vec3 c = mix(vec3(.36, .46, .6), vec3(1., .95, .86), clair); c = mix(c, vec3(1., .82, .56), .55 * exp(-max(bord, 0.) * 1.8)) * jour;
+  a *= smoothstep(-.05, .55, bord); gl_FragColor = vec4(c, a); }` }), NAPPES);
+for (let k = 0; k < NAPPES; k++) brume.setMatrixAt(k, new THREE.Matrix4());
+brume.frustumCulled = false; brume.renderOrder = 4; brume.visible = false; brume.raycast = () => {}; scene.add(brume);
 // L'eau d'une crue est la seule matière transparente des tuiles : on y voit les maisons et l'usine englouties
 const CRUE = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: .5, depthWrite: false, envMap: CIEL }); CRUE.onBeforeCompile = PEINTURE.onBeforeCompile; CRUE.customProgramCacheKey = PEINTURE.customProgramCacheKey;
 // Socle hexagonal à la couleur de l'avis ; dessous, une assise de roche étirée jusqu'au point le plus bas du sol
@@ -1127,10 +1147,11 @@ function legendeBassin() { const zones = ADRESSES.map((A, k) => [A, k, A.verdict
 function legendeFormation() { const ps = formationObjs.filter(o => o.t.g === carte).map(o => o.p), somme = c => ps.reduce((a, p) => a + p[c], 0);
   return `<h3>Formation</h3>${ps.length ? `<div class="filieres"><span><i style="background:${FORMATION}"></i>Pôles de formation</span><span>${ps.length}</span><span>Universités</span><span>${fmt(somme("u"))}</span><span>Écoles</span><span>${fmt(somme("ec"))}</span><span>Lycées (BTS, prépas)</span><span>${fmt(somme("ly"))}</span></div>` : "<p>Aucun pôle de formation au-dessus du seuil sur cette carte.</p>"}<p>Étudiants inscrits${ps.length ? ` à la rentrée ${ps[0].a}` : ""} dans les communes d'au moins ${GR[carte].code ? "1 000" : "3 000"} étudiants${GR[carte].code ? "" : " (1 000 en Corse)"} (ministère chargé de l'Enseignement supérieur), additionnées par case. Dit où l'on forme, pas qui est disponible : les étudiants peuvent partir.</p>`; }
 const PODIUM = `<div class="podium">${[1, 2, 3].map(n => `<span><i>${"<b></b>".repeat(n)}</i>niveau ${n}</span>`).join("")}</div>`;
+const legendeSelection = () => `<h3>Case choisie</h3><p>La lumière reste sur la case choisie et celles dont elle dépend, la brume couvre les autres. Flèches et liseré verts : une case voisine a une meilleure note dans « Raccorder ».</p>`;
 const legendeSocles = () => `<h3>Socle des tuiles</h3><div class="teintes">${Object.entries(SOCLES).map(([a, c]) => `<span><i style="background:${c}"></i>${MOT_AVIS[a]}</span>`).join("")}</div><p>Vert : zone d'activité, site clé en main, fret, formation, autoroute à 20 min ou moins, raccordement courant, hors du périmètre des plans, vivier dans le quart haut, locaux du premier niveau de prix, tissu du troisième niveau. Rouge : Seveso, adresse dans le périmètre d'un plan, vivier dans le quart bas, locaux du troisième niveau de prix, eau restreinte dès l'alerte. Noir : cela dépend du projet ou reste à vérifier (centrale, friche, trafic, niveau intermédiaire). Repère de lecture : la conclusion ne vient que de la fiche.</p>`;
 const legendeNiveaux = () => `<h3>Niveau des tuiles</h3>${PODIUM}<p>Chaque type de tuile a trois niveaux, qui se lisent au socle (un, deux ou trois gradins, puis des balises lumineuses), à la taille et à ce qu'elle porte. Le niveau mesure l'importance, pas la qualité : un risque de niveau 3 est plus contraignant. Seuils pris dans la répartition des données, sans valeur officielle. Production : 400 et 800 MW (nucléaire : 2 500 et 4 500 ; Corse et outre-mer : 60 et 150). Ports : 10 et 40 Mt (1,5 et 4). Aéroports : 40 000 et 200 000 t (10 000 et 30 000). Rail-route : 3 et 5 km de voies. Formation : 10 000 et 40 000 étudiants (3 000 et 10 000). Sites clés en main : prêts après 2026, en 2026, avant.</p>`;
 function legendeAdresse() { if (!ADRESSES.length) return ""; const ici = terrainObjs.filter(o => o.t.g === carte), types = Object.entries(TERRAIN).filter(([k]) => ici.some(o => o.type === k));
-  return `<h3>Autour de l'adresse</h3><div class="filieres">${types.map(([k, T]) => `<span>${T.nom}</span><span>niveau ${Math.max(...ici.filter(o => o.type === k).map(o => o.niv))}</span>`).join("")}</div><p>Les tuiles qui comptent pour l'adresse sautent l'une après l'autre et gardent leurs couleurs, les autres pâlissent : le pôle de fret le plus proche de chaque mode (port, aéroport, rail-route), l'entrée d'autoroute la plus rapide à rejoindre et ce que le diagnostic a trouvé autour. Un clic sur une autre case rend ses couleurs à toute la carte. La fiche et le survol donnent les noms ; le temps en voiture s'affiche quand il a été calculé.</p><p>Une tuile par type et par case, éléments additionnés : friches de 1 ha ou plus à moins de 10 km (Cartofriches, Cerema), zones d'activité de la BD TOPO et sites Seveso en exploitation (Géorisques) à moins de 5 km, huit au plus par type. Sur la case de l'adresse, une tuile par critère évalué ; elle décrit la commune ou la zone, pas un lieu. Un type absent : rien trouvé, ou non évalué ; le diagnostic le dit. Les objets sont posés sur leur case (quelques km), pas à leur adresse exacte.</p><p>Seuils : ${types.filter(([, T]) => T.seuils).map(([, T]) => `${T.nom.toLowerCase()}, ${T.seuils}`).join(" ; ")}.</p>`; }
+  return `<h3>Autour de l'adresse</h3><div class="filieres">${types.map(([k, T]) => `<span>${T.nom}</span><span>niveau ${Math.max(...ici.filter(o => o.type === k).map(o => o.niv))}</span>`).join("")}</div><p>Les tuiles qui comptent pour l'adresse sautent l'une après l'autre et restent en pleine lumière, la brume couvre les autres : le pôle de fret le plus proche de chaque mode (port, aéroport, rail-route), l'entrée d'autoroute la plus rapide à rejoindre et ce que le diagnostic a trouvé autour. Un clic sur une autre case déplace la lumière sur elle. La fiche et le survol donnent les noms ; le temps en voiture s'affiche quand il a été calculé.</p><p>Une tuile par type et par case, éléments additionnés : friches de 1 ha ou plus à moins de 10 km (Cartofriches, Cerema), zones d'activité de la BD TOPO et sites Seveso en exploitation (Géorisques) à moins de 5 km, huit au plus par type. Sur la case de l'adresse, une tuile par critère évalué ; elle décrit la commune ou la zone, pas un lieu. Un type absent : rien trouvé, ou non évalué ; le diagnostic le dit. Les objets sont posés sur leur case (quelques km), pas à leur adresse exacte.</p><p>Seuils : ${types.filter(([, T]) => T.seuils).map(([, T]) => `${T.nom.toLowerCase()}, ${T.seuils}`).join(" ; ")}.</p>`; }
 // « Raccorder » selon la puissance : un anneau par domaine de tension autour de l'adresse, celui du projet teinté selon le
 // critère Raccordement. Ce ne sont pas des distances : la légende le dit
 markers.tension = new THREE.Group(); scene.add(markers.tension);
@@ -1141,6 +1162,23 @@ for (const a of ADRESSES) { const t = a.tile, rac = a.verdict && a.verdict.racco
     const m = anneauAuSol(r - w, r + w, new THREE.MeshBasicMaterial({ color: col(actif ? teinte : CHARTE("discret")), transparent: true, opacity: actif ? .9 : .45, side: THREE.DoubleSide, depthWrite: false }));
     m.position.set(t.x, 0, t.z); m.userData = { i: t.i, dy: .04, anneau: true }; markers.tension.add(m); followers.push(m);
   }); }
+
+// Seul texte de la carte : les villes des adresses et les chefs-lieux de région. Taille fixe à l'écran, par-dessus les maquettes
+const villes = [], CARTEL = 64;
+function nommer(nom, t, choisie) { const cv = document.createElement("canvas"), c = cv.getContext("2d"), police = `${choisie ? 700 : 600} ${choisie ? 34 : 28}px ${getComputedStyle(document.body).fontFamily}`; c.font = police;
+  cv.width = Math.ceil(c.measureText(nom).width) + 32; cv.height = CARTEL; c.font = police; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round"; c.lineWidth = 9; c.strokeStyle = CHARTE("papier"); c.fillStyle = CHARTE("encre");
+  c.strokeText(nom, cv.width / 2, CARTEL / 2); c.fillText(nom, cv.width / 2, CARTEL / 2);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); s.renderOrder = 10; s.raycast = () => {}; s.center.set(.5, 1.25); s.visible = false; scene.add(s); villes.push({ s, t, choisie, l: cv.width }); }
+document.fonts.ready.then(() => { const parCase = new Map(); for (const A of ADRESSES) if (A.tile && A.commune) parCase.set(A.tile, new Set([...(parCase.get(A.tile) || []), A.commune]));
+  for (const [t, noms] of parCase) nommer([...noms].join(" · "), t, true);
+  for (const v of DATA.villes || []) { const t = caseDe(v.case); if (t && t.land && !parCase.has(t)) nommer(v.n, t, false); } });
+// Un nom qui en couvrirait un autre s'efface, les villes des adresses passant d'abord
+const enVue = new THREE.Vector3();
+function placerVilles(monde) { const demi = Math.tan(camera.fov * Math.PI / 360), poses = [];
+  for (const v of villes) { const { s, t } = v; s.position.set(t.x, curH[t.i], t.z + R * .8); const d = -enVue.copy(s.position).applyMatrix4(camera.matrixWorldInverse).z, px = 2 * demi * d / innerHeight; s.scale.set(v.l * px / 2, CARTEL * px / 2, 1);
+    enVue.copy(s.position).project(camera); const x = enVue.x * innerWidth / 2, y = enVue.y * innerHeight / 2;
+    s.visible = d > 0 && (v.choisie || !monde) && !poses.some(p => Math.abs(p.x - x) < (p.l + v.l) / 4 && Math.abs(p.y - y) < CARTEL / 2); if (s.visible) poses.push({ x, y, l: v.l }); } }
 
 // Lentilles
 const ramp = (stops, s) => { s = Math.max(0, Math.min(1, s)); const n = stops.length - 1, k = Math.min(n - 1, Math.floor(s * n)); return col(stops[k]).lerp(col(stops[k + 1]), s * n - k); };
@@ -1159,14 +1197,20 @@ for (const t of land) { const d = DEP[t.dep] || {}, r = [];
   t.note = Math.max(-1, Math.min(1, .6 * zone + .25 * site + .15 * eq + postes - .35 * contraintes - relief - carbone));
   if (zone > .2) r.push("zone RTE prioritaire proche"); if (site > .2) r.push("site clé en main proche"); if (d.p3 > 0) r.push("poste 400 kV dans le département");
   if (d.k >= 10) r.push(`${d.k} contraintes RTE prévues`); if (relief) r.push("relief"); if (carbone) r.push("électricité carbonée"); if (eq < -.3) r.push("région importatrice");
-  t.raisons = r; }
+  t.raisons = r; t.parts = { zone: .6 * zone, site: .25 * site, eq: .15 * eq, postes, contraintes: -.35 * contraintes, relief: -relief, carbone: -carbone }; }
+// Cases qui partagent un bord avec `t` et dont la note la dépasse nettement (du milieu de « neutre » au seuil de « favorable »), la meilleure d'abord
+const ECART_NOTE = .15, DIRECTIONS = ["au sud-est", "à l'est", "au nord-est", "au nord-ouest", "à l'ouest", "au sud-ouest"];
+const POURQUOI = { zone: "plus proche d'une zone RTE prioritaire", site: "plus proche d'un site clé en main", eq: "région qui produit davantage d'électricité", postes: "mieux pourvue en postes RTE", contraintes: "moins de contraintes RTE prévues", relief: "moins de relief", carbone: "électricité décarbonée" };
+const meilleures = t => t && t.land ? voisines[t.i].map((n, k) => ({ n, k })).filter(({ n }) => n && n.land && n.note - t.note > ECART_NOTE).sort((a, b) => b.n.note - a.n.note) : [];
+function ligneMeilleure(t) { const l = meilleures(t); if (!l.length) return ""; const [{ n, k }] = l, gain = c => n.parts[c] - t.parts[c], [cause] = Object.keys(POURQUOI).sort((a, b) => gain(b) - gain(a));
+  return `<p class="meilleure"><b>${l.length > 1 ? `${l.length} cases voisines mieux notées` : "Case voisine mieux notée"} pour se raccorder</b>, ${l.length > 1 ? "la première " : ""}${DIRECTIONS[k]} : ${POURQUOI[cause]}. Note de la case, indicative : l'adresse exacte n'y est pas étudiée.</p>`; }
 const avis = n => n > .15 ? "favorable" : n < -.15 ? "défavorable" : "neutre";
 const LENS = {
   raccordement: { tile: t => [ramp(NOTE, (t.note + 1) / 2), t.baseH], show: ["sites", "zones", "production", "fret", "tension"],
-    legend: `<h3>Note des cases</h3><div class="bar" style="background:linear-gradient(90deg,${NOTE.join(",")})"></div><div class="ticks"><span>défavorable</span><span>neutre</span><span>favorable</span></div><div class="teintes" style="margin-top:6px"><span><i style="background:${CHARTE("soleil")}"></i>votre site</span><span><i style="background:${CHARTE("encre")}"></i>zone RTE</span><span><i style="background:#f1c75b"></i>site clé en main</span></div><p>Vert : zone de raccordement prioritaire RTE ou site clé en main à proximité, poste 400 kV dans le département. Rouge : contraintes RTE prévues, relief, électricité carbonée, région importatrice. Indicatif : seule une étude Enedis ou RTE fait foi.</p><p>Anneaux autour de votre site : les domaines de tension (HTA, zone grise, HTB), celui de votre puissance en couleur avec son gestionnaire ; ce ne sont pas des distances.</p><p>Anneau et bannière : zone prioritaire RTE (SDDR 2025), avec l'année de la capacité visée, sous réserve des autorisations et souvent des projets industriels ; sans année, simple exemple cité par RTE. Drapeau doré à coche : site clé en main France 2030. Maquettes : centrales d'au moins 200 MW (20 MW en Corse et outre-mer) ; ports, aéroports et chantiers rail-route au-delà d'un seuil de fret, détaillés dans la vue Territoire. Bâtiment au liseré doré : votre adresse, reliée à la zone RTE utile et au site le plus proche.</p>` },
+    legend: `<h3>Note des cases</h3><div class="bar" style="background:linear-gradient(90deg,${NOTE.join(",")})"></div><div class="ticks"><span>défavorable</span><span>neutre</span><span>favorable</span></div><div class="teintes" style="margin-top:6px"><span><i style="background:${CHARTE("soleil")}"></i>votre site</span><span><i style="background:${CHARTE("encre")}"></i>zone RTE</span><span><i style="background:#f1c75b"></i>site clé en main</span></div><p>Vert : zone de raccordement prioritaire RTE ou site clé en main à proximité, poste 400 kV dans le département. Rouge : contraintes RTE prévues, relief, électricité carbonée, région importatrice. Indicatif : seule une étude Enedis ou RTE fait foi.</p><p>Anneaux autour de votre site : les domaines de tension (HTA, zone grise, HTB), celui de votre puissance en couleur avec son gestionnaire ; ce ne sont pas des distances.</p>${legendeSelection()}<p>Anneau et bannière : zone prioritaire RTE (SDDR 2025), avec l'année de la capacité visée, sous réserve des autorisations et souvent des projets industriels ; sans année, simple exemple cité par RTE. Drapeau doré à coche : site clé en main France 2030. Maquettes : centrales d'au moins 200 MW (20 MW en Corse et outre-mer) ; ports, aéroports et chantiers rail-route au-delà d'un seuil de fret, détaillés dans la vue Territoire. Bâtiment au liseré doré : votre adresse, reliée à la zone RTE utile et au site le plus proche.</p>` },
   // Paysage réel : couleurs naturelles et relief IGN, sans note ; l'électricité du territoire passe par l'encart
   territoire: { tile: t => [t.biome, t.baseH], show: ["mountains", "vegetation", "production", "fret", "formation", "terrain"],
-    legend: () => `<h3>Territoire</h3><div class="teintes">${TEINTES.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div><p>Couleurs naturelles, hauteur selon l'altitude moyenne, sommets selon l'altitude maximale (IGN). Parcelles, arbres, détail des bâtiments et mouvements sont un décor, pas des données.</p>${legendeSocles()}${legendeNiveaux()}${legendeAdresse()}${legendeBassin()}${legendeElectricite()}${legendeProduction()}${legendeFret()}${legendeFormation()}` },
+    legend: () => `<h3>Territoire</h3><div class="teintes">${TEINTES.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div><p>Couleurs naturelles, hauteur selon l'altitude moyenne, sommets selon l'altitude maximale (IGN). Parcelles, arbres, détail des bâtiments et mouvements sont un décor, pas des données.</p>${legendeSelection()}${legendeSocles()}${legendeNiveaux()}${legendeAdresse()}${legendeBassin()}${legendeElectricite()}${legendeProduction()}${legendeFret()}${legendeFormation()}` },
 };
 // Carbone et prix moyen de la carte affichée : le prix est le même partout, seule la consommation le fait varier
 const PRIX = DATA.prix || [];
@@ -1220,7 +1264,7 @@ function setLens(name) { lens = name; eclairer(LUMIERES[name]); OMBRE_CONTACT.vi
   mountains.visible = L.show.includes("mountains");
   for (const [k, g] of Object.entries(markers)) g.visible = L.show.includes(k);
   document.querySelectorAll(".lens").forEach(b => b.setAttribute("aria-pressed", b.dataset.lens === name));
-  eclairerLiens(choisies); majLegende(); animating = relief = true; if (vagueLancee) lancerVague(controls.target.x, controls.target.z); }
+  eclairerLiens(choisies, caseChoisie); majLegende(); animating = relief = true; if (vagueLancee) lancerVague(controls.target.x, controls.target.z); }
 
 // Décision d'une adresse : ce qui bloque passe avant ce qui reste à vérifier, puis avant ce qui n'est pas évalué
 const etatGeneral = V => ["obstacle", "attention", "inconnu"].find(etat => [...V.criteres, ...V.tus].some(c => c.etat === etat && c.groupe !== "commun" && (etat !== "inconnu" || c.groupe !== "departage"))) || "ok";
@@ -1229,21 +1273,39 @@ const gravite = V => { const etat = etatGeneral(V); return etat === "ok" ? 0 : e
 const batimentDe = A => (ADRESSES.find(a => a.tile === A.tile && a.batiment) || {}).batiment;
 function allumer(A) { const b = batimentDe(A); if (!b || !A.verdict) return; const g = gravite(A.verdict), s = b.userData.signal; s.cible = ramp(["vert", "soleil", "orange", "obstacle"].map(CHARTE), g); s.alerte = g === 1; }
 const zoneUtile = A => A.verdict && zoneObjs.filter(o => o.z.n === A.verdict.zone).sort((a, b) => Math.hypot(a.t.x - A.tile.x, a.t.z - A.tile.z) - Math.hypot(b.t.x - A.tile.x, b.t.z - A.tile.z))[0];
-// Adresses choisies : leurs tuiles et celles dont elles dépendent restent en couleurs et sautent, de proche en proche ; le reste pâlit.
+// Case ou adresses choisies : leurs tuiles et celles dont elles dépendent restent au soleil et sautent, de proche en proche ; la brume prend le reste.
 // Dans « Raccorder », le sol garde ses teintes : la couleur d'une case y est une note
-let choisies = []; const anneauxLies = [];
-function eclairerLiens(ks) { choisies = ks; for (const m of anneauxLies.splice(0)) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); followers.splice(followers.indexOf(m), 1); }
+let choisies = [], caseChoisie = null; const anneauxLies = [];
+// Flèches vertes qui passent de la case choisie à une voisine mieux notée, au-dessus de leur bord commun
+const flecheGeo = (() => { const s = new THREE.Shape([[-.5, -.35], [0, .15], [.5, -.35], [.5, .05], [0, .55], [-.5, .05]].map(p => new THREE.Vector2(...p))); const g = new THREE.ExtrudeGeometry(s, { depth: .16, bevelEnabled: false }); g.rotateX(Math.PI / 2); return g; })();
+const flecheMats = [new THREE.MeshBasicMaterial({ color: col(NOTE[4]), side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: col("#ffffff"), side: THREE.DoubleSide })], NB_FLECHES = 3;
+let fleches = [];
+function animerFleches(t) { for (const { m, a, b, rang } of fleches) { const u = REDUCED ? (rang + .5) / NB_FLECHES : (t * .35 + rang / NB_FLECHES) % 1, k = .24 + .52 * u, taille = .5 * R * (REDUCED ? 1 : Math.min(1, 5 * u, 5 * (1 - u)));
+  m.position.set(a.x + (b.x - a.x) * k, Math.max(curH[a.i], curH[b.i]) + R * (.55 + .22 * Math.sin(Math.PI * u)), a.z + (b.z - a.z) * k); m.scale.setScalar(Math.max(.001, taille)); } }
+function flecher(ts) { for (const { m } of fleches) scene.remove(m); fleches = [];
+  for (const a of ts) for (const { n: b } of meilleures(a)) for (let rang = 0; rang < NB_FLECHES; rang++) { const m = new THREE.Mesh(flecheGeo, flecheMats); m.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); m.renderOrder = 5; m.raycast = () => {}; scene.add(m); fleches.push({ m, a, b, rang }); }
+  animerFleches(0); }
+function eclairerLiens(ks, seule = null) { choisies = ks; caseChoisie = seule; for (const m of anneauxLies.splice(0)) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); followers.splice(followers.indexOf(m), 1); }
   const foyers = [], cases = new Map();
   for (const A of ks.map(k => ADRESSES[k])) { if (!A.tile || !A.tile.land) continue; allumer(A); cases.set(A.tile, null);
     const lies = [...autourAdresses.values()].filter(G => G.maquette && G.adresses.includes(A) && G.maquette.userData.calque.visible).map(G => [G.t, G.maquette, SOCLES[G.avis]]);
     const zone = markers.zones.visible && zoneUtile(A), site = markers.sites.visible && A.verdict && maquettes.sites.find(g => g.userData.site.id === A.verdict.site);
     if (zone) lies.push([zone.t, null, CHARTE("encre")]); if (site) lies.push([land[site.userData.i], site, SOCLES.atout]);
     for (const [t, g, teinte] of lies) { if (!cases.has(t)) cases.set(t, teinte); if (g) foyers.push([g.position.x, g.position.z, g.userData.pied * 1.05, Math.min(.8, (Math.hypot(g.position.x - A.tile.x, g.position.z - A.tile.z) / R) * .045)]); } }
+  if (seule && !cases.has(seule)) cases.set(seule, CHARTE("encre"));
+  const lues = seule ? [seule] : ks.map(k => ADRESSES[k].tile).filter(t => t && t.land); flecher(new Set(lues));
+  for (const t of lues) for (const { n } of meilleures(t)) cases.set(n, NOTE[4]);
   for (const [t, teinte] of cases) { foyers.unshift([t.x, t.z, R * .9, -1]); if (!teinte) continue;
     const m = anneauAuSol(R * .84, R * .96, new THREE.MeshBasicMaterial({ color: col(teinte), transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); m.position.set(t.x, 0, t.z); m.userData = { i: t.i, dy: .045, anneau: true }; scene.add(m); followers.push(m); poserAuSol(m); anneauxLies.push(m); }
-  mise.nb = Math.min(NB_MAX_FOYERS, foyers.length); foyers.slice(0, NB_MAX_FOYERS).forEach((f, i) => FOYERS.value[i].set(...f)); }
-function animerChoix(t, monde) { const actif = choisies.length && !monde, vers = (v, c) => REDUCED || Math.abs(c - v) < .004 ? c : v + (c - v) * .07;
-  mise.voile = vers(mise.voile, actif ? .72 : 0); mise.sol = VOILE_SOL.value = vers(mise.sol, actif && lens === "territoire" ? .6 : 0);
+  mise.cartes = new Set([...cases.keys()].map(t => t.g)); mise.nb = Math.min(NB_MAX_FOYERS, foyers.length); foyers.slice(0, NB_MAX_FOYERS).forEach((f, i) => FOYERS.value[i].set(...f)); }
+function animerChoix(t, monde) { const actif = mise.nb > 0 && !monde && mise.cartes.has(carte), vers = (v, c) => REDUCED || Math.abs(c - v) < .004 ? c : v + (c - v) * .07;
+  mise.voile = vers(mise.voile, actif ? .8 : 0); mise.sol = VOILE_SOL.value = vers(mise.sol, actif && lens === "territoire" ? .8 : 0);
+  // Dans « Raccorder », la brume reste légère : la note de chaque case se lit dessous
+  mise.brume = vers(mise.brume, actif ? lens === "territoire" ? 1 : .3 : 0);
+  // De très près, la caméra passerait au travers des nappes : elles se dissipent
+  BRUME.value = mise.brume * Math.max(0, Math.min(1, (camera.position.distanceTo(controls.target) - 5) / 7)); brume.visible = BRUME.value > 0;
+  const l = Math.hypot(soleilDir[0], soleilDir[2]); SOLEIL_BRUME.value.set(soleilDir[0] / l, soleilDir[2] / l); JOUR.value = .45 + .55 * Math.min(1, sun.intensity / (lumiere.soleil * Math.PI));
+  for (const { m } of fleches) m.visible = !monde; animerFleches(t);
   if (!REDUCED) anneauxLies.forEach((m, k) => { m.material.opacity = .45 + .4 * Math.sin(t * 2.4 - k * .7); });
   for (const { batiment: b } of ADRESSES) { const s = b && b.userData.signal; if (!s || !s.cible) continue; const part = REDUCED ? 1 : .05;
     for (const m of s.matieres) { m.color.lerp(s.cible, part); if (m.emissive) { m.emissive.lerp(s.cible, part); m.emissiveIntensity = .7 + (REDUCED ? 0 : .35 * Math.sin(t * (s.alerte ? 6 : 2))); } } } }
@@ -1261,9 +1323,9 @@ function tomberConfettis(t) { if (!confettis) return; const age = t - confettis.
     dummy.position.set(Math.cos(a) * v * elan + .16 * PS * Math.sin(t * w + k), h * elan - 1.15 * PS * age * (.7 + .6 * hash(k, 5)), Math.sin(a) * v * elan + .16 * PS * Math.cos(t * w + k));
     dummy.rotation.set(t * w + k, k, t * w * .7); dummy.scale.setScalar(Math.max(.001, fin)); dummy.updateMatrix(); confettis.m.setMatrixAt(k, dummy.matrix); }
   dummy.rotation.set(0, 0, 0); confettis.m.instanceMatrix.needsUpdate = true; }
-// La carte répond au choix d'une adresse : fête, alarme, ou le son ordinaire de la case s'il reste des points à lever
+// La carte répond au choix d'une adresse par une musique d'ambiance, une par conclusion, et des confettis si rien ne s'oppose
 function reagir(k, cote, clic = true) { const A = ADRESSES[k], etat = etatGeneral(A.verdict); eclairerLiens([k]); if (etat === "ok") lancerConfettis(A);
-  const nom = SON_DECISION[etat]; if (clic) jouerSon(nom || sonPrincipal(A.tile), cote); else if (nom && navigator.userActivation && navigator.userActivation.hasBeenActive) jouerSon(nom, cote); }
+  if (clic || (navigator.userActivation && navigator.userActivation.hasBeenActive)) jouerSon(AMBIANCE[etat], cote); }
 
 // Verdict de l'adresse, ou fiche du département cliqué
 const ICON = {
@@ -1308,7 +1370,7 @@ const contenuCase = t => { const l = [
   ...DATA.sites.filter(s => caseDe(s.case) === t).map(s => [SOCLES.atout, `<b>Site clé en main</b> · ${esc(s.n)}`, "atout"]),
   ...zoneObjs.filter(o => o.t === t).map(o => [CHARTE("encre"), `<b>Zone prioritaire RTE</b> · ${esc(o.z.n)}`]) ];
   if (!l.length) l.push([srgb(t.biome), t.altMax >= 1000 ? `jusqu'à ${fmt(t.altMax)} m` : `${fmt(t.alt)} m d'altitude`]);
-  return `<ul class="tuile-contenu" aria-label="Sur cette case">${l.map(([c, x, avis]) => `<li><i style="background:${c}"${avis ? ` role="img" aria-label="${MOT_AVIS[avis]}" title="${MOT_AVIS[avis]}"` : ""}></i>${x}</li>`).join("")}</ul>`; };
+  return `<ul class="tuile-contenu" aria-label="Sur cette case">${l.map(([c, x, avis]) => `<li><i style="background:${c}"${avis ? ` role="img" aria-label="${MOT_AVIS[avis]}" title="${MOT_AVIS[avis]}"` : ""}></i>${x}</li>`).join("")}</ul>${ligneMeilleure(t)}`; };
 const ETATS = `<div class="etats">× obstacle relevé · ✓ favorable · ! à vérifier avant de s'engager · i pour information · — non évalué. Un onglet ouvre le détail d'une adresse.</div>`;
 const onglets = choisi => ADRESSES.length < 2 ? "" : `<div class="onglets" role="tablist">${ADRESSES.map((a, k) => `<button type="button" role="tab" aria-selected="${choisi === k}" data-adresse="${k}">${rang(k)}<span>${esc(a.libelle)}</span></button>`).join("")}<button type="button" role="tab" aria-selected="${choisi === "cote"}" data-adresse="cote"><span>Côte à côte</span></button></div>`;
 const nonLus = V => V.tus.length ? `Non évalué, donc absent de la fiche : ${esc(V.tus.map(c => c.nom.toLowerCase()).join(", "))}.` : "";
@@ -1360,7 +1422,7 @@ function showDep(code, tuile) { const d = DEP[code]; if (!d) return;
   cityEl.innerHTML = `<header><h2>${esc(d.n)}</h2><div class="sub">${esc(d.c)} · ${esc(d.rn)}</div><button class="close" aria-label="Fermer la fiche">×</button></header>
   <div class="${tuile ? "tuile-corps" : ""}">${tuile ? `<div class="tuile-gauche"><div class="tuile-place" id="tuilePlace"></div>${contenuCase(tuile)}</div>` : ""}<div class="tuile-info"><div class="heros">${heroCarbone(d.co2)}${heroPrix()}</div>
   <div class="minis">${mini(`Conso. industrielle ${d.an || ""}`, `${fmt(d.gwh)} GWh`, "info", d.rk ? `Rang ${d.rk} sur ${d.nc} départements.` : "")}${mini("Postes RTE", fmt(d.p), "info", `Dont ${fmt(d.p3)} en 400 kV${d.pp ? ", " + d.pp + " en projet" : ""}.`)}${mini("Couverture régionale", d.tc == null ? "n.d." : fmt(d.tc * 100) + " %", equilibre, d.tc == null ? "" : d.tc >= 1 ? "La région produit plus qu'elle ne consomme." : "La région importe une partie de son électricité.")}${mini("Contraintes RTE prévues", fmt(d.k), "info", "Contraintes prévues sur le réseau de transport du département d'ici 3 à 5 ans (RTE) ; ce n'est pas une capacité d'accueil, qui reste non publique.")}</div><div class="detail" hidden></div></div></div>${sources(esc(LIMITE), esc(FRAICHEUR))}`;
-  cityEl.querySelector(".close").onclick = () => { if (!VERDICT) return ficheVide(); eclairerLiens(PLUSIEURS ? ADRESSES.map((_, k) => k) : [courante]); if (PLUSIEURS) showCote(); else showVerdict(); };
+  cityEl.querySelector(".close").onclick = () => { if (!VERDICT) { eclairerLiens([]); return ficheVide(); } eclairerLiens(PLUSIEURS ? ADRESSES.map((_, k) => k) : [courante]); if (PLUSIEURS) showCote(); else showVerdict(); };
   if (tuile) montrerTuile(tuile); }
 
 // Caméra : une carte à la fois, assez loin des autres pour que le brouillard les cache
@@ -1395,7 +1457,7 @@ const vueAdresse = (immediat, duree = 1100) => { suivreCarte(adresseTile.g); sho
 // Plusieurs adresses : la caméra recule juste assez pour les tenir toutes, la tuile si elles la partagent,
 // la région si elles en occupent deux bouts, le monde si elles n'ont pas le même système électrique
 const PLUSIEURS = tuilesAdresses.length > 1 && !!VERDICT && ADRESSES.every(a => a.verdict);
-function vueAdresses(immediat, duree = 1100) { const ts = tuilesAdresses; showCote(); eclairerLiens(ADRESSES.map((_, k) => k));
+function vueAdresses(immediat, duree = 1100) { const ts = tuilesAdresses; arreterSon(.5); delete son.el.dataset.son; showCote(); eclairerLiens(ADRESSES.map((_, k) => k));
   if (ts.some(t => t.g !== ts[0].g)) return montrerMonde(immediat);
   const x0 = Math.min(...ts.map(t => t.x)), x1 = Math.max(...ts.map(t => t.x)), z0 = Math.min(...ts.map(t => t.z)), z1 = Math.max(...ts.map(t => t.z)),
     milieu = [(x0 + x1) / 2, (z0 + z1) / 2], ecart = Math.hypot(x1 - x0, z1 - z0);
@@ -1435,7 +1497,7 @@ renderer.domElement.addEventListener("pointerup", e => { if (!down || Math.hypot
   if (vueMonde) return montrerCarte(land[i].g);
   v3.set(land[i].x, curH[i], land[i].z).project(camera); const k = ADRESSES.findIndex(a => a.tile === land[i] && a.verdict); if (k >= 0) { reagir(k, v3.x); return showVerdict(false, k); }
   // Une case dont dépend une adresse montre le lien elle aussi
-  jouerSon(sonPrincipal(land[i]), v3.x); eclairerLiens([...new Set([...autourAdresses.values()].filter(G => G.t === land[i]).flatMap(G => G.adresses))].map(A => ADRESSES.indexOf(A))); showDep(land[i].dep, land[i]); });
+  jouerSon(sonPrincipal(land[i]), v3.x); eclairerLiens([...new Set([...autourAdresses.values()].filter(G => G.t === land[i]).flatMap(G => G.adresses))].map(A => ADRESSES.indexOf(A)), land[i]); showDep(land[i].dep, land[i]); });
 document.querySelectorAll(".lens").forEach(b => b.onclick = () => setLens(b.dataset.lens));
 const changerHeure = h => { heure = h; soleil(...soleilXZ); poserTuiles(); };
 document.getElementById("heureCurseur").oninput = e => changerHeure(+e.target.value);
@@ -1597,23 +1659,28 @@ const copie = g => { const c = new THREE.Group(); c.position.copy(g.position); c
 function cacherTuile() { tuile3d.el.hidden = true; tuile3d.active = false; }
 // Au clic sur une case, un son bref évoque son attrait principal : la filière la plus puissante, sinon le pôle de fret,
 // sinon le vent en montagne et les oiseaux ailleurs. Enregistrements libres (CC0) taillés par
-// `infra/preparer_sons.py` et embarqués dans la page ; ce n'est jamais une information que la fiche ne donne pas
-const SON_FILIERE = { "Eolien": "vent", "Hydraulique": "eau", "Energies Marines": "ressac" }, SON_FRET = { port: "port", aeroport: "avion", rail: "train" }, SON_DECISION = { ok: "joie", obstacle: "alarme" };
+// `infra/preparer_sons.py` et embarqués dans la page ; ce n'est jamais une information que la fiche ne donne pas.
+// Une ambiance tourne en boucle : le fichier se répète toutes les BOUCLE secondes, on y boucle loin du silence que le MP3 ajoute aux bords
+const SON_FILIERE = { "Eolien": "vent", "Hydraulique": "eau", "Energies Marines": "ressac" }, SON_FRET = { port: "port", aeroport: "avion", rail: "train" }, AMBIANCE = { ok: "serein", attention: "attente", inconnu: "attente", obstacle: "grave" };
 function sonPrincipal(t) { const parF = {}; for (const { p } of prodObjs.filter(o => o.t === t)) parF[p.f] = (parF[p.f] || 0) + p.mw;
   const [f] = Object.entries(parF).sort((a, b) => b[1] - a[1])[0] || [], fret = fretObjs.find(o => o.t === t);
   return f ? SON_FILIERE[f] || "bourdonnement" : fret ? SON_FRET[fret.p.m] : t.alt >= 900 ? "montagne" : "oiseaux"; }
 const son = { el: $("son"), ctx: null, actif: true, sortie: null, demande: 0 }, SONS = JSON.parse($("sons").textContent), sonsLus = new Map();
+const BOUCLE = 32, estAmbiance = nom => Object.values(AMBIANCE).includes(nom);
+const arreterSon = (temps = .06) => { son.demande++; if (son.sortie) { const g = son.sortie.gain, v = g.value; g.cancelScheduledValues(0); g.setValueAtTime(v, son.ctx.currentTime); g.setTargetAtTime(0, son.ctx.currentTime, temps); son.source.stop(son.ctx.currentTime + temps * 8); son.sortie = null; } };
 // Le son vient du côté de l'écran où se trouve la case ; `cote` va de -1 à 1
-async function jouerSon(nom, cote = 0) { son.el.dataset.son = nom; const demande = ++son.demande; if (!son.actif) return; const ctx = son.ctx ||= new AudioContext();
+async function jouerSon(nom, cote = 0) { const ambiance = estAmbiance(nom); if (ambiance && son.sortie && son.el.dataset.son === nom) return;
+  arreterSon(ambiance || estAmbiance(son.el.dataset.son) ? .5 : .06); son.el.dataset.son = nom; const demande = son.demande; if (!son.actif) return; const ctx = son.ctx ||= new AudioContext();
   if (ctx.state === "suspended") ctx.resume();
-  // Un nouveau clic coupe le son précédent, sans claquement
-  if (son.sortie) son.sortie.gain.setTargetAtTime(0, ctx.currentTime, .06);
   if (!sonsLus.has(nom)) sonsLus.set(nom, ctx.decodeAudioData(Uint8Array.from(atob(SONS[nom]), c => c.charCodeAt(0)).buffer));
   const lu = await sonsLus.get(nom); if (demande !== son.demande || !son.actif) return;
-  const source = ctx.createBufferSource(), pan = ctx.createStereoPanner(); son.sortie = ctx.createGain(); son.sortie.gain.value = .7; pan.pan.value = Math.max(-.6, Math.min(.6, cote * .6));
-  source.buffer = lu; source.connect(pan).connect(son.sortie).connect(ctx.destination); source.start(); }
+  const source = ctx.createBufferSource(), pan = ctx.createStereoPanner(); son.sortie = ctx.createGain(); son.source = source; source.buffer = lu;
+  if (ambiance) { Object.assign(source, { loop: true, loopStart: .5, loopEnd: .5 + BOUCLE }); son.sortie.gain.setValueAtTime(0, ctx.currentTime); son.sortie.gain.linearRampToValueAtTime(.45, ctx.currentTime + 2.5); }
+  else { son.sortie.gain.value = .7; pan.pan.value = Math.max(-.6, Math.min(.6, cote * .6)); }
+  source.connect(pan).connect(son.sortie).connect(ctx.destination); source.start(); }
 son.el.addEventListener("click", () => { son.actif = !son.actif; son.el.setAttribute("aria-pressed", son.actif); son.el.textContent = son.actif ? "Son" : "Son coupé";
-  if (!son.actif && son.sortie) son.sortie.gain.setTargetAtTime(0, son.ctx.currentTime, .04); });
+  if (!son.actif) arreterSon(); else if (estAmbiance(son.el.dataset.son)) jouerSon(son.el.dataset.son); });
+document.addEventListener("visibilitychange", () => { if (son.ctx) document.hidden ? son.ctx.suspend() : son.ctx.resume(); });
 const ondule = (x, z) => bruit(x, z) * .6 + bruit(x * 2.1 + 7, z * 2.1 + 3) * .28 + bruit(x * 4.3 + 1, z * 4.3 + 9) * .12;
 const lisse = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 // 1 sur le bord de l'hexagone, dont les sommets sont sur l'axe z comme ceux des cases
@@ -1754,7 +1821,7 @@ function tick(ms) {
   const tg = controls.target; tg.x = Math.max(bounds.x0, Math.min(bounds.x1, tg.x)); tg.z = Math.max(bounds.z0, Math.min(bounds.z1, tg.z));
   if (tuilesHoraire.length && !(imageHoraire++ & 7)) { const v = !GR[carte].code && tuilesHoraire.some(t => t.g === carte && Math.hypot(t.x - tg.x, t.z - tg.z) < 12);
     if (v !== corseVue) { corseVue = v; soleil(...soleilXZ); poserTuiles(); } }
-  controls.update(); const dist = camera.position.distanceTo(tg); cadrer(dist); cadrerOmbres(tg, dist); choisirDetail(); renderer.render(scene, camera);
+  controls.update(); const dist = camera.position.distanceTo(tg); cadrer(dist); cadrerOmbres(tg, dist); choisirDetail(); placerVilles(dist > SEUIL_MONDE); renderer.render(scene, camera);
   const monde = dist > SEUIL_MONDE; if (monde !== vueMonde) { vueMonde = monde; majLegende(); }
   animerChoix(t, monde); tomberConfettis(ms / 1000);
   if (!monde) { const gi = emprises.findIndex(e => tg.x >= e.x0 && tg.x <= e.x1 && tg.z >= e.z0 && tg.z <= e.z1); if (gi >= 0) suivreCarte(gi); }

@@ -881,29 +881,22 @@ def risques(t):
         t.pose("feuillu", x, z, 0.1 * s, x * 40, VERTS[int(z * -10)], y=haut)
 
 
-# Techniciens, cadres et chercheurs, toujours plus nombreux, devant leurs ateliers
+# Recruter des diplômés : une loupe cerne le visage d'une diplômée ; un technicien puis une
+# chercheuse la rejoignent. Trois personnages au plus, grands, pour que visages et métiers se lisent
 def competences(t):
     t.fond(HERBE)
-    t.parvis(PAVE, 0.36, 0, 0.09)
-    n = t.selon(3, 7, 13)
-    metiers = ("salarie", "salarie_bureau", "salarie_labo")
-    for k in range(n):
-        rang = k // 5
-        dans = min(5, n - rang * 5)
-        x = (k % 5 - (dans - 1) / 2) * t.selon(0.17, 0.135, 0.135) + (rang % 2) * 0.03
-        c = ("#e8843a", "#2f6fa8", "#3b7f4a", "#59727e")[(k + rang) % 4]
-        metier = metiers[(k + rang) % 3]
-        t.pose(
-            metier,
-            x,
-            t.selon(0.24, 0.21, 0.21) - rang * 0.15,
-            t.selon(1.8, 1.5, 1.35),
-            0.15 * (k % 3 - 1),
-            c,
-            r=0.06,
-        )
-    t.degage(0, 0.18, 0.56, 0.28)
-    t.halle(-0.14, -0.24, 0.24, 0.07, 0.12, forme="dent")
+    t.parvis(PAVE, 0.4)
+    s = t.selon(2.1, 1.9, 1.85)
+    x = t.selon(0, 0.09, 0)
+    t.disque("#f6f1e1", x, 0.12, 0.13, 0.004, n=6)
+    t.pose("diplomee", x, 0.12, s, 0, "#2f6fa8", r=0.13)
+    t.pose("loupe", x, 0.21, s * 0.5, 0, y=0.166 * s, r=0.05)
+    if t.niv > 1:
+        t.pose("salarie", t.selon(0, -0.17, -0.235), 0.06, s, 0.2, "#e8843a", r=0.12)
+    if t.niv > 2:
+        t.pose("salarie_labo", 0.235, 0.06, s, -0.2, "#3b7f4a", r=0.12)
+    t.degage(0, 0.18, 0.6, 0.3)
+    t.halle(-0.14, -0.25, 0.24, 0.07, 0.12, forme="dent")
     if t.niv > 1:
         t.tour(0.13, -0.25, 0.11, t.selon(0, 7, 10))
     if t.niv > 2:

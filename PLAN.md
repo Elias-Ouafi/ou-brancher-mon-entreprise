@@ -116,14 +116,14 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | Barèmes | Versions du TURPE et de l'accise gardées par snapshot ; aucune sortie ne les lit | `dbt/snapshots/`, schéma `historique` |
 | Métriques | Sept métriques MetricFlow sur l'étoile, pour la démonstration | `dbt/models/semantique/` |
 | Stockage | Warehouse sans index, compacté à la fin de `refresh` ; Parquet réutilisé quand la source n'a pas changé | `ingestion/compactage.py`, `transform.py` |
-| Carte 3D | Deux vues (Raccorder, Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, pôles de formation, zone à 45 min et entrée d'autoroute de l'adresse, curseur horaire des îles, comparaison épinglée, soleil et ciel réglés par vue, reflets du ciel sur les maquettes et le verre, ombres à pénombre constante et ombre de contact sous les maquettes (les pièces animées n'en portent pas), textures PBR sur les maquettes et la roche, étalonnage de « Territoire », grain calculé sur le sol et la mer (discret dans « Raccorder »), arbres réduits à une silhouette vus de loin, bâtiment de l'adresse dont le cercle et l'antenne prennent la couleur de la décision, confettis et acclamations ou alarme selon la conclusion, cases liées animées et reste estompé, aucun texte sur la carte (noms au survol et dans la fiche), fiche d'analyse repliable à critères dépliables, image calculée en 6 à 43 ms selon le zoom sur une puce graphique intégrée, son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
+| Carte 3D | Deux vues (Raccorder, Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, pôles de formation, zone à 45 min et entrée d'autoroute de l'adresse, curseur horaire des îles, comparaison épinglée, soleil et ciel réglés par vue, reflets du ciel sur les maquettes et le verre, ombres à pénombre constante et ombre de contact sous les maquettes (les pièces animées n'en portent pas), textures PBR sur les maquettes et la roche, étalonnage de « Territoire », grain calculé sur le sol et la mer (discret dans « Raccorder »), arbres réduits à une silhouette vus de loin, bâtiment de l'adresse dont le cercle et l'antenne prennent la couleur de la décision, musique d'ambiance selon la conclusion, brume animée hors de la case choisie et de celles qui lui sont liées, flèches vers une case voisine mieux notée, seules les villes des adresses et les chefs-lieux de région nommés sur la carte, fiche d'analyse repliable à critères dépliables, image calculée en 6 à 43 ms selon le zoom sur une puce graphique intégrée, son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
 | Modèles Blender de la carte | 24 types de tuiles hexagonales à trois niveaux (socle à gradins vert, rouge ou noir selon l'avis, balises, contenu), pour la production, les accès, le territoire et les critères de l'adresse ; pièces communes (coques blanches, tours plantées, immeubles de bureaux, écolodges, véhicules, ouvrages), université à dôme et portique, tuile de l'adresse, bâtiment de l'entreprise et son halo, massifs, arbres ; versions détaillée et lointaine, plus les détails de 41 pièces, visibles de près seulement ; sept matières PBR, pièces répétées en instances | `infra/modeliser_carte.py`, `infra/tuiles_carte.py`, `infra/matieres_carte.py`, `reporting/modeles/carte.glb` |
 | Application | Fenêtre d'accueil (type de projet, jauge de puissance), une ou deux adresses, courbe de charge, parcours des critères en deux temps, rapport PDF, comparaison en CSV | `reporting/app.py` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 ou 4 pages selon les réponses des sources) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 1039 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 1040 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
@@ -297,10 +297,10 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
   Au-delà de 260 pixels, elle reçoit ses détails fins (`<pièce>_zoom`), montés à la première approche.
   Architecture commune d'inspiration Anno 2205, solarpunk et Humankind (coques blanches, verre, toits plantés), sauf les friches et
   l'université, classique à dôme. Aucun panneau solaire sur poteau.
-- Aucun texte sur la carte : une tuile se comprend par ses objets, son nom vient au survol et dans la fiche. L'export en image garde
-  une légende sous la carte. Conventions : triangle jaune pour un danger, médaillon rond pour une activité, aucun arbre devant le sujet.
+- Texte sur la carte : les villes des adresses et les 18 chefs-lieux de région (INSEE), rien d'autre. Une tuile se comprend par ses objets,
+  son nom vient au survol et dans la fiche. L'export en image garde une légende sous la carte. Conventions : triangle jaune pour un danger, médaillon rond pour une activité, aucun arbre devant le sujet.
   « Prix des locaux » montre une grande clé, une étiquette à code-barres et des bureaux, sans symbole monétaire ; « Raccordement », une
-  fiche électrique géante dans sa prise.
+  fiche électrique géante dans sa prise ; « Compétences », une diplômée sous une loupe, trois personnages au plus, chacun avec un visage.
 - Forme : tuiles, dalles et parvis sont des hexagones tournés comme la grille ; hors pièces mobiles, rien ne dépasse du socle de plus de 0,025 (un
   test le mesure).
 - Socle d'une tuile : vert favorable, rouge défavorable, noir si cela dépend du projet ou reste à vérifier. Il suit l'état du critère, le
@@ -308,10 +308,12 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 - Crue : l'eau, seule matière transparente des tuiles, monte et se retire en 14 s ; contenue par une digue hors périmètre, dans la plaine au
   bord, par-dessus maisons et usine dans le périmètre. Sans animation, la carte la montre au plus haut.
 - Décision sur la carte : le cercle et l'antenne du bâtiment vont du vert (rien de bloquant) au rouge (obstacle), par l'orange, d'autant
-  plus foncé qu'il reste de conditions à lever. Confettis et acclamations, ou alarme, aux deux extrêmes seulement : « à lever d'abord »
-  n'est ni bon ni mauvais. La couleur suit la conclusion, elle n'est pas une note.
-- Liens entre tuiles : les cases dont dépend l'adresse gardent leurs couleurs et s'animent, le reste pâlit, au clic sur l'adresse comme sur l'une d'elles ; ni ligne ni pointillé.
-  Dans « Raccorder », le sol garde ses teintes, la couleur d'une case y étant une note.
+  plus foncé qu'il reste de conditions à lever. Une musique d'ambiance par conclusion (rien de bloquant, à lever, obstacle) ;
+  confettis dans le premier cas seulement. La couleur suit la conclusion, elle n'est pas une note.
+- Case choisie : elle et celles dont elle dépend restent en lumière chaude et s'animent ; le reste passe sous une brume froide, au clic sur l'adresse
+  comme sur toute autre case ; ni ligne ni pointillé. Dans « Raccorder », la brume est légère et le sol garde ses teintes, la couleur d'une case y étant une note.
+- Voisine mieux notée : flèches et liseré verts vers toute case mitoyenne dont la note « Raccorder » dépasse de plus de 0,15 celle de la case choisie, l'écart
+  du milieu de « neutre » au seuil de « favorable » ; choix de lecture, sans valeur officielle. Elle compare des cases, jamais des adresses, et n'entre pas dans la conclusion.
 - Niveaux des tuiles : trois par type, pour l'importance et non la qualité ; seuils pris dans la répartition des données, repères de
   lecture sans valeur officielle, affichés en légende. Les tuiles d'une case ne se touchent pas.
 - Un critère non évalué n'a ni tuile ni ligne dans la fiche ; « Sources et limites » le nomme.
@@ -324,7 +326,7 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 - Instances : les pièces les plus répétées (arbres, balises, conteneurs, halles, étages) partagent un maillage pour toute la carte ;
   le reste d'une maquette est fondu en un seul. Tout instancier multiplierait les appels de dessin.
 - Étalonnage : ASC CDL réglé dans Blender, lu dans le `.glb`, appliqué par chaque matière sans seconde passe ; nul dans « Raccorder ».
-- Sons : enregistrements réels CC0, licence relue sur la page d'origine, même niveau moyen ; aucun son synthétisé.
+- Sons : œuvres existantes sous CC0, licence relue par le script, même niveau moyen. Bruits réels et brefs pour une case, musique d'ambiance en boucle de 32 s pour une conclusion.
 - Animations : chaque pièce mobile suit une fonction du temps, sans état ; l'eau coule dans la matière. Seules les maquettes
   proches du regard s'animent, sans ombre portée, et rien ne bouge si le système demande moins d'animations.
 - Charte unique dans `reporting/charte.py` ; ni Marianne ni identité de l'État.
