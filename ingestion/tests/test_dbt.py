@@ -47,9 +47,9 @@ def test_schemas_follow_medallion_layers(warehouse: duckdb.DuckDBPyConnection) -
         ("silver", "national_tr"),
         ("silver", "national_cons_def"),
         ("silver", "mix_unifie"),
-        ("gold", "dim_filiere"),
-        ("gold", "fct_production_filiere"),
-        ("gold", "fct_mix"),
+        ("silver", "dim_filiere"),
+        ("silver", "fct_production_filiere"),
+        ("silver", "fct_mix"),
         ("gold", "fct_mix_journalier"),
         ("bronze", "rte_tempo"),
         ("silver", "tempo_jours"),
@@ -113,7 +113,7 @@ def test_partial_day_is_flagged(warehouse: duckdb.DuckDBPyConnection) -> None:
 def test_production_by_sector_covers_every_sector(warehouse: duckdb.DuckDBPyConnection) -> None:
     rows = _rows(
         warehouse,
-        "SELECT famille, sum(production_mw) FROM gold.fct_production_filiere"
+        "SELECT famille, sum(production_mw) FROM silver.fct_production_filiere"
         " WHERE date_heure = '2025-10-26 12:00:00+00' GROUP BY famille ORDER BY famille",
     )
     assert rows == [("fossile", 1_000.0), ("nucleaire", 40_000.0), ("renouvelable", 9_500.0)]
@@ -128,9 +128,9 @@ def test_first_hourly_run_builds_without_consolidated_data(tmp_path: Path) -> No
     dbt_build(database, tmp_path)
 
     with duckdb.connect(str(database), read_only=True) as connection:
-        assert _rows(connection, "SELECT qualite, count(*) FROM gold.fct_mix GROUP BY qualite") == [
-            ("temps_reel", 23)
-        ]
+        assert _rows(
+            connection, "SELECT qualite, count(*) FROM silver.fct_mix GROUP BY qualite"
+        ) == [("temps_reel", 23)]
 
 
 def _creneau(warehouse: duckdb.DuckDBPyConnection, heure_utc: str) -> tuple[Any, ...]:
@@ -184,46 +184,47 @@ def test_etoile_facts_join_their_dimensions(warehouse: duckdb.DuckDBPyConnection
         name
         for (name,) in _rows(
             warehouse,
-            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'etoile'",
+            "SELECT table_name FROM duckdb_tables() WHERE schema_name = 'silver'",
         )
     }
     assert {
         "dim_commune",
         "dim_date",
         "dim_risque",
-        "fct_etoile_conso_entreprises",
-        "fct_etoile_prix_locaux",
-        "fct_etoile_risque_commune",
-        "fct_etoile_mix_journalier",
         "dim_departement_region",
-        "dim_naf",
-        "fct_etoile_plan_prevention",
-        "fct_etoile_diplomes_commune",
-        "fct_etoile_recrutements_techniques",
-        "fct_etoile_continuite_departement",
+        "dim_naf2",
+        "fct_ventes_locaux",
+        "fct_conso_entreprises",
+        "fct_risques_commune",
+        "fct_plans_prevention_commune",
+        "fct_diplomes_commune",
+        "fct_recrutements",
+        "fct_continuite_alimentation",
+        "fct_mix",
+        "fct_production_filiere",
     } <= tables
     # Étoile : région et département se lisent par la dimension commune, sans jointure en cascade
     lyon = _rows(
         warehouse,
-        "SELECT departement, region FROM etoile.dim_commune WHERE code_insee_commune = '69123'",
+        "SELECT departement, region FROM silver.dim_commune WHERE code_insee_commune = '69123'",
     )
     assert lyon == [("Rhône", "Auvergne-Rhône-Alpes")]
     orphelins = _rows(
         warehouse,
-        "SELECT count(*) FROM etoile.fct_etoile_mix_journalier f "
-        "LEFT JOIN etoile.dim_date d USING (jour) WHERE d.jour IS NULL",
+        "SELECT count(*) FROM silver.fct_mix f "
+        "LEFT JOIN silver.dim_date d USING (jour) WHERE d.jour IS NULL",
     )
     assert orphelins == [(0,)]
     # Les diplômés se placent par la dimension commune, les recrutements par celle du département
     assert _rows(
         warehouse,
-        "SELECT c.longitude, f.nb_superieur FROM etoile.fct_etoile_diplomes_commune f"
-        " JOIN etoile.dim_commune c USING (code_insee_commune) WHERE code_insee_commune = '69123'",
+        "SELECT c.longitude, f.nb_superieur FROM silver.fct_diplomes_commune f"
+        " JOIN silver.dim_commune c USING (code_insee_commune) WHERE code_insee_commune = '69123'",
     ) == [(4.8351, 250_000.0)]
     assert _rows(
         warehouse,
-        "SELECT d.region, f.projets FROM etoile.fct_etoile_recrutements_techniques f"
-        " JOIN etoile.dim_departement_region d USING (code_departement)"
+        "SELECT d.region, f.projets FROM gold.fct_recrutements_techniques_departement f"
+        " JOIN silver.dim_departement_region d USING (code_departement)"
         " WHERE code_departement = '69'",
     ) == [("Auvergne-Rhône-Alpes", 400.0)]
 

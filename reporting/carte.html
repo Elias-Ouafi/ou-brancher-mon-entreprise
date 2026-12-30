@@ -89,6 +89,9 @@ a.btn { text-decoration: none; }
 .projet .case { flex-direction: row; align-items: flex-start; gap: 8px; color: var(--parch); font-size: 13px; line-height: 1.35; }
 .projet .case input { margin-top: 2px; }
 .projet input[type=file] { padding: 4px; font-size: 12px; }
+.projet label:has(> input.propose)::after { content: "ordre de grandeur"; font-size: 11px; font-style: italic; }
+.projet input.propose { font-style: italic; border-style: dashed; }
+.proposition { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.4; color: var(--parch-dim); }
 .projet p { margin: 0; font-size: 12px; color: var(--parch-dim); line-height: 1.4; }
 .etat { position: fixed; z-index: 6; top: calc(var(--haut, 52px) + 8px); left: 50%; transform: translateX(-50%); max-width: min(560px, calc(100vw - 32px));
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 14px; font-size: 13.5px; }
@@ -141,6 +144,11 @@ a.btn { text-decoration: none; }
 .city header.tete h2 { font-size: 22px; line-height: 1.2; letter-spacing: 0; padding: 0; }
 .tete .question { font-size: 13px; color: var(--parch); overflow-wrap: anywhere; }
 .demarche { grid-column: 1 / -1; margin-top: 6px; padding: 8px 12px; border-left: 4px solid var(--rc); border-radius: 0 8px 8px 0; background: var(--panel); font-size: 14px; line-height: 1.4; }
+/* La réponse avant la conclusion : la part observée, puis le compte des facteurs */
+.tete .constat { margin: 3px 0 0; font-size: 13px; line-height: 1.35; }
+.tete .conclusion { margin: 6px 0 0; font-size: 15px; font-weight: 700; line-height: 1.3; }
+.compte { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 6px 0 0; font-size: 13px; line-height: 1.35; }
+.compte b.ok { color: var(--good); } .compte b.attention { color: var(--warn); } .compte b.obstacle { color: var(--bad); }
 .demarche b { display: block; font-size: 12px; color: var(--parch-dim); }
 .reduire { width: 40px; height: 40px; margin: -4px -6px 0 0; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--parch); cursor: pointer; }
 .reduire[aria-expanded] { box-shadow: none; }
@@ -197,7 +205,11 @@ a.btn { text-decoration: none; }
 .tuile-contenu { list-style: none; margin: 0; padding: 0 12px 12px; display: grid; gap: 6px; font-size: 12.5px; line-height: 1.35; color: var(--parch-dim); }
 .tuile-contenu li { position: relative; padding-left: 16px; overflow-wrap: anywhere; }
 .tuile-contenu i { position: absolute; left: 0; top: 4px; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--parch-dim); }
-.meilleure { margin: 0 12px 12px; padding: 8px 10px; border-left: 3px solid var(--good); background: color-mix(in srgb, var(--good) 10%, transparent); font-size: 12.5px; line-height: 1.35; }
+/* Case choisie et voisine mieux notée, à leur place réelle : la meilleure en pleines couleurs, l'autre estompée */
+.paire { position: relative; width: 256px; height: 236px; margin: 0 auto; }
+.paire .tuile-place, .paire img { position: absolute; width: 148px; height: 148px; transform: translate(-50%, -50%); }
+.paire img { filter: contrast(1.2) saturate(1.35) drop-shadow(0 0 7px var(--good)); }
+#tuile3d.estompee { filter: saturate(.3) contrast(.75) brightness(1.12); }
 .tuile-contenu b { color: var(--parch); font-weight: 600; }
 .tuile-info { min-width: 0; padding: 10px; display: grid; gap: 8px; align-content: start; transition: opacity .5s ease .5s; }
 .tuile-info.attente { opacity: 0; transition: none; }
@@ -359,6 +371,7 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
     <button type="button" data-type="industrie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V11l5 3v-3l5 3v-3l5 3V4h3v17H3Z" fill="#e3892b"/></svg>Industrie</button>
     <button type="button" data-type="logistique"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v11H2zM15 10h4l3 3v4h-7z" fill="#b07a4a"/><circle cx="6.5" cy="18" r="2" fill="#33404d"/><circle cx="18" cy="18" r="2" fill="#33404d"/></svg>Logistique</button>
   </div>
+  <p class="proposition" id="proposition" role="status" hidden></p>
   <div class="puissance"><div class="haut"><label for="jaugePuissance">Puissance du projet</label><output id="lecturePuissance" for="jaugePuissance"></output></div>
     <input type="range" id="jaugePuissance" min="0" max="50" step="1" value="0">
     <div class="reperes" aria-hidden="true"><span style="left:20%">Enedis</span><span style="left:60%">Enedis ou RTE</span><span style="left:90%">RTE</span></div><small>En Corse et outre-mer, le gestionnaire est local.</small></div>
@@ -405,7 +418,7 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
     <div class="vues"><button type="button" id="image" title="Enregistre la vue en image PNG, avec un cartouche : adresses, date et sources">Image</button><button type="button" id="son" aria-pressed="true" title="Au clic sur une case, un son bref évoque ce qu'elle porte">Son</button></div>
   </div></details>
   <div class="lensbar" role="toolbar" aria-label="Lentilles">
-    <button class="lens" data-lens="raccordement" aria-pressed="false"><span class="disc"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill="#e3b341"/></svg></span>Raccorder</button>
+    <button class="lens" data-lens="decision" aria-pressed="false"><span class="disc"><svg viewBox="0 0 24 24"><path d="M12 3v17M6 20h12M4 7h16M4 7l-2.5 6h5L4 7Zm16 0-2.5 6h5L20 7Z" stroke="#1f7a43" stroke-width="1.7" fill="none"/></svg></span>Décider</button>
     <button class="lens" data-lens="territoire" aria-pressed="true"><span class="disc"><svg viewBox="0 0 24 24"><path d="M2 20 9 7l4 7 2-3 7 9H2Z" fill="#8b877c"/><path d="m9 7 2 3.6-2-1-2 1L9 7Z" fill="#f1f3f4"/><path d="M18 20v-3" stroke="#6b4f2a" stroke-width="1.6"/><path d="m18 8-3.5 6h2l-2 3h7l-2-3h2L18 8Z" fill="#5f8f3e"/></svg></span>Territoire</button>
   </div>
 </div>
@@ -439,11 +452,11 @@ const bruit = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), u = x - 
 
 // Cases et voisinage
 const tiles = [], grid = new Map();
-// Mer : [g, c, r] ; pays voisin : [g, c, r, 1] ; case française : 8 valeurs
+// Mer : [g, c, r] ; pays voisin : [g, c, r, 1] ; case française : 9 valeurs
 for (const row of DATA.cases) {
-  const [g, c, r, dep, alt, altMax, lat, lon] = row, [x, z] = centre(g, c, r);
+  const [g, c, r, dep, alt, altMax, lat, lon, ze] = row, [x, z] = centre(g, c, r);
   grid.set(g + "," + c + "," + r, tiles.length);
-  tiles.push({ g, c, r, x, z, land: row.length === 8, fog: row.length === 4, dep, alt: alt || 0, altMax: altMax || 0, lat, lon });
+  tiles.push({ g, c, r, x, z, land: row.length > 4, fog: row.length === 4, zone: ze == null ? null : DATA.survie[ze], dep, alt: alt || 0, altMax: altMax || 0, lat, lon });
 }
 const tileAt = (g, c, r) => { const i = grid.get(g + "," + c + "," + r); return i == null ? null : tiles[i]; };
 const nb = (t, k) => { const a = (30 + 60 * k) * Math.PI / 180, x = t.x + HW * Math.sin(a), z = t.z + HW * Math.cos(a);
@@ -477,7 +490,7 @@ for (const t of land) {
 // Scène
 const host = document.getElementById("scene");
 // Étalonnage ASC CDL réglé dans Blender (pente, décalage, puissance, saturation), appliqué par chaque matière en fin de calcul :
-// pas de seconde passe d'image. Un genou garde le détail des blancs. L'exposition de three.js y sert de dose : 0 dans « Raccorder »
+// pas de seconde passe d'image. Un genou garde le détail des blancs. L'exposition de three.js y sert de dose : 0 dans « Décider »
 { const e = MATIERES.etalonnage, v = c => `vec3(${e["etalonnage_" + c].map(x => x.toFixed(4))})`;
   THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace("vec3 CustomToneMapping( vec3 color ) { return color; }", `vec3 CustomToneMapping(vec3 color) { vec3 c = pow(max(color * ${v("pente")} + ${v("decalage")}, 0.), ${v("puissance")});
   c = max(mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, ${e.etalonnage_saturation.toFixed(4)}), 0.); vec3 haut = max(c - .8, 0.); c = min(c, .8) + .2 * (1. - exp(-haut / .2)); return mix(color, c, toneMappingExposure); }`); }
@@ -500,9 +513,9 @@ controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGH
 controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 // À peine doré : plus chaud, il jaunit les cases neutres et rougit la roche
 const OR_SOLEIL = "#fff0da";
-// « Raccorder » garde une lumière neutre, sans reflets : la couleur d'une case y est une note.
+// « Décider » garde une lumière neutre, sans reflets : la couleur d'une case y est un constat.
 // « Territoire » creuse l'écart entre un soleil franc et l'ombre bleutée du ciel
-const LUMIERES = { raccordement: { ciel: .7, teinte: "#eef3ee", soleil: .95, reflets: 0, grain: .3, etalon: 0 }, territoire: { ciel: .4, teinte: "#dbe8f0", soleil: 1.2, reflets: .22, grain: 1, etalon: 1 } };
+const LUMIERES = { decision: { ciel: .7, teinte: "#eef3ee", soleil: .95, reflets: 0, grain: .3, etalon: 0 }, territoire: { ciel: .4, teinte: "#dbe8f0", soleil: 1.2, reflets: .22, grain: 1, etalon: 1 } };
 let lumiere = LUMIERES.territoire;
 const cielDiffus = new THREE.HemisphereLight(col("#eef3ee"), col("#5a5348")); scene.add(cielDiffus);
 const eclairer = l => { lumiere = l; cielDiffus.intensity = l.ciel * Math.PI; cielDiffus.color.set(l.teinte); renderer.toneMappingExposure = l.etalon; soleil(...soleilXZ); };
@@ -602,7 +615,7 @@ const sommets = new Float32Array(land.length * FLOTS), normales = new Float32Arr
 const geoTerre = new THREE.BufferGeometry();
 geoTerre.setAttribute("position", new THREE.BufferAttribute(sommets, 3)); geoTerre.setAttribute("normal", new THREE.BufferAttribute(normales, 3)); geoTerre.setAttribute("color", new THREE.BufferAttribute(couleurs, 3)); geoTerre.setAttribute("champ", new THREE.BufferAttribute(champs, 1));
 const landMesh = new THREE.Mesh(geoTerre, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-// Sol peint : deux échelles de bruit dans la teinte, sans texture à charger. Atténué dans « Raccorder », où la couleur est une note.
+// Sol peint : deux échelles de bruit dans la teinte, sans texture à charger. Atténué dans « Décider », où la couleur est un constat.
 // « Territoire » y ajoute des parcelles cultivées en plaine (décor, pas une donnée) et la roche nue des talus
 const PEINT = { value: 0 };
 landMesh.material.onBeforeCompile = sh => { sh.uniforms.peint = PEINT;
@@ -654,7 +667,7 @@ land.forEach((t, i) => { for (let k = 0; k < 6; k++) for (const n of [voisines[i
 const teinteCoin = new Float32Array(coinXZ.length * 3), nbCoin = new Uint8Array(coinXZ.length); for (const q of coinDe) nbCoin[q]++;
 // Les neuf sommets d'un sixième de case : lequel des deux coins, et sa part dans la teinte (0 au centre, 1 au coin)
 const SOMMET = [[0, 0], [0, .3], [1, .3], [0, .3], [0, 1], [1, 1], [0, .3], [1, 1], [1, .3]];
-// « Territoire » fond les teintes d'une case à l'autre ; « Raccorder » garde des aplats, chaque case y porte sa note
+// « Territoire » fond les teintes d'une case à l'autre ; « Décider » garde des aplats, chaque case y porte la couleur de sa zone
 function majCouleurs() { const s = [SABLE.r, SABLE.g, SABLE.b], naturel = PEINT.value === 1;
   if (naturel) { teinteCoin.fill(0); for (let i = 0; i < land.length; i++) for (let k = 0; k < 6; k++) { const q = coinDe[i * 6 + k]; for (let j = 0; j < 3; j++) teinteCoin[q * 3 + j] += curC[i * 3 + j] / nbCoin[q]; } }
   for (let i = 0; i < land.length; i++) for (let k = 0; k < 6; k++) for (let v = 0; v < 9; v++) { const [d, part] = SOMMET[v], q = coinDe[i * 6 + (k + d) % 6], fondu = naturel ? part : 0, sable = fondu === 1 && coteCoin[q] ? .85 : 0;
@@ -734,7 +747,7 @@ const ADRESSES = DATA.adresse ? [DATA.adresse, ...(DATA.adresse.autres || [])] :
 const CLASSE_RANG = ["", " deux", " r3", " r4", " r5", " r6"], TEINTE_RANG = ["soleil", "feuille", "rang3", "rang4", "rang5", "rang6"];
 const rang = k => `<b class="rang${CLASSE_RANG[k] || ""}">${k + 1}</b>`;
 let courante = 0;
-// Un critère non évalué ne s'affiche pas ; son nom reste dans « Sources et limites », et une condition non lue garde le sceau « ? »
+// Un critère non évalué ne s'affiche pas ; son nom reste dans le compte des facteurs, et une condition non lue garde le sceau « ? »
 const sansNonLus = phrase => phrase.replace(/ \(non évalué[^)]*\)/, "");
 for (const { verdict: V } of ADRESSES) if (V) { V.phrase = sansNonLus(V.phrase); V.tus = V.criteres.filter(c => c.etat === "inconnu"); for (const l of ["criteres", "resume"]) V[l] = V[l].filter(c => c.etat !== "inconnu"); }
 const VERDICT = DATA.adresse && DATA.adresse.verdict;
@@ -768,7 +781,7 @@ const maquettes = { production: [], fret: [], formation: [], sites: [] }, plates
 // Les arrondis gardent leurs normales lisses ; seules les formes taillées (roche, feuillage) montrent leurs facettes
 const TAILLEES = new Set(), plate = geo => { if (!plates.has(geo)) { const g = geo.index ? geo.toNonIndexed() : geo; if (TAILLEES.has(geo)) g.computeVertexNormals(); plates.set(geo, g); } return plates.get(geo); };
 // Assombrissement du sol au bord des maquettes, dégradé en couronne : trop fin pour la carte d'ombre, il les pose sur le terrain.
-// Absent de « Raccorder », où il ternirait la note de la case
+// Absent de « Décider », où il ternirait la note de la case
 const OMBRE_CONTACT = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const contactGeo = (() => { const p = [], c = [], pt = (k, r, a) => { const w = Math.PI / 3 * k; p.push(r * Math.sin(w), .004, r * Math.cos(w)); c.push(.05, .06, .03, a); };
   for (let k = 0; k < 6; k++) for (const [q, r, a] of [[k, .46, .5], [k, .68, 0], [k + 1, .68, 0], [k, .46, .5], [k + 1, .68, 0], [k + 1, .46, .5]]) pt(q, r, a);
@@ -902,6 +915,9 @@ const MOUVEMENTS = {
   flamme: (o, t) => { const w = Math.sin(t * 9) * .5 + Math.sin(t * 14.3) * .5; o.scale.set(1 - .12 * w, 1 + .25 * w, 1 - .12 * w); o.rotation.y = t; },
   // Une voie par sens, demi-tour escamoté aux deux bouts
   navette: (o, t, b, [x0, x1, duree, depart]) => { const u = (t / duree + depart) % 1, retour = u >= .5, v = (retour ? u - .5 : u) * 2, k = adouci(v); o.position.set(b.x + (retour ? x1 + (x0 - x1) * k : x0 + (x1 - x0) * k), b.y, b.z + (retour ? -.012 : .012)); o.rotation.y = retour ? -Math.PI / 2 : Math.PI / 2; o.scale.setScalar(Math.max(.001, Math.min(1, Math.min(v, 1 - v) * 14))); },
+  grue: (o, t, b, [amplitude, duree]) => { o.rotation.y = amplitude * Math.sin(t / duree * 6.283); },
+  // Une vente de temps en temps : chaque période tire au sort si le billet paraît et quand. La première l'a déjà en vol, pour la carte sans animation
+  billet: (o, t, b, [k]) => { const T = 3.4 + .53 * k, n = Math.floor(t / T), u = n && hash(n, k + 9) < .3 ? 0 : (t / T - n - (n ? .5 * hash(n, k) : -.2)) * 2, v = u > 0 && u < 1 ? Math.min(1, u * 8, (1 - u) * 5) : 0; o.position.y = b.y + .09 * u; o.rotation.set(-.35, .45 * Math.sin(t * 1.4 + k), .12 * Math.sin(t * 2.1 + k)); o.scale.setScalar(Math.max(.001, v)); },
   convoi: (o, t, b, [amplitude, duree, depart]) => { const a = Math.sin((t / duree + depart) * 6.283); o.position.x = b.x + amplitude * Math.sign(a) * Math.min(1, Math.abs(a) * 1.6); },
   navire: (o, t, b) => { o.position.set(b.x - .075 + .11 * course(t), b.y + .0025 * Math.sin(t * 1.3), b.z + (escale(t) ? 0 : .012)); o.rotation.x = .018 * Math.sin(t * .9); },
   ronde: (o, t, b, [rx, rz, duree, depart]) => { const a = (t / duree + depart) * 6.283; o.position.set(b.x + rx * Math.cos(a), b.y + .001 * Math.sin(t * 3), b.z + rz * Math.sin(a)); o.rotation.y = Math.atan2(-rz * Math.cos(a), -rx * Math.sin(a)); },
@@ -967,12 +983,14 @@ const choix = (l, h) => l[Math.floor(h * l.length) % l.length];
 // Seuils des niveaux 2 et 3 de chaque type, dans l'unité de la donnée ; les seconds valent pour la Corse et l'outre-mer.
 // Repères de lecture pris dans la répartition des données, pas des seuils officiels
 const SEUILS_NIVEAU = { "Nucléaire": [2500, 4500], production: [400, 800, 60, 150], port: [1e7, 4e7, 1.5e6, 4e6], aeroport: [4e4, 2e5, 1e4, 3e4], rail: [3000, 5000], formation: [1e4, 4e4, 3000, 1e4],
-  friches: [10, 50], zones: [20, 100], competences: [130000, 760000], locaux: [700, 1300], tissu: [6500, 12500], trafic: [14000, 32000] };
+  friches: [10, 50], zones: [20, 100], competences: [130000, 760000], tissu: [6500, 12500], trafic: [14000, 32000] };
 const niveauDe = (type, v, zni = false) => { const s = SEUILS_NIVEAU[type], k = zni && s[2] ? 2 : 0; return v == null ? 1 : v >= s[k + 1] ? 3 : v >= s[k] ? 2 : 1; };
 const insulaire = t => !!GR[t.g].code || t.dep === "2A" || t.dep === "2B";
 // Une maquette tient dans un disque de diamètre 1, socle compris. Bâtiments, arbres et véhicules sont figuratifs :
 // seuls la filière et le niveau viennent des données
 const TUILE_FILIERE = { "Nucléaire": "nucleaire", "Hydraulique": "hydraulique", "Thermique non renouvelable": "thermique", "Eolien": "eolien", "Solaire": "solaire", "Bioénergies": "bioenergies", "Energies Marines": "marine" };
+// Le nucléaire, peu carboné et abondant, sert tout le réseau : un atout du pays, pas de la case voisine
+const avisFiliere = f => f === "Nucléaire" ? "atout" : "neutre";
 const D_MAX = .76 * HW, nCase = {};
 // Ce que le diagnostic sait autour de chaque adresse : une tuile par type et par case, qui cumule ses éléments, plus une tuile
 // par facteur évalué sur la case de l'adresse. Un pôle de fret déjà en maquette n'a pas de seconde tuile (`pole`)
@@ -996,7 +1014,7 @@ const place = (t, centre) => { const entoure = avecAdresse.has(t.i), n = nCase[t
   return { d: d * .97, x: t.x + Math.cos(angle) * rayon, z: t.z + Math.sin(angle) * rayon }; };
 for (const p of DATA.production) { const t = caseDe(p.case); if (!t || !t.land) continue;
   const niv = niveauDe(p.f === "Nucléaire" ? p.f : "production", p.mw, insulaire(t)), { d, x, z } = place(t), s = d * TAILLE_NIVEAU[niv - 1];
-  const g = installer(TUILE_FILIERE[p.f] || "autre", FILIERES[p.f] || "#7fe3ff", niv); g.scale.set(s, s, s);
+  const g = installer(TUILE_FILIERE[p.f] || "autre", FILIERES[p.f] || "#7fe3ff", niv, avisFiliere(p.f)); g.scale.set(s, s, s);
   g.position.set(x, 0, z);
   Object.assign(g.userData, { i: t.i, hub: p, ph: hash(t.r, t.c) * 6, pied: s * .5 }); g.traverse(o => o.userData.hub = p);
   maquettes.production.push(g); followers.push(g); prodObjs.push({ p, t, niv }); }
@@ -1097,8 +1115,10 @@ land.forEach((t, i) => { const plaine = u => u && u.land && u.alt < 300 && !enFo
   for (let k = 0; k < 6; k++) for (let v = 0; v < 9; v++) { const [d, part] = SOMMET[v], q = (k + d) % 6; champs[i * FLOTS / 3 + k * 9 + v] = part === 1 ? (ici + plaine(voisines[i][(q + 5) % 6]) + plaine(voisines[i][q])) / 3 : ici; } });
 geoTerre.attributes.champ.needsUpdate = true;
 
-// Dans « Territoire », ce que le diagnostic sait autour de chaque adresse, une tuile par type
+// Ce que le diagnostic sait autour de chaque adresse, une tuile par type
 markers.terrain = new THREE.Group(); scene.add(markers.terrain);
+// Sol peint et arbres de la case de l'adresse : un paysage, qui cacherait la couleur de la case dans « Décider »
+markers.decor = new THREE.Group(); scene.add(markers.decor);
 const ACCES = "acces", somme = (es, c) => es.reduce((a, e) => a + (e[c] || 0), 0);
 const TEINTE_RESEAU = "#7d6bb0";
 // `avis` : ce que la tuile change au projet. Neutre quand cela dépend de lui (une friche est un terrain à dépolluer, le trafic amène
@@ -1112,8 +1132,8 @@ const TERRAIN = {
   reseau: { avis: ([e]) => e.etat === "ok" ? "atout" : "neutre", nom: "Raccordement", couleur: TEINTE_RESEAU, niveau: ([e]) => e.v, seuils: "HTA, zone grise, HTB" },
   risques: { avis: (e, n) => ["atout", "neutre", "frein"][n - 1], nom: "Plan de prévention", couleur: "#d9622b", niveau: ([e]) => e.v, seuils: "hors périmètre, à vérifier, dans le périmètre" },
   competences: { avis: (e, n) => ["frein", "neutre", "atout"][n - 1], nom: "Compétences", couleur: "#2f8fb8", valeur: ([e]) => e.v, seuils: "diplômés à 45 min : 130 000 et 760 000" },
-  locaux: { avis: (e, n) => ["atout", "neutre", "frein"][n - 1], nom: "Prix des locaux", couleur: "#c99a1e", valeur: ([e]) => e.v, seuils: "prix : 700 et 1 300 €/m²" },
-  tissu: { avis: (e, n) => n > 2 ? "atout" : "neutre", nom: "Tissu économique", couleur: "#59727e", valeur: ([e]) => e.v, seuils: "établissements : 6 500 et 12 500" },
+  locaux: { avis: (e, n) => ["atout", "neutre", "frein"][n - 1], nom: "Prix des locaux", couleur: "#c99a1e", niveau: ([e]) => e.v, seuils: "médiane de la commune face à celle de la France : plus de 25 % en dessous, à 25 % près, plus de 25 % au-dessus", decor: "le chantier et sa grue sont un décor. Le prix vient des ventes de locaux existants (DVF) ; les ventes sur plan n'y entrent pas" },
+  tissu: { avis: (e, n) => n > 2 ? "atout" : "neutre", nom: "Tissu économique", couleur: "#59727e", valeur: ([e]) => e.v, seuils: "établissements : 6 500 et 12 500", decor: "les commerces, le camion et les billets sont un décor, pas une mesure" },
   trafic: { avis: () => "neutre", nom: "Trafic", couleur: "#3b7f4a", valeur: ([e]) => e.v, seuils: "véhicules par jour : 14 000 et 32 000" },
   eau: { avis: (e, n) => n > 1 ? "frein" : "neutre", nom: "Restriction d'eau", couleur: "#2380a6", niveau: ([e]) => e.v, seuils: "vigilance, alerte, alerte renforcée ou crise" } };
 const terrainObjs = [], tuilesTerrain = [];
@@ -1146,12 +1166,12 @@ function legendeBassin() { const zones = ADRESSES.map((A, k) => [A, k, A.verdict
 function legendeFormation() { const ps = formationObjs.filter(o => o.t.g === carte).map(o => o.p), somme = c => ps.reduce((a, p) => a + p[c], 0);
   return `<h3>Formation</h3>${ps.length ? `<div class="filieres"><span><i style="background:${FORMATION}"></i>Pôles de formation</span><span>${ps.length}</span><span>Universités</span><span>${fmt(somme("u"))}</span><span>Écoles</span><span>${fmt(somme("ec"))}</span><span>Lycées (BTS, prépas)</span><span>${fmt(somme("ly"))}</span></div>` : "<p>Aucun pôle de formation au-dessus du seuil sur cette carte.</p>"}<p>Étudiants inscrits${ps.length ? ` à la rentrée ${ps[0].a}` : ""} dans les communes d'au moins ${GR[carte].code ? "1 000" : "3 000"} étudiants${GR[carte].code ? "" : " (1 000 en Corse)"} (ministère chargé de l'Enseignement supérieur), additionnées par case. Dit où l'on forme, pas qui est disponible : les étudiants peuvent partir.</p>`; }
 const PODIUM = `<div class="podium">${[1, 2, 3].map(n => `<span><i>${"<b></b>".repeat(n)}</i>niveau ${n}</span>`).join("")}</div>`;
-const legendeSelection = () => `<h3>Case choisie</h3><p>La lumière reste sur la case choisie et celles dont elle dépend, la brume couvre les autres. Flèches et liseré verts : une case voisine a une meilleure note dans « Raccorder ».</p>`;
-const legendeSocles = () => `<h3>Socle des tuiles</h3><div class="teintes">${Object.entries(SOCLES).map(([a, c]) => `<span><i style="background:${c}"></i>${MOT_AVIS[a]}</span>`).join("")}</div><p>Vert : zone d'activité, site clé en main, fret, formation, autoroute à 20 min ou moins, raccordement courant, hors du périmètre des plans, vivier dans le quart haut, locaux du premier niveau de prix, tissu du troisième niveau. Rouge : Seveso, adresse dans le périmètre d'un plan, vivier dans le quart bas, locaux du troisième niveau de prix, eau restreinte dès l'alerte. Noir : cela dépend du projet ou reste à vérifier (centrale, friche, trafic, niveau intermédiaire). Repère de lecture : la conclusion ne vient que de la fiche.</p>`;
+const legendeSelection = () => `<h3>Case choisie</h3><p>La lumière reste sur la case choisie et celles dont elle dépend, la brume couvre les autres. Liseré vert : une case voisine est dans une zone d'emploi où les entreprises tiennent mieux (vue « Décider »).</p>`;
+const legendeSocles = () => `<h3>Socle des tuiles</h3><div class="teintes">${Object.entries(SOCLES).map(([a, c]) => `<span><i style="background:${c}"></i>${MOT_AVIS[a]}</span>`).join("")}</div><p>Vert : zone d'activité, site clé en main, fret, formation, autoroute à 20 min ou moins, raccordement courant, hors du périmètre des plans, vivier dans le quart haut, locaux plus de 25 % sous la médiane nationale, tissu du troisième niveau, centrale nucléaire. Rouge : Seveso, adresse dans le périmètre d'un plan, vivier dans le quart bas, locaux plus de 25 % au-dessus, eau restreinte dès l'alerte. Noir : cela dépend du projet ou reste à vérifier (autre centrale, friche, trafic, niveau intermédiaire). L'atout du nucléaire, électricité peu carbonée et production abondante, vaut pour tout le réseau : être à côté d'une centrale ne change ni le carbone, ni la puissance raccordable à l'adresse. Repère de lecture : la conclusion ne vient que de la fiche.</p>`;
 const legendeNiveaux = () => `<h3>Niveau des tuiles</h3>${PODIUM}<p>Chaque type de tuile a trois niveaux, qui se lisent au socle (un, deux ou trois gradins, puis des balises lumineuses), à la taille et à ce qu'elle porte. Le niveau mesure l'importance, pas la qualité : un risque de niveau 3 est plus contraignant. Seuils pris dans la répartition des données, sans valeur officielle. Production : 400 et 800 MW (nucléaire : 2 500 et 4 500 ; Corse et outre-mer : 60 et 150). Ports : 10 et 40 Mt (1,5 et 4). Aéroports : 40 000 et 200 000 t (10 000 et 30 000). Rail-route : 3 et 5 km de voies. Formation : 10 000 et 40 000 étudiants (3 000 et 10 000). Sites clés en main : prêts après 2026, en 2026, avant.</p>`;
 function legendeAdresse() { if (!ADRESSES.length) return ""; const ici = terrainObjs.filter(o => o.t.g === carte), types = Object.entries(TERRAIN).filter(([k]) => ici.some(o => o.type === k));
-  return `<h3>Autour de l'adresse</h3><div class="filieres">${types.map(([k, T]) => `<span>${T.nom}</span><span>niveau ${Math.max(...ici.filter(o => o.type === k).map(o => o.niv))}</span>`).join("")}</div><p>Les tuiles qui comptent pour l'adresse sautent l'une après l'autre et restent en pleine lumière, la brume couvre les autres : le pôle de fret le plus proche de chaque mode (port, aéroport, rail-route), l'entrée d'autoroute la plus rapide à rejoindre et ce que le diagnostic a trouvé autour. Un clic sur une autre case déplace la lumière sur elle. La fiche et le survol donnent les noms ; le temps en voiture s'affiche quand il a été calculé.</p><p>Une tuile par type et par case, éléments additionnés : friches de 1 ha ou plus à moins de 10 km (Cartofriches, Cerema), zones d'activité de la BD TOPO et sites Seveso en exploitation (Géorisques) à moins de 5 km, huit au plus par type. Sur la case de l'adresse, une tuile par critère évalué ; elle décrit la commune ou la zone, pas un lieu. Un type absent : rien trouvé, ou non évalué ; le diagnostic le dit. Les objets sont posés sur leur case (quelques km), pas à leur adresse exacte.</p><p>Seuils : ${types.filter(([, T]) => T.seuils).map(([, T]) => `${T.nom.toLowerCase()}, ${T.seuils}`).join(" ; ")}.</p>`; }
-// « Raccorder » selon la puissance : un anneau par domaine de tension autour de l'adresse, celui du projet teinté selon le
+  return `<h3>Autour de l'adresse</h3><div class="filieres">${types.map(([k, T]) => `<span>${T.nom}</span><span>niveau ${Math.max(...ici.filter(o => o.type === k).map(o => o.niv))}</span>`).join("")}</div><p>Les tuiles qui comptent pour l'adresse sautent l'une après l'autre et restent en pleine lumière, la brume couvre les autres : le pôle de fret le plus proche de chaque mode (port, aéroport, rail-route), l'entrée d'autoroute la plus rapide à rejoindre et ce que le diagnostic a trouvé autour. Un clic sur une autre case déplace la lumière sur elle. La fiche et le survol donnent les noms ; le temps en voiture s'affiche quand il a été calculé.</p><p>Une tuile par type et par case, éléments additionnés : friches de 1 ha ou plus à moins de 10 km (Cartofriches, Cerema), zones d'activité de la BD TOPO et sites Seveso en exploitation (Géorisques) à moins de 5 km, huit au plus par type. Sur la case de l'adresse, une tuile par critère évalué ; elle décrit la commune ou la zone, pas un lieu. Un type absent : rien trouvé, ou non évalué ; le diagnostic le dit. Les objets sont posés sur leur case (quelques km), pas à leur adresse exacte.</p><p>Seuils : ${types.filter(([, T]) => T.seuils).map(([, T]) => `${T.nom.toLowerCase()}, ${T.seuils}`).join(" ; ")}.</p>${types.filter(([, T]) => T.decor).map(([, T]) => `<p>${T.nom} : ${T.decor}.</p>`).join("")}`; }
+// « Décider » selon la puissance : un anneau par domaine de tension autour de l'adresse, celui du projet teinté selon le
 // critère Raccordement. Ce ne sont pas des distances : la légende le dit
 markers.tension = new THREE.Group(); scene.add(markers.tension);
 for (const a of ADRESSES) { const t = a.tile, rac = a.verdict && a.verdict.raccordement, seuils = DATA.seuils || [];
@@ -1181,10 +1201,10 @@ function placerVilles(monde) { const demi = Math.tan(camera.fov * Math.PI / 360)
 
 // Lentilles
 const ramp = (stops, s) => { s = Math.max(0, Math.min(1, s)); const n = stops.length - 1, k = Math.min(n - 1, Math.floor(s * n)); return col(stops[k]).lerp(col(stops[k + 1]), s * n - k); };
-// Seule la vue de décision porte des fausses couleurs : rouge défavorable, blanc neutre, vert favorable
+// Seule la vue « Décider » porte des fausses couleurs : rouge sous la France, blanc sans écart établi, vert au-dessus
 const NOTE = ["#c0392b", "#e8a59a", "#f4edd8", "#8fd07f", "#1f9a4a"];
 const TEINTES = [[MER, "mer"], ["#5f8f3e", "plaines et forêts"], ["#b0a35f", "garrigue"], ["#41632f", "forêts et collines"], ["#8f8c82", "montagne"], ["#f1f3f4", "neige"]];
-// Note de chaque case, de -1 (défavorable) à +1 (favorable) : zone RTE prioritaire et site clé en main proches,
+// Note électrique de chaque case, lue dans la fiche seulement, de -1 (défavorable) à +1 (favorable) : zone RTE prioritaire et site clé en main proches,
 // postes 400 kV, contraintes RTE prévues au-delà de la médiane (4 par département), carbone, équilibre régional et relief
 const enCases = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) / HW;
 const siteCases = DATA.sites.map(s => caseDe(s.case)).filter(t => t && t.land), POIDS_ZONE = { P1: 1, P2: .8, P3: .6 }; // codes du SDDR, jamais affichés
@@ -1193,22 +1213,34 @@ for (const t of land) { const d = DEP[t.dep] || {}, r = [];
   const site = Math.max(0, ...siteCases.filter(c => c.g === t.g).map(c => Math.max(0, 1 - enCases(t, c) / 2)));
   const eq = d.tc ? Math.max(-1, Math.min(1, Math.log2(d.tc) / 2)) : 0, contraintes = Math.max(0, Math.min(1, ((d.k || 0) - 4) / 16));
   const relief = t.alt >= 900 || t.altMax >= 2000 ? .5 : t.alt >= 600 ? .25 : 0, carbone = d.co2 > 100 ? .6 : 0, postes = d.p3 > 0 ? .1 : d.p === 0 ? -.2 : 0;
-  t.note = Math.max(-1, Math.min(1, .6 * zone + .25 * site + .15 * eq + postes - .35 * contraintes - relief - carbone));
+  t.elec = Math.max(-1, Math.min(1, .6 * zone + .25 * site + .15 * eq + postes - .35 * contraintes - relief - carbone));
   if (zone > .2) r.push("zone RTE prioritaire proche"); if (site > .2) r.push("site clé en main proche"); if (d.p3 > 0) r.push("poste 400 kV dans le département");
   if (d.k >= 10) r.push(`${d.k} contraintes RTE prévues`); if (relief) r.push("relief"); if (carbone) r.push("électricité carbonée"); if (eq < -.3) r.push("région importatrice");
-  t.raisons = r; t.parts = { zone: .6 * zone, site: .25 * site, eq: .15 * eq, postes, contraintes: -.35 * contraintes, relief: -relief, carbone: -carbone }; }
-// Cases qui partagent un bord avec `t` et dont la note la dépasse nettement (du milieu de « neutre » au seuil de « favorable »), la meilleure d'abord
-const ECART_NOTE = .15, DIRECTIONS = ["au sud-est", "à l'est", "au nord-est", "au nord-ouest", "à l'ouest", "au sud-ouest"];
-const POURQUOI = { zone: "plus proche d'une zone RTE prioritaire", site: "plus proche d'un site clé en main", eq: "région qui produit davantage d'électricité", postes: "mieux pourvue en postes RTE", contraintes: "moins de contraintes RTE prévues", relief: "moins de relief", carbone: "électricité décarbonée" };
-const meilleures = t => t && t.land ? voisines[t.i].map((n, k) => ({ n, k })).filter(({ n }) => n && n.land && n.note - t.note > ECART_NOTE).sort((a, b) => b.n.note - a.n.note) : [];
-function ligneMeilleure(t) { const l = meilleures(t); if (!l.length) return ""; const [{ n, k }] = l, gain = c => n.parts[c] - t.parts[c], [cause] = Object.keys(POURQUOI).sort((a, b) => gain(b) - gain(a));
-  return `<p class="meilleure"><b>${l.length > 1 ? `${l.length} cases voisines mieux notées` : "Case voisine mieux notée"} pour se raccorder</b>, ${l.length > 1 ? "la première " : ""}${DIRECTIONS[k]} : ${POURQUOI[cause]}. Note de la case, indicative : l'adresse exacte n'y est pas étudiée.</p>`; }
+  t.raisons = r; }
+// Couleur de la vue « Décider » : la survie à 3 ans de la zone d'emploi face à la France, à activités égales. Deux adresses d'une même
+// case ont parfois deux zones : la première donne la sienne, pour que la case dise ce que dit sa fiche
+const RANG_SURVIE = { "au-dessus": 1, comparable: 0, "en dessous": -1 }, NON_EVALUE = "#a4aaa8", MOT_SURVIE = { "au-dessus": "plus qu'en France", comparable: "comme en France", "en dessous": "moins qu'en France" };
+for (const A of ADRESSES) if (A.tile && !A.rangDansCase && A.verdict && A.verdict.survie) A.tile.zone = (DATA.survie || []).find(z => z.code === A.verdict.survie.code) || A.tile.zone;
+const couleurSurvie = t => col(t.zone ? NOTE[2 + 2 * RANG_SURVIE[t.zone.pos]] : NON_EVALUE);
+const survieCase = t => t.zone ? `${fmt(100 * t.zone.p, 1)} % encore actifs, ${MOT_SURVIE[t.zone.pos]} (zone d'emploi ${t.zone.n})` : "non évalué dans cette zone d'emploi";
+// Cases qui partagent un bord avec `t` et dont la zone d'emploi est mieux placée face à la France, la meilleure d'abord : seulement à
+// la limite de deux zones, la survie étant la même dans toute une zone
+const DIRECTIONS = ["au sud-est", "à l'est", "au nord-est", "au nord-ouest", "à l'ouest", "au sud-ouest"];
+const meilleures = t => t && t.land && t.zone ? voisines[t.i].map((n, k) => ({ n, k })).filter(({ n }) => n && n.land && n.zone && RANG_SURVIE[n.zone.pos] > RANG_SURVIE[t.zone.pos]).sort((a, b) => RANG_SURVIE[b.n.zone.pos] - RANG_SURVIE[a.n.zone.pos] || b.n.zone.p - a.n.zone.p) : [];
+// Les deux tuiles à leur place réelle, le nord en haut ; la raison se lit au survol et au lecteur d'écran
+function placeTuile(t) { const l = meilleures(t); if (!l.length) return '<div class="tuile-place" id="tuilePlace"></div>';
+  const [{ n, k }] = l, a = (30 + 60 * k) * Math.PI / 180, x = 56 * Math.sin(a), y = 56 * Math.cos(a), lieu = s => `left:${128 + s * x}px;top:${118 + s * y}px`;
+  const mot = `Case voisine ${DIRECTIONS[k]}, mieux notée : ${survieCase(n)}. Case choisie : ${survieCase(t)}. Indicatif : un constat sur deux zones d'emploi, l'adresse exacte n'est pas étudiée.${l.length > 1 ? ` ${l.length} cases voisines sont mieux notées, la première est montrée.` : ""}`;
+  return `<div class="paire" role="img" aria-label="${esc(mot)}" title="${esc(mot)}"><div class="tuile-place" id="tuilePlace" style="${lieu(-1)}"></div><img id="voisine" alt="" style="${lieu(1)}"></div>`; }
+const noteElectrique = t => `Raccordement de la case ${avis(t.elec)}${t.raisons.length ? " : " + t.raisons.join(", ") : ""}. Indicatif : l'adresse exacte n'y est pas étudiée, seule une étude Enedis ou RTE fait foi.`;
 const avis = n => n > .15 ? "favorable" : n < -.15 ? "défavorable" : "neutre";
+// Les deux vues portent les mêmes tuiles : seuls le sol et le paysage changent
+const TUILES_DECISION = ["sites", "zones", "production", "fret", "formation", "terrain"];
 const LENS = {
-  raccordement: { tile: t => [ramp(NOTE, (t.note + 1) / 2), t.baseH], show: ["sites", "zones", "production", "fret", "tension"],
-    legend: `<h3>Note des cases</h3><div class="bar" style="background:linear-gradient(90deg,${NOTE.join(",")})"></div><div class="ticks"><span>défavorable</span><span>neutre</span><span>favorable</span></div><div class="teintes" style="margin-top:6px"><span><i style="background:${CHARTE("soleil")}"></i>votre site</span><span><i style="background:${CHARTE("encre")}"></i>zone RTE</span><span><i style="background:#f1c75b"></i>site clé en main</span></div><p>Vert : zone de raccordement prioritaire RTE ou site clé en main à proximité, poste 400 kV dans le département. Rouge : contraintes RTE prévues, relief, électricité carbonée, région importatrice. Indicatif : seule une étude Enedis ou RTE fait foi.</p><p>Anneaux autour de votre site : les domaines de tension (HTA, zone grise, HTB), celui de votre puissance en couleur avec son gestionnaire ; ce ne sont pas des distances.</p>${legendeSelection()}<p>Anneau et bannière : zone prioritaire RTE (SDDR 2025), avec l'année de la capacité visée, sous réserve des autorisations et souvent des projets industriels ; sans année, simple exemple cité par RTE. Drapeau doré à coche : site clé en main France 2030. Maquettes : centrales d'au moins 200 MW (20 MW en Corse et outre-mer) ; ports, aéroports et chantiers rail-route au-delà d'un seuil de fret, détaillés dans la vue Territoire. Bâtiment au liseré doré : votre adresse, reliée à la zone RTE utile et au site le plus proche.</p>` },
+  decision: { tile: t => [couleurSurvie(t), t.baseH], show: [...TUILES_DECISION, "tension"],
+    legend: () => `<h3>Survie à 3 ans</h3><div class="teintes">${[[NOTE[4], "plus qu'en France"], [NOTE[2], "écart non établi"], [NOTE[0], "moins qu'en France"], [NON_EVALUE, "non évalué"]].map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div><p>Part des établissements employeurs encore actifs trois ans après leur ouverture${DATA.survie && DATA.survie.length ? `, de ${DATA.survie[0].a0} à ${DATA.survie[0].a1}` : ""}, dans la zone d'emploi, face à la France à activités égales (Insee, Sirene). Toutes activités, faute d'assez d'ouvertures par secteur. Une case prend la zone de la commune la plus proche de son centre.</p><p>Un constat sur la zone : ni l'effet du lieu, ni les chances du projet. Une case verte peut porter un obstacle, que les tuiles et la fiche signalent.</p>${legendeSelection()}<h3>Raccordement</h3><p>Anneaux autour de votre site : les domaines de tension (HTA, zone grise, HTB), celui de votre puissance en couleur ; ce ne sont pas des distances. Anneau sombre au sol : zone prioritaire RTE (SDDR 2025), avec l'année de la capacité visée, sous réserve des autorisations et souvent des projets industriels ; sans année, simple exemple cité par RTE.</p>${legendeSocles()}${legendeNiveaux()}${legendeAdresse()}${legendeBassin()}${legendeProduction()}${legendeFret()}${legendeFormation()}` },
   // Paysage réel : couleurs naturelles et relief IGN, sans note ; l'électricité du territoire passe par l'encart
-  territoire: { tile: t => [t.biome, t.baseH], show: ["mountains", "vegetation", "production", "fret", "formation", "terrain"],
+  territoire: { tile: t => [t.biome, t.baseH], show: ["mountains", "vegetation", "decor", ...TUILES_DECISION],
     legend: () => `<h3>Territoire</h3><div class="teintes">${TEINTES.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div><p>Couleurs naturelles, hauteur selon l'altitude moyenne, sommets selon l'altitude maximale (IGN). Parcelles, arbres, détail des bâtiments et mouvements sont un décor, pas des données.</p>${legendeSelection()}${legendeSocles()}${legendeNiveaux()}${legendeAdresse()}${legendeBassin()}${legendeElectricite()}${legendeProduction()}${legendeFret()}${legendeFormation()}` },
 };
 // Carbone et prix moyen de la carte affichée : le prix est le même partout, seule la consommation le fait varier
@@ -1273,17 +1305,7 @@ const batimentDe = A => (ADRESSES.find(a => a.tile === A.tile && a.batiment) || 
 function allumer(A) { const b = batimentDe(A); if (!b || !A.verdict) return; const g = gravite(A.verdict), s = b.userData.signal; s.cible = ramp(["vert", "soleil", "orange", "obstacle"].map(CHARTE), g); s.alerte = g === 1; }
 const zoneUtile = A => A.verdict && zoneObjs.filter(o => o.z.n === A.verdict.zone).sort((a, b) => Math.hypot(a.t.x - A.tile.x, a.t.z - A.tile.z) - Math.hypot(b.t.x - A.tile.x, b.t.z - A.tile.z))[0];
 // Case ou adresses choisies : leurs tuiles et celles dont elles dépendent restent au soleil et sautent, de proche en proche ; la brume prend le reste.
-// Dans « Raccorder », le sol garde ses teintes : la couleur d'une case y est une note
 let choisies = [], caseChoisie = null; const anneauxLies = [];
-// Flèches vertes qui passent de la case choisie à une voisine mieux notée, au-dessus de leur bord commun
-const flecheGeo = (() => { const s = new THREE.Shape([[-.5, -.35], [0, .15], [.5, -.35], [.5, .05], [0, .55], [-.5, .05]].map(p => new THREE.Vector2(...p))); const g = new THREE.ExtrudeGeometry(s, { depth: .16, bevelEnabled: false }); g.rotateX(Math.PI / 2); return g; })();
-const flecheMats = [new THREE.MeshBasicMaterial({ color: col(NOTE[4]), side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: col("#ffffff"), side: THREE.DoubleSide })], NB_FLECHES = 3;
-let fleches = [];
-function animerFleches(t) { for (const { m, a, b, rang } of fleches) { const u = REDUCED ? (rang + .5) / NB_FLECHES : (t * .35 + rang / NB_FLECHES) % 1, k = .24 + .52 * u, taille = .5 * R * (REDUCED ? 1 : Math.min(1, 5 * u, 5 * (1 - u)));
-  m.position.set(a.x + (b.x - a.x) * k, Math.max(curH[a.i], curH[b.i]) + R * (.55 + .22 * Math.sin(Math.PI * u)), a.z + (b.z - a.z) * k); m.scale.setScalar(Math.max(.001, taille)); } }
-function flecher(ts) { for (const { m } of fleches) scene.remove(m); fleches = [];
-  for (const a of ts) for (const { n: b } of meilleures(a)) for (let rang = 0; rang < NB_FLECHES; rang++) { const m = new THREE.Mesh(flecheGeo, flecheMats); m.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); m.renderOrder = 5; m.raycast = () => {}; scene.add(m); fleches.push({ m, a, b, rang }); }
-  animerFleches(0); }
 function eclairerLiens(ks, seule = null) { choisies = ks; caseChoisie = seule; for (const m of anneauxLies.splice(0)) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); followers.splice(followers.indexOf(m), 1); }
   const foyers = [], cases = new Map();
   for (const A of ks.map(k => ADRESSES[k])) { if (!A.tile || !A.tile.land) continue; allumer(A); cases.set(A.tile, null);
@@ -1292,19 +1314,18 @@ function eclairerLiens(ks, seule = null) { choisies = ks; caseChoisie = seule; f
     if (zone) lies.push([zone.t, null, CHARTE("encre")]); if (site) lies.push([land[site.userData.i], site, SOCLES.atout]);
     for (const [t, g, teinte] of lies) { if (!cases.has(t)) cases.set(t, teinte); if (g) foyers.push([g.position.x, g.position.z, g.userData.pied * 1.05, Math.min(.8, (Math.hypot(g.position.x - A.tile.x, g.position.z - A.tile.z) / R) * .045)]); } }
   if (seule && !cases.has(seule)) cases.set(seule, CHARTE("encre"));
-  const lues = seule ? [seule] : ks.map(k => ADRESSES[k].tile).filter(t => t && t.land); flecher(new Set(lues));
+  const lues = seule ? [seule] : ks.map(k => ADRESSES[k].tile).filter(t => t && t.land);
   for (const t of lues) for (const { n } of meilleures(t)) cases.set(n, NOTE[4]);
   for (const [t, teinte] of cases) { foyers.unshift([t.x, t.z, R * .9, -1]); if (!teinte) continue;
     const m = anneauAuSol(R * .84, R * .96, new THREE.MeshBasicMaterial({ color: col(teinte), transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); m.position.set(t.x, 0, t.z); m.userData = { i: t.i, dy: .045, anneau: true }; scene.add(m); followers.push(m); poserAuSol(m); anneauxLies.push(m); }
   mise.cartes = new Set([...cases.keys()].map(t => t.g)); mise.nb = Math.min(NB_MAX_FOYERS, foyers.length); foyers.slice(0, NB_MAX_FOYERS).forEach((f, i) => FOYERS.value[i].set(...f)); }
 function animerChoix(t, monde) { const actif = mise.nb > 0 && !monde && mise.cartes.has(carte), vers = (v, c) => REDUCED || Math.abs(c - v) < .004 ? c : v + (c - v) * .07;
+  // Dans « Décider », le sol garde ses teintes sous la brume : la couleur d'une case y est un constat
   mise.voile = vers(mise.voile, actif ? .8 : 0); mise.sol = VOILE_SOL.value = vers(mise.sol, actif && lens === "territoire" ? .8 : 0);
-  // Dans « Raccorder », la brume reste légère : la note de chaque case se lit dessous
-  mise.brume = vers(mise.brume, actif ? lens === "territoire" ? 1 : .3 : 0);
+  mise.brume = vers(mise.brume, actif ? 1 : 0);
   // De très près, la caméra passerait au travers des nappes : elles se dissipent
   BRUME.value = mise.brume * Math.max(0, Math.min(1, (camera.position.distanceTo(controls.target) - 5) / 7)); brume.visible = BRUME.value > 0;
   const l = Math.hypot(soleilDir[0], soleilDir[2]); SOLEIL_BRUME.value.set(soleilDir[0] / l, soleilDir[2] / l); JOUR.value = .45 + .55 * Math.min(1, sun.intensity / (lumiere.soleil * Math.PI));
-  for (const { m } of fleches) m.visible = !monde; animerFleches(t);
   if (!REDUCED) anneauxLies.forEach((m, k) => { m.material.opacity = .45 + .4 * Math.sin(t * 2.4 - k * .7); });
   for (const { batiment: b } of ADRESSES) { const s = b && b.userData.signal; if (!s || !s.cible) continue; const part = REDUCED ? 1 : .05;
     for (const m of s.matieres) { m.color.lerp(s.cible, part); if (m.emissive) { m.emissive.lerp(s.cible, part); m.emissiveIntensity = .7 + (REDUCED ? 0 : .35 * Math.sin(t * (s.alerte ? 6 : 2))); } } } }
@@ -1337,7 +1358,6 @@ const ICON = {
 const SYMBOLE = { obstacle: "×", ok: "✓", attention: "!", inconnu: "?", info: "i" };
 const LIMITE = "La capacité de raccordement n'est pas publique : seule une étude Enedis ou RTE fait foi.";
 const FRAICHEUR = `Carte générée le ${new Date(DATA.genereLe).toLocaleDateString("fr-FR")}. ${DATA.donnees || "Relief IGN, contours Etalab, indicateurs du gold."}`;
-const sources = (...lignes) => `<details class="plus"><summary>Sources et limites</summary>${lignes.filter(Boolean).map(l => `<p>${l}</p>`).join("")}</details>`;
 // Carte chiffrée : un bouton quand un détail existe, qui s'ouvre sous la grille
 const cliquable = (cls, detail, contenu) => detail ? `<button class="${cls}" type="button" aria-expanded="false" data-detail="${esc(detail)}">${contenu}</button>` : `<div class="${cls}">${contenu}</div>`;
 // Le seuil de décarbonation est au milieu de la jauge : l'échelle est dilatée sous le seuil, où se joue la lecture
@@ -1360,55 +1380,69 @@ const CHEVRON = '<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><pa
 const ficheVide = () => { selBand.set([]); cityEl.style.removeProperty("--rc"); cacherTuile();
   const ts = land.filter(t => t.g === carte), deps = new Set(ts.map(t => t.dep)).size;
   genre(); cityEl.innerHTML = `<header><h2>${esc(nomCarte(carte))}</h2><div class="sub">${ts.length} cases d'environ ${fmt(GR[carte].rayonKm * 2, GR[carte].code ? 1 : 0)} km · ${deps} département${deps > 1 ? "s" : ""}</div></header><div class="vide">${APP ? "« Nouvelle analyse », en haut, ouvre la saisie d'une ou deux adresses. " : "Pour choisir une adresse depuis la carte : python -m ingestion.cli app. "}Cliquez sur une case pour afficher les indicateurs de son département. Changez de carte ou de lentille en bas à droite (touches 1 et 2 pour les lentilles).</div>`; };
+// Ordre de lecture, le même pour la case et pour la fiche : ce qui peut bloquer, ce qui départage dans l'ordre du projet, puis le
+// contexte ; à rang égal, défavorable, à vérifier, favorable
+const CONTEXTE = 100, BLOQUANTS = ["reseau", "risques", "eau"], CRITERE_TUILE = { competences: "Compétences", locaux: "Prix des locaux", autoroute: "Accès", tissu: "Tissu économique", trafic: "Trafic" };
+const rangLecture = G => BLOQUANTS.includes(G.type) ? 0 : CRITERE_TUILE[G.type] ? 1 + G.adresses[0].verdict.criteres.findIndex(c => c.nom === CRITERE_TUILE[G.type]) : CONTEXTE;
+const poidsAvis = (avis, etat) => avis === "frein" || etat === "obstacle" ? 0 : etat === "attention" || (avis === "neutre" && etat !== "info") ? 1 : 2;
+// La tuile « Plan de prévention » passe au rouge dans le périmètre, l'état du critère reste « à vérifier » : la tuile donne le rang
+const poidsCritere = (V, c) => { const f = (V.facteurs || []).find(e => e.t === { Raccordement: "reseau", Risques: "risques" }[c.nom]); return poidsAvis(f ? TERRAIN[f.t].avis([f], f.v) : "", c.etat); };
 // Ce que porte la case, en noms courts : la maquette se lit, le nom la confirme
 const contenuCase = t => { const l = [
-  ...[...autourAdresses.values()].filter(G => G.t === t && !G.pole && G.texte).map(G => [SOCLES[G.avis], G.texte, G.avis]),
-  ...prodObjs.filter(o => o.t === t).map(o => [SOCLES.neutre, `<b>${esc(nomFiliere(o.p.f))}</b> · ${esc(o.p.n)}, ${fmt(o.p.mw)} MW`, "neutre"]),
+  ...[...autourAdresses.values()].filter(G => G.t === t && !G.pole && G.texte).map(G => [SOCLES[G.avis], G.texte, G.avis, rangLecture(G), G.es[0].etat]),
   ...fretObjs.filter(o => o.t === t).map(o => [SOCLES.atout, `<b>${esc(NOM_FRET[o.p.m])}</b> · ${esc(o.p.n)}`, "atout"]),
   ...formationObjs.filter(o => o.t === t).map(o => [SOCLES.atout, `<b>Formation</b> · ${nomFormation(o.p)}, ${fmt(o.p.e)} étudiants`, "atout"]),
   ...DATA.sites.filter(s => caseDe(s.case) === t).map(s => [SOCLES.atout, `<b>Site clé en main</b> · ${esc(s.n)}`, "atout"]),
+  ...prodObjs.filter(o => o.t === t).map(o => [SOCLES[avisFiliere(o.p.f)], `<b>${esc(nomFiliere(o.p.f))}</b> · ${esc(o.p.n)}, ${fmt(o.p.mw)} MW`, avisFiliere(o.p.f)]),
   ...zoneObjs.filter(o => o.t === t).map(o => [CHARTE("encre"), `<b>Zone prioritaire RTE</b> · ${esc(o.z.n)}`]) ];
+  l.sort((a, b) => (a[3] ?? CONTEXTE) - (b[3] ?? CONTEXTE) || poidsAvis(a[2], a[4]) - poidsAvis(b[2], b[4]));
   if (!l.length) l.push([srgb(t.biome), t.altMax >= 1000 ? `jusqu'à ${fmt(t.altMax)} m` : `${fmt(t.alt)} m d'altitude`]);
-  return `<ul class="tuile-contenu" aria-label="Sur cette case">${l.map(([c, x, avis]) => `<li><i style="background:${c}"${avis ? ` role="img" aria-label="${MOT_AVIS[avis]}" title="${MOT_AVIS[avis]}"` : ""}></i>${x}</li>`).join("")}</ul>${ligneMeilleure(t)}`; };
+  return `<ul class="tuile-contenu" aria-label="Sur cette case">${l.map(([c, x, avis]) => `<li><i style="background:${c}"${avis ? ` role="img" aria-label="${MOT_AVIS[avis]}" title="${MOT_AVIS[avis]}"` : ""}></i>${x}</li>`).join("")}</ul>`; };
 const ETATS = `<div class="etats">× obstacle relevé · ✓ favorable · ! à vérifier avant de s'engager · i pour information · — non évalué. Un onglet ouvre le détail d'une adresse.</div>`;
 const onglets = choisi => ADRESSES.length < 2 ? "" : `<div class="onglets" role="tablist">${ADRESSES.map((a, k) => `<button type="button" role="tab" aria-selected="${choisi === k}" data-adresse="${k}">${rang(k)}<span>${esc(a.libelle)}</span></button>`).join("")}<button type="button" role="tab" aria-selected="${choisi === "cote"}" data-adresse="cote"><span>Côte à côte</span></button></div>`;
-const nonLus = V => V.tus.length ? `Non évalué, donc absent de la fiche : ${esc(V.tus.map(c => c.nom.toLowerCase()).join(", "))}.` : "";
+// La réponse, dans l'ordre de `essentiel` : la part observée, le compte, la conclusion ; un obstacle passe devant
+const constatSurvie = V => V.survie ? `Survie à 3 ans : ${V.survie.valeur}` : "Survie à 3 ans : non évalué";
+function teteReponse(V, general) { const f = V.facteurs_compte, s = V.survie, mots = (l, un, des, classe) => `<span title="${esc(`${l.length} ${l.length > 1 ? des : un}${l.length ? " : " + l.join(", ") : ""}`)}"><b class="${classe}">${l.length}</b> ${l.length > 1 ? des : un}</span>`;
+  const zone = s ? `<p class="constat">Établissements ouverts dans la zone d'emploi ${esc(s.zone)} de ${s.annees[0]} à ${s.annees[1]} : un constat, pas vos chances.</p>` : `<p class="constat">Trop peu d'ouvertures dans la zone d'emploi, ou source non chargée.</p>`;
+  const compte = `<p class="compte">${mots(f.favorables, "favorable", "favorables", "ok")}${mots(f.a_verifier, "à vérifier", "à vérifier", "attention")}${mots(f.defavorables, "défavorable", "défavorables", "obstacle")}${f.non_evalues.length ? `<span><b>${f.non_evalues.length}</b> non évalué${f.non_evalues.length > 1 ? "s" : ""} : ${esc(f.non_evalues.join(", "))}</span>` : ""}</p>`;
+  return general === "obstacle" ? `<h2>${esc(V.phrase)}</h2><p class="conclusion">${esc(constatSurvie(V))}</p>${zone}${compte}` : `<h2>${esc(constatSurvie(V))}</h2>${zone}${compte}<p class="conclusion">${esc(V.phrase)}</p>`; }
 function showVerdict(enAttente = false, k = courante) { const A = ADRESSES[k], V = A && A.verdict; if (!V) return ficheVide(); courante = k; selBand.set([]); cityEl.style.removeProperty("--rc"); genre("fiche avec-tuile" + (reduite ? " reduite" : "")); if (enAttente) cacherTuile();
   const general = etatGeneral(V); $("annonce").textContent = `${A.libelle} : ${V.phrase}`;
-  cityEl.innerHTML = `<header class="tete ${general}"><span class="sceau" aria-hidden="true">${SYMBOLE[general]}</span><div><div class="question">Brancher ici ? ${esc(A.libelle)}</div><h2>${esc(V.phrase)}</h2></div><button class="reduire" type="button" aria-expanded="${!reduite}" aria-label="Détail de l'analyse">${CHEVRON}</button>${V.demarche ? `<div class="demarche"><b>Démarche suivante</b>${esc(V.demarche[0].toUpperCase() + V.demarche.slice(1))}.</div>` : ""}</header>${onglets(k)}
-  <div class="corps"><div class="tuile-corps"><div class="tuile-gauche"><div class="tuile-place" id="tuilePlace"></div>${A.tile ? contenuCase(A.tile) : ""}</div>
-  <div class="parcours${enAttente ? " attente" : ""}" id="tuileInfo"></div></div>${sources(esc(LIMITE), nonLus(V), noteRapport(A), esc(FRAICHEUR))}</div>${actions(k)}`;
+  cityEl.innerHTML = `<header class="tete ${general}"><span class="sceau" aria-hidden="true">${SYMBOLE[general]}</span><div><div class="question">Brancher ici ? ${esc(A.libelle)}</div>${teteReponse(V, general)}</div><button class="reduire" type="button" aria-expanded="${!reduite}" aria-label="Détail de l'analyse">${CHEVRON}</button>${V.demarche ? `<div class="demarche"><b>Démarche suivante</b>${esc(V.demarche[0].toUpperCase() + V.demarche.slice(1))}.</div>` : ""}${V.proposes ? `<p class="proposition">${esc(V.proposes)}</p>` : ""}</header>${onglets(k)}
+  <div class="corps"><div class="tuile-corps"><div class="tuile-gauche">${placeTuile(A.tile)}${A.tile ? contenuCase(A.tile) : ""}</div>
+  <div class="parcours${enAttente ? " attente" : ""}" id="tuileInfo"></div></div></div>${actions(k)}`;
   // La fiche s'ouvre sur ce qui bloque, sinon sur le premier point à vérifier, sinon sur le raccordement
   const grave = V.criteres.findIndex(c => c.etat === "obstacle");
   ouvrirCritere(A.ouvert ?? Math.max(0, grave >= 0 ? grave : V.criteres.findIndex(c => c.etat === "attention")));
-  if (A.tile && !enAttente) montrerTuile(A.tile); }
+  if (A.tile && !enAttente) montrerPaire(A.tile); }
 // Bilan d'un groupe : ce qui demande une action d'abord. Il compte des états, il ne note pas le site
 const bilan = cs => cs.every(c => c.etat === "info") ? "pour information" : [["obstacle", "obstacle"], ["attention", "à vérifier"], ["ok", "favorable"]].map(([etat, mot]) => [cs.filter(c => c.etat === etat).length, mot]).filter(([n]) => n).map(([n, mot]) => `${n} ${mot}${n > 1 && /^(obstacle|favorable)$/.test(mot) ? "s" : ""}`).join(" · ");
 // `n` : le critère ouvert ; -1, aucun
 function ouvrirCritere(n) { const A = ADRESSES[courante], V = A.verdict, zone = $("tuileInfo"), focus = zone.contains(document.activeElement) && document.activeElement.dataset.critere; A.ouvert = n;
   const jauge = c => c.nom === "Carbone" && V.carbone ? jaugeCarbone(V.carbone.g, V.carbone.seuil) : c.nom === "Facture" && V.prix ? jaugePrix(V.prix.eur_kwh) : "", communs = V.criteres.filter(c => c.groupe === "commun");
   const rangee = c => { const i = V.criteres.indexOf(c), ouvert = i === n, [ton, mot] = PILL[c.etat] || PILL.info;
-    return `<div class="rangee"><h4><button type="button" data-critere="${i}" aria-expanded="${ouvert}" aria-controls="critere${i}"><span class="s ${esc(c.etat)}" role="img" aria-label="${mot}">${SYMBOLE[c.etat] || "i"}</span><span><span class="k">${esc(c.nom)}</span><span class="v">${esc(c.valeur)}</span></span>${CHEVRON}</button></h4><div class="explication" id="critere${i}"${ouvert ? "" : " hidden"}><span class="pill ${ton}" style="margin:0">${mot}</span>${jauge(c)}<p>${esc(c.detail)}</p></div></div>`; };
-  zone.innerHTML = [["condition", "Conditions à remplir"], ["departage", "Ce qui départage"]].map(([g, titre]) => [titre, V.criteres.filter(c => c.groupe === g)]).filter(([, cs]) => cs.length).map(([titre, cs]) => `<section class="groupe"><h3>${titre}<small>${bilan(cs)}</small></h3><div class="rangees">${cs.map(rangee).join("")}</div></section>`).join("")
+    return `<div class="rangee"><h4><button type="button" data-critere="${i}" aria-expanded="${ouvert}" aria-controls="critere${i}"><span class="s ${esc(c.etat)}" role="img" aria-label="${mot}">${SYMBOLE[c.etat] || "i"}</span><span><span class="k">${esc(c.nom)}</span><span class="v">${esc(c.valeur)}</span></span>${CHEVRON}</button></h4><div class="explication" id="critere${i}"${ouvert ? "" : " hidden"}><span class="pill ${ton}" style="margin:0">${mot}</span>${jauge(c)}<p>${esc(c.detail)}</p>${c.nom === "Raccordement" && A.tile ? `<p>${esc(noteElectrique(A.tile))}</p>` : ""}</div></div>`; };
+  zone.innerHTML = [["condition", "Conditions à remplir"], ["departage", "Ce qui départage"]].map(([g, titre]) => [titre, V.criteres.filter(c => c.groupe === g).sort((a, b) => g === "condition" ? poidsCritere(V, a) - poidsCritere(V, b) : 0)]).filter(([, cs]) => cs.length).map(([titre, cs]) => `<section class="groupe"><h3>${titre}<small>${bilan(cs)}</small></h3><div class="rangees">${cs.map(rangee).join("")}</div></section>`).join("")
     + (communs.length ? `<details class="communs"><summary>Identique partout sur ce réseau : ${esc(communs.map(x => x.nom.toLowerCase()).join(", "))}</summary>${communs.map(x => `<div><b>${esc(x.nom)}</b> · ${esc(x.valeur)}${jauge(x)}<p>${esc(x.detail)}</p></div>`).join("")}</details>` : "");
   // Le contenu est refait : au clavier, la lecture reprend sur la ligne quittée
   if (focus) zone.querySelector(`[data-critere="${focus}"]`).focus(); }
 // Plusieurs adresses : les mêmes lignes en regard, sans classement
 function showCote() { selBand.set([]); cacherTuile(); cityEl.style.removeProperty("--rc"); genre("cote"); cityEl.style.setProperty("--n", ADRESSES.length);
-  const noms = [...new Set(ADRESSES.flatMap(a => a.verdict.resume.map(l => l.nom)))];
+  const noms = [...new Set(ADRESSES.flatMap(a => a.verdict.resume.map(l => l.nom)))].filter(n => n !== "Survie à 3 ans");
+  // Même ordre que la fiche ; un obstacle à une seule adresse fait passer la conclusion devant
+  const reponse = [["Survie à 3 ans", a => a.verdict.survie ? a.verdict.survie.valeur : "non évalué"], ["Facteurs", a => (a.verdict.reponse.find(([n]) => n === "Facteurs") || [])[1]], ["Brancher ici ?", a => a.verdict.phrase]];
+  if (ADRESSES.some(a => etatGeneral(a.verdict) === "obstacle")) reponse.unshift(reponse.pop());
   const valeurDe = (a, nom) => (a.verdict.resume.find(x => x.nom === nom) || {}).valeur, meme = nom => new Set(ADRESSES.map(a => valeurDe(a, nom))).size === 1;
   const rangees = (liste, classe) => liste.map(n => `<tr class="${classe}"><th>${esc(n)}</th>${ADRESSES.map(a => `<td>${cellule(a, n)}</td>`).join("")}</tr>`).join("");
   const cellule = (a, nom) => { const l = a.verdict.resume.find(x => x.nom === nom); return l ? `<span class="cellule"><span class="s ${esc(l.etat)}" aria-label="${esc((PILL[l.etat] || PILL.info)[1])}">${SYMBOLE[l.etat] || "i"}</span><span>${esc(l.valeur.replace(" dans la commune", ""))}</span></span>` : "—"; };
-  cityEl.innerHTML = `<header><h2>Vos ${ADRESSES.length} adresses</h2><div class="sub">Côte à côte, sans classement : à vous de peser les critères.</div></header>${onglets("cote")}
+  cityEl.innerHTML = `<header><h2>Vos ${ADRESSES.length} adresses</h2><div class="sub">Côte à côte, sans classement : à vous de peser les critères.${ADRESSES[0].verdict.proposes ? ` ${esc(ADRESSES[0].verdict.proposes)}` : ""}</div></header>${onglets("cote")}
   <div class="defile"><table class="cote"><thead><tr><th></th>${ADRESSES.map((a, k) => `<th>${rang(k)}${esc(a.libelle)}</th>`).join("")}</tr></thead><tbody>
-  <tr><th>Brancher ici ?</th>${ADRESSES.map(a => `<td>${esc(a.verdict.phrase)}</td>`).join("")}</tr>
+  ${reponse.map(([n, dire]) => `<tr><th>${n}</th>${ADRESSES.map(a => `<td>${esc(dire(a))}</td>`).join("")}</tr>`).join("")}
   ${ADRESSES.some(a => a.verdict.cout_raccordement) ? `<tr><th>Coût de raccordement</th>${ADRESSES.map(a => `<td>${esc(a.verdict.cout_raccordement || "—")}</td>`).join("")}</tr>` : ""}
   ${rangees(noms.filter(n => !meme(n)), "")}${noms.some(meme) ? `<tr class="intitule"><th colspan="${ADRESSES.length + 1}">Identique pour vos adresses</th></tr>${rangees(noms.filter(meme), "identique")}` : ""}</tbody></table></div>${ETATS}
-  ${APP ? `<div class="actions">${ADRESSES.map((_, k) => `<button class="btn primaire" type="button" data-format="pdf" data-k="${k}">Rapport PDF · adresse ${k + 1}</button>`).join("")}<button class="btn" type="button" data-action="comparer">Tableau détaillé</button></div>` : ""}${sources(esc(LIMITE), esc(FRAICHEUR))}`; }
+  ${APP ? `<div class="actions">${ADRESSES.map((_, k) => `<button class="btn primaire" type="button" data-format="pdf" data-k="${k}">Rapport PDF · adresse ${k + 1}</button>`).join("")}<button class="btn" type="button" data-action="comparer">Tableau détaillé</button></div>` : ""}`; }
 // Après le verdict : le rapport PDF en un clic, puis le détail
 const actions = k => APP ? `<div class="actions"><button class="btn primaire" type="button" data-format="pdf" data-k="${k}">Rapport PDF</button><button class="btn" type="button" data-action="lire" data-k="${k}">Tout le détail</button></div>` : "";
-const noteRapport = A => APP ? `Le rapport reprend le projet saisi${((derniere() || {}).projet || {}).complet ? ", diagnostic complet" : " ; « Diagnostic complet », dans Nouvelle analyse, ajoute le voisinage à risques, l'eau et le solaire"}.`
-  : `Rapport complet : python -m ingestion.cli diagnose --adresse "${esc(A.libelle)}", ou l'application (python -m ingestion.cli app).`;
 cityEl.addEventListener("click", e => { const n = e.target.closest("[data-critere]"); if (n) return ouvrirCritere(n.getAttribute("aria-expanded") === "true" ? -1 : +n.dataset.critere);
   const r = e.target.closest(".reduire"); if (r) { reduite = cityEl.classList.toggle("reduite"); r.setAttribute("aria-expanded", !reduite); return; }
   const o = e.target.closest("[data-adresse]"); if (o) return choisir(o.dataset.adresse); const b = e.target.closest("[data-detail]"); if (!b) return; const zone = cityEl.querySelector(".detail"), ouvert = b.getAttribute("aria-expanded") === "true";
@@ -1419,10 +1453,10 @@ function showDep(code, tuile) { const d = DEP[code]; if (!d) return;
   const equilibre = d.tc == null ? "inconnu" : d.tc >= 1 ? "ok" : "attention";
   cityEl.style.setProperty("--rc", REGION_COLORS[d.r] || CHARTE("encart"));
   cityEl.innerHTML = `<header><h2>${esc(d.n)}</h2><div class="sub">${esc(d.c)} · ${esc(d.rn)}</div><button class="close" aria-label="Fermer la fiche">×</button></header>
-  <div class="${tuile ? "tuile-corps" : ""}">${tuile ? `<div class="tuile-gauche"><div class="tuile-place" id="tuilePlace"></div>${contenuCase(tuile)}</div>` : ""}<div class="tuile-info"><div class="heros">${heroCarbone(d.co2)}${heroPrix()}</div>
-  <div class="minis">${mini(`Conso. industrielle ${d.an || ""}`, `${fmt(d.gwh)} GWh`, "info", d.rk ? `Rang ${d.rk} sur ${d.nc} départements.` : "")}${mini("Postes RTE", fmt(d.p), "info", `Dont ${fmt(d.p3)} en 400 kV${d.pp ? ", " + d.pp + " en projet" : ""}.`)}${mini("Couverture régionale", d.tc == null ? "n.d." : fmt(d.tc * 100) + " %", equilibre, d.tc == null ? "" : d.tc >= 1 ? "La région produit plus qu'elle ne consomme." : "La région importe une partie de son électricité.")}${mini("Contraintes RTE prévues", fmt(d.k), "info", "Contraintes prévues sur le réseau de transport du département d'ici 3 à 5 ans (RTE) ; ce n'est pas une capacité d'accueil, qui reste non publique.")}</div><div class="detail" hidden></div></div></div>${sources(esc(LIMITE), esc(FRAICHEUR))}`;
+  <div class="${tuile ? "tuile-corps" : ""}">${tuile ? `<div class="tuile-gauche">${placeTuile(tuile)}${contenuCase(tuile)}</div>` : ""}<div class="tuile-info"><div class="heros">${heroCarbone(d.co2)}${heroPrix()}</div>
+  <div class="minis">${mini(`Conso. industrielle ${d.an || ""}`, `${fmt(d.gwh)} GWh`, "info", d.rk ? `Rang ${d.rk} sur ${d.nc} départements.` : "")}${tuile ? mini("Raccordement de la case", avis(tuile.elec), { favorable: "ok", défavorable: "attention" }[avis(tuile.elec)] || "info", noteElectrique(tuile)) : ""}${mini("Postes RTE", fmt(d.p), "info", `Dont ${fmt(d.p3)} en 400 kV${d.pp ? ", " + d.pp + " en projet" : ""}.`)}${mini("Couverture régionale", d.tc == null ? "n.d." : fmt(d.tc * 100) + " %", equilibre, d.tc == null ? "" : d.tc >= 1 ? "La région produit plus qu'elle ne consomme." : "La région importe une partie de son électricité.")}${mini("Contraintes RTE prévues", fmt(d.k), "info", "Contraintes prévues sur le réseau de transport du département d'ici 3 à 5 ans (RTE) ; ce n'est pas une capacité d'accueil, qui reste non publique.")}</div><div class="detail" hidden></div></div></div>`;
   cityEl.querySelector(".close").onclick = () => { if (!VERDICT) { eclairerLiens([]); return ficheVide(); } eclairerLiens(PLUSIEURS ? ADRESSES.map((_, k) => k) : [courante]); if (PLUSIEURS) showCote(); else showVerdict(); };
-  if (tuile) montrerTuile(tuile); }
+  if (tuile) montrerPaire(tuile); }
 
 // Caméra : une carte à la fois, assez loin des autres pour que le brouillard les cache
 let vol = null, bounds = null;
@@ -1469,7 +1503,7 @@ soleil(emprises[0].x, emprises[0].z);
 // Survol et sélection
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = document.getElementById("tip"); let hovered = -1, down = null;
 const pickMonde = () => { const h = ray.intersectObject(mondeLots)[0]; return h ? h.object.userData.tuiles[h.instanceId] : null; };
-const lensLine = (t, d) => lens === "raccordement" ? `Raccordement ${avis(t.note)}${t.raisons.length ? " : " + t.raisons.join(", ") : ""}` : !d ? "" : `Électricité ${d.co2 == null ? "n.d." : (d.co2 <= 100 ? "décarbonée" : "carbonée") + " (" + fmt(d.co2) + " g/kWh)"} · couverture régionale ${d.tc == null ? "n.d." : fmt(d.tc * 100) + " %"} · ${fmt(d.gwh)} GWh industriels`;
+const lensLine = (t, d) => lens === "decision" ? `Survie à 3 ans : ${survieCase(t)}` : !d ? "" : `Électricité ${d.co2 == null ? "n.d." : (d.co2 <= 100 ? "décarbonée" : "carbonée") + " (" + fmt(d.co2) + " g/kWh)"} · couverture régionale ${d.tc == null ? "n.d." : fmt(d.tc * 100) + " %"} · ${fmt(d.gwh)} GWh industriels`;
 function pick(e) { const b = renderer.domElement.getBoundingClientRect(); mouse.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1); ray.setFromCamera(mouse, camera); const h = ray.intersectObject(landMesh)[0]; return h ? Math.floor(h.faceIndex / 18) : -1; }
 const pickLot = calque => { if (!markers[calque].visible) return null; const h = ray.intersectObject(markers[calque], true)[0]; return h ? h.object.sujets[h.batchId] : null; };
 const pickHub = () => pickLot("production"), pickFret = () => pickLot("fret"), pickSite = () => pickLot("sites"), pickFormation = () => pickLot("formation");
@@ -1486,7 +1520,7 @@ renderer.domElement.addEventListener("pointermove", e => { if (e.pointerType !==
   const site = pickSite(); if (site) return dire(esc(site.n), "Site clé en main France 2030");
   const hub = pickHub(); if (hub) return dire(esc(hub.n), `${esc(nomFiliere(hub.f))} · ${fmt(hub.mw)} MW en service`, `${hub.gwh ? fmt(hub.gwh) + " GWh produits sur 12 mois · " : ""}${hub.ni} installation${hub.ni > 1 ? "s" : ""}`);
   const pays = i < 0 && pickMonde(); if (pays) return dire(esc(pays.pays.n), pays.pays.e ? "Pays étudié" : "Pas encore de données");
-  if (i < 0) { tip.hidden = true; return; } const t = land[i], d = DEP[t.dep], A = ADRESSES.filter(a => a.tile === t), zone = lens === "raccordement" && zoneObjs.find(o => o.t === t);
+  if (i < 0) { tip.hidden = true; return; } const t = land[i], d = DEP[t.dep], A = ADRESSES.filter(a => a.tile === t), zone = zoneObjs.find(o => o.t === t);
   if (A.length) return dire(A.map(a => (ADRESSES.length > 1 ? rang(ADRESSES.indexOf(a)) + " " : "") + esc(a.libelle)).join("<br>"), ...A.filter(a => a.verdict).map(a => esc(a.verdict.phrase)));
   dire(`${esc(d ? d.n : t.dep)} (${esc(t.dep)})`, d && d.rn !== d.n && esc(d.rn), zone && `Zone industrielle de RTE : ${esc(zone.z.n)}${zone.z.a ? `, ${zone.z.a}` : ""}`, esc(lensLine(t, d)), `Altitude moyenne ${fmt(t.alt)} m`); });
 renderer.domElement.addEventListener("pointerleave", () => { tip.hidden = true; hovered = -1; hoverBand.set([]); });
@@ -1503,7 +1537,7 @@ document.getElementById("heureCurseur").oninput = e => changerHeure(+e.target.va
 document.getElementById("heureRaz").onclick = () => changerHeure(null);
 // Les touches 1 et 2 ne changent pas de lentille pendant la saisie d'un champ
 addEventListener("keydown", e => { if (e.key === "Escape") return fermer(); if (e.target.closest && e.target.closest("input, select, textarea")) return;
-  const k = { "1": "raccordement", "2": "territoire" }[e.key]; if (k) setLens(k); if (e.key === "0") montrerMonde(); });
+  const k = { "1": "decision", "2": "territoire" }[e.key]; if (k) setLens(k); if (e.key === "0") montrerMonde(); });
 
 // Application locale : la page parle au serveur de `app`, qui géocode, diagnostique, épingle et rend le rapport.
 // Tout part de la fenêtre d'accueil : une adresse, une seconde si l'on veut comparer (deux au plus)
@@ -1523,16 +1557,27 @@ function dire(message, genre) { const el = $("message"); el.hidden = !message; e
   el.innerHTML = message ? (genre === "attente" ? SOLEIL_SVG : "") + `<span>${esc(message)}</span>` : ""; }
 function ouvrirAccueil() { accueilEl.hidden = false; $("fermerAccueil").hidden = !ADRESSES.length; dire(""); $("q").focus(); $("q").select(); }
 function secondeAdresse(oui) { $("champ2").hidden = !oui; $("ajouter2").hidden = oui; $("candidats1").hidden = true; if (!oui) $("q2").value = ""; }
+// Un champ proposé le reste tant que personne n'y touche ; une valeur saisie n'est jamais remplacée
+const proposes = new Set(), NOMS_PROPOSES = { puissance_mw: ["puissance", "MW"], conso_mwh: ["consommation", "MWh/an"], surface_m2: ["surface", "m²"] };
+const retirer = k => { if (proposes.delete(k)) $(k).value = ""; };
+// Puissance et consommation décrivent un même site : l'une saisie, l'autre n'est plus proposée
+const LIES = { puissance_mw: ["conso_mwh"], montee: ["puissance_mw", "conso_mwh"], conso_mwh: ["puissance_mw"], surface_m2: [] };
+function saisir(k) { proposes.delete(k); if ($(k).value) for (const lie of LIES[k]) retirer(lie); majProjet(); }
+function proposer() { for (const k of [...proposes]) retirer(k); const libre = !["puissance_mw", "montee", "conso_mwh"].some(k => $(k).value) && !courbe;
+  for (const o of DATA.ordres || []) if (o.a === $("activite").value && !$(o.c).value && (libre || o.c === "surface_m2")) { $(o.c).value = String(o.v).replace(".", ","); proposes.add(o.c); }
+  majProjet(); }
+function majProposition() { const l = (DATA.ordres || []).filter(o => o.a === $("activite").value && proposes.has(o.c)); for (const k in NOMS_PROPOSES) $(k).classList.toggle("propose", proposes.has(k));
+  l.sort((a, b) => Object.keys(NOMS_PROPOSES).indexOf(a.c) - Object.keys(NOMS_PROPOSES).indexOf(b.c)); $("proposition").hidden = !l.length; $("proposition").textContent = l.length ? `Ordre de grandeur, à remplacer par vos chiffres : ${l.map(o => `${NOMS_PROPOSES[o.c][0]} ${fmt(o.v, o.v < 1 ? 2 : 0)} ${NOMS_PROPOSES[o.c][1]} (${o.s})`).join(" ; ")}.` : ""; }
 const saisie = () => { const p = { adresse: $("q").value.trim(), autre: $("champ2").hidden ? "" : $("q2").value.trim(), complet: $("complet").checked, courbe_nom: courbe ? courbe.nom : "", courbe_csv: courbe ? courbe.csv : "" };
-  for (const k of CHAMPS) p[k] = $(k).value.trim(); return p; };
+  for (const k of CHAMPS) p[k] = $(k).value.trim(); p.proposes = [...proposes]; return p; };
 // Le type et la jauge reflètent les champs envoyés ; les seuils de 20 et 40 MW sont ceux du seed, indicatifs
-function majProjet() { document.querySelectorAll("#types button").forEach(b => b.setAttribute("aria-pressed", b.dataset.type === $("activite").value));
+function majProjet() { majProposition(); document.querySelectorAll("#types button").forEach(b => b.setAttribute("aria-pressed", b.dataset.type === $("activite").value));
   const mw = parseFloat($("puissance_mw").value.replace(",", ".")) || 0, qui = mw <= 20 ? "Enedis" : mw <= 40 ? "Enedis ou RTE" : "RTE"; $("jaugePuissance").value = mw;
   $("lecturePuissance").textContent = $("montee").value ? "Montée en charge saisie" : mw ? `${fmt(mw, mw % 1 ? 1 : 0)} MW · ${qui} (indicatif)` : "Je ne sais pas encore"; }
 // Un champ fichier ne se remplit pas par script : la courbe gardée est rappelée par son nom
 function garderCourbe(c) { courbe = c; $("courbe").value = ""; $("courbeGardee").hidden = !c;
   $("courbeGardee").innerHTML = c ? `Courbe prise en compte : ${esc(c.nom)} <button class="btn" type="button" id="retirerCourbe">Retirer</button>` : ""; }
-const remplir = p => { if (!p) return; $("q").value = p.adresse || ""; $("q2").value = p.autre || ""; secondeAdresse(!!p.autre); $("complet").checked = !!p.complet; for (const k of CHAMPS) $(k).value = p[k] || ""; majProjet();
+const remplir = p => { if (!p) return; $("q").value = p.adresse || ""; $("q2").value = p.autre || ""; secondeAdresse(!!p.autre); $("complet").checked = !!p.complet; for (const k of CHAMPS) $(k).value = p[k] || ""; proposes.clear(); for (const k of p.proposes || []) proposes.add(k); majProjet();
   $("reglages").open = !!p.complet || !!p.courbe_csv || CHAMPS.some(k => p[k] && !["activite", "puissance_mw"].includes(k)); garderCourbe(p.courbe_csv ? { nom: p.courbe_nom, csv: p.courbe_csv } : null); };
 // La dernière analyse ne vaut que si la carte épingle encore ses adresses (la ligne de commande a pu en épingler une autre)
 const derniere = () => { const m = memoire.lire(); return m && m.projet && m.adresses && m.adresses.length === ADRESSES.length && m.adresses.every((a, k) => a.adresse === ADRESSES[k].libelle) ? m : null; };
@@ -1575,11 +1620,13 @@ async function analyser(projet, lireApres = false) {
     dire(j.adresses.length > 1 ? "Verdicts prêts : la carte s'ouvre sur vos deux adresses." : "Verdict prêt : la carte s'ouvre sur l'adresse.", "attente"); location.reload();
   } catch (e) { dire(HORS_LIGNE); }
   finally { occupe(false); } }
+// La tuile montrée, vue de face et arbres poussés, en image de `cote` pixels
+function photo(cote) { if (!REDUCED) animerPousse(10); const r = tuile3d.renderer, pr = r.getPixelRatio(), angle = tuile3d.groupe.rotation.y;
+  r.setPixelRatio(1); r.setSize(cote, cote, false); tuile3d.groupe.rotation.y = 0; r.render(tuile3d.scene, tuile3d.camera); const png = tuile3d.el.toDataURL("image/png");
+  r.setPixelRatio(pr); tuile3d.groupe.rotation.y = angle; tuile3d.taille = 0; return png; }
 // La tuile 3D de l'adresse, en haute définition, pour la première page du PDF ; sans elle, le PDF a son dessin vectoriel
 function photographierTuile(k) { const t = ADRESSES[k] && ADRESSES[k].tile; if (!t) return ""; const visible = tuile3d.active && courante === k;
-  try { if (!visible) montrerTuile(t); if (!REDUCED) animerPousse(10); const r = tuile3d.renderer, pr = r.getPixelRatio(), angle = tuile3d.groupe.rotation.y;
-    r.setPixelRatio(1); r.setSize(1200, 1200, false); tuile3d.groupe.rotation.y = 0; r.render(tuile3d.scene, tuile3d.camera); const png = tuile3d.el.toDataURL("image/png");
-    r.setPixelRatio(pr); tuile3d.groupe.rotation.y = angle; tuile3d.taille = 0; return png;
+  try { if (!visible) montrerTuile(t); return photo(1200);
   } catch (e) { return ""; }
   finally { if (!visible) cacherTuile(); } }
 // Le PDF est un vrai lien servi par l'application, pas un fichier fabriqué dans la page : certains navigateurs
@@ -1627,16 +1674,16 @@ if (APP) {
   $("nouvelle").onclick = ouvrirAccueil; $("fermerAccueil").onclick = fermer;
   remplir((derniere() || {}).projet || (ADRESSES.length ? epinglees() : (memoire.lire() || {}).projet));
   $("saisie").onsubmit = e => { e.preventDefault(); analyser(saisie()); };
-  $("types").onclick = e => { const b = e.target.closest("button"); if (!b) return; $("activite").value = $("activite").value === b.dataset.type ? "" : b.dataset.type; majProjet(); };
-  $("jaugePuissance").oninput = e => { $("puissance_mw").value = +e.target.value ? e.target.value : ""; $("montee").value = ""; majProjet(); };
-  $("puissance_mw").oninput = majProjet;
-  $("montee").oninput = e => { if (e.target.value) $("puissance_mw").value = ""; majProjet(); };
+  $("types").onclick = e => { const b = e.target.closest("button"); if (!b) return; $("activite").value = $("activite").value === b.dataset.type ? "" : b.dataset.type; proposer(); };
+  $("jaugePuissance").oninput = e => { $("puissance_mw").value = +e.target.value ? e.target.value : ""; $("montee").value = ""; saisir("puissance_mw"); };
+  for (const k of ["puissance_mw", "conso_mwh", "surface_m2"]) $(k).oninput = () => saisir(k);
+  $("montee").oninput = e => { if (e.target.value) $("puissance_mw").value = ""; saisir("montee"); };
   majProjet();
   $("ajouter2").onclick = () => { secondeAdresse(true); $("q2").focus(); };
   $("retirer2").onclick = () => secondeAdresse(false);
   $("exportTableau").onclick = exporterTableau;
   $("fermerDossier").onclick = () => dossierEl.hidden = true;
-  $("courbe").onchange = async e => { const f = e.target.files[0]; if (f) garderCourbe({ nom: f.name, csv: await f.text() }); };
+  $("courbe").onchange = async e => { const f = e.target.files[0]; if (f) { garderCourbe({ nom: f.name, csv: await f.text() }); retirer("puissance_mw"); retirer("conso_mwh"); majProjet(); } };
   $("courbeGardee").onclick = e => { if (e.target.id === "retirerCourbe") garderCourbe(null); };
   $("relancerComplet").onclick = () => { dossierEl.hidden = true; remplir({ ...derniere().projet, complet: true }); analyser(saisie(), true); };
   document.addEventListener("click", e => { const b = e.target.closest("[data-format], [data-action]"); if (!b || b.disabled) return; const k = b.dataset.k == null ? courante : +b.dataset.k;
@@ -1733,8 +1780,8 @@ const peintureAdresse = t => { if (!peinturesAdresses.has(t.i)) { const { dalles
 // Le décor de la tuile de l'adresse, posé sur sa case : le sol épouse le relief, les arbres suivent la case
 function decorerCase(t) { const { dalles, chemin } = planTuile(t), sol = new THREE.PlaneGeometry(2 * R, 2 * R, 48, 48), p = sol.attributes.position, uv = sol.attributes.uv; sol.rotateX(-Math.PI / 2);
   for (let n = 0; n < p.count; n++) { let x = p.getX(n), z = p.getZ(n); const s = horsHex(x, z) / .985; if (s > 1) { x /= s; z /= s; } p.setXYZ(n, x, 0, z); uv.setXY(n, x / (2 * R) + .5, .5 - z / (2 * R)); }
-  const m = new THREE.Mesh(sol, new THREE.MeshStandardMaterial({ map: peintureAdresse(t), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.receiveShadow = true; m.frustumCulled = false; m.position.set(t.x, 0, t.z); m.userData = { i: t.i, dy: .012, anneau: true }; markers.terrain.add(m); followers.push(m);
-  const g = new THREE.Group(), v = vegetationTuile(t, dalles, chemin, () => 0); g.position.set(t.x, 0, t.z); g.userData = { i: t.i }; markers.terrain.add(g); followers.push(g);
+  const m = new THREE.Mesh(sol, new THREE.MeshStandardMaterial({ map: peintureAdresse(t), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.receiveShadow = true; m.frustumCulled = false; m.position.set(t.x, 0, t.z); m.userData = { i: t.i, dy: .012, anneau: true }; markers.decor.add(m); followers.push(m);
+  const g = new THREE.Group(), v = vegetationTuile(t, dalles, chemin, () => 0); g.position.set(t.x, 0, t.z); g.userData = { i: t.i }; markers.decor.add(g); followers.push(g);
   for (const [geo, liste] of [[CONIFERE.pres, v.sapins], [(v.garrigue ? OLIVIER : FEUILLU).pres, v.feuilles], [ROCHER.pres, v.cailloux]]) { const lot = instanced(geo, null, liste, g); lot.material = PEINTURE; lot.receiveShadow = true; } }
 function montrerTuile(t) {
   if (!tuile3d.renderer) { tuile3d.renderer = new THREE.WebGLRenderer({ canvas: tuile3d.el, antialias: true, alpha: true }); tuile3d.renderer.toneMapping = THREE.CustomToneMapping; tuile3d.renderer.setClearColor(0, 0); tuile3d.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); tuile3d.renderer.shadowMap.enabled = true; tuile3d.renderer.shadowMap.type = THREE.PCFShadowMap; }
@@ -1763,6 +1810,10 @@ function montrerTuile(t) {
   const boite3 = new THREE.Box3().setFromObject(g), c = boite3.getCenter(new THREE.Vector3()), r = boite3.getBoundingSphere(new THREE.Sphere()).radius;
   tuile3d.camera.position.set(c.x, c.y + r * 2.2, c.z + r * 3.3); tuile3d.camera.lookAt(c); tuile3d.camera.far = r * 12; tuile3d.camera.updateProjectionMatrix();
   tuile3d.el.hidden = false; tuile3d.active = true; tuile3d.taille = 0; tuile3d.el.style.transition = "none"; tuile3d.el.style.transform = "none"; tuile3d.el.style.opacity = 1; }
+// Une seule scène tourne : la voisine est une image, prise une fois avant de montrer la case choisie
+const photosVoisines = new Map();
+function montrerPaire(t) { const img = $("voisine"); if (img) { const n = meilleures(t)[0].n; if (!photosVoisines.has(n)) { montrerTuile(n); photosVoisines.set(n, photo(300)); } img.src = photosVoisines.get(n); }
+  tuile3d.el.classList.toggle("estompee", !!img); montrerTuile(t); }
 // Le canevas suit sa place dans l'encart ; il reste hors de l'encart pour pouvoir y voler depuis la carte
 function animerTuile(t) { if (!tuile3d.active) return; const place = $("tuilePlace"); if (!place) return cacherTuile();
   const b = place.getBoundingClientRect(), n = Math.round(Math.min(b.width, b.height)); tuile3d.el.hidden = !n; if (!n) return;
@@ -1776,7 +1827,7 @@ function animerTuile(t) { if (!tuile3d.active) return; const place = $("tuilePla
 function sortirTuile() { if (!adresseTile) return; if (tuileLevee !== adresseTile) { tuileLevee = adresseTile; setLens(lens); lancerVague(adresseTile.x, adresseTile.z); }
   const info = $("tuileInfo"); if (!VERDICT || !info) return;
   reagir(0, 0, false);
-  montrerTuile(adresseTile); animerTuile(0); const b = tuile3d.el.getBoundingClientRect();
+  montrerPaire(adresseTile); animerTuile(0); const b = tuile3d.el.getBoundingClientRect();
   v3.set(adresseTile.x, adresseTile.baseH, adresseTile.z).project(camera);
   const cx = (v3.x + 1) / 2 * innerWidth, cy = (1 - v3.y) / 2 * innerHeight;
   info.classList.remove("attente");
@@ -1874,7 +1925,7 @@ function ficheSansWebGL(source) {
   document.body.classList.add("sans-webgl");
   document.getElementById("city").innerHTML = adresses.length
     ? `<header><h2>${adresses.length > 1 ? `Vos ${adresses.length} adresses` : "Brancher ici ?"}</h2><div class="sub">La carte 3D demande WebGL, absent de ce navigateur : voici la fiche, sans la carte.</div></header>`
-      + adresses.map((a, k) => `<div class="avis"><b>${adresses.length > 1 ? k + 1 + ". " : ""}${esc(a.libelle)}</b><br>${esc(sansNonLus(a.verdict.phrase))}</div>
+      + adresses.map((a, k) => `<div class="avis"><b>${adresses.length > 1 ? k + 1 + ". " : ""}${esc(a.libelle)}</b>${a.verdict.reponse.map(([n, t]) => `<br>${esc(n)}${/\?$/.test(n) ? "" : " :"} ${esc(t)}`).join("")}</div>
         <ul class="criteres">${a.verdict.criteres.filter(c => c.etat !== "inconnu").map(c => `<li><span class="s ${esc(c.etat)}">${SYMBOLE[c.etat] || "i"}</span><span><b>${esc(c.nom)}</b> · ${esc(c.valeur)}<small>${esc(c.detail)}</small></span></li>`).join("")}</ul>`).join("")
       + `<div class="avis">${esc(limite)}</div>`
     : `<header><h2>Carte indisponible</h2></header><div class="vide">La carte 3D demande WebGL, absent de ce navigateur, et aucune adresse n'est épinglée : <code>python -m ingestion.cli essentiel --adresse "…"</code> donne la réponse en texte.</div>`; }

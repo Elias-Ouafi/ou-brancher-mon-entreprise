@@ -274,7 +274,7 @@ def test_gold_keeps_only_the_latest_gaspar_export(medallion_db: Path) -> None:
 
     with duckdb.connect(str(medallion_db), read_only=True) as connection:
         lyon = connection.execute(
-            "select num_risque, famille, millesime from gold.fct_risques_commune"
+            "select num_risque, famille, millesime from silver.risques_gaspar"
             " where code_insee_commune = '69123' order by num_risque"
         ).fetchall()
     assert [(numero, famille) for numero, famille, _ in lyon] == [

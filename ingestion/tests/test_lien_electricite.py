@@ -34,6 +34,7 @@ def _base(chemin: Path, *, tendance: float, effet: float) -> Path:
             conso.append((code, annee, f"{i % DEPARTEMENTS:02d}", mwh))
     with duckdb.connect(str(chemin)) as connection:
         connection.execute("create schema gold")
+        connection.execute("create schema intermediaire")
         connection.execute(
             "create table gold.fct_permis_activite_commune"
             " (code_insee_commune varchar, annee integer, nb_grands_permis integer)"
@@ -42,16 +43,17 @@ def _base(chemin: Path, *, tendance: float, effet: float) -> Path:
             "insert into gold.fct_permis_activite_commune values (?, ?, ?)", permis
         )
         connection.execute(
-            "create table gold.fct_conso_activite_commune (code_insee_commune varchar,"
+            "create table intermediaire.fct_conso_activite_commune (code_insee_commune varchar,"
             " annee integer, code_departement varchar, consommation_mwh double)"
         )
         connection.executemany(
-            "insert into gold.fct_conso_activite_commune values (?,?,?,?)", conso
+            "insert into intermediaire.fct_conso_activite_commune values (?,?,?,?)", conso
         )
         connection.execute(
-            "create or replace table gold.fct_conso_activite_commune as select *,"
+            "create or replace table intermediaire.fct_conso_activite_commune as select *,"
             " consommation_mwh as consommation_industrie_mwh,"
-            " consommation_mwh as consommation_tertiaire_mwh from gold.fct_conso_activite_commune"
+            " consommation_mwh as consommation_tertiaire_mwh"
+            " from intermediaire.fct_conso_activite_commune"
         )
     return chemin
 
@@ -119,7 +121,7 @@ def test_consommation_sommee_a_la_commune_en_vigueur(medallion_db: Path) -> None
         lignes = connection.execute(
             "select code_insee_commune, annee, consommation_industrie_mwh,"
             " consommation_tertiaire_mwh, consommation_mwh, nb_sites"
-            " from gold.fct_conso_activite_commune order by 1, 2"
+            " from intermediaire.fct_conso_activite_commune order by 1, 2"
         ).fetchall()
 
     assert lignes == [

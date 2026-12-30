@@ -12,9 +12,9 @@ with referentiel as (
 ),
 
 communes_des_faits as (
-    select code_insee_commune from {{ ref('fct_conso_entreprises_commune') }}
+    select code_insee_commune from {{ ref('fct_conso_entreprises') }}
     union
-    select code_zone from {{ ref('fct_prix_locaux') }} where niveau = 'commune'
+    select code_insee_commune from {{ ref('fct_ventes_locaux') }}
     union
     select code_insee_commune from {{ ref('fct_risques_commune') }}
     union

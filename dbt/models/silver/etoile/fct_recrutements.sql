@@ -3,6 +3,7 @@ select
     code_metier,
     libelle_metier,
     annee,
+    make_date(annee::integer, 1, 1) as jour_reference,
     projets,
     projets_difficiles,
     nb_bassins,

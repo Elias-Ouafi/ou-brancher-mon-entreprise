@@ -30,15 +30,15 @@ def _base(chemin: Path, effet: float) -> Path:
                 )  # fmt: skip
     colonnes = ", ".join(f"{v} double" for v in modele.VARIABLES_LIEU)
     with duckdb.connect(str(chemin)) as connection:
-        connection.execute("create schema gold")
+        connection.execute("create schema intermediaire")
         connection.execute(
-            "create table gold.fct_apprentissage_survie (cohorte integer,"
+            "create table intermediaire.fct_apprentissage_survie (cohorte integer,"
             " code_insee_commune varchar, code_departement varchar, code_naf2 varchar,"
             " type_ouverture varchar,"
             f" nb_ouvertures integer, nb_actives_3_ans integer, taux_secteur double, {colonnes})"
         )
         connection.executemany(
-            "insert into gold.fct_apprentissage_survie values"
+            "insert into intermediaire.fct_apprentissage_survie values"
             f" ({', '.join(['?'] * (8 + len(modele.VARIABLES_LIEU)))})",
             lignes,
         )

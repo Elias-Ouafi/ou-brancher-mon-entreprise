@@ -1,4 +1,4 @@
-"""Requêtes SQL du diagnostic sur le warehouse (gold et étoile) et rayons de recherche."""
+"""Requêtes SQL du diagnostic sur le warehouse (gold et étoile de silver) et rayons de recherche."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ select
     seuil.domaine_turpe,
     zni.gestionnaire is not null as est_zni
 from gold.seuils_raccordement as seuil
-left join etoile.dim_departement_region as departement
+left join silver.dim_departement_region as departement
     on departement.code_departement = $departement
 left join gold.gestionnaires_zni as zni
     on zni.code_insee_region = departement.code_insee_region
@@ -155,27 +155,34 @@ select
     consommation_industrie_mwh / 1000 as consommation_industrie_gwh,
     nb_sites_industrie,
     code_naf2_principal,
-    naf.libelle_naf2 as libelle_naf2_principal,
+    libelle_naf2_principal,
     consommation_naf2_principal_mwh / 1000 as consommation_naf2_principal_gwh,
     rang_industrie_departement,
     nb_communes_departement
-from etoile.fct_etoile_conso_entreprises as conso
-left join etoile.dim_naf as naf on naf.code_naf2 = conso.code_naf2_principal
-where conso.code_insee_commune = $commune
+from gold.fct_conso_entreprises_commune
+where code_insee_commune = $commune
 """
 
+# Plusieurs activités se partagent parfois l'adresse : on les additionne, et le secteur affiché est
+# celui qui pèse le plus
 ENTREPRISES_ADRESSE_SQL = """
-select
-    adresse.annee,
-    adresse.adresse,
-    adresse.nb_sites,
-    adresse.consommation_mwh,
-    adresse.grand_secteur,
-    adresse.code_naf2,
-    naf.libelle_naf2
-from gold.fct_conso_entreprises_adresse as adresse
-left join gold.dim_naf2 as naf on naf.code_naf2 = adresse.code_naf2
-where adresse.code_insee_commune = $commune and adresse.adresse_normalisee = $adresse
+with adresse as (
+    select
+        annee,
+        min(adresse) as adresse,
+        sum(nb_sites)::integer as nb_sites,
+        sum(consommation_mwh) as consommation_mwh,
+        arg_max(grand_secteur, consommation_mwh) as grand_secteur,
+        arg_max(code_naf2, consommation_mwh) as code_naf2
+    from silver.fct_conso_entreprises
+    where code_insee_commune = $commune
+        and adresse_normalisee = $adresse
+        and annee = (select max(annee) from silver.fct_conso_entreprises)
+    group by annee
+)
+select adresse.*, naf.libelle_naf2
+from adresse
+left join silver.dim_naf2 as naf using (code_naf2)
 """
 
 # Sites clés en main France 2030 : foncier déjà viabilisé et raccordé
@@ -271,7 +278,7 @@ PLANS_SQL = """
 select
     code_procedure, type_plan, libelle_plan, risques, etat,
     jour_prescription as date_prescription, jour_approbation as date_approbation
-from etoile.fct_etoile_plan_prevention
+from silver.fct_plans_prevention_commune
 where code_insee_commune in (select unnest($codes))
 order by etat, coalesce(jour_approbation, jour_prescription) desc nulls last, libelle_plan
 """
@@ -281,13 +288,13 @@ order by etat, coalesce(jour_approbation, jour_prescription) desc nulls last, li
 # Qualité de fourniture : une coupure longue coûte cher à un data center ou à une industrie
 CONTINUITE_SQL = """
 select
-    year(jour_reference) as derniere_annee,
+    derniere_annee,
     part_mal_alimentes_pct,
     moyenne_5_ans_pct,
     annees_au_dela_seuil_5_ans,
     mediane_nationale_pct,
     depasse_seuil
-from etoile.fct_etoile_continuite_departement
+from gold.fct_continuite_departement
 where code_departement = $departement
 """
 
@@ -295,7 +302,8 @@ where code_departement = $departement
 # Prix de la commune si elle compte assez de ventes, sinon du département
 # Prix de vente des locaux d'activité, repère du coût foncier (aucun loyer public)
 LOCAUX_SQL = """
-select niveau, nb_ventes, prix_m2_median, prix_m2_q1, prix_m2_q3, derniere_vente
+select niveau, nb_ventes, prix_m2_median, prix_m2_q1, prix_m2_q3, derniere_vente,
+    prix_m2_france, position_france
 from gold.fct_prix_locaux
 where (niveau = 'commune' and code_zone = $commune and fiable)
     or (niveau = 'departement' and code_zone = $departement)
@@ -315,9 +323,9 @@ order by gid
 # Électriciens, frigoristes et techniciens de maintenance : main-d'œuvre d'un site exigeant
 RECRUTEMENTS_SQL = """
 select
-    code_departement, strftime(jour_reference, '%Y') as annee, projets, projets_difficiles,
+    code_departement, annee, projets, projets_difficiles,
     part_difficiles, nb_lignes_secretes, nb_lignes
-from etoile.fct_etoile_recrutements_techniques
+from gold.fct_recrutements_techniques_departement
 where code_departement = $departement
 """
 
@@ -339,9 +347,9 @@ order by tissu.nb_salaries desc, tissu.code_secteur
 # d'ouvertures, sinon toutes les activités
 SURVIE_SQL = """
 select
-    zone.libelle_zone_emploi as zone_emploi, survie.activite, survie.premiere_annee,
-    survie.derniere_annee, survie.nb_ouvertures, survie.nb_actives_3_ans, survie.part_active,
-    survie.part_active_france, survie.position_france
+    code_zone_emploi, zone.libelle_zone_emploi as zone_emploi, survie.activite,
+    survie.premiere_annee, survie.derniere_annee, survie.nb_ouvertures, survie.nb_actives_3_ans,
+    survie.part_active, survie.part_active_france, survie.position_france
 from gold.zone_emploi_commune as zone
 inner join gold.fct_survie_zone_emploi as survie using (code_zone_emploi)
 where zone.code_insee_commune = $commune and survie.activite in ('ensemble', $activite)
@@ -360,8 +368,8 @@ select
     diplomes.nb_cap_bep_bac,
     diplomes.nb_15_ans_plus,
     strftime(diplomes.jour_reference, '%Y') as millesime
-from etoile.fct_etoile_diplomes_commune as diplomes
-inner join etoile.dim_commune as communes using (code_insee_commune)
+from silver.fct_diplomes_commune as diplomes
+inner join silver.dim_commune as communes using (code_insee_commune)
 where communes.longitude between $lon_min and $lon_max
     and communes.latitude between $lat_min and $lat_max
 """
@@ -405,7 +413,7 @@ with periode as (
 ),
 autour as (
     select code_insee_commune
-    from etoile.dim_commune
+    from silver.dim_commune
     where code_insee_commune = $commune or {_DISTANCE_KM_SQL} <= {RAYON_PERMIS_KM}
 )
 select

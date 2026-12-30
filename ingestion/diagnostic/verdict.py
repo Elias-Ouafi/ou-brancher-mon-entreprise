@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from ingestion.diagnostic.formats import (
@@ -49,6 +50,9 @@ class Critere:
     groupe: str = "condition"
     # Ce qui lève le doute, et auprès de qui
     demarche: str = ""
+    # Ce qu'un critère pour information change au projet : `atout`, `point faible` ou rien. À part
+    # de l'état, qui seul pèse sur la conclusion
+    avis: str = ""
 
 
 GROUPES = {
@@ -398,7 +402,7 @@ def _critere_competences(d: Diagnostic) -> Critere:
         detail += f" Par poste : {ligne_diplomes_par_poste(d.diplomes_par_poste, d.postes)}."
     valeur = f"{diplomes} diplômés à {m.minutes} min, {m.niveau}"
     # `info` même pour un point faible : `attention` le ferait peser sur la conclusion
-    return Critere("Compétences", "info", valeur, detail, "departage")
+    return Critere("Compétences", "info", valeur, detail, "departage", avis=m.niveau)
 
 
 def _critere_locaux(d: Diagnostic) -> Critere:
@@ -414,12 +418,14 @@ def _critere_locaux(d: Diagnostic) -> Critere:
     valeur = f"{nombre_fr(p.prix_m2_median)} €/m²"
     if p.niveau != "commune":
         valeur += " (département)"
+    valeur += f", {p.avis}"
     return Critere(
         "Prix des locaux",
         "info",
         valeur,
         f"{ligne_locaux(p, d.surface_m2, d.territoire.commune)}.",
         "departage",
+        avis=p.avis,
     )
 
 
@@ -509,6 +515,68 @@ DEPARTAGE = {
     "Survie à 3 ans": _critere_survie,
     "Trafic": _critere_trafic,
 }
+
+
+def phrase_survie(d: Diagnostic) -> str:
+    if d.survie is None:
+        return "non évalué, trop peu d'ouvertures dans la zone d'emploi ou source non chargée"
+    return ligne_survie(d.survie, d.activite)
+
+
+# Un compte par sens, jamais une note : ni total, ni pondération. La survie, dite à part, n'y entre
+# pas, ni ce qui est identique partout ; un critère sans avis (accès, tissu) se lit dans la fiche
+def facteurs(criteres: list[Critere]) -> dict[str, list[str]]:
+    comptes = [c for c in criteres if c.groupe != "commun" and c.nom != "Survie à 3 ans"]
+
+    def noms(garder: Callable[[Critere], bool]) -> list[str]:
+        return [c.nom.lower() for c in comptes if garder(c)]
+
+    return {
+        "favorables": noms(lambda c: c.etat == "ok" or c.avis == "atout"),
+        "a_verifier": noms(lambda c: c.etat == "attention"),
+        "defavorables": noms(lambda c: c.etat == "obstacle" or c.avis == "point faible"),
+        "non_evalues": noms(lambda c: c.etat == "inconnu"),
+    }
+
+
+def phrase_facteurs(criteres: list[Critere]) -> str:
+    f = facteurs(criteres)
+
+    def compte(cle: str, singulier: str, pluriel: str) -> str:
+        n = len(f[cle])
+        return f"{n} {pluriel if n > 1 else singulier}" + (f" ({', '.join(f[cle])})" if n else "")
+
+    return (
+        f"{compte('favorables', 'favorable', 'favorables')},"
+        f" {compte('a_verifier', 'à vérifier', 'à vérifier')},"
+        f" {compte('defavorables', 'défavorable', 'défavorables')} ;"
+        f" {compte('non_evalues', 'non évalué', 'non évalués')}"
+    )
+
+
+def a_un_obstacle(criteres: list[Critere]) -> bool:
+    return any(c.etat == "obstacle" for c in criteres)
+
+
+# La réponse dans son ordre de lecture, commun à toutes les sorties : le constat sur la zone, le
+# compte, la conclusion, la démarche. Un obstacle passe devant, quel que soit le compte
+def reponse(d: Diagnostic, criteres: list[Critere]) -> list[tuple[str, str]]:
+    conclusion = ("Brancher ici ?", phrase_verdict(criteres))
+    constats = [
+        ("Survie à 3 ans", f"{phrase_survie(d)}."),
+        ("Facteurs", f"{phrase_facteurs(criteres)}."),
+    ]
+    suite = ("Démarche suivante", f"{prochaine_demarche(criteres)}.")
+    if a_un_obstacle(criteres):
+        return [conclusion, *constats, suite]
+    return [*constats, conclusion, suite]
+
+
+# Une seule ligne de texte par élément ; la question se passe de deux-points
+def lignes_reponse(d: Diagnostic, criteres: list[Critere]) -> list[str]:
+    return [
+        f"{nom}{'' if nom.endswith('?') else ' :'} {texte}" for nom, texte in reponse(d, criteres)
+    ]
 
 
 # Seules les conditions pèsent sur la conclusion, plus le carbone d'un réseau insulaire au-dessus du

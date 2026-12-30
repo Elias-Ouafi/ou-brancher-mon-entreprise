@@ -1,11 +1,8 @@
 -- Qualité de fourniture du département : dernière année publiée, moyenne des cinq dernières
 -- et comparaison au seuil réglementaire de 3 % de clients mal alimentés
 with mesures as (
-    select
-        code_departement,
-        cast(annee as integer) as annee,
-        part_mal_alimentes_pct
-    from {{ source('bronze', 'enedis_continuite_alimentation') }}
+    select code_departement, annee, part_mal_alimentes_pct
+    from {{ ref('fct_continuite_alimentation') }}
 ),
 
 derniere as (

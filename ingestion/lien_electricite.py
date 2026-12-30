@@ -73,7 +73,7 @@ def lire_communes(base: Path, secteur: str, permis: tuple[int, int] = PERMIS) ->
                     code_insee_commune,
                     any_value(code_departement) as code_departement,
                     {par_annee}
-                from gold.fct_conso_activite_commune
+                from intermediaire.fct_conso_activite_commune
                 group by code_insee_commune
             )
             select

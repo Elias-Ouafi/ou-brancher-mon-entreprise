@@ -13,7 +13,9 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from ingestion.comparaison import comparaison_en_csv
 from ingestion.config import Settings
+from ingestion.diagnostic import essentiel_en_dict, formater_diagnostic, formater_essentiel
 from ingestion.geocode import AdresseAmbigueError, AdresseIntrouvableError
 from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
@@ -70,6 +72,29 @@ def test_projet_lu_depuis_le_formulaire() -> None:
 def test_projet_invalide_refuse(corps: dict, message: str) -> None:
     with pytest.raises(app.ProjetInvalideError, match=message):
         app.lire_projet(corps)
+
+
+# Une clé inconnue ne passe pas ; ce qui n'est pas marqué est tenu pour saisi
+def test_valeurs_proposees_distinguees_des_valeurs_saisies(
+    medallion_db: Path, monkeypatch: pytest.MonkeyPatch, settings_app: Settings
+) -> None:
+    monkeypatch.setattr(app, "geocode", lambda _, settings: LYON)
+    corps = {"adresse": "1 rue A", "puissance_mw": "3", "conso_mwh": "17000"}
+    projet = app.lire_projet({**corps, "proposes": ["puissance_mw", "ca_eur"]})
+    assert projet.proposes == ("puissance_mw",)
+    propose = app.diagnostiquer(projet, settings_app)
+    for texte in (formater_essentiel(propose), formater_diagnostic(propose)):
+        assert "Proposé d'après l'activité, non saisi : puissance 3 MW." in texte
+    assert essentiel_en_dict(propose)["limites"]["ordres_grandeur"]
+    assert "non saisi" in carte.verdict_carte(propose)["proposes"]
+    # La fiche nomme la zone d'emploi, la case la retrouve par son code
+    assert {"code", "zone", "annees"} <= set(carte.verdict_carte(propose)["survie"])
+    assert "non saisi : puissance 3 MW" in comparaison_en_csv([propose, propose])
+
+    saisi = app.diagnostiquer(app.lire_projet(corps), settings_app)
+    assert "non saisi" not in formater_essentiel(saisi)
+    assert carte.verdict_carte(saisi)["proposes"] is None
+    assert "Valeurs proposées" not in comparaison_en_csv([saisi, saisi])
 
 
 def test_commande_equivalente() -> None:

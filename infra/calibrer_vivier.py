@@ -23,7 +23,7 @@ with communes as (
         dim.code_insee_commune, dim.longitude, dim.latitude,
         sum(tissu.nb_etablissements) as poids
     from gold.fct_tissu_economique as tissu
-    inner join etoile.dim_commune as dim on dim.code_insee_commune = tissu.code_zone
+    inner join silver.dim_commune as dim on dim.code_insee_commune = tissu.code_zone
     where tissu.maille = 'commune' and dim.longitude is not null
     group by all
 ),

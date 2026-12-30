@@ -380,7 +380,8 @@ def lire_diagnostic(
                 if "zones_repartition_eaux" in chargements
                 else None
             )
-    except duckdb.CatalogException as error:
+    # Table ou colonne absente : un warehouse antérieur au code
+    except (duckdb.CatalogException, duckdb.BinderException) as error:
         raise DonneesAbsentesError(
             f"couche gold incomplete : {str(error).splitlines()[0]}"
         ) from error

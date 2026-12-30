@@ -1,0 +1,332 @@
+version: 2
+
+# Étoile de Kimball : dimensions communes et faits au grain le plus fin, écrits une seule fois ; les
+# tables de décision de gold en partent. Les dimensions `dim_departement`, `dim_region`, `dim_naf2` et
+# `dim_filiere` sont des seeds.
+models:
+  - name: dim_commune
+    description: >
+      Grain : une commune.
+      Territoire à la maille commune, avec département et région.
+    columns:
+      - name: code_insee_commune
+        data_tests: [unique, not_null]
+      # Sans relation testée : Saint-Pierre-et-Miquelon et le Pacifique ne sont pas des départements
+      - name: code_departement
+        data_tests: [not_null]
+
+  - name: dim_date
+    description: >
+      Grain : un jour civil.
+      Calendrier civil, un jour par ligne.
+    # Calendrier de MetricFlow : un jour sans mesure garde sa ligne
+    time_spine:
+      standard_granularity_column: jour
+    columns:
+      - name: jour
+        granularity: day
+        data_tests: [unique, not_null]
+
+  - name: dim_departement_region
+    description: >
+      Grain : un département.
+      Départements, avec leur région et le caractère non interconnecté du territoire.
+    columns:
+      - name: code_departement
+        data_tests: [unique, not_null]
+
+  - name: dim_risque
+    description: >
+      Grain : un risque recensé par GASPAR.
+      Types de risques recensés par GASPAR.
+    columns:
+      - name: num_risque
+        data_tests: [unique, not_null]
+
+  - name: fct_ventes_locaux
+    description: >
+      Grain : une vente (`id_mutation`).
+      Ventes de locaux d'activité seuls, avec prix au m² ; les arrondissements de Paris, Lyon et
+      Marseille sont ramenés à leur commune.
+    columns:
+      - name: id_mutation
+        data_tests:
+          - unique
+          - not_null
+      - name: code_insee_commune
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_commune')
+                field: code_insee_commune
+      - name: date_mutation
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: jour
+      - name: prix_m2
+        data_tests:
+          - not_null
+
+  - name: fct_conso_entreprises
+    description: >
+      Grain : une année et une ligne publiée par Enedis, soit une adresse et un secteur.
+      Consommation annuelle des entreprises raccordées à Enedis ; l'adresse normalisée (sans accent,
+      casse ni ponctuation) sert à la rapprocher de l'adresse géocodée par la BAN.
+      Une consommation à l'adresse demandée signale un raccordement existant ; son absence ne prouve
+      rien (adresse libellée autrement, site raccordé à RTE ou à une ELD).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [annee, code_insee_commune, tri_des_adresses]
+    columns:
+      - name: annee
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 2018
+                max_value: 2030
+      - name: jour_reference
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: jour
+      - name: code_insee_commune
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_commune')
+                field: code_insee_commune
+      - name: code_iris
+        data_tests:
+          - not_null
+          - exact_length:
+              arguments:
+                length: 9
+      - name: code_naf2
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_naf2')
+                field: code_naf2
+      - name: consommation_mwh
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+
+  - name: fct_risques_commune
+    description: >
+      Grain : une commune et un risque recensé.
+      Risques recensés par commune (dernier export GASPAR). Repli du diagnostic quand l'API Géorisques
+      ne répond pas : maille commune, jamais l'adresse.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, num_risque]
+    columns:
+      - name: code_insee_commune
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_commune')
+                field: code_insee_commune
+      - name: num_risque
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_risque')
+                field: num_risque
+      - name: jour_millesime
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: jour
+
+  - name: fct_plans_prevention_commune
+    description: >
+      Grain : une commune et une procédure de plan de prévention en vigueur.
+      Plans de prévention des risques (PPRN, PPRT, PPRM) en vigueur dans chaque commune, selon
+      le dernier export GASPAR : approuvés ou prescrits, les caducs écartés. Un plan impose un
+      règlement aux constructions de ses zones : c'est ce qui fait passer le critère « risques »
+      du verdict à vérifier, à la maille commune (le zonage à la parcelle n'est pas publié ici).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, code_procedure]
+    columns:
+      - name: code_insee_commune
+        data_tests:
+          - not_null
+          - exact_length:
+              arguments:
+                length: 5
+          - relationships:
+              arguments:
+                to: ref('dim_commune')
+                field: code_insee_commune
+      - name: jour_prescription
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: jour
+      - name: jour_approbation
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: jour
+      - name: type_plan
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [PPRN, PPRT, PPRM]
+      - name: etat
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [approuvé, prescrit]
+      - name: millesime
+        data_tests: [not_null]
+
+  - name: fct_diplomes_commune
+    description: >
+      Grain : une commune, au dernier millésime du recensement.
+      Diplômés du supérieur et titulaires d'un CAP-BEP ou d'un bac (Insee) ; le diagnostic somme les
+      communes à moins de 45 minutes en voiture de l'adresse.
+    columns:
+      - name: code_insee_commune
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_commune')
+                field: code_insee_commune
+      - name: jour_reference
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: jour
+
+  - name: fct_recrutements
+    description: >
+      Grain : un département et un métier de l'enquête BMO.
+      Projets de recrutement (France Travail).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_departement, code_metier]
+    columns:
+      - name: code_departement
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_departement_region')
+                field: code_departement
+      - name: jour_reference
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: jour
+
+  - name: fct_continuite_alimentation
+    description: >
+      Grain : un département desservi par Enedis et une année.
+      Part des clients au-delà des seuils réglementaires de coupure.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_departement, annee]
+    columns:
+      - name: code_departement
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_departement_region')
+                field: code_departement
+      - name: jour_reference
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: jour
+
+  - name: fct_reseaux_chaleur_departement
+    description: >
+      Grain : un réseau et un département qu'il traverse.
+      Réseaux de chaleur par département traversé (France Chaleur Urbaine).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [reseau_id, code_departement]
+    columns:
+      - name: code_departement
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_departement_region')
+                field: code_departement
+
+  - name: fct_production_filiere
+    description: >
+      Grain : une mesure (`date_heure`) et une filière.
+      Production par filière au format long, au pas de mesure.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [date_heure, filiere]
+    columns:
+      - name: filiere
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_filiere')
+                field: filiere
+      - name: jour
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: jour
+
+  - name: fct_mix
+    description: >
+      Grain : une mesure (`date_heure`), nationale.
+      Mix électrique au pas de mesure, avec regroupements par famille et parts.
+    columns:
+      - name: date_heure
+        data_tests: [unique, not_null]
+      - name: jour
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: jour
+      - name: part_bas_carbone
+        description: Part de la production issue de filières bas-carbone (0 à 1).
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: part_renouvelable
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1

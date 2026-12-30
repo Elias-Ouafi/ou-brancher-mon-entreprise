@@ -7,7 +7,7 @@ select
     sum(recrutements.projets_difficiles) / nullif(sum(recrutements.projets), 0) as part_difficiles,
     sum(recrutements.nb_bassins_secrets) as nb_lignes_secretes,
     sum(recrutements.nb_bassins) as nb_lignes
-from {{ ref('recrutements_departement') }} as recrutements
+from {{ ref('fct_recrutements') }} as recrutements
 inner join {{ ref('metiers_techniques_bmo') }} as metiers
     on metiers.code_metier = recrutements.code_metier
 group by recrutements.code_departement

@@ -35,7 +35,8 @@ def _heure(warehouse: duckdb.DuckDBPyConnection, heure_utc: str) -> tuple[Any, .
     return _rows(
         warehouse,
         "SELECT type_jour, periode_tarifaire, conso_kwh, conso_flexible_kwh,"
-        " prix_htva_eur_kwh, cout_htva_eur, emissions_kgco2 FROM gold.fct_cout_horaire_profil"
+        " prix_htva_eur_kwh, cout_htva_eur, emissions_kgco2"
+        " FROM intermediaire.fct_cout_horaire_profil"
         f" WHERE profil = 'bureau_36kva' AND heure_utc = '{heure_utc}'",
     )[0]
 
@@ -67,7 +68,8 @@ def test_sunday_of_25_hours_counts_every_hour_without_price(
     assert _rows(
         warehouse,
         "SELECT count(*), sum(conso_kwh), count(prix_htva_eur_kwh), min(type_jour)"
-        f" FROM gold.fct_cout_horaire_profil WHERE profil = 'bureau_36kva' AND jour = '{JOUR_25H}'",
+        " FROM intermediaire.fct_cout_horaire_profil"
+        f" WHERE profil = 'bureau_36kva' AND jour = '{JOUR_25H}'",
     ) == [(25, 150.0, 0, "week_end")]
 
 
@@ -156,6 +158,6 @@ def test_measured_profile_is_costed_hour_by_hour(warehouse: duckdb.DuckDBPyConne
     # 30 juin 2026, 10 h à Paris : 300 kW en heures pleines
     assert _rows(
         warehouse,
-        "SELECT conso_kwh, periode_tarifaire FROM gold.fct_cout_horaire_profil"
+        "SELECT conso_kwh, periode_tarifaire FROM intermediaire.fct_cout_horaire_profil"
         " WHERE profil = 'industrie_sup250kva' AND heure_utc = '2026-06-30 08:00:00+00'",
     ) == [(300.0, "hp")]

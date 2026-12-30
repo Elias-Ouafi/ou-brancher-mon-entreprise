@@ -80,7 +80,7 @@ def lire_fenetre(base: Path, annee_debut: int) -> Fenetre:
     with duckdb.connect(str(base), read_only=True) as connection:
         lignes = connection.execute(
             f"select est_positive, code_departement, grands_permis_7_ans, {', '.join(VARIABLES)}"
-            " from gold.fct_apprentissage_implantation"
+            " from intermediaire.fct_apprentissage_implantation"
             " where annee_debut = ? and population_15_ans_plus is not null"
             " order by code_insee_commune",
             [annee_debut],

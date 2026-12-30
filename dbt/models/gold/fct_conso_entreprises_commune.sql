@@ -1,11 +1,13 @@
 with derniere as (
-    select max(annee) as annee from {{ ref('conso_entreprises_adresse') }}
+    select max(annee) as annee from {{ ref('fct_conso_entreprises') }}
 ),
 
 lignes as (
-    select adresses.*
-    from {{ ref('conso_entreprises_adresse') }} as adresses
+    select adresses.*, communes.code_departement, communes.code_insee_region
+    from {{ ref('fct_conso_entreprises') }} as adresses
     inner join derniere on derniere.annee = adresses.annee
+    left join {{ ref('dim_commune') }} as communes
+        on communes.code_insee_commune = adresses.code_insee_commune
 ),
 
 par_secteur as (

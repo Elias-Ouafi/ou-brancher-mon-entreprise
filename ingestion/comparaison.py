@@ -12,6 +12,7 @@ from ingestion.diagnostic import (
     RAYON_FRICHES_KM,
     RAYON_RESEAUX_CHALEUR_KM,
     Diagnostic,
+    a_un_obstacle,
     cout_raccordement_court,
     diagnostic_en_dict,
     distance_fr,
@@ -22,13 +23,15 @@ from ingestion.diagnostic import (
     ligne_cout_site,
     ligne_diplomes_par_poste,
     ligne_meme_secteur,
-    ligne_survie,
+    ligne_proposes,
     ligne_tissu,
     lignes_obligations_solaires,
     lignes_urbanisme,
     liste_risques,
     nombre_court,
     nombre_fr,
+    phrase_facteurs,
+    phrase_survie,
     phrase_verdict,
     pourcentage,
     prochaine_demarche,
@@ -152,7 +155,7 @@ def _locaux(d: Diagnostic) -> str:
     if p is None:
         return "non disponible"
     lieu = "" if p.niveau == "commune" else " (département)"
-    ligne = f"{nombre_fr(p.prix_m2_median)} €/m²{lieu}, {nombre_fr(p.nb_ventes)} ventes"
+    ligne = f"{nombre_fr(p.prix_m2_median)} €/m²{lieu}, {p.avis}, {nombre_fr(p.nb_ventes)} ventes"
     if d.surface_m2:
         cout = euros_arrondis(p.prix_m2_median * d.surface_m2)
         ligne += f" ; {cout} pour {nombre_fr(d.surface_m2)} m²"
@@ -301,8 +304,8 @@ def _meme_secteur(d: Diagnostic) -> str:
     return ligne_meme_secteur(d.tissu, d.activite)
 
 
-def _survie(d: Diagnostic) -> str:
-    return "non évalué" if d.survie is None else ligne_survie(d.survie, d.activite)
+def _facteurs(d: Diagnostic) -> str:
+    return phrase_facteurs(verdict(d))
 
 
 def _cout_site(d: Diagnostic) -> str:
@@ -340,7 +343,11 @@ def _non_evalues(d: Diagnostic) -> str:
 CONCLUSION = "Brancher ici ?"
 
 
+# La réponse, dans l'ordre d'`essentiel` ; une condition bloquante à une seule adresse suffit à
+# faire passer la conclusion en premier
 EN_TETE = (
+    "Survie à 3 ans (Sirene)",
+    "Facteurs",
     CONCLUSION,
     "Démarche suivante",
     "Territoire",
@@ -353,7 +360,6 @@ LIGNES_CRITERE = {
     "Prix des locaux": ("Locaux d'activité (vente DVF)",),
     "Accès": ("Accès routier (voiture)",),
     "Tissu économique": ("Tissu économique (Flores)", "Même secteur que le projet"),
-    "Survie à 3 ans": ("Survie à 3 ans (Sirene)",),
     "Trafic": ("Trafic à proximité", "Aire la plus proche"),
     "Carbone": ("Électricité décarbonée",),
 }
@@ -370,6 +376,8 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
         return any(getattr(d, a) is not None for d in diagnostics for a in attributs)
 
     resultat = [
+        ligne("Survie à 3 ans (Sirene)", phrase_survie, "survie_3_ans"),
+        ligne("Facteurs", _facteurs),
         ligne(CONCLUSION, _brancher_ici),
         ligne("Démarche suivante", _demarche),
         ligne("Territoire", _territoire),
@@ -386,6 +394,10 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
         ligne("Électricité décarbonée", _carbone, "carbone_territoire"),
         ligne("Locaux d'activité (vente DVF)", _locaux, "prix_locaux"),
     ]
+    if any(ligne_proposes(d) for d in diagnostics):
+        resultat.append(
+            ligne("Valeurs proposées", lambda d: ligne_proposes(d) or "—", "ordres_grandeur")
+        )
     if any(ligne_cout_raccordement(d) for d in diagnostics):
         resultat.append(ligne("Coût de raccordement", cout_raccordement_court, "cout_raccordement"))
     if any(d.couts_site for d in diagnostics):
@@ -413,8 +425,6 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
         resultat.append(ligne("Tissu économique (Flores)", _tissu, "tissu_economique"))
         if consultee("activite"):
             resultat.append(ligne("Même secteur que le projet", _meme_secteur, "tissu_economique"))
-    if consultee("survie"):
-        resultat.append(ligne("Survie à 3 ans (Sirene)", _survie, "survie_3_ans"))
     if any(d.activite == "irve" for d in diagnostics):
         resultat.append(ligne("Trafic à proximité", _trafic, "trafic_routier"))
     if consultee("aires", "aires_erreur"):
@@ -436,6 +446,8 @@ def lignes(diagnostics: list[Diagnostic]) -> list[Ligne]:
         ]
     # Conclusion et conditions, puis ce qui départage dans l'ordre du projet, puis le reste
     rangs = {nom: k for k, nom in enumerate(EN_TETE)}
+    if any(a_un_obstacle(verdict(d)) for d in diagnostics):
+        rangs[CONCLUSION] = -1
     for critere in verdict(diagnostics[0]):
         for nom in LIGNES_CRITERE.get(critere.nom, ()):
             rangs[nom] = len(rangs)

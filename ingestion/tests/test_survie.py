@@ -271,23 +271,23 @@ def test_survie_du_secteur_ou_a_defaut_de_toutes_les_activites(medallion_db: Pat
         territoire("69381", "Lyon"), activite="data-center", database=medallion_db
     )
     ligne = (
-        "Survie à 3 ans : sur 150 établissements ouverts de 2018 à 2022 dans la zone d'emploi Lyon"
-        " (information et communication), 90,0 % étaient encore actifs 3 ans après, comme en France"
-        " à activités égales (90,0 %)"
+        "Survie à 3 ans : 90,0 % des 150 établissements ouverts de 2018 à 2022 dans la zone"
+        " d'emploi Lyon (information et communication) étaient encore actifs 3 ans après,"
+        " comme en France à activités égales (90,0 %)"
     )
     assert ligne in formater_essentiel(informatique)
     assert ligne in formater_diagnostic(informatique)
     tableau = {li.indicateur: li.valeurs for li in lignes([informatique, informatique])}
-    assert tableau["Survie à 3 ans (Sirene)"][0].startswith("sur 150 établissements")
+    assert tableau["Survie à 3 ans (Sirene)"][0].startswith("90,0 % des 150 établissements")
 
     industrie = lire_diagnostic(
         territoire("69123", "Lyon"), activite="industrie", database=medallion_db
     )
     texte = formater_essentiel(industrie)
-    assert "sur 400 établissements" in texte
+    assert "des 400 établissements" in texte
     assert "faute d'assez d'ouvertures en industrie manufacturière" in texte
     # Ajaccio garde moins de restaurants : Lyon est au-dessus de la France à activités égales
-    assert "90,0 % étaient encore actifs 3 ans après, plus qu'en France" in texte
+    assert "étaient encore actifs 3 ans après, plus qu'en France" in texte
 
 
 @avec_dbt
@@ -332,7 +332,7 @@ def test_variables_arretees_avant_l_ouverture(medallion_db: Path) -> None:
     with duckdb.connect(str(medallion_db), read_only=True) as connection:
         ligne = connection.execute(
             "select derniere_cohorte_connue, taux_secteur, ouvertures_zone_3_ans"
-            " from gold.fct_apprentissage_survie"
+            " from intermediaire.fct_apprentissage_survie"
             " where cohorte = 2022 and code_insee_commune = '69123' and code_naf2 = '62'"
         ).fetchone()
     assert ligne is not None

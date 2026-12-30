@@ -32,6 +32,7 @@ from ingestion.diagnostic.lignes_facture import (
     ligne_file_attente,
     ligne_flexible,
     ligne_locaux,
+    ligne_proposes,
     ligne_souscription,
     lignes_cout_retard,
     lignes_delais,
@@ -77,6 +78,8 @@ from ingestion.diagnostic.modeles import (
 from ingestion.diagnostic.verdict import (
     ETATS_CRITERE,
     GROUPES,
+    facteurs,
+    lignes_reponse,
     phrase_verdict,
     prochaine_demarche,
     verdict,
@@ -611,8 +614,11 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
 
     s = bloc("8. Brancher ici ?")
     criteres = verdict(d)
-    texte(s, phrase_verdict(criteres))
-    texte(s, f"Démarche suivante : {prochaine_demarche(criteres)}.")
+    for ligne in lignes_reponse(d, criteres):
+        texte(s, ligne)
+    if proposes := ligne_proposes(d):
+        texte(s, proposes)
+        limite(s, "ordres_grandeur")
     for groupe, titre in GROUPES.items():
         ordre = " (ordre de lecture : jugement de synthèse)" if groupe == "departage" else ""
         texte(s, f"{titre}{ordre} :")
@@ -662,6 +668,7 @@ def diagnostic_en_dict(diagnostic: Diagnostic) -> dict[str, Any]:
     criteres = verdict(diagnostic)
     contenu["verdict"] = {
         "phrase": phrase_verdict(criteres),
+        "facteurs": facteurs(criteres),
         "demarche": prochaine_demarche(criteres),
         "criteres": [asdict(c) for c in criteres],
     }

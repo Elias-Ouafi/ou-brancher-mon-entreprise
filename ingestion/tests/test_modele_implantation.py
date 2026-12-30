@@ -51,13 +51,13 @@ def base(tmp_path: Path) -> Path:
             )
     colonnes = ", ".join(f"{c} double" for c in ("grands_permis_7_ans", *modele.VARIABLES))
     with duckdb.connect(str(chemin)) as connection:
-        connection.execute("create schema gold")
+        connection.execute("create schema intermediaire")
         connection.execute(
-            "create table gold.fct_apprentissage_implantation (code_insee_commune varchar,"
+            "create table intermediaire.fct_apprentissage_implantation (code_insee_commune varchar,"
             f" code_departement varchar, annee_debut integer, est_positive boolean, {colonnes})"
         )
         connection.executemany(
-            "insert into gold.fct_apprentissage_implantation values"
+            "insert into intermediaire.fct_apprentissage_implantation values"
             f" ({', '.join('?' * len(lignes[0]))})",
             lignes,
         )
@@ -164,11 +164,11 @@ def test_table_d_apprentissage_ne_voit_que_le_passe(medallion_db: Path) -> None:
             "select code_insee_commune, annee_debut, nb_grands_permis_fenetre,"
             " grands_permis_4_ans, grands_permis_7_ans, petits_permis_7_ans,"
             " grands_permis_7_ans_15_km, petits_permis_7_ans_15_km, millesime_population"
-            " from gold.fct_apprentissage_implantation"
+            " from intermediaire.fct_apprentissage_implantation"
             " where code_insee_commune in ('69123', '69290', '01001') order by 1, 2"
         ).fetchall()
         hors_champ = connection.execute(
-            "select count(*) from gold.fct_apprentissage_implantation"
+            "select count(*) from intermediaire.fct_apprentissage_implantation"
             " where code_departement in ('2A', '975')"
         ).fetchone()
 
@@ -192,7 +192,7 @@ def test_surfaces_des_15_annees_d_avant(medallion_db: Path) -> None:
     with duckdb.connect(str(medallion_db), read_only=True) as connection:
         lignes = connection.execute(
             "select code_insee_commune, annee_debut, surface_15_ans_m2, grandes_annees_15_ans,"
-            " surface_15_ans_m2_15_km from gold.fct_apprentissage_implantation"
+            " surface_15_ans_m2_15_km from intermediaire.fct_apprentissage_implantation"
             " where code_insee_commune in ('69123', '01001') order by 1, 2"
         ).fetchall()
 
@@ -212,7 +212,7 @@ def test_salaries_du_31_decembre_precedent(medallion_db: Path) -> None:
         lignes = connection.execute(
             "select code_insee_commune, annee_debut, salaries_industrie, salaries_logistique,"
             " salaries_industrie_15_km, salaries_logistique_15_km"
-            " from gold.fct_apprentissage_implantation"
+            " from intermediaire.fct_apprentissage_implantation"
             " where code_insee_commune in ('69123', '01001') and annee_debut < 2023 order by 1, 2"
         ).fetchall()
 
@@ -229,7 +229,7 @@ def test_consommation_de_l_annee_d_avant_vide_si_non_publiee(medallion_db: Path)
     with duckdb.connect(str(medallion_db), read_only=True) as connection:
         lignes = connection.execute(
             "select annee_debut, annee_consommation, consommation_industrie_mwh"
-            " from gold.fct_apprentissage_implantation"
+            " from intermediaire.fct_apprentissage_implantation"
             " where code_insee_commune = '01001' order by 1"
         ).fetchall()
 
@@ -240,7 +240,7 @@ def test_consommation_de_l_annee_d_avant_vide_si_non_publiee(medallion_db: Path)
 def test_distance_a_la_route_au_plus_pres_du_segment(medallion_db: Path) -> None:
     with duckdb.connect(str(medallion_db), read_only=True) as connection:
         [(route,)] = connection.execute(
-            "select distinct distance_route_km from gold.fct_apprentissage_implantation"
+            "select distinct distance_route_km from intermediaire.fct_apprentissage_implantation"
             " where code_insee_commune = '69123'"
         ).fetchall()
 

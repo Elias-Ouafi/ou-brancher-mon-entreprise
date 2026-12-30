@@ -231,6 +231,8 @@ class TissuEconomique:
 # cohortes passées, jamais une probabilité pour le projet
 @dataclass(frozen=True, slots=True)
 class Survie:
+    # Deux zones d'emploi portent parfois le même nom
+    code_zone_emploi: str
     zone_emploi: str
     # `ensemble` quand le secteur du projet compte trop peu d'ouvertures dans la zone
     activite: str
@@ -501,6 +503,13 @@ class PartChiffreAffaires:
     part_haut: float | None
 
 
+AVIS_PRIX = {
+    "en dessous": "atout",
+    "comparable": "dans la moyenne",
+    "au-dessus": "point faible",
+}
+
+
 @dataclass(frozen=True, slots=True)
 class PrixLocaux:
     # `commune`, ou `departement` quand la commune compte trop peu de ventes
@@ -510,6 +519,14 @@ class PrixLocaux:
     prix_m2_q1: float
     prix_m2_q3: float
     derniere_vente: date
+    # Médiane de toutes les ventes du pays ; `en dessous`, `comparable` ou `au-dessus`
+    prix_m2_france: float
+    position_france: str
+
+    # Un prix bas est un atout pour qui achète
+    @property
+    def avis(self) -> str:
+        return AVIS_PRIX[self.position_france]
 
 
 @dataclass(frozen=True, slots=True)
@@ -619,6 +636,8 @@ class Diagnostic:
     prix_locaux: PrixLocaux | None = None
     surface_m2: float | None = None
     activite: str | None = None
+    # Champs du projet que le formulaire a proposés selon l'activité et que personne n'a saisis
+    proposes: tuple[str, ...] = ()
     montee: list[Palier] = field(default_factory=list)
     franchissements: list[Franchissement] = field(default_factory=list)
     # Puissance à souscrire par classe temporelle, avec une année de courbe en HTA ou HTB

@@ -245,11 +245,16 @@ def test_donnees_de_la_carte(settings_carte: Settings, grilles: list) -> None:
     donnees = carte.construire_donnees(grilles, altitudes, gold, territoire=territoire())
 
     longueurs = {len(case) for case in donnees["cases"]}
-    assert longueurs == {3, 4, 8}
-    francaises = [case for case in donnees["cases"] if len(case) == 8]
+    assert longueurs == {3, 4, 9}
+    francaises = [case for case in donnees["cases"] if len(case) == 9]
     assert {case[4] for case in francaises} == {300}
     assert donnees["grilles"][0]["code"] is None and donnees["grilles"][1]["code"] == "971"
     assert donnees["departements"] and donnees["zones"]
+    # Zone d'emploi de chaque case : un rang dans la liste, ou rien
+    assert donnees["survie"] and {"code", "n", "p", "pos"} <= set(donnees["survie"][0])
+    assert {case[8] for case in francaises} <= {None, *range(len(donnees["survie"]))}
+    assert any(case[8] is not None for case in francaises)
+    assert {o["a"] for o in donnees["ordres"]} >= {"irve", "industrie"}
     assert all(site["case"] for site in donnees["sites"])
     # Pôles de production du gold, rattachés à une case de leur département
     nucleaire = next(p for p in donnees["production"] if p["f"] == "Nucléaire")
@@ -571,13 +576,34 @@ def _facteurs(monkeypatch: pytest.MonkeyPatch, etats: dict[str, str], **mesures:
     return {f["t"]: (f["v"], f["mot"]) for f in carte.facteurs_carte(d)}
 
 
+# La plus proche dans le département, à la latitude près ; sans commune connue, la case reste grise
+def test_zone_d_emploi_d_une_case() -> None:
+    communes = carte._zones_emploi(
+        [
+            {"lo": 4.0, "la": 45.0, "c": "69", "z": "8421"},
+            {"lo": 5.0, "la": 45.0, "c": "69", "z": "8422"},
+            {"lo": 4.1, "la": 45.0, "c": "01", "z": "8401"},
+        ]
+    )
+    assert carte._zone_proche(communes["69"], 4.4, 45.2) == "8421"
+    assert carte._zone_proche(communes["69"], 4.6, 45.2) == "8422"
+    assert carte._zone_proche(communes.get("75", []), 4.4, 45.2) is None
+
+
+def test_gabarit_sans_sources_ni_fleches_et_avec_les_memes_tuiles_dans_les_deux_vues() -> None:
+    gabarit = (Path(carte.__file__).parent / "carte.html").read_text(encoding="utf-8")
+    for absent in ("Sources et limites", "Raccorder »", "fleche", 'data-lens="raccordement"'):
+        assert absent not in gabarit
+    assert gabarit.count("...TUILES_DECISION") == 2
+
+
 def test_facteurs_non_evalues_absents(monkeypatch: pytest.MonkeyPatch) -> None:
-    prix = SimpleNamespace(prix_m2_median=976)
+    prix = SimpleNamespace(prix_m2_median=976, avis="point faible")
     lus = {"Prix des locaux": "ok", "Raccordement": "ok"}
     seuil = SimpleNamespace(domaine_tension="HTA")
     facteurs = _facteurs(monkeypatch, lus, prix_locaux=prix, seuil=seuil)
     assert facteurs == {
-        "locaux": (976, "mot Prix des locaux"),
+        "locaux": (3, "mot Prix des locaux"),
         "reseau": (1, "mot Raccordement"),
     }
     assert _facteurs(monkeypatch, {"Prix des locaux": "inconnu"}, prix_locaux=prix) == {}

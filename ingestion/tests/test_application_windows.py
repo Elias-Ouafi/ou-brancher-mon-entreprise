@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import socket
 import subprocess
 import sys
@@ -11,7 +12,7 @@ import pytest
 
 from ingestion.config import Settings
 from ingestion.diagnostic import formater_diagnostic, lire_diagnostic
-from ingestion.export_app import GOLD_EXCLU, exporter_base, exporter_fonds
+from ingestion.export_app import SILVER_INCLUS, exporter_base, exporter_fonds
 from ingestion.tests.test_diagnostic import territoire
 from reporting import lanceur
 
@@ -54,9 +55,37 @@ def test_la_base_reduite_ecarte_le_bronze_et_les_tables_non_lues(base_reduite: P
         tables = connection.execute(
             "select schema_name, table_name, estimated_size from duckdb_tables()"
         ).fetchall()
-    assert not GOLD_EXCLU & {nom for schema, nom, _ in tables if schema == "gold"}
-    assert {nom for schema, nom, _ in tables if schema == "silver"} == {"prix_entreprises"}
+    assert {nom for schema, nom, _ in tables if schema == "silver"} == SILVER_INCLUS
+    assert {schema for schema, *_ in tables} == {"bronze", "silver", "gold"}
     assert all(lignes == 1 for schema, _, lignes in tables if schema == "bronze")
+
+
+# Une table citée par l'application mais absente du paquet ne se verrait qu'à l'ouverture
+def test_la_base_reduite_contient_toutes_les_tables_citees(base_reduite: Path) -> None:
+    racine = Path(__file__).parents[2]
+    fichiers = [
+        *(racine / "ingestion/diagnostic").glob("*.py"),
+        *(racine / "reporting").glob("*.py"),
+        racine / "ingestion/hexagones.py",
+        racine / "ingestion/comparaison.py",
+    ]
+    # Rapport mensuel, hors de l'application
+    fichiers.remove(racine / "reporting/data.py")
+    citees = {
+        nom
+        for fichier in fichiers
+        for nom in re.findall(
+            r"(?:from|join) ((?:silver|gold)\.\w+)", fichier.read_text(encoding="utf-8")
+        )
+    }
+    with duckdb.connect(str(base_reduite), read_only=True) as connection:
+        presentes = {
+            nom
+            for (nom,) in connection.execute(
+                "select schema_name || '.' || table_name from duckdb_tables()"
+            ).fetchall()
+        }
+    assert citees and citees <= presentes
 
 
 def _fonds(bronze: Path) -> None:
