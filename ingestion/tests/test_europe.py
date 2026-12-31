@@ -132,7 +132,7 @@ def test_hamlet_keeps_its_municipality_not_its_province(
     httpx_mock: HTTPXMock, settings: Settings
 ) -> None:
     hameau = {
-        "display_name": "Costa Rei, Muravera, Cagliari, Sardaigne, Italie",
+        "display_name": "Pula, Costa Rei, Muravera, Cagliari, Sardaigne, Italie",
         "lat": "39.25",
         "lon": "9.57",
         "address": {"country_code": "it", "village": "Costa Rei", "county": "Cagliari"},
@@ -142,8 +142,9 @@ def test_hamlet_keeps_its_municipality_not_its_province(
 
     assert localiser("Costa Rei", settings=reglages).communes == (
         "Costa Rei",
-        "Costa Rei",
         "Muravera",
+        "Costa Rei",
+        "Pula",
     )
 
 

@@ -69,14 +69,14 @@ class SurvieRegion:
 
 
 # Pour un hameau, la commune n'est que dans le libellé, avant la province : celle de Cagliari porte
-# le nom d'une commune, d'où l'arrêt
+# le nom d'une commune, d'où l'arrêt. Lu depuis la province : un commerce peut porter le nom d'une
+# autre commune
 def _communes_possibles(lieu: dict[str, str], libelle: str) -> tuple[str, ...]:
     noms = [lieu[cle] for cle in ("city", "town", "village") if cle in lieu]
-    for nom in libelle.split(", "):
-        if nom == lieu.get("county"):
-            break
-        noms.append(nom)
-    return tuple(noms)
+    parties = libelle.split(", ")
+    if lieu.get("county") in parties:
+        parties = parties[: parties.index(lieu["county"])]
+    return (*noms, *reversed(parties))
 
 
 # Pays d'une adresse hors de France (Nominatim, OpenStreetMap) : la BAN ne couvre que la France
