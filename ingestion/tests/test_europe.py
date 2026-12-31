@@ -175,23 +175,31 @@ def test_city_comes_before_the_province_of_the_same_name(
 ) -> None:
     province = reponse_nominatim("it", "county", 12)
     ailleurs = reponse_nominatim("it", "town", 16)
-    ailleurs[0] |= {"lat": "8.04", "display_name": "Ailleurs"}
+    ailleurs[0] |= {"lat": "8.04", "display_name": "Ailleurs", "namedetails": {"name": "Trento"}}
     ville = reponse_nominatim("it", "city", 16)
-    ville[0] |= {"lat": "45.50", "display_name": "Ville"}
-    httpx_mock.add_response(json=province + ailleurs + ville)
+    ville[0] |= {
+        "lat": "45.50",
+        "display_name": "Ville",
+        "namedetails": {"name": "Trient", "name:it": "Trénto"},
+    }
+    voisine = reponse_nominatim("it", "village", 16)
+    voisine[0] |= {"display_name": "Voisine", "namedetails": {"name": "Civezzano Trento"}}
+    httpx_mock.add_response(json=province + ailleurs + voisine + ville)
     httpx_mock.add_response(json=province + ailleurs)
 
-    lieu = localiser("Trento", settings=settings)
+    lieu = localiser("Trento, Italia", settings=settings)
     assert (lieu.libelle, lieu.precise) == ("Ville", True)
     assert not localiser("Trento", settings=settings).precise
 
 
-# Seule la commune néerlandaise a le rang 14
-@pytest.mark.parametrize(("pays", "precise"), [("nl", True), ("it", False)])
-def test_rank_of_a_dutch_municipality(
-    httpx_mock: HTTPXMock, settings: Settings, pays: str, precise: bool
+# Rome et Madrid ont le rang 15 ; au rang 14, seul un lieu néerlandais est une commune
+@pytest.mark.parametrize(
+    ("pays", "rang", "precise"), [("nl", 14, True), ("it", 14, False), ("it", 15, True)]
+)
+def test_rank_of_a_municipality(
+    httpx_mock: HTTPXMock, settings: Settings, pays: str, rang: int, precise: bool
 ) -> None:
-    httpx_mock.add_response(json=reponse_nominatim(pays, "municipality", 14))
+    httpx_mock.add_response(json=reponse_nominatim(pays, "municipality", rang))
 
     assert localiser("Zaanstad", settings=settings).precise is precise
 

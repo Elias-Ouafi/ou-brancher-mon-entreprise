@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -70,7 +71,13 @@ class SurvieRegion:
     recodee: bool
 
 
-RANG_COMMUNE = 16
+# 15 pour Rome et Madrid, 16 pour les autres communes
+RANG_COMMUNE = 15
+
+
+def _sans_accent(texte: str) -> str:
+    decompose = unicodedata.normalize("NFKD", texte.strip().casefold())
+    return "".join(c for c in decompose if not unicodedata.combining(c))
 
 
 # Une province, une île, une vallée ou un lac : son centre tombe dans une commune quelconque. Au
@@ -87,7 +94,8 @@ def _est_vaste(lieu: dict[str, Any]) -> bool:
 
 # « Trento » rend d'abord la province, et « Vlissingen » un centre situé en mer : la ville du même
 # nom, si elle est dans ce périmètre, passe devant
-def _retenir(resultats: list[dict[str, Any]]) -> dict[str, Any]:
+def _retenir(resultats: list[dict[str, Any]], adresse: str) -> dict[str, Any]:
+    cherche = _sans_accent(adresse.split(",")[0])
     premier = resultats[0]
     if not _est_vaste(premier) and premier["place_rank"] >= RANG_COMMUNE:
         return premier
@@ -95,7 +103,8 @@ def _retenir(resultats: list[dict[str, Any]]) -> dict[str, Any]:
     for lieu in resultats[1:]:
         if (
             (lieu["category"], lieu["type"]) == ("boundary", "administrative")
-            and lieu["place_rank"] == RANG_COMMUNE
+            and lieu["place_rank"] in {RANG_COMMUNE, RANG_COMMUNE + 1}
+            and cherche in map(_sans_accent, (lieu.get("namedetails") or {}).values())
             and sud <= float(lieu["lat"]) <= nord
             and ouest <= float(lieu["lon"]) <= est
         ):
@@ -117,6 +126,7 @@ def localiser(adresse: str, *, settings: Settings | None = None) -> Localisation
                     "format": "jsonv2",
                     "limit": 6,
                     "addressdetails": 1,
+                    "namedetails": 1,
                     "accept-language": "fr",
                 },
             )
@@ -126,7 +136,7 @@ def localiser(adresse: str, *, settings: Settings | None = None) -> Localisation
     resultats = response.json()
     if not resultats:
         raise AdresseIntrouvableError(adresse)
-    meilleur = _retenir(resultats)
+    meilleur = _retenir(resultats, adresse)
     return Localisation(
         libelle=meilleur["display_name"],
         code_pays=meilleur["address"]["country_code"].upper(),
