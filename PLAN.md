@@ -135,7 +135,34 @@ existe en open data officiel (skill `nouvelle-source`).
 |---|---|---|---|---|
 | 1 | Modèle de survie : suivre le niveau national récent | Piste | Corriger sa fiabilité, seule condition non tenue : la survie nationale bouge d'une année à l'autre et le modèle, appris sur des années closes, la suit en retard. Avec le niveau exact, le gain sur le secteur passe de 0,30 à 0,73 % en 2018 et de 0,75 à 1,08 % en 2020, sans changement en 2019 et 2021 : c'est un plafond, ce niveau n'étant pas connu d'avance | Remplacer ce niveau par la survie à 1 et 2 ans des ouvertures récentes, lisible dans les mêmes fichiers Sirene ; activité plus fine en second. Effet du lieu séparé pour les antennes : essayé, sans gain établi. Jugement unique sur les ouvertures de 2023, en décembre 2027 ; aucun affichage avant |
 | 2 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
-| 3 | Extension internationale | En attente | Zones de prix (Italie, pays nordiques), Royaume-Uni, États-Unis. Pour l'Europe de l'Ouest, l'ordre de facilité des données : Pays-Bas, Belgique, Espagne, Autriche, Luxembourg, Suisse, Portugal, Allemagne, Royaume-Uni, Irlande, Italie | Il manque un jeton ENTSO-E et les contours des zones de prix |
+| 3 | Extension internationale | En attente | Les critères de l'adresse hors de France, un pays à la fois : Espagne, Italie, Pays-Bas, Irlande, Portugal, Autriche, Allemagne, Belgique, Luxembourg, puis Royaume-Uni et Suisse (« Ordre des pays »). Pays nordiques et États-Unis non classés | Un calcul de zone à 45 min hors de France, celui de l'IGN s'y arrêtant. Prix par zone (Italie, pays nordiques) : jeton ENTSO-E, contours des zones et droit de réutiliser les prix, non confirmé |
+
+### Ordre des pays
+
+Le rang suit les données ouvertes qui portent la décision : survie à 3 ans, diplômés par commune, puissance disponible pour
+consommer, prix des locaux. Le prix de l'électricité et le carbone, nationaux, existent déjà pour l'UE-27. À données égales, la survie
+complète passe devant ; les pays hors UE viennent après, car il leur faut aussi un prix et un facteur carbone. C'est un jugement de synthèse.
+
+| Rang | Pays | Survie à 3 ans (régions NUTS 3) | Diplômés par commune | Puissance disponible | Prix des locaux |
+|---|---|---|---|---|---|
+| 1 | Espagne | Oui, 59 sur 59 | Oui ([INE](https://www.ine.es/jaxi/Tabla.htm?tpx=55249)) | Oui, [carte nationale de la CNMC](https://www.cnmc.es/prensa/mapas-capacidad-redes-electricas-20260415), demande comprise | Non trouvé |
+| 2 | Italie | Oui, 107 sur 107 | À confirmer (Istat, CC BY 4.0) | Non trouvé ; demandes de raccordement seulement (Terna) | Oui, ventes et loyers par zone (OMI, [CC BY selon la presse](https://www.edilizia.com/catasto/catalogo-dati-omi-quotazioni-immobiliari-download/)) |
+| 3 | Pays-Bas | Partielle, 25 sur 40 : ni Amsterdam, ni Rotterdam, ni La Haye, ni Utrecht | Oui, jusqu'au quartier ([CBS](https://data.overheid.nl/en/dataset/53791-bevolking-15-tot-75-jaar--opleidingsniveau--wijken-en-buurten--2023), CC BY 4.0) | Oui, [carte nationale](https://capaciteitskaart.netbeheernederland.nl) exportable | Non trouvé |
+| 4 | Irlande | Oui, 8 sur 8 | À confirmer (CSO, petites zones) | Oui, [carte d'ESB Networks](https://esbnetworks.ie/network-capacity-map), demande comprise | Non trouvé |
+| 5 | Portugal | Oui, 26 sur 26 | À confirmer (INE) | Partielle : [charge horaire des postes](https://e-redes.opendatasoft.com/explore/dataset/diagrama-de-carga-de-subestacao) (E-REDES, CC BY 4.0), pas la capacité | Non trouvé |
+| 6 | Autriche | Oui, 35 sur 35 | Oui, avec les établissements ([Statistik Austria](https://data.statistik.gv.at/web/catalog.jsp)) | Non trouvé | Non trouvé |
+| 7 | Allemagne | Oui, presque tous les arrondissements | Oui, sur échantillon ([Zensus 2022](https://www.destatis.de/zensus2022)) | Non : publication prévue par un projet de loi | Non vérifié |
+| 8 | Belgique | Non : absente d'Eurostat, [trois régions chez Statbel](https://statbel.fgov.be/en/themes/enterprises/vat-registered-businesses/survivals-vat-registered-enterprises) | Oui ([Statbel](https://statbel.fgov.be/en/themes/census/education/level-education)) | Approximative ([Elia](https://www.elia.be/customers/connection/grid-hosting-capacity)) | À confirmer (Statbel, par type de bien) |
+| 9 | Luxembourg | Une seule région : ne départage rien | Oui ([Statec](https://statistiques.public.lu/en/recensement/niveaux-education-population-luxembourg.html)) | Non vérifié | Appartements seulement |
+| 10 | Royaume-Uni | Oui, par autorité locale ([ONS](https://www.ons.gov.uk/explore-local-statistics/indicators/business-survival-three-year), OGL) | Non vérifié | Oui, par gestionnaire ([UK Power Networks](https://ukpowernetworks.opendatasoft.com/explore/dataset/ukpn-capacity-heatmap/), CC BY 4.0) | Non vérifié |
+| 11 | Suisse | Non : absente d'Eurostat | Non vérifié | Indicative (Swissgrid) | Non vérifié |
+
+- Survie : Eurostat, [`bd_hgnace_r`](https://ec.europa.eu/eurostat/databrowser/view/bd_hgnace_r/default/table), 11 groupes d'activités, entreprises
+  créées en 2021 et actives en 2024. Une seule génération, avec ou sans salarié : ce n'est pas la mesure affichée en France. Dans le commerce, elle va de
+  42,7 % en France à 68,1 % aux Pays-Bas : elle se lit à l'intérieur d'un pays, jamais d'un pays à l'autre.
+- La version limitée aux employeurs, plus proche de celle du projet (`bd_salge1_nace_r`), n'a encore aucun taux de survie par région.
+- « Non trouvé » vaut pour les recherches faites, pas pour une absence prouvée. Licence et format de chaque source se vérifient avant de coder
+  (skill `nouvelle-source`).
 
 ## KPI et métriques
 
