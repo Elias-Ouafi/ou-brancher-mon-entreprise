@@ -152,6 +152,28 @@ def test_records_to_table_drops_rows_without_key() -> None:
     assert table.num_rows == 1
 
 
+# Trois exemples au plus par colonne, dans l'ordre de la source et non dans celui de la clé
+def test_records_to_table_reports_unreadable_measures(caplog: pytest.LogCaptureFixture) -> None:
+    valeurs = ["ND", " x ", "", "12", "1,5", "abc"]
+    records = [
+        {"date_heure": f"2026-09-07T{9 - i:02d}:00:00Z", "consommation": v}
+        for i, v in enumerate(valeurs)
+    ]
+
+    with caplog.at_level("WARNING", logger="ingestion.transform"):
+        table = records_to_table(
+            [*records, {"consommation": "zz"}], spec=NATIONAL_TR, ingested_at=INGESTED_AT
+        )
+
+    assert table.column("consommation").to_pylist() == [None, None, 12.0, None, None, None]
+    assert [r.args for r in caplog.records if "valeur non" in r.msg] == [
+        ("consommation", "ND"),
+        ("consommation", "x"),
+        ("consommation", "1,5"),
+    ]
+    assert [r.args for r in caplog.records if "sans cle" in r.msg] == [(1, ["date_heure"])]
+
+
 def test_records_to_table_rejects_naive_ingested_at() -> None:
     with pytest.raises(ValueError, match="aware"):
         records_to_table([], spec=NATIONAL_TR, ingested_at=datetime(2026, 9, 7, 6, 30))

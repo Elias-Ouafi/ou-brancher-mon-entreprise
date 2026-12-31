@@ -296,7 +296,7 @@ def test_commandes_d_entretien_passent_le_jeu_et_la_fenetre(
         appels.append(kwargs)
         return "extraction" if commande_cli == "extract" else ("extraction", resultat)
 
-    monkeypatch.setattr(cli, fonction, espion)
+    monkeypatch.setattr(pipeline, fonction, espion)
     fenetre = (
         ["--months", 2]
         if commande_cli == "consolidate"

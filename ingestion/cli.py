@@ -28,26 +28,11 @@ from ingestion.diagnostic import (
     lire_montee,
 )
 from ingestion.extract_odre import ExtractionWindow
-from ingestion.extract_rte import DayRange, RteCredentialsMissingError
 from ingestion.geocode import (
     AdresseAmbigueError,
     AdresseIntrouvableError,
     GeocodingError,
     geocode,
-)
-from ingestion.pipeline import (
-    IncompleteMonthError,
-    StaleDataError,
-    check_freshness,
-    check_month_coverage,
-    extract_to_parquet,
-    load_to_warehouse,
-    run_consolidation,
-    run_ecowatt_ingestion,
-    run_ingestion,
-    run_prix_entreprises_ingestion,
-    run_tempo_ingestion,
-    tempo_days_for_month,
 )
 
 logger = logging.getLogger("ingestion")
@@ -538,19 +523,23 @@ def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     spec = get_spec(args.dataset) if hasattr(args, "dataset") else None
 
+    # PySpark et openpyxl ne servent qu'au chargement : une question n'attend pas leur import
+    if args.command not in QUESTIONS:
+        from ingestion import extract_rte, pipeline
+
     match args.command:
         case "extract":
-            outcome = extract_to_parquet(
+            outcome = pipeline.extract_to_parquet(
                 settings=settings, spec=spec, window=_window_from(args), run_id=args.run_id
             )
             logger.info("extraction terminee %s", outcome)
         case "ingest":
-            outcome, result = run_ingestion(
+            outcome, result = pipeline.run_ingestion(
                 settings=settings, spec=spec, window=_window_from(args), run_id=args.run_id
             )
             logger.info("ingestion terminee %s %s", outcome, result.as_dict())
         case "consolidate":
-            outcome, result = run_consolidation(
+            outcome, result = pipeline.run_consolidation(
                 settings=settings, spec=spec, months=args.months, run_id=args.run_id
             )
             logger.info("consolidation terminee %s %s", outcome, result.as_dict())
@@ -570,18 +559,18 @@ def main(argv: list[str] | None = None) -> int:
 
             compacter(Path(settings.duckdb_path))
         case "load":
-            result = load_to_warehouse(args.parquet_path, settings=settings, spec=spec)
+            result = pipeline.load_to_warehouse(args.parquet_path, settings=settings, spec=spec)
             logger.info("chargement %s", result)
         case "freshness":
             try:
-                check_freshness(settings=settings, spec=spec)
-            except StaleDataError as error:
+                pipeline.check_freshness(settings=settings, spec=spec)
+            except pipeline.StaleDataError as error:
                 logger.error("donnee obsolete : %s", error)
                 return 1
         case "coverage":
             try:
-                check_month_coverage(settings=settings, spec=spec)
-            except IncompleteMonthError as error:
+                pipeline.check_month_coverage(settings=settings, spec=spec)
+            except pipeline.IncompleteMonthError as error:
                 logger.error("mois incomplet : %s", error)
                 return 1
         case "geocode":
@@ -786,26 +775,32 @@ def main(argv: list[str] | None = None) -> int:
             print(formater_europe(localisation, pays, france))
         case "tempo":
             if args.month:
-                days = tempo_days_for_month(args.month)
+                days = pipeline.tempo_days_for_month(args.month)
             elif args.start and args.end:
-                days = DayRange(args.start, args.end)
+                days = extract_rte.DayRange(args.start, args.end)
             else:
                 raise SystemExit("--month, ou --start et --end")
             try:
-                outcome, result = run_tempo_ingestion(days, settings=settings, run_id=args.run_id)
-            except RteCredentialsMissingError as error:
+                outcome, result = pipeline.run_tempo_ingestion(
+                    days, settings=settings, run_id=args.run_id
+                )
+            except extract_rte.RteCredentialsMissingError as error:
                 logger.error("%s", error)
                 return 1
             logger.info("tempo charge %s %s", outcome, result.as_dict())
         case "ecowatt":
             try:
-                outcome, result = run_ecowatt_ingestion(settings=settings, run_id=args.run_id)
-            except RteCredentialsMissingError as error:
+                outcome, result = pipeline.run_ecowatt_ingestion(
+                    settings=settings, run_id=args.run_id
+                )
+            except extract_rte.RteCredentialsMissingError as error:
                 logger.error("%s", error)
                 return 1
             logger.info("ecowatt charge %s %s", outcome, result.as_dict())
         case "prix":
-            outcome, result = run_prix_entreprises_ingestion(settings=settings, run_id=args.run_id)
+            outcome, result = pipeline.run_prix_entreprises_ingestion(
+                settings=settings, run_id=args.run_id
+            )
             logger.info("prix entreprises charges %s %s", outcome, result.as_dict())
         case "report":
             from reporting.monthly import generate_monthly_report

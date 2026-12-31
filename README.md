@@ -3,7 +3,7 @@
 > **Ouvrir une antenne ou déplacer ses locaux à cette adresse : bonne idée ? Ce qui peut bloquer, ce qui
 > départage et la démarche suivante, en une commande, à partir des seules données publiques.**
 
-![La carte 3D plonge du monde vers une adresse de Dunkerque, donne la conclusion « Brancher ici ? » et la démarche suivante, déplie les critères, puis s'approche du bâtiment, dont le cercle et l'antenne sont orange : une condition reste à lever](docs/exemples/carte_demo.gif)
+![Démonstration en trois temps : la carte de France colorée par la survie des entreprises à 3 ans, une adresse saisie à Dunkerque, la réponse (ce qui bloque, ce qui aide, la démarche suivante) et un critère déplié ; puis le pipeline, des 42 tables publiques à la carte 3D en passant par PySpark, dbt et DuckDB](docs/exemples/carte_demo.gif)
 
 *Exemple de référence : un data center de 12 MW et 70 000 MWh par an à Dunkerque (59).*
 
@@ -338,7 +338,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (1 005 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (1 006 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et
