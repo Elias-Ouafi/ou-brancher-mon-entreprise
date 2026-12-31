@@ -30,7 +30,7 @@ generations as (
         and creees.annee = survivantes.annee - 3
         and creees.indicateur = 'ENT_BRTH_NR'
     where survivantes.indicateur = 'ENT_SRVL_Y3_NR' and creees.nb_entreprises > 0
-    qualify survivantes.annee = max(survivantes.annee) over ()
+    qualify survivantes.annee = max(survivantes.annee) over (partition by code_pays)
 ),
 
 par_activite as (

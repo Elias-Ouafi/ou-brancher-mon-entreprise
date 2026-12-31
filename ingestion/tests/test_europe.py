@@ -127,6 +127,26 @@ def test_address_abroad_gives_its_country(httpx_mock: HTTPXMock, settings: Setti
     assert requete.url.params["accept-language"] == "fr"
 
 
+# La province s'appelle comme sa capitale : elle ne doit pas passer pour la commune du hameau
+def test_hamlet_keeps_its_municipality_not_its_province(
+    httpx_mock: HTTPXMock, settings: Settings
+) -> None:
+    hameau = {
+        "display_name": "Costa Rei, Muravera, Cagliari, Sardaigne, Italie",
+        "lat": "39.25",
+        "lon": "9.57",
+        "address": {"country_code": "it", "village": "Costa Rei", "county": "Cagliari"},
+    }
+    httpx_mock.add_response(json=[hameau])
+    reglages = settings.model_copy(update={"nominatim_url": NOMINATIM_URL})
+
+    assert localiser("Costa Rei", settings=reglages).communes == (
+        "Costa Rei",
+        "Costa Rei",
+        "Muravera",
+    )
+
+
 def test_unknown_address_abroad_is_reported(httpx_mock: HTTPXMock, settings: Settings) -> None:
     httpx_mock.add_response(json=[])
     reglages = settings.model_copy(update={"nominatim_url": NOMINATIM_URL})
@@ -331,26 +351,27 @@ def test_dutch_region_follows_the_latest_boundaries(
 
 
 @pytest.mark.parametrize(
-    ("province", "commune", "attendu"),
+    ("province", "communes", "attendu"),
     [
-        ("IT-MI", "Milan", "ITC4C"),
-        ("IT-23", "Aoste", "ITC20"),
-        ("IT-OT", "Olbia", "ITG2D"),
+        ("IT-MI", ("Milan",), "ITC4C"),
+        ("IT-23", ("Aoste",), "ITC20"),
+        ("IT-OT", ("Olbia",), "ITG2D"),
+        ("IT-SU", ("Carbonia",), "ITG2H"),
         # Nouvelle province de Cagliari : l'ancienne ville métropolitaine, ou l'ancien Sud
-        ("IT-CA", "Quartu Sant'Aleni/Quartu Sant'Elena", "ITG2F"),
-        ("IT-CA", "Muravera", "ITG2H"),
-        ("IT-CA", None, None),
-        (None, "Milan", None),
+        ("IT-CA", ("Quartu Sant'Aleni/Quartu Sant'Elena",), "ITG2F"),
+        ("IT-CA", ("Costa Rei", "Muravera"), "ITG2H"),
+        ("IT-CA", (), None),
+        (None, ("Milan",), None),
     ],
 )
 def test_italian_region_comes_from_the_province(
     settings: Settings,
     medallion_db: Path,
     province: str | None,
-    commune: str | None,
+    communes: tuple[str, ...],
     attendu: str | None,
 ) -> None:
-    lieu = Localisation("Italie", "IT", 45.0, 9.0, province, commune)
+    lieu = Localisation("Italie", "IT", 45.0, 9.0, province, communes)
 
     assert region(lieu, settings, medallion_db) == attendu
 

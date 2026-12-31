@@ -364,6 +364,7 @@ models:
       `bd_hgnace_r`), dernière génération publiée, par activité de projet et toutes activités
       (`ensemble`), face au pays à activités égales : Espagne, Italie, Pays-Bas. Entreprises avec
       ou sans salarié : ni comparable à `fct_survie_zone_emploi`, ni d'un pays à l'autre.
+      Un groupe d'activités non publié dans la région manque aussi à la moyenne attendue du pays.
       `recodee` : code changé entre la création et le constat, périmètre à prendre avec réserve.
     data_tests:
       - unique_combination:

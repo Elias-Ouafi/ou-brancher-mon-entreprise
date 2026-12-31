@@ -73,9 +73,12 @@ def _italie(lieu: Any, connection: duckdb.DuckDBPyConnection, settings: Settings
         "select commune, code_nuts3 from gold.regions_italie where code_iso = $code",
         {"code": lieu.code_province},
     ).fetchall()
+    if len(lignes) == 1:
+        return lignes[0][1]
+    regions = {normalise(commune): code for commune, code in lignes}
     # Nom sarde et nom italien ensemble : « Quartu Sant'Aleni/Quartu Sant'Elena »
-    noms = {normalise(nom) for nom in (lieu.commune or "").split("/")}
-    return next((code for nom, code in lignes if not nom or normalise(nom) in noms), None)
+    noms = (normalise(nom) for noms in lieu.communes for nom in noms.split("/"))
+    return next((regions[nom] for nom in noms if nom in regions), None)
 
 
 REGION_PAR_PAYS: dict[str, Callable[[Any, duckdb.DuckDBPyConnection, Settings], str | None]] = {

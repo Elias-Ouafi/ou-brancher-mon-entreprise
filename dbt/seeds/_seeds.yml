@@ -489,7 +489,8 @@ seeds:
     description: >
       Province (ISO 3166-2, sigle automobile) vers région NUTS 3 de 2024, d'après la liste des
       communes de l'Istat du 21 février 2026. `commune` n'est remplie que dans les trois provinces
-      sardes à cheval sur deux régions. La Vallée d'Aoste a aussi son code de région, IT-23.
+      sardes à cheval sur deux régions. La Vallée d'Aoste a aussi son code de région, IT-23 ;
+      IT-SU, l'ancien Sud Sardegna, reste le code qu'OpenStreetMap donne au Sulcis Iglesiente.
     data_tests:
       - unique_combination:
           arguments:

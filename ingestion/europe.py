@@ -30,9 +30,9 @@ class Localisation:
     code_pays: str
     latitude: float
     longitude: float
-    # Code ISO 3166-2 de la province et commune, pour rattacher une adresse italienne à sa région
+    # Province (ISO 3166-2) et noms où chercher la commune, pour la région d'une adresse italienne
     code_province: str | None = None
-    commune: str | None = None
+    communes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +68,17 @@ class SurvieRegion:
     recodee: bool
 
 
+# Pour un hameau, la commune n'est que dans le libellé, avant la province : celle de Cagliari porte
+# le nom d'une commune, d'où l'arrêt
+def _communes_possibles(lieu: dict[str, str], libelle: str) -> tuple[str, ...]:
+    noms = [lieu[cle] for cle in ("city", "town", "village") if cle in lieu]
+    for nom in libelle.split(", "):
+        if nom == lieu.get("county"):
+            break
+        noms.append(nom)
+    return tuple(noms)
+
+
 # Pays d'une adresse hors de France (Nominatim, OpenStreetMap) : la BAN ne couvre que la France
 def localiser(adresse: str, *, settings: Settings | None = None) -> Localisation:
     settings = settings or get_settings()
@@ -100,7 +111,7 @@ def localiser(adresse: str, *, settings: Settings | None = None) -> Localisation
         longitude=float(meilleur["lon"]),
         # La Vallée d'Aoste n'a pas de province, seulement une région
         code_province=lieu.get("ISO3166-2-lvl6") or lieu.get("ISO3166-2-lvl4"),
-        commune=next((lieu[cle] for cle in ("city", "town", "village") if cle in lieu), None),
+        communes=_communes_possibles(lieu, meilleur["display_name"]),
     )
 
 
