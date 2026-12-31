@@ -358,6 +358,42 @@ models:
         data_tests: [not_null]
       - name: code_tranche
         data_tests: [not_null]
+  - name: fct_diplomes_commune_ue
+    description: >
+      Diplômés du supérieur de chaque commune d'Espagne, d'Italie et des Pays-Bas et leur part,
+      face à celle du pays. Les âges comptés changent d'un pays à l'autre : la part ne se compare
+      qu'à l'intérieur d'un pays. Habitants de la commune seulement, pas la zone à 45 min.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [pays, code_commune]
+    columns:
+      - name: part_diplomes
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: part_diplomes_pays
+        data_tests: [not_null]
+  - name: fct_prix_locaux_italie
+    description: >
+      Prix et loyers des bureaux, commerces et locaux d'activité de chaque commune italienne :
+      fourchette sur ses zones OMI et médiane de leurs milieux, face à la médiane des zones du
+      pays. État courant de chaque zone. Loyers par m² brut seulement.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_cadastral, type_local]
+    columns:
+      - name: type_local
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [bureaux, commerces, hangars et ateliers, locaux industriels]
+      - name: vente_mediane_eur_m2
+        data_tests: [not_null]
   - name: fct_survie_region_ue
     description: >
       Part des entreprises créées dans une région NUTS 3 encore actives trois ans après (Eurostat

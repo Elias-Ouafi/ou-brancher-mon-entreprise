@@ -437,8 +437,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     europe = subparsers.add_parser(
         "europe",
-        help="prix et carbone moyens d'un pays de l'UE ; survie à 3 ans de la région en Espagne,"
-        " en Italie et aux Pays-Bas",
+        help="prix et carbone moyens d'un pays de l'UE ; survie à 3 ans, diplômés et locaux en"
+        " Espagne, en Italie et aux Pays-Bas",
     )
     europe.add_argument(
         "--adresse", required=True, help="adresse dans l'UE, entre guillemets (ex. Milano)"
@@ -767,7 +767,7 @@ def main(argv: list[str] | None = None) -> int:
         case "europe":
             from ingestion.europe import (
                 formater_europe,
-                ligne_survie_region,
+                lignes_locales,
                 lire_pays,
                 localiser,
             )
@@ -777,7 +777,7 @@ def main(argv: list[str] | None = None) -> int:
                 pays, france = lire_pays(
                     localisation.code_pays, conso_mwh=args.conso, settings=settings
                 )
-                survie = ligne_survie_region(
+                locales = lignes_locales(
                     localisation, pays, activite=args.activite, settings=settings
                 )
             except AdresseIntrouvableError as error:
@@ -785,7 +785,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             except ECHECS_PREVUS as error:
                 return _echec(error)
-            print(formater_europe(localisation, pays, france, survie))
+            print(formater_europe(localisation, pays, france, locales))
         case "tempo":
             if args.month:
                 days = pipeline.tempo_days_for_month(args.month)

@@ -621,6 +621,36 @@ EUROSTAT_SURVIE_REGION = DatasetSpec(
     description="Entreprises créées et survivantes à 3 ans par région NUTS 3 (Eurostat)",
 )
 
+DIPLOMES_COMMUNE_UE = DatasetSpec(
+    dataset_id="diplomes-commune-ue",
+    keys=(code("pays"), code("code_commune")),
+    attributes=(period("annee"), label("population_reference")),
+    measures=measures("nb_diplomes", "nb_habitants"),
+    description="Diplômés du supérieur par commune, Espagne, Italie et Pays-Bas (INE, Istat, CBS)",
+)
+
+OMI_PRIX_LOCAUX = DatasetSpec(
+    dataset_id="omi-prix-locaux",
+    keys=(
+        code("code_cadastral"),
+        code("section", vide_si_absent=True),
+        code("zone"),
+        code("code_type"),
+        code("etat"),
+    ),
+    attributes=(
+        period("semestre"),
+        label("commune"),
+        label("libelle_type"),
+        label("etat_dominant"),
+        label("surface_loyer"),
+    ),
+    measures=measures(
+        "vente_min_eur_m2", "vente_max_eur_m2", "loyer_min_eur_m2_mois", "loyer_max_eur_m2_mois"
+    ),
+    description="Prix et loyers des locaux professionnels par zone, Italie (OMI)",
+)
+
 EMBER_INTENSITE_CARBONE = DatasetSpec(
     dataset_id="ember-intensite-carbone",
     keys=(code("iso3"), period("annee")),
@@ -768,6 +798,8 @@ BRONZE_SPECS: tuple[DatasetSpec, ...] = (
     EDF_SEI_PRODUCTION,
     EUROSTAT_PRIX_UE,
     EUROSTAT_SURVIE_REGION,
+    DIPLOMES_COMMUNE_UE,
+    OMI_PRIX_LOCAUX,
     EMBER_INTENSITE_CARBONE,
     ENEDIS_CONSO_ENTREPRISES,
     ENEDIS_CONSO_SECTEURS,

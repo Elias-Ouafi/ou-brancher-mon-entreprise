@@ -59,10 +59,21 @@ class Settings(BaseSettings):
 
     # Commune et région d'un point : IGN espagnol, CBS néerlandais (CC BY 4.0)
     ign_es_url: str = "https://api-features.ign.es/collections/administrativeunit/items"
-    pdok_corop_url: str = (
-        "https://api.pdok.nl/cbs/gebiedsindelingen/ogc/v1/collections/"
-        "coropgebied_gegeneraliseerd/items"
+    pdok_cbs_url: str = "https://api.pdok.nl/cbs/gebiedsindelingen/ogc/v1/collections"
+    nominatim_inverse_url: str = "https://nominatim.openstreetmap.org/reverse"
+    nominatim_pause_seconds: float = 1.0
+
+    # Diplômés par commune : INE (recensement 2021), Istat (recensement permanent), CBS
+    ine_diplomes_url: str = "https://www.ine.es/jaxi/files/tpx/es/csv_bdsc/55249.csv?nocab=1"
+    istat_diplomes_url: str = (
+        "https://esploradati.istat.it/SDMXWS/rest/data/IT1,DF_DCSS_ISTR_LAV_PEN_2_TV_1,1.0/"
+        "A..RESPOP_AV.T.Y_GE9.TOTAL..99.ALL.ALL/ALL/?startPeriod=2025&endPeriod=2025"
     )
+    cbs_diplomes_url: str = "https://datasets.cbs.nl/odata/v1/CBS/86232NED"
+
+    # Prix et loyers des locaux en Italie (Agenzia delle Entrate, OMI)
+    omi_url: str = "https://fornituredatiomi.agenziaentrate.gov.it/dati-omi-be-rest/api/domi"
+    omi_pause_seconds: float = 15.0
 
     edf_sei_url: str = (
         "https://opendata.edf.fr/data-fair/api/v1/datasets/"
