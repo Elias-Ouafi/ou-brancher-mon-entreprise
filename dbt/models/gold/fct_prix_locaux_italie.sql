@@ -11,13 +11,14 @@ with zones as (
         end as type_local,
         vente_min_eur_m2,
         vente_max_eur_m2,
-        case when surface_loyer = 'L' then loyer_min_eur_m2_mois end as loyer_min,
-        case when surface_loyer = 'L' then loyer_max_eur_m2_mois end as loyer_max
+        case when surface_loyer = 'L' and loyer_min_eur_m2_mois > 0 then loyer_min_eur_m2_mois end as loyer_min,
+        case when surface_loyer = 'L' and loyer_min_eur_m2_mois > 0 then loyer_max_eur_m2_mois end as loyer_max
     from {{ source('bronze', 'omi_prix_locaux') }}
     where etat_dominant = 'P'
         and code_type in ('5', '6', '7', '8')
-        and vente_min_eur_m2 is not null
-        and vente_max_eur_m2 is not null
+        -- 0 veut dire « non coté », surtout dans les communes touchées par un séisme
+        and vente_min_eur_m2 > 0
+        and vente_max_eur_m2 > 0
     qualify semestre = max(semestre) over ()
 ),
 

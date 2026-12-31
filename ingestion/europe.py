@@ -4,6 +4,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import httpx
@@ -69,9 +70,37 @@ class SurvieRegion:
     recodee: bool
 
 
-# Nominatim range les lieux du plus vaste au plus précis : 12 pour une province, 14 ou plus pour une
-# commune
-RANG_PROVINCE = 12
+RANG_COMMUNE = 16
+
+
+# Une province, une île, une vallée ou un lac : son centre tombe dans une commune quelconque. Au
+# rang 14, un regroupement de communes, sauf aux Pays-Bas où c'est la commune elle-même
+def _est_vaste(lieu: dict[str, Any]) -> bool:
+    rang_minimal = 14 if lieu["address"].get("country_code") == "nl" else RANG_COMMUNE
+    return (
+        lieu["place_rank"] < rang_minimal
+        or lieu["addresstype"] in {"island", "archipelago"}
+        or lieu["category"] in {"natural", "water", "waterway"}
+        or (lieu["category"] == "boundary" and lieu["type"] != "administrative")
+    )
+
+
+# « Trento » rend d'abord la province, et « Vlissingen » un centre situé en mer : la ville du même
+# nom, si elle est dans ce périmètre, passe devant
+def _retenir(resultats: list[dict[str, Any]]) -> dict[str, Any]:
+    premier = resultats[0]
+    if not _est_vaste(premier) and premier["place_rank"] >= RANG_COMMUNE:
+        return premier
+    sud, nord, ouest, est = map(float, premier["boundingbox"])
+    for lieu in resultats[1:]:
+        if (
+            (lieu["category"], lieu["type"]) == ("boundary", "administrative")
+            and lieu["place_rank"] == RANG_COMMUNE
+            and sud <= float(lieu["lat"]) <= nord
+            and ouest <= float(lieu["lon"]) <= est
+        ):
+            return lieu
+    return premier
 
 
 # Pays d'une adresse hors de France (Nominatim, OpenStreetMap) : la BAN ne couvre que la France
@@ -86,7 +115,7 @@ def localiser(adresse: str, *, settings: Settings | None = None) -> Localisation
                 params={
                     "q": adresse,
                     "format": "jsonv2",
-                    "limit": 1,
+                    "limit": 6,
                     "addressdetails": 1,
                     "accept-language": "fr",
                 },
@@ -97,14 +126,13 @@ def localiser(adresse: str, *, settings: Settings | None = None) -> Localisation
     resultats = response.json()
     if not resultats:
         raise AdresseIntrouvableError(adresse)
-    meilleur = resultats[0]
+    meilleur = _retenir(resultats)
     return Localisation(
         libelle=meilleur["display_name"],
         code_pays=meilleur["address"]["country_code"].upper(),
         latitude=float(meilleur["lat"]),
         longitude=float(meilleur["lon"]),
-        precise=meilleur["place_rank"] > RANG_PROVINCE
-        and meilleur["addresstype"] not in {"island", "archipelago"},
+        precise=not _est_vaste(meilleur),
     )
 
 
@@ -137,9 +165,13 @@ def lignes_locales(
         try:
             lieu = rattacher(localisation, connection, settings)
             if lieu is None:
-                return ["Survie, diplômés et locaux : non disponibles, commune non reconnue"]
+                return [
+                    "Survie, diplômés et locaux : non disponibles, commune non reconnue,"
+                    " préciser une rue"
+                ]
             survie = lire_survie_region(connection, lieu.code_region, activite)
             return [
+                f"Commune retenue pour les chiffres locaux : {lieu.commune}",
                 "Survie à 3 ans : non disponible dans cette région (Eurostat)"
                 if survie is None
                 else formater_survie_region(survie, pays, activite),
@@ -159,7 +191,11 @@ def lignes_locales(
             ) from error
 
 
-PRODUCTEURS_DIPLOMES = {"ES": "INE", "IT": "Istat", "NL": "CBS"}
+PRODUCTEURS_DIPLOMES = {
+    "ES": "INE",
+    "IT": "Istat",
+    "NL": "CBS, estimation provisoire sur échantillon",
+}
 
 
 def _ligne_diplomes(connection: duckdb.DuckDBPyConnection, lieu: Rattachement, pays: Pays) -> str:
@@ -205,9 +241,11 @@ def _lignes_locaux(connection: duckdb.DuckDBPyConnection, lieu: Rattachement) ->
         ligne = (
             f"  {type_local} : de {nombre_fr(bas)} à {nombre_fr(haut)} €/m² à l'achat selon la zone"
             f" ({zones} zone{'s' if zones > 1 else ''}), médiane {nombre_fr(mediane)} €/m²,"
-            f" {ecart:+.0f} % face à l'Italie"
+            f" {ecart:+.0f} % face à la zone italienne médiane"
         )
-        if loyer_bas is not None:
+        if loyer_bas is None:
+            ligne += " ; loyer non disponible"
+        else:
             ligne += (
                 f" ; loyer de {nombre_fr(loyer_bas, 1)} à {nombre_fr(loyer_haut, 1)} €/m² par mois"
             )

@@ -124,7 +124,7 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | PDF et charte | PDF court (3 ou 4 pages selon les réponses des sources) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 1 040 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 1 044 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
@@ -136,7 +136,7 @@ existe en open data officiel (skill `nouvelle-source`).
 |---|---|---|---|---|
 | 1 | Modèle de survie : suivre le niveau national récent | Piste | Corriger sa fiabilité, seule condition non tenue : la survie nationale bouge d'une année à l'autre et le modèle, appris sur des années closes, la suit en retard. Avec le niveau exact, le gain sur le secteur passe de 0,30 à 0,73 % en 2018 et de 0,75 à 1,08 % en 2020, sans changement en 2019 et 2021 : c'est un plafond, ce niveau n'étant pas connu d'avance | Remplacer ce niveau par la survie à 1 et 2 ans des ouvertures récentes, lisible dans les mêmes fichiers Sirene ; activité plus fine en second. Effet du lieu séparé pour les antennes : essayé, sans gain établi. Jugement unique sur les ouvertures de 2023, en décembre 2027 ; aucun affichage avant |
 | 2 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
-| 3 | Extension internationale | À faire | Les critères de l'adresse hors de France, un pays à la fois (« Ordre des pays »). Espagne, Italie et Pays-Bas affichent tout ce que leurs sources ouvertes permettent ; le suivant est l'Irlande. Pays nordiques et États-Unis non classés | Puissance disponible (Espagne, Pays-Bas) : accord écrit de la CNMC et de Netbeheer Nederland sur la réutilisation. Diplômés à 45 min : un calcul de zone hors de France, celui de l'IGN s'y arrêtant. Prix par zone (Italie, pays nordiques) : jeton ENTSO-E, contours des zones et droit de réutiliser les prix, non confirmé |
+| 3 | Extension internationale | À faire | Les critères de l'adresse hors de France, un pays à la fois (« Ordre des pays »). Espagne, Italie et Pays-Bas affichent la survie et les diplômés, l'Italie aussi les prix des locaux ; le suivant est l'Irlande. Pays nordiques et États-Unis non classés | Puissance disponible (Espagne, Pays-Bas) : accord écrit de la CNMC et de Netbeheer Nederland sur la réutilisation. Diplômés à 45 min : un calcul de zone hors de France, celui de l'IGN s'y arrêtant. Prix par zone (Italie, pays nordiques) : jeton ENTSO-E, contours des zones et droit de réutiliser les prix, non confirmé |
 
 ### Ordre des pays
 
@@ -287,11 +287,11 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
   code change entre 2021 et 2024 ; le quotient redonne les taux publiés. Pour ces régions, la sortie dit que le périmètre a pu bouger. Face au pays,
   jamais à la France ni à un autre pays. Mêmes seuils qu'en France : 100 créations, deux erreurs types.
 - Région d'une adresse hors de France : services nationaux sous CC BY 4.0 (IGN espagnol, CBS sur PDOK), lus à la demande ; en Italie, codes de la
-  commune dans OpenStreetMap, puis liste de l'Istat. Contours européens GISCO exclus : usage commercial interdit. Une province, une région ou une île
-  ne reçoit aucun chiffre local : son centre tombe dans une commune quelconque.
+  commune dans OpenStreetMap, puis liste de l'Istat. Contours européens GISCO exclus : usage commercial interdit. Une province, une île,
+  une vallée ou un lac ne reçoit aucun chiffre local : son centre tombe dans une commune quelconque. La ville du même nom passe devant.
 - Diplômés hors de France : habitants de la commune, face à leur pays seulement, car les âges comptés changent (15 ans et plus en Espagne, 9 ans et
-  plus en Italie, 15 à 75 ans aux Pays-Bas).
-- Locaux en Italie : estimations de l'OMI dans l'état courant de chaque zone ; fourchette et médiane des zones de la commune, face à la médiane des
+  plus en Italie, 15 à 74 ans aux Pays-Bas, estimation provisoire sur échantillon).
+- Locaux en Italie : estimations de l'OMI dans l'état courant de chaque zone (pour un commerce, sa position) ; 0 vaut « non coté » ; fourchette et médiane des zones de la commune, face à la médiane des
   zones du pays. La zone de l'adresse n'est pas située. Bureaux, commerces, hangars et ateliers, locaux industriels.
 - Écrêtage : capacité minimale, sans pertes ni dimensionnement de batterie ; aucun rendement ni coût, faute de source.
 - Raccordement flexible : l'offre et son échéance seulement ; ni délai gagné ni volume de limitation, non publiés.

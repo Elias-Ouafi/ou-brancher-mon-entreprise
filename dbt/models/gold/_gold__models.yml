@@ -392,8 +392,12 @@ models:
           - accepted_values:
               arguments:
                 values: [bureaux, commerces, hangars et ateliers, locaux industriels]
-      - name: vente_mediane_eur_m2
-        data_tests: [not_null]
+      - name: vente_min_eur_m2
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 1
   - name: fct_survie_region_ue
     description: >
       Part des entreprises créées dans une région NUTS 3 encore actives trois ans après (Eurostat

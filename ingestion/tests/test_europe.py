@@ -40,6 +40,9 @@ def reponse_nominatim(pays: str, type_lieu: str = "road", rang: int = 26) -> lis
             "lat": "45.4642",
             "lon": "9.1900",
             "place_rank": rang,
+            "category": "boundary" if rang <= 16 else "place",
+            "type": "administrative",
+            "boundingbox": ["45.0", "46.0", "9.0", "10.0"],
             "addresstype": type_lieu,
             "address": {"country_code": pays},
         }
@@ -156,6 +159,43 @@ def test_too_wide_a_place_gets_no_local_figure(
     assert "Diplômés du supérieur" not in sortie
 
 
+def test_natural_area_is_too_wide(httpx_mock: HTTPXMock, settings: Settings) -> None:
+    vallee = reponse_nominatim("it", "valley", 22)
+    vallee[0]["category"] = "natural"
+    parc = reponse_nominatim("nl", "protected_area", 25)
+    parc[0] |= {"category": "boundary", "type": "protected_area"}
+    for reponse in (vallee, parc):
+        httpx_mock.add_response(json=reponse)
+        assert not localiser("un lieu", settings=settings).precise
+
+
+# La ville d'un même nom ailleurs dans le monde ne remplace pas la province
+def test_city_comes_before_the_province_of_the_same_name(
+    httpx_mock: HTTPXMock, settings: Settings
+) -> None:
+    province = reponse_nominatim("it", "county", 12)
+    ailleurs = reponse_nominatim("it", "town", 16)
+    ailleurs[0] |= {"lat": "8.04", "display_name": "Ailleurs"}
+    ville = reponse_nominatim("it", "city", 16)
+    ville[0] |= {"lat": "45.50", "display_name": "Ville"}
+    httpx_mock.add_response(json=province + ailleurs + ville)
+    httpx_mock.add_response(json=province + ailleurs)
+
+    lieu = localiser("Trento", settings=settings)
+    assert (lieu.libelle, lieu.precise) == ("Ville", True)
+    assert not localiser("Trento", settings=settings).precise
+
+
+# Seule la commune néerlandaise a le rang 14
+@pytest.mark.parametrize(("pays", "precise"), [("nl", True), ("it", False)])
+def test_rank_of_a_dutch_municipality(
+    httpx_mock: HTTPXMock, settings: Settings, pays: str, precise: bool
+) -> None:
+    httpx_mock.add_response(json=reponse_nominatim(pays, "municipality", 14))
+
+    assert localiser("Zaanstad", settings=settings).precise is precise
+
+
 def test_unknown_address_abroad_is_reported(httpx_mock: HTTPXMock, settings: Settings) -> None:
     httpx_mock.add_response(json=[])
     reglages = settings.model_copy(update={"nominatim_url": NOMINATIM_URL})
@@ -229,9 +269,15 @@ def test_europe_command_end_to_end(
     assert "faute d'assez de créations dans les transports et l'entreposage" in sortie
     assert "recalculé" not in sortie
     assert "40 à Milano, 40,0 % des habitants de 9 ans et plus (Italie : 20,0 %" in sortie
+    assert "commerces : de 2 000 à 3 000 €/m²" in sortie
+    assert "loyer non disponible" in sortie
+    assert "Commune retenue pour les chiffres locaux : Milano" in sortie
     # L'état rare et cher ne compte pas, ni le loyer au m² net
     assert "bureaux : de 1 500 à 5 000 €/m² à l'achat selon la zone (2 zones)" in sortie
-    assert "médiane 3 000 €/m², +50 % face à l'Italie ; loyer de 10,0 à 12,0" in sortie
+    assert (
+        "médiane 3 000 €/m², +50 % face à la zone italienne médiane ; loyer de 10,0 à 12,0"
+        in sortie
+    )
 
 
 def test_europe_command_refuses_a_country_outside_the_union(

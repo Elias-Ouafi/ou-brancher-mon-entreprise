@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 POPULATIONS = {
     "ES": "habitants de 15 ans et plus",
     "IT": "habitants de 9 ans et plus",
-    "NL": "habitants de 15 à 75 ans",
+    "NL": "habitants de 15 à 74 ans",
 }
 # Une liste tronquée passerait inaperçue : chaque pays compte au moins ce nombre de communes
 COMMUNES_ATTENDUES = {"ES": 8_000, "IT": 7_800, "NL": 330}
