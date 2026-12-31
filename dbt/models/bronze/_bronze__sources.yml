@@ -160,6 +160,21 @@ sources:
                   arguments:
                     to: ref('dim_pays_ue')
                     field: code_eurostat
+      - name: eurostat_bd_hgnace_r
+        description: >
+          Entreprises créées et entreprises survivantes à 3 ans, par région NUTS 3, pays et
+          groupe d'activités (Eurostat `bd_hgnace_r`), depuis 2021 : Espagne, Italie, Pays-Bas.
+          Avec ou sans salarié. Une région garde l'ancien code sur les années d'avant la NUTS 2024.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [region, annee, activite_nace, indicateur]
+        columns:
+          - name: indicateur
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [ENT_BRTH_NR, ENT_SRVL_Y3_NR]
       - name: ember_intensite_carbone
         description: >
           Intensité carbone annuelle de la production électrique des pays de l'UE, en cycle de

@@ -29,6 +29,7 @@ from ingestion.datasets import (
     ETUDIANTS_COMMUNE,
     EUROSTAT_PRIX_ENTREPRISES,
     EUROSTAT_PRIX_UE,
+    EUROSTAT_SURVIE_REGION,
     FRICHES,
     GASPAR_PLANS,
     GASPAR_RISQUES,
@@ -568,6 +569,53 @@ def prix_ue() -> list[dict[str, Any]]:
         }
         for pays, valeurs in series.items()
         for semestre, prix in zip(("2025-S1", "2025-S2", "2026-S1"), valeurs, strict=True)
+    ]
+
+
+# Créations de 2021 et survivantes de 2024, par région et activité. Amsterdam change de code entre
+# les deux ; Milan ne crée que de l'industrie, moins durable que le reste en Italie ; la génération
+# 2020 ne doit pas servir
+def survie_regions() -> list[dict[str, Any]]:
+    total, industrie, transports = "B-S_X_O_S94", "B-E", "H"
+    effectifs = [
+        # région en 2021, région en 2024, activité, créations, survivantes
+        ("NL", "NL", total, 10_000, 8_000),
+        ("NL", "NL", industrie, 10_000, 8_000),
+        ("NL329", "NL32B", total, 1_000, 700),
+        ("NL329", "NL32B", industrie, 1_000, 700),
+        ("IT", "IT", total, 20_000, 14_000),
+        ("IT", "IT", industrie, 10_000, 6_000),
+        ("IT", "IT", transports, 10_000, 8_000),
+        ("ITC4C", "ITC4C", total, 1_050, 630),
+        ("ITC4C", "ITC4C", industrie, 1_000, 600),
+        # Sous 100 créations : la région se lit toutes activités
+        ("ITC4C", "ITC4C", transports, 50, 30),
+    ]
+    lignes = [
+        ligne
+        for creee, constatee, activite, creations, survivantes in effectifs
+        for ligne in (
+            (creee, "2021", activite, "ENT_BRTH_NR", creations),
+            (constatee, "2024", activite, "ENT_SRVL_Y3_NR", survivantes),
+        )
+    ]
+    lignes += [
+        ("ITC4C", "2020", total, "ENT_BRTH_NR", 1_000),
+        ("ITC4C", "2023", total, "ENT_SRVL_Y3_NR", 100),
+    ]
+    noms = {"NL329": "Groot-Amsterdam (NUTS 2021)", "NL32B": "Groot-Amsterdam", "ITC4C": "Milano"}
+    return [
+        {
+            "region": region,
+            "annee": annee,
+            "activite_nace": activite,
+            "indicateur": indicateur,
+            "libelle_region": noms.get(region, region),
+            "libelle_activite": activite,
+            "statut": None,
+            "nb_entreprises": float(nombre),
+        }
+        for region, annee, activite, indicateur, nombre in lignes
     ]
 
 
@@ -1180,6 +1228,7 @@ def build_warehouse(tmp_path: Path, *, with_tempo: bool = True) -> Path:
     load_bronze(database, tmp_path, EDF_SEI_PRODUCTION, edf_sei_production())
     load_bronze(database, tmp_path, PROFILS_CHARGE_SUP36, profils_charge_sup36())
     load_bronze(database, tmp_path, EUROSTAT_PRIX_UE, prix_ue())
+    load_bronze(database, tmp_path, EUROSTAT_SURVIE_REGION, survie_regions())
     load_bronze(database, tmp_path, EMBER_INTENSITE_CARBONE, ember_intensites())
     load_bronze(database, tmp_path, SITES_PRODUCTION, sites_production())
     load_bronze(database, tmp_path, COMMUNES_CENTRES, communes_centres())

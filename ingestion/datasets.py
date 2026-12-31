@@ -613,6 +613,14 @@ EUROSTAT_PRIX_UE = DatasetSpec(
     description="Prix de l'électricité des entreprises, pays de l'UE, par tranche (Eurostat)",
 )
 
+EUROSTAT_SURVIE_REGION = DatasetSpec(
+    dataset_id="eurostat-bd-hgnace-r",
+    keys=(code("region"), period("annee"), code("activite_nace"), code("indicateur")),
+    attributes=(label("libelle_region"), label("libelle_activite"), label("statut")),
+    measures=measures("nb_entreprises"),
+    description="Entreprises créées et survivantes à 3 ans par région NUTS 3 (Eurostat)",
+)
+
 EMBER_INTENSITE_CARBONE = DatasetSpec(
     dataset_id="ember-intensite-carbone",
     keys=(code("iso3"), period("annee")),
@@ -759,6 +767,7 @@ BRONZE_SPECS: tuple[DatasetSpec, ...] = (
     CHANTIERS_RAIL_ROUTE,
     EDF_SEI_PRODUCTION,
     EUROSTAT_PRIX_UE,
+    EUROSTAT_SURVIE_REGION,
     EMBER_INTENSITE_CARBONE,
     ENEDIS_CONSO_ENTREPRISES,
     ENEDIS_CONSO_SECTEURS,

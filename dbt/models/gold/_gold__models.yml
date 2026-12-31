@@ -358,6 +358,34 @@ models:
         data_tests: [not_null]
       - name: code_tranche
         data_tests: [not_null]
+  - name: fct_survie_region_ue
+    description: >
+      Part des entreprises créées dans une région NUTS 3 encore actives trois ans après (Eurostat
+      `bd_hgnace_r`), dernière génération publiée, par activité de projet et toutes activités
+      (`ensemble`), face au pays à activités égales : Espagne, Italie, Pays-Bas. Entreprises avec
+      ou sans salarié : ni comparable à `fct_survie_zone_emploi`, ni d'un pays à l'autre.
+      `recodee` : code changé entre la création et le constat, périmètre à prendre avec réserve.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_region, activite]
+    columns:
+      - name: code_region
+        data_tests: [not_null]
+      - name: part_active
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: part_active_pays
+        data_tests: [not_null]
+      - name: position_pays
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [au-dessus, comparable, en dessous]
   - name: fct_zonage_sismique
     description: >
       Zone de sismicité réglementaire (1 à 5) de chaque polygone communal du zonage de 2010,
