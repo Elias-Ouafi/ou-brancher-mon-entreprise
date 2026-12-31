@@ -24,10 +24,12 @@ def base_reduite(medallion_db: Path, tmp_path_factory: pytest.TempPathFactory) -
     return destination
 
 
-# Java n'est pas dans le paquet : un import de PySpark empêcherait l'application de démarrer
+# Java n'est pas dans le paquet : un import de PySpark empêcherait l'application de démarrer.
+# En ligne de commande, il doublerait l'attente avant la réponse
 def test_l_application_ne_charge_ni_spark_ni_dbt() -> None:
     code = (
-        "import sys, reporting.lanceur, reporting.implantation_pdf, reporting.markdown;"
+        "import sys, ingestion.cli, reporting.lanceur;"
+        "import reporting.implantation_pdf, reporting.markdown;"
         "print([m for m in ('pyspark', 'dbt', 'sklearn') if m in sys.modules])"
     )
     sortie = subprocess.run(

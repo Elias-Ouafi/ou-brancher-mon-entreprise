@@ -262,11 +262,13 @@ def extract_tempo_to_parquet(
 # Crée les tables bronze vides : dbt construit même si une source n'a jamais été chargée
 def ensure_bronze_tables(*, settings: Settings | None = None) -> None:
     settings = settings or get_settings()
-    for spec in BRONZE_SPECS:
-        loader = build_loader(settings, spec=spec)
-        try:
+    # Fermés ensemble : DuckDB rouvrirait sinon toute la base pour chaque table
+    loaders = [build_loader(settings, spec=spec) for spec in BRONZE_SPECS]
+    try:
+        for loader in loaders:
             loader.ensure_table()
-        finally:
+    finally:
+        for loader in loaders:
             loader.close()
 
 

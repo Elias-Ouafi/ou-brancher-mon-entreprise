@@ -496,6 +496,8 @@ const host = document.getElementById("scene");
   c = max(mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, ${e.etalonnage_saturation.toFixed(4)}), 0.); vec3 haut = max(c - .8, 0.); c = min(c, .8) + .2 * (1. - exp(-haut / .2)); return mix(color, c, toneMappingExposure); }`); }
 const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.toneMapping = THREE.CustomToneMapping;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// Relire le journal de chaque programme obligerait à les compiler un par un
+renderer.debug.checkShaderErrors = false;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 // Les ombres ne se recalculent que si le relief ou le soleil bougent : leur carte, refaite à chaque image, coûtait un tiers du débit.
 // Ce qui bouge (vapeur, navires, camions, pales) n'en porte donc pas
@@ -615,6 +617,7 @@ const sommets = new Float32Array(land.length * FLOTS), normales = new Float32Arr
 const geoTerre = new THREE.BufferGeometry();
 geoTerre.setAttribute("position", new THREE.BufferAttribute(sommets, 3)); geoTerre.setAttribute("normal", new THREE.BufferAttribute(normales, 3)); geoTerre.setAttribute("color", new THREE.BufferAttribute(couleurs, 3)); geoTerre.setAttribute("champ", new THREE.BufferAttribute(champs, 1));
 const landMesh = new THREE.Mesh(geoTerre, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+// Une parcelle ou une roche qui ne se voit pas n'est pas calculée : ce sol couvre l'écran
 // Sol peint : deux échelles de bruit dans la teinte, sans texture à charger. Atténué dans « Décider », où la couleur est un constat.
 // « Territoire » y ajoute des parcelles cultivées en plaine (décor, pas une donnée) et la roche nue des talus
 const PEINT = { value: 0 };
@@ -623,12 +626,12 @@ landMesh.material.onBeforeCompile = sh => { sh.uniforms.peint = PEINT;
   sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
 uniform float peint; varying vec2 vSol; varying float vChamp, vPente;
 ${BRUIT}
-vec3 parcelle(vec2 p, vec3 fond) { vec2 i = floor(p), ici = vec2(0); float d1 = 9., d2 = 9.;
+vec3 parcelle(vec2 p, vec3 fond, float net) { vec2 i = floor(p), ici = vec2(0); float d1 = 9., d2 = 9.;
   for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 c = i + vec2(a, b), q = c + .15 + .7 * vec2(alea(c + 31.), alea(c + 77.)) - p; float d = abs(q.x) + abs(q.y) * 1.15; if (d < d1) { d2 = d1; d1 = d; ici = c; } else d2 = min(d2, d); }
-  float h = alea(ici + 11.), an = alea(ici + 5.) * 3.14, net = 1. - smoothstep(.02, .12, fwidth(p.x) + fwidth(p.y));
+  float h = alea(ici + 11.), an = alea(ici + 5.) * 3.14;
   vec3 c = h < .24 ? vec3(.62, .46, .1) : h < .36 ? vec3(.33, .19, .075) : h < .62 ? vec3(.2, .36, .06) : h < .8 ? vec3(.36, .46, .09) : fond;
   c *= 1. + .16 * net * sin(dot(p, vec2(cos(an), sin(an))) * 62.); return mix(vec3(.07, .15, .035), c, mix(1., smoothstep(.03, .1, d2 - d1), .4 + .6 * net)); }`)
-    .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= 1. + peint * ((grain(vSol * 1.7 + 500.) - .5) * .34 + (grain(vSol * 6. + 900.) - .5) * .24);\nif (peint > .5) { vec2 fin = mat2(23., 14., -14., 23.) * vSol + 1300.; float lu = net(fin); if (lu > 0.) diffuseColor.rgb *= 1. + lu * (grain(fin) - .5) * .22;\n  diffuseColor.rgb = mix(diffuseColor.rgb, parcelle(vSol * 3. + 300., diffuseColor.rgb), .68 * smoothstep(.5, .75, vChamp + (grain(vSol * 5. + 40.) - .5) * .3));\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .25, .17) * (.7 + .6 * grain(vSol * 14. + 70.)), .75 * smoothstep(.1, .4, vPente)); }"); };
+    .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= 1. + peint * ((grain(vSol * 1.7 + 500.) - .5) * .34 + (grain(vSol * 6. + 900.) - .5) * .24);\nif (peint > .5) { vec2 fin = mat2(23., 14., -14., 23.) * vSol + 1300.; float lu = net(fin); if (lu > 0.) diffuseColor.rgb *= 1. + lu * (grain(fin) - .5) * .22;\n  vec2 p = vSol * 3. + 300.; float fines = 1. - smoothstep(.02, .12, fwidth(p.x) + fwidth(p.y));\n  if (vChamp > .35) diffuseColor.rgb = mix(diffuseColor.rgb, parcelle(p, diffuseColor.rgb, fines), .68 * smoothstep(.5, .75, vChamp + (grain(vSol * 5. + 40.) - .5) * .3));\n  if (vPente > .1) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .25, .17) * (.7 + .6 * grain(vSol * 14. + 70.)), .75 * smoothstep(.1, .4, vPente)); }"); };
 landMesh.castShadow = landMesh.receiveShadow = true; landMesh.frustumCulled = false; scene.add(landMesh);
 // Filet des cases : chaque arête une fois, posée sur le relief
 const aretes = []; { const vues = new Set(); for (let i = 0; i < land.length; i++) for (let k = 0; k < 6; k++) { const a = coinDe[i * 6 + k], b = coinDe[i * 6 + (k + 1) % 6], cle = Math.min(a, b) * 1e6 + Math.max(a, b); if (!vues.has(cle)) { vues.add(cle); aretes.push(a, b); } } }
@@ -642,6 +645,10 @@ for (let e = 0; e < bords.length; e += 2) { const [ax, az] = coinXZ[bords[e]], [
   [[ax, az], [ax, az], [bx, bz], [bx, bz], [ax, az], [bx, bz]].forEach(([x, z], v) => { const o = (e * 3 + v) * 3; posFlancs[o] = x; posFlancs[o + 1] = -.05; posFlancs[o + 2] = z; norFlancs[o] = -(bz - az) / l; norFlancs[o + 2] = (bx - ax) / l; }); }
 geoFlancs.setAttribute("position", new THREE.BufferAttribute(posFlancs, 3)); geoFlancs.setAttribute("normal", new THREE.BufferAttribute(norFlancs, 3));
 const flancsMesh = new THREE.Mesh(geoFlancs, roche(new THREE.MeshStandardMaterial({ color: col("#a8946c"), roughness: .95, side: THREE.DoubleSide }), 5)); flancsMesh.frustumCulled = false; scene.add(flancsMesh);
+// Pendant une vague, seules comptent les cases qui bougent et deux rangs de voisines, dont elles changent les coins et les pentes
+const touchees = new Uint8Array(land.length).fill(1);
+function toucher(bougees) { touchees.fill(0); let front = bougees; for (const i of front) touchees[i] = 1;
+  for (let rang = 0; rang < 2; rang++) { const suite = []; for (const i of front) for (const n of voisines[i]) if (n && n.land && !touchees[n.i]) { touchees[n.i] = 1; suite.push(n.i); } front = suite; } }
 function majRelief() {
   for (let i = 0; i < land.length; i++) { const v = voisines[i]; for (let k = 0; k < 6; k++) hCoin[coinDe[i * 6 + k]] = (curH[i] + hVoisine(v[(k + 5) % 6]) + hVoisine(v[k])) / 3; }
   nCoin.fill(0);
@@ -651,7 +658,7 @@ function majRelief() {
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       for (const q of [a, b]) { nCoin[q * 3] += nx; nCoin[q * 3 + 1] += ny; nCoin[q * 3 + 2] += nz; } } }
   // Un sixième de case : une part de plateau, puis les deux triangles du talus
-  for (let i = 0; i < land.length; i++) { const t = land[i], h = curH[i]; let o = i * FLOTS;
+  for (let i = 0; i < land.length; i++) { if (!touchees[i]) continue; const t = land[i], h = curH[i]; let o = i * FLOTS;
     const plat = (x, z) => { sommets[o] = x; sommets[o + 1] = h; sommets[o + 2] = z; normales[o] = normales[o + 2] = 0; normales[o + 1] = 1; o += 3; };
     const bord = q => plat(t.x + (coinXZ[q][0] - t.x) * PLATEAU, t.z + (coinXZ[q][1] - t.z) * PLATEAU);
     const coin = q => { const l = Math.hypot(nCoin[q * 3], nCoin[q * 3 + 1], nCoin[q * 3 + 2]) || 1; sommets[o] = coinXZ[q][0]; sommets[o + 1] = hCoin[q]; sommets[o + 2] = coinXZ[q][1]; for (let j = 0; j < 3; j++) normales[o + j] = nCoin[q * 3 + j] / l; o += 3; };
@@ -670,7 +677,7 @@ const SOMMET = [[0, 0], [0, .3], [1, .3], [0, .3], [0, 1], [1, 1], [0, .3], [1, 
 // « Territoire » fond les teintes d'une case à l'autre ; « Décider » garde des aplats, chaque case y porte la couleur de sa zone
 function majCouleurs() { const s = [SABLE.r, SABLE.g, SABLE.b], naturel = PEINT.value === 1;
   if (naturel) { teinteCoin.fill(0); for (let i = 0; i < land.length; i++) for (let k = 0; k < 6; k++) { const q = coinDe[i * 6 + k]; for (let j = 0; j < 3; j++) teinteCoin[q * 3 + j] += curC[i * 3 + j] / nbCoin[q]; } }
-  for (let i = 0; i < land.length; i++) for (let k = 0; k < 6; k++) for (let v = 0; v < 9; v++) { const [d, part] = SOMMET[v], q = coinDe[i * 6 + (k + d) % 6], fondu = naturel ? part : 0, sable = fondu === 1 && coteCoin[q] ? .85 : 0;
+  for (let i = 0; i < land.length; i++) if (touchees[i]) for (let k = 0; k < 6; k++) for (let v = 0; v < 9; v++) { const [d, part] = SOMMET[v], q = coinDe[i * 6 + (k + d) % 6], fondu = naturel ? part : 0, sable = fondu === 1 && coteCoin[q] ? .85 : 0;
     for (let j = 0; j < 3; j++) couleurs[i * FLOTS + (k * 9 + v) * 3 + j] = (curC[i * 3 + j] * (1 - fondu) + teinteCoin[q * 3 + j] * fondu) * (1 - sable) + s[j] * sable; }
   geoTerre.attributes.color.needsUpdate = true; }
 majRelief(); majCouleurs();
@@ -779,7 +786,7 @@ const piece = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE
 // dans le lot
 const maquettes = { production: [], fret: [], formation: [], sites: [] }, plates = new Map();
 // Les arrondis gardent leurs normales lisses ; seules les formes taillées (roche, feuillage) montrent leurs facettes
-const TAILLEES = new Set(), plate = geo => { if (!plates.has(geo)) { const g = geo.index ? geo.toNonIndexed() : geo; if (TAILLEES.has(geo)) g.computeVertexNormals(); plates.set(geo, g); } return plates.get(geo); };
+const TAILLEES = new Set(), plate = geo => { if (!plates.has(geo)) { const taillee = TAILLEES.has(geo), g = taillee && geo.index ? geo.toNonIndexed() : geo; if (taillee) g.computeVertexNormals(); plates.set(geo, g); } return plates.get(geo); };
 // Assombrissement du sol au bord des maquettes, dégradé en couronne : trop fin pour la carte d'ombre, il les pose sur le terrain.
 // Absent de « Décider », où il ternirait la note de la case
 const OMBRE_CONTACT = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -791,7 +798,7 @@ const poser = g => { g.updateMatrixWorld(true); const c = g.userData.contact; if
 function enLot(calque, sujet) { const pieces = []; for (const g of maquettes[calque]) g.traverse(o => { if (o.isMesh) pieces.push(o); });
   // Ce qui bouge a son lot, sans ombre : la carte des ombres n'est pas refaite à chaque image, l'ombre resterait sur place
   for (const bouge of [false, true]) { const ps = pieces.filter(o => (o.parent.name === "mobile") === bouge); if (!ps.length) continue;
-    const geos = [...new Set(ps.flatMap(o => [o.geometry, o.geometry.userData.loin || o.geometry]))], lot = new THREE.BatchedMesh(ps.length, geos.reduce((n, g) => n + g.attributes.position.count, 0), 0, PEINTURE), ids = new Map(geos.map(g => [g, lot.addGeometry(g)]));
+    const geos = [...new Set(ps.flatMap(o => [o.geometry, o.geometry.userData.loin || o.geometry]))], lot = new THREE.BatchedMesh(ps.length, geos.reduce((n, g) => n + g.attributes.position.count, 0), geos.reduce((n, g) => n + g.index.count, 0), PEINTURE), ids = new Map(geos.map(g => [g, lot.addGeometry(g)]));
     lot.sortObjects = false; lot.castShadow = !bouge; lot.receiveShadow = true; lot.sujets = [];
     for (const o of ps) { o.lot = lot; o.idLot = lot.addInstance(ids.get(o.geometry)); o.details = [o.geometry, o.geometry.userData.loin || o.geometry].map(g => ids.get(g)); lot.sujets[o.idLot] = o.userData[sujet]; }
     markers[calque].add(lot); }
@@ -799,7 +806,7 @@ function enLot(calque, sujet) { const pieces = []; for (const g of maquettes[cal
   for (const g of maquettes[calque]) { g.userData.calque = markers[calque]; poserAuSol(g); g.position.y = g.userData.y; poser(g); } }
 // Sous cette taille à l'écran, en pixels, une maquette prend sa version lointaine ; la marge évite qu'elle hésite entre les deux
 const TAILLE_LOIN = 70, ARBRE_LOIN = 8;
-function choisirDetail() { const parPixel = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+function choisirDetail() { const parPixel = renderer.domElement.height / finesse / (2 * Math.tan(camera.fov * Math.PI / 360));
   for (const calque of Object.keys(maquettes)) if (markers[calque].visible) for (const g of maquettes[calque]) { const u = g.userData, loin = g.scale.x * parPixel / camera.position.distanceTo(g.position) < TAILLE_LOIN * (u.loin ? 1.1 : 1);
     if (loin === !!u.loin) continue; u.loin = loin; g.traverse(o => { if (o.lot) o.lot.setGeometryIdAt(o.idLot, o.details[+loin]); }); }
   if (markers.vegetation.visible) for (const m of markers.vegetation.children) { const v = m.userData.vues; m.geometry = v.taille * parPixel / camera.position.distanceTo(v.centre) < ARBRE_LOIN * (m.geometry === v.loin ? 1.1 : 1) ? v.loin : v.pres; }
@@ -823,22 +830,27 @@ const modele = (g, nom, x, y, z, s = 1, ry = 0, accent = null, sy = s, sz = s) =
 // `loin` : la même maquette vue de loin, arrondis à peu de facettes, sans les pièces plus petites qu'un pixel
 const PIECE_MIN = .02;
 // `sol` : la pièce touche le sol, son pied s'assombrit
-function fondre(g, loin = false, sol = true) { g.updateMatrixWorld(true); const inverse = g.matrixWorld.clone().invert(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3(), pos = [], nor = [], cl = [], ef = []; let rang = 0;
+// Les sommets partagés le restent : dépliée triangle par triangle, une maquette en calculait deux à trois fois plus à chaque image
+function fondre(g, loin = false, sol = true) { g.updateMatrixWorld(true); const inverse = g.matrixWorld.clone().invert(), nm = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3(), parts = []; let rang = 0, sommets = 0, coins = 0;
   const visiter = o => { if (o !== g && o.name === "mobile") return; for (const e of o.children) visiter(e); if (!o.isMesh || (loin && o.geometry.userData.loin === null)) return;
-    const geo = plate(loin && o.geometry.userData.loin || o.geometry), gc = geo.attributes.color, gp = geo.attributes.position, gn = geo.attributes.normal, c = o.material.emissive.clone().multiplyScalar(o.material.emissiveIntensity).add(o.material.color), nuance = .95 + .1 * hash(++rang, 3), effet = o.material.userData.effet || [0, 0, 0, 0];
-    m.multiplyMatrices(inverse, o.matrixWorld); nm.getNormalMatrix(m);
+    const geo = plate(loin && o.geometry.userData.loin || o.geometry), m = new THREE.Matrix4().multiplyMatrices(inverse, o.matrixWorld), nuance = .95 + .1 * hash(++rang, 3);
     if (loin) { if (!geo.boundingBox) geo.computeBoundingBox(); if (geo.boundingBox.getSize(p).multiply(n.setFromMatrixScale(m)).length() < PIECE_MIN) return; }
-    for (let k = 0; k < gp.count; k++) {
-      p.fromBufferAttribute(gp, k).applyMatrix4(m); n.fromBufferAttribute(gn, k).applyMatrix3(nm).normalize(); const pied = nuance * (!sol || g.name === "mobile" || effet[3] > 0 ? 1 : .7 + .3 * Math.min(1, Math.max(0, p.y - SOL) / .13 + Math.max(0, n.y)));
-      pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); cl.push(c.r * pied * (gc ? gc.getX(k) : 1), c.g * pied * (gc ? gc.getY(k) : 1), c.b * pied * (gc ? gc.getZ(k) : 1)); ef.push(...effet); } };
-  visiter(g); const geo = new THREE.BufferGeometry(); for (const [nom, v] of [["position", pos], ["normal", nor], ["color", cl]]) geo.setAttribute(nom, new THREE.Float32BufferAttribute(v, 3)); geo.setAttribute("effet", new THREE.Float32BufferAttribute(ef, 4)); return geo; }
+    parts.push({ geo, m, nuance, matiere: o.material }); sommets += geo.attributes.position.count; coins += (geo.index || geo.attributes.position).count; };
+  visiter(g); const pos = new Float32Array(sommets * 3), nor = new Float32Array(sommets * 3), cl = new Float32Array(sommets * 3), ef = new Float32Array(sommets * 4), index = new Uint32Array(coins); let v = 0, i = 0;
+  for (const { geo, m, nuance, matiere } of parts) { const { position: gp, normal: gn, color: gc } = geo.attributes, c = matiere.emissive.clone().multiplyScalar(matiere.emissiveIntensity).add(matiere.color), effet = matiere.userData.effet || [0, 0, 0, 0], uni = !sol || g.name === "mobile" || effet[3] > 0; nm.getNormalMatrix(m);
+    if (geo.index) for (const k of geo.index.array) index[i++] = v + k; else for (let k = 0; k < gp.count; k++) index[i++] = v + k;
+    for (let k = 0; k < gp.count; k++, v++) {
+      p.fromBufferAttribute(gp, k).applyMatrix4(m).toArray(pos, v * 3); n.fromBufferAttribute(gn, k).applyMatrix3(nm).normalize().toArray(nor, v * 3); const pied = nuance * (uni ? 1 : .7 + .3 * Math.min(1, Math.max(0, p.y - SOL) / .13 + Math.max(0, n.y)));
+      cl[v * 3] = c.r * pied * (gc ? gc.getX(k) : 1); cl[v * 3 + 1] = c.g * pied * (gc ? gc.getY(k) : 1); cl[v * 3 + 2] = c.b * pied * (gc ? gc.getZ(k) : 1); ef.set(effet, v * 4); } }
+  const geo = new THREE.BufferGeometry(); for (const [nom, t, k] of [["position", pos, 3], ["normal", nor, 3], ["color", cl, 3], ["effet", ef, 4]]) geo.setAttribute(nom, new THREE.BufferAttribute(t, k)); geo.setIndex(new THREE.BufferAttribute(index, 1)); return geo; }
 const PEINTURE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, envMap: CIEL, shadowSide: THREE.DoubleSide }), modeles = new Map();
 // Foyers : cercles au sol (x, z, rayon, retard du saut ; négatif, il ne saute pas) où la carte garde ses couleurs quand une case est
 // choisie : lumière chaude dedans, froide et éteinte dehors, sous la brume. Tout est calculé dans les matières : ni matrice ni ombre à refaire quand une tuile saute
-const NB_MAX_FOYERS = 48, FOYERS = { value: Array.from({ length: NB_MAX_FOYERS }, () => new THREE.Vector4()) }, NB_FOYERS = { value: 0 }, VOILE = { value: 0 }, VOILE_SOL = { value: 0 };
+// `cadre` les entoure tous : hors de lui, un sommet ou un pixel n'a pas à les parcourir
+const NB_MAX_FOYERS = 48, FOYERS = { value: Array.from({ length: NB_MAX_FOYERS }, () => new THREE.Vector4()) }, NB_FOYERS = { value: 0 }, CADRE_FOYERS = { value: new THREE.Vector4() }, VOILE = { value: 0 }, VOILE_SOL = { value: 0 };
 const mise = { nb: 0, voile: 0, sol: 0, brume: 0, cartes: new Set() };
-const voiler = (materiau, voile = VOILE, saute = false) => { const avant = materiau.onBeforeCompile, cle = materiau.customProgramCacheKey(); materiau.onBeforeCompile = (sh, r) => { avant.call(materiau, sh, r); Object.assign(sh.uniforms, { temps: TEMPS, foyers: FOYERS, nbFoyers: NB_FOYERS, voile });
-  sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nuniform float temps, voile; uniform int nbFoyers; uniform vec4 foyers[${NB_MAX_FOYERS}]; varying float vVoile;`).replace("#include <begin_vertex>", `#include <begin_vertex>
+const voiler = (materiau, voile = VOILE, saute = false) => { const avant = materiau.onBeforeCompile, cle = materiau.customProgramCacheKey(); materiau.onBeforeCompile = (sh, r) => { avant.call(materiau, sh, r); Object.assign(sh.uniforms, { temps: TEMPS, foyers: FOYERS, nbFoyers: NB_FOYERS, cadre: CADRE_FOYERS, voile });
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nuniform float temps, voile; uniform int nbFoyers; uniform vec4 cadre, foyers[${NB_MAX_FOYERS}]; varying float vVoile;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 vVoile = voile;
 if (nbFoyers > 0) { mat4 lieu = modelMatrix;
 #ifdef USE_BATCHING
@@ -847,7 +859,7 @@ lieu = lieu * batchingMatrix;
 #ifdef USE_INSTANCING
 lieu = lieu * instanceMatrix;
 #endif
-vec2 ici = (lieu * vec4(position, 1.)).xz; for (int i = 0; i < ${NB_MAX_FOYERS}; i++) { if (i >= nbFoyers) break; vec4 f = foyers[i]; if (distance(ici, f.xy) > f.z) continue; vVoile = -voile;
+vec2 ici = (lieu * vec4(position, 1.)).xz; if (all(greaterThan(ici, cadre.xy)) && all(lessThan(ici, cadre.zw))) for (int i = 0; i < ${NB_MAX_FOYERS}; i++) { if (i >= nbFoyers) break; vec4 f = foyers[i]; if (distance(ici, f.xy) > f.z) continue; vVoile = -voile;
   ${saute ? "float u = fract(temps / 3.6 - f.w) / .16; if (f.w >= 0. && u < 1.) { transformed += vec3(lieu[0].y / dot(lieu[0].xyz, lieu[0].xyz), lieu[1].y / dot(lieu[1].xyz, lieu[1].xyz), lieu[2].y / dot(lieu[2].xyz, lieu[2].xyz)) * f.z * .4 * sin(u * 3.1416); break; }" : ""} } }`);
   sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vVoile;").replace("#include <opaque_fragment>", "if (vVoile > 0.) outgoingLight = mix(outgoingLight, mix(outgoingLight, vec3(dot(outgoingLight, vec3(.2126, .7152, .0722))), .6) * vec3(.52, .62, .76) + vec3(.07, .1, .135), vVoile);\nelse outgoingLight *= 1. - vVoile * vec3(.24, .17, .05);\n#include <opaque_fragment>"); };
   materiau.customProgramCacheKey = () => cle + "voile" + saute; return materiau; };
@@ -877,17 +889,24 @@ voiler(PEINTURE, VOILE, !REDUCED); voiler(landMesh.material, VOILE_SOL);
 const NUEES = (() => { const N = 128, d = new Uint8Array(N * N), P = 16, h = (x, y) => hash((x + P) % P + 3, (y + P) % P + 11), lisse = f => f * f * (3 - 2 * f), mele = (a, b, k) => a + (b - a) * k;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * P, v = y / N * P, i = Math.floor(u), j = Math.floor(v), a = lisse(u - i), b = lisse(v - j); d[y * N + x] = 255 * mele(mele(h(i, j), h(i + 1, j), a), mele(h(i, j + 1), h(i + 1, j + 1), a), b); }
   const t = new THREE.DataTexture(d, N, N, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return { value: t }; })();
-const NAPPES = 3, HAUT_BRUME = .5 * R, BRUME = { value: 0 }, SOLEIL_BRUME = { value: new THREE.Vector2() }, JOUR = { value: 1 };
+// Mélanger une nappe à l'écran coûte bien plus que la calculer. De loin, où leur étagement ne se voit plus, les trois se composent donc
+// en un passage à la hauteur du milieu, chacune décalée comme la perspective le ferait
+const NAPPES = 3, BRUME_LOIN = 34, SEULE = { value: 0 }, HAUT_BRUME = .5 * R, BRUME = { value: 0 }, SOLEIL_BRUME = { value: new THREE.Vector2() }, JOUR = { value: 1 };
 const brume = new THREE.InstancedMesh(geoTerre, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-  uniforms: { nuees: NUEES, temps: TEMPS, foyers: FOYERS, nbFoyers: NB_FOYERS, brume: BRUME, soleil: SOLEIL_BRUME, jour: JOUR },
-  vertexShader: `varying vec3 vP; varying float vN; void main() { vN = (float(gl_InstanceID) + 1.) / ${NAPPES}.; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(0., vN * ${HAUT_BRUME.toFixed(3)}, 0.), 1.); }`,
-  fragmentShader: `uniform sampler2D nuees; uniform float temps, brume, jour; uniform vec2 soleil; uniform int nbFoyers; uniform vec4 foyers[${NB_MAX_FOYERS}]; varying vec3 vP; varying float vN;
-void main() { vec2 p = vP.xz + vN * vec2(.35, .2), g = p * .42 + vec2(temps * .035, temps * .02);
-  float gros = texture2D(nuees, g / 16.).r, m = gros * .6 + texture2D(nuees, (p * 1.15 + vec2(-temps * .05, temps * .03)) / 16.).r * .4, a = mix(.75 - .6 * vN, 1., smoothstep(.12 + .4 * vN, .5 + .42 * vN, m)) * smoothstep(.14, .4, vP.y) * brume * .56; if (a < .01) discard;
-  float bord = 9.; for (int i = 0; i < ${NB_MAX_FOYERS}; i++) { if (i >= nbFoyers) break; bord = min(bord, distance(vP.xz, foyers[i].xy) - foyers[i].z); }
+  uniforms: { nuees: NUEES, temps: TEMPS, foyers: FOYERS, nbFoyers: NB_FOYERS, cadre: CADRE_FOYERS, brume: BRUME, soleil: SOLEIL_BRUME, jour: JOUR, seule: SEULE },
+  vertexShader: `uniform float seule; varying vec3 vP; varying float vN; void main() { vN = seule > .5 ? 2. / 3. : (float(gl_InstanceID) + 1.) / ${NAPPES}.; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(0., vN * ${HAUT_BRUME.toFixed(3)}, 0.), 1.); }`,
+  fragmentShader: `uniform sampler2D nuees; uniform float temps, brume, jour, seule; uniform vec2 soleil; uniform int nbFoyers; uniform vec4 cadre, foyers[${NB_MAX_FOYERS}]; varying vec3 vP; varying float vN;
+vec4 nappe(vec2 sol, float vN) { vec2 p = sol + vN * vec2(.35, .2), g = p * .42 + vec2(temps * .035, temps * .02);
+  float gros = texture2D(nuees, g / 16.).r, m = gros * .6 + texture2D(nuees, (p * 1.15 + vec2(-temps * .05, temps * .03)) / 16.).r * .4, a = mix(.75 - .6 * vN, 1., smoothstep(.12 + .4 * vN, .5 + .42 * vN, m)) * smoothstep(.14, .4, vP.y) * brume * .56; if (a < .01) return vec4(0.);
+  // À plus de 4 d'un foyer, ses bords dorés ne se voient plus
+  float bord = 9.; if (all(greaterThan(sol, cadre.xy - 4.)) && all(lessThan(sol, cadre.zw + 4.))) for (int i = 0; i < ${NB_MAX_FOYERS}; i++) { if (i >= nbFoyers) break; bord = min(bord, distance(sol, foyers[i].xy) - foyers[i].z); }
   float clair = clamp(.5 + (gros - texture2D(nuees, (g + soleil * .13) / 16.).r) * 2. + .25 * vN, 0., 1.);
   vec3 c = mix(vec3(.36, .46, .6), vec3(1., .95, .86), clair); c = mix(c, vec3(1., .82, .56), .55 * exp(-max(bord, 0.) * 1.8)) * jour;
-  a *= smoothstep(-.05, .55, bord); gl_FragColor = vec4(c, a); }` }), NAPPES);
+  return vec4(c, a * smoothstep(-.05, .55, bord)); }
+void main() { if (seule < .5) { gl_FragColor = nappe(vP.xz, vN); if (gl_FragColor.a < .01) discard; return; }
+  vec3 vue = vP + vec3(0., vN * ${HAUT_BRUME.toFixed(3)}, 0.) - cameraPosition; vec2 pas = vue.xz / vue.y * ${(HAUT_BRUME / NAPPES).toFixed(4)}; vec4 somme = vec4(0.);
+  for (int k = 1; k <= ${NAPPES}; k++) { vec4 n = nappe(vP.xz + pas * float(k - 2), float(k) / ${NAPPES}.); somme = vec4(n.rgb * n.a, n.a) + somme * (1. - n.a); }
+  if (somme.a < .01) discard; gl_FragColor = vec4(somme.rgb / somme.a, somme.a); }` }), NAPPES);
 for (let k = 0; k < NAPPES; k++) brume.setMatrixAt(k, new THREE.Matrix4());
 brume.frustumCulled = false; brume.renderOrder = 4; brume.visible = false; brume.raycast = () => {}; scene.add(brume);
 // L'eau d'une crue est la seule matière transparente des tuiles : on y voit les maisons et l'usine englouties
@@ -1272,7 +1291,7 @@ function lancerVague(x, z) { vagueLancee = true; if (REDUCED) return; const t = 
   // Au-delà de 20 s de trajet (l'outre-mer, vu de métropole), les cases sautent ensemble : la boucle d'animation s'arrête
   land.forEach((c, i) => { depart[i] = t + Math.min(20, Math.hypot(c.x - x, c.z - z) / VITESSE_VAGUE); passe[i] = 0; }); animating = true; }
 function secherTerre() { if (REDUCED) return; depart.fill(Infinity);
-  land.forEach((c, i) => { const s = col("#cdb68c").offsetHSL(0, 0, (hash(c.r, c.c) - .5) * .05); s.toArray(curC, i * 3); }); majCouleurs(); }
+  land.forEach((c, i) => { const s = col("#cdb68c").offsetHSL(0, 0, (hash(c.r, c.c) - .5) * .05); s.toArray(curC, i * 3); }); touchees.fill(1); majCouleurs(); }
 // Curseur horaire : régions de la carte affichée qui ont un profil de 24 h (Corse, outre-mer hors Mayotte)
 const HORAIRE = DATA.horaire || {};
 let heure = null;
@@ -1290,7 +1309,7 @@ function majHeure() { const panneau = document.getElementById("heure"), regions 
   document.getElementById("heureRaz").hidden = heure === null; if (heure !== null) document.getElementById("heureCurseur").value = heure; }
 function poserTuiles() { const L = LENS[lens];
   land.forEach((t, i) => { const [c0, h0] = L.tile(t), c = teinteHeure(t, c0), h = t === tuileLevee ? h0 + LEVEE : h0; c.toArray(tgtC, i * 3); tgtH[i] = h; if (REDUCED) { curH[i] = h; c.toArray(curC, i * 3); } });
-  animating = relief = teintes = true; }
+  animating = relief = teintes = toutReposer = true; }
 function setLens(name) { lens = name; eclairer(LUMIERES[name]); OMBRE_CONTACT.visible = name === "territoire"; PEINT.value = name === "territoire" ? 1 : .15; filet.material.opacity = name === "territoire" ? .09 : .2; const L = LENS[name]; poserTuiles();
   mountains.visible = L.show.includes("mountains");
   for (const [k, g] of Object.entries(markers)) g.visible = L.show.includes(k);
@@ -1318,13 +1337,15 @@ function eclairerLiens(ks, seule = null) { choisies = ks; caseChoisie = seule; f
   for (const t of lues) for (const { n } of meilleures(t)) cases.set(n, NOTE[4]);
   for (const [t, teinte] of cases) { foyers.unshift([t.x, t.z, R * .9, -1]); if (!teinte) continue;
     const m = anneauAuSol(R * .84, R * .96, new THREE.MeshBasicMaterial({ color: col(teinte), transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); m.position.set(t.x, 0, t.z); m.userData = { i: t.i, dy: .045, anneau: true }; scene.add(m); followers.push(m); poserAuSol(m); anneauxLies.push(m); }
-  mise.cartes = new Set([...cases.keys()].map(t => t.g)); mise.nb = Math.min(NB_MAX_FOYERS, foyers.length); foyers.slice(0, NB_MAX_FOYERS).forEach((f, i) => FOYERS.value[i].set(...f)); }
+  mise.cartes = new Set([...cases.keys()].map(t => t.g)); mise.nb = Math.min(NB_MAX_FOYERS, foyers.length); const gardes = foyers.slice(0, NB_MAX_FOYERS); gardes.forEach((f, i) => FOYERS.value[i].set(...f));
+  const borne = (k, signe) => signe * Math.max(...gardes.map(f => signe * f[k] + f[2])); CADRE_FOYERS.value.set(borne(0, -1), borne(1, -1), borne(0, 1), borne(1, 1)); }
 function animerChoix(t, monde) { const actif = mise.nb > 0 && !monde && mise.cartes.has(carte), vers = (v, c) => REDUCED || Math.abs(c - v) < .004 ? c : v + (c - v) * .07;
   // Dans « Décider », le sol garde ses teintes sous la brume : la couleur d'une case y est un constat
   mise.voile = vers(mise.voile, actif ? .8 : 0); mise.sol = VOILE_SOL.value = vers(mise.sol, actif && lens === "territoire" ? .8 : 0);
   mise.brume = vers(mise.brume, actif ? 1 : 0);
   // De très près, la caméra passerait au travers des nappes : elles se dissipent
   BRUME.value = mise.brume * Math.max(0, Math.min(1, (camera.position.distanceTo(controls.target) - 5) / 7)); brume.visible = BRUME.value > 0;
+  SEULE.value = +(camera.position.distanceTo(controls.target) > BRUME_LOIN); brume.count = SEULE.value ? 1 : NAPPES;
   const l = Math.hypot(soleilDir[0], soleilDir[2]); SOLEIL_BRUME.value.set(soleilDir[0] / l, soleilDir[2] / l); JOUR.value = .45 + .55 * Math.min(1, sun.intensity / (lumiere.soleil * Math.PI));
   if (!REDUCED) anneauxLies.forEach((m, k) => { m.material.opacity = .45 + .4 * Math.sin(t * 2.4 - k * .7); });
   for (const { batiment: b } of ADRESSES) { const s = b && b.userData.signal; if (!s || !s.cible) continue; const part = REDUCED ? 1 : .05;
@@ -1817,10 +1838,13 @@ function montrerPaire(t) { const img = $("voisine"); if (img) { const n = meille
 // Le canevas suit sa place dans l'encart ; il reste hors de l'encart pour pouvoir y voler depuis la carte
 function animerTuile(t) { if (!tuile3d.active) return; const place = $("tuilePlace"); if (!place) return cacherTuile();
   const b = place.getBoundingClientRect(), n = Math.round(Math.min(b.width, b.height)); tuile3d.el.hidden = !n; if (!n) return;
-  if (n !== tuile3d.taille) { tuile3d.taille = n; tuile3d.renderer.setSize(n, n, false); tuile3d.el.style.width = tuile3d.el.style.height = n + "px"; }
+  // Une fois l'arrivée jouée, sa rotation lente se contente d'une image sur deux : elle coûtait un quart du débit
+  const retaillee = n !== tuile3d.taille, passee = tuile3d.fini && !retaillee && (tuile3d.impaire = !tuile3d.impaire);
+  if (retaillee) { tuile3d.taille = n; tuile3d.renderer.setSize(n, n, false); tuile3d.el.style.width = tuile3d.el.style.height = n + "px"; }
   tuile3d.el.style.left = b.left + (b.width - n) / 2 + "px"; tuile3d.el.style.top = b.top + (b.height - n) / 2 + "px";
   // Le canevas ne dépasse pas de l'encart quand celui-ci défile
   const cadre = (place.closest(".corps") || cityEl).getBoundingClientRect(); tuile3d.el.style.clipPath = `inset(${Math.max(0, cadre.top - b.top)}px 0 ${Math.max(0, b.bottom - cadre.bottom)}px 0)`;
+  if (passee) return;
   if (!REDUCED) { tuile3d.groupe.rotation.y = t * .22; for (const o of tuile3d.mobiles) mouvoir(o, t); tuile3d.pollen.rotation.y = -t * .5; tuile3d.pollen.material.opacity = .65 + .3 * Math.sin(t * 1.3); if (!tuile3d.fini) animerPousse(performance.now() / 1000 - tuile3d.t0); }
   tuile3d.renderer.render(tuile3d.scene, tuile3d.camera); }
 // Effet de zoom : le canevas part de la case à l'écran et vient se ranger à gauche du résumé
@@ -1841,19 +1865,29 @@ for (const t of tuilesAdresses) if (t.land) decorerCase(t);
 const barre = document.querySelector(".topbar");
 function resize() { document.documentElement.style.setProperty("--haut", barre.offsetHeight + "px"); renderer.setSize(innerWidth, innerHeight); tuile3d.taille = 0; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize();
+// Une puce lente ne tient pas le débit en pleine résolution : elle baisse par paliers pendant un mouvement, où la perte de netteté ne se
+// voit pas, et revient dès l'arrêt. Chaque mouvement retente un palier au-dessus : un ralentissement passager ne pénalise pas la suite
+const FINESSE_MAX = Math.min(devicePixelRatio, 2), IMAGE_LENTE = 22, vueAvant = new THREE.Vector3(); let finesse = 1, finesseMouvement = 1, dernier = 0, duree = 16, bouge = 0, attente = 0, toutReposer = true, ombresEnRetard = false, imageOmbre = 0;
+function adapterFinesse(ms) { const dt = ms - dernier, enMouvement = ms - bouge < 250; dernier = ms;
+  if (vol || camera.position.distanceToSquared(vueAvant) > 1e-6) { if (!enMouvement) { finesseMouvement = Math.min(1, finesseMouvement + .1); duree = 16; attente = 8; } bouge = ms; } vueAvant.copy(camera.position);
+  // Un onglet revenu au premier plan rend une durée qui ne dit rien de la puce
+  if (enMouvement && dt < 250) { duree += (dt - duree) * .2; if (attente) attente--; else if (duree > IMAGE_LENTE && finesseMouvement > .6) { finesseMouvement = Math.max(.6, finesseMouvement - .1); attente = 8; } }
+  const voulue = enMouvement ? finesseMouvement : 1; if (voulue !== finesse) { finesse = voulue; renderer.setPixelRatio(FINESSE_MAX * finesse); } }
 function tick(ms) {
-  const t = ms / 1000;
-  if (animating) { let moving = false, hauteursBougees = false;
+  const t = ms / 1000; adapterFinesse(ms);
+  if (animating) { let moving = false, hauteursBougees = false; const bougees = [];
     for (let i = 0; i < land.length; i++) { if (t < depart[i]) { moving = true; continue; }
       // La case saute au passage du front, ses maquettes avec elle
-      const h = curH[i]; if (!passe[i]) { passe[i] = 1; curH[i] += .42 * PS; }
+      let change = false; const h = curH[i]; if (!passe[i]) { passe[i] = 1; curH[i] += .42 * PS; }
       const dh = tgtH[i] - curH[i]; if (Math.abs(dh) > .003) { curH[i] += dh * .12; moving = true; } else curH[i] = tgtH[i];
       if (curH[i] !== h) relief = true;
-      for (let j = 0; j < 3; j++) { const q = i * 3 + j, dc = tgtC[q] - curC[q]; if (dc !== 0) teintes = true; if (Math.abs(dc) > .002) { curC[q] += dc * .14; moving = true; } else curC[q] = tgtC[q]; }
-      if (curH[i] !== h) hauteursBougees = true; }
-    if (hauteursBougees) majRelief(); if (teintes) { teintes = false; majCouleurs(); }
+      for (let j = 0; j < 3; j++) { const q = i * 3 + j, dc = tgtC[q] - curC[q]; if (dc !== 0) teintes = true; if (Math.abs(dc) > .002) { curC[q] += dc * .14; moving = true; } else curC[q] = tgtC[q]; if (dc !== 0) change = true; }
+      if (curH[i] !== h) hauteursBougees = change = true; if (change) bougees.push(i); }
+    if (toutReposer) touchees.fill(1); else toucher(bougees); if (hauteursBougees) majRelief(); if (teintes) { teintes = false; majCouleurs(); }
     [regionBand, depBand, selBand, hoverBand, adresseBand].forEach(b => b.update()); animating = moving; }
-  if (relief) followers.forEach(poserAuSol);
+  // Un ruban couvre plusieurs cases : il se repose toujours
+  const aReposer = g => toutReposer || g.userData.cases || touchees[g.userData.i];
+  if (relief) for (const g of followers) if (aReposer(g)) poserAuSol(g);
   if (!REDUCED) TEMPS.value = t % 1000;
   const distVue = camera.position.distanceTo(controls.target);
   for (const g of followers) { const u = g.userData; g.position.y = u.y + (u.dy || 0);
@@ -1862,7 +1896,9 @@ function tick(ms) {
     if (u.pollen && !REDUCED) { g.rotation.y = t * .16; g.position.y += .14 * Math.sin(t * .9); }
     if (u.ring && !REDUCED) { const s = 1 + ((t * .6) % 1) * .35; g.scale.set(s, 1, s); draper(g); g.material.opacity = .85 * (1 - (t * .6) % 1); } }
   // La vague met plus d'une minute à atteindre l'outre-mer : seules les images où une case a bougé reposent maquettes et ombres
-  if (relief) { relief = false; Object.values(maquettes).forEach(l => l.forEach(poser)); renderer.shadowMap.needsUpdate = true; }
+  if (relief) { for (const l of Object.values(maquettes)) for (const g of l) if (aReposer(g)) poser(g); relief = toutReposer = false; ombresEnRetard = true; }
+  // Une ombre en retard de deux images ne se voit pas sur une case qui saute ; la refaire à chaque image prenait un tiers du temps
+  if (ombresEnRetard && (!animating || !(imageOmbre++ % 3))) { ombresEnRetard = false; renderer.shadowMap.needsUpdate = true; }
   if (vol) { const k = Math.min(1, (ms - vol.t0) / vol.d), e = k * k * k * (k * (6 * k - 15) + 10), a = vol.fromA.clone().lerp(vol.toA, e).normalize();
     // Distance géométrique : du monde à la case, la plongée garde la même allure à l'œil
     controls.target.lerpVectors(vol.fromT, vol.toT, e); camera.position.copy(controls.target).addScaledVector(a, vol.d0 * Math.pow(vol.d1 / vol.d0, e));
@@ -1885,31 +1921,35 @@ if (!adresseTile) { ficheVide(); setTimeout(() => lancerVague(mondeCentre.x, mon
 else if (!VERDICT) showDep(DATA.adresse.departement, adresseTile);
 if (PLUSIEURS) { if (REDUCED) vueAdresses(true); else { showCote(); setTimeout(() => vueAdresses(false, 2400), 700); } }
 else if (adresseTile) { if (REDUCED) vueAdresse(true); else { if (VERDICT) showVerdict(true); setTimeout(() => VERDICT ? vueAdresse(false, 2400) : allerA(adresseTile.x, adresseTile.z, 26, false, { duree: 2400, apres: sortirTuile, devance: .78 }), 700); } }
-requestAnimationFrame(tick);
+// Les programmes se compilent ensemble, page réactive, avant la première image
+renderer.compileAsync(scene, camera).then(() => requestAnimationFrame(ms => { tick(ms);
+  // Ceux de la tuile de la fiche suivent la première image : compilés à son arrivée, ils figeaient la page une demi-seconde
+  setTimeout(() => { if (tuile3d.active) return; montrerTuile(adresseTile && adresseTile.land ? adresseTile : land[0]); cacherTuile(); tuile3d.renderer.compileAsync(tuile3d.scene, tuile3d.camera); }); }));
 </script>
 <script type="module">
 // three.js ne se charge plus par <script> et un module ne s'importe pas en file:// : chaque module
 // embarqué en texte devient une URL blob:, ses imports réécrits vers l'URL du module dont il dépend
 const texte = id => document.getElementById(id).textContent;
 const module = code => URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+// Décodeur du navigateur s'il existe ; sinon une boucle, `Uint8Array.from` étant bien plus lente sur neuf millions de caractères
+const octets = base64 => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(base64); const s = atob(base64), t = new Uint8Array(s.length); for (let k = 0; k < t.length; k++) t[k] = s.charCodeAt(k); return t; };
 // Les trois images d'une matière de Blender (normale, teinte, rugosité) tiennent en une couche : pente en rouge et vert, rugosité
 // en bleu, teinte en alpha, ramenée à sa moyenne (128) pour qu'une texture ne change pas la couleur d'une pièce. La couche 0 est neutre
 async function lireMatieres(glb) { const taille = new DataView(glb).getUint32(12, true), doc = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, taille))), cote = 256;
   const source = t => doc.images[doc.textures[t.index].extensions.EXT_texture_webp.source], toile = new OffscreenCanvas(cote, cote).getContext("2d", { willReadFrequently: true });
   const pixels = async t => { const image = source(t), v = doc.bufferViews[image.bufferView]; toile.drawImage(await createImageBitmap(new Blob([new Uint8Array(glb, 28 + taille + (v.byteOffset || 0), v.byteLength)], { type: image.mimeType })), 0, 0); return toile.getImageData(0, 0, cote, cote).data; };
   const matieres = doc.materials.filter(m => m.extras && m.extras.rang), n = cote * cote, data = new Uint8Array(n * 4 * (matieres.length + 1)).fill(128), rangs = {}, reglages = [[1, 0]];
-  for (const m of matieres) { const { rang, pas, metal } = m.extras, pbr = m.pbrMetallicRoughness, [relief, teinte, rugosite] = [await pixels(m.normalTexture), await pixels(pbr.baseColorTexture), await pixels(pbr.metallicRoughnessTexture)];
+  await Promise.all(matieres.map(async m => { const { rang, pas, metal } = m.extras, pbr = m.pbrMetallicRoughness, [relief, teinte, rugosite] = await Promise.all([m.normalTexture, pbr.baseColorTexture, pbr.metallicRoughnessTexture].map(pixels));
     const clarte = Float32Array.from({ length: n }, (_, k) => (teinte[k * 4] / 255) ** 2.2), moyenne = clarte.reduce((a, b) => a + b) / n;
     for (let k = 0; k < n; k++) data.set([relief[k * 4], 255 - relief[k * 4 + 1], rugosite[k * 4 + 1], Math.min(255, 128 * clarte[k] / moyenne)], (rang * n + k) * 4);
-    rangs[m.name.replace("matiere_", "")] = rang; reglages[rang] = [pas, metal]; }
+    rangs[m.name.replace("matiere_", "")] = rang; reglages[rang] = [pas, metal]; }));
   return { data, cote, rangs, reglages, etalonnage: doc.scenes[0].extras }; }
 try {
   const coeur = module(texte("three-core"));
   const three = module(texte("three-module").replaceAll("'./three.core.js'", `'${coeur}'`));
   const orbite = module(texte("three-orbit").replace("from 'three'", `from '${three}'`));
   window.THREE = { ...await import(three), ...await import(orbite) };
-  const glb = new Blob([Uint8Array.from(atob(texte("glb").trim()), c => c.charCodeAt(0))]);
-  window.GLB = await new Response(glb.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  window.GLB = await new Response(new Blob([octets(texte("glb").trim())]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   window.MATIERES = await lireMatieres(window.GLB);
 } catch (e) {
   console.error(e);

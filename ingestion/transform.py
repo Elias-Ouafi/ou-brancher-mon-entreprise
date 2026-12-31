@@ -8,6 +8,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 from pyspark.sql import Column as SparkColumn
 from pyspark.sql import DataFrame, Window
@@ -16,6 +17,7 @@ from pyspark.sql import functions as F
 from ingestion.datasets import (
     INGESTED_AT_COLUMN,
     SOURCE_COLUMN,
+    Column,
     ColumnKind,
     DatasetSpec,
     safe_run_id,
@@ -27,6 +29,7 @@ logger = logging.getLogger(__name__)
 PARIS_TZ = ZoneInfo("Europe/Paris")
 PARIS = "Europe/Paris"
 ORDRE = "_ordre"
+INEXISTANT = "_inexistant"
 # Au-delà de 9, l'écriture ralentit beaucoup pour quelques pour cent de moins
 NIVEAU_ZSTD = 9
 
@@ -54,35 +57,52 @@ def _instant_utc(df: DataFrame, name: str, groupe: Sequence[str]) -> DataFrame:
     ete = F.to_utc_timestamp(local, PARIS)
     ambigu = F.from_utc_timestamp(ete + F.expr("INTERVAL 1 HOUR"), PARIS) == local
     occurrence = F.row_number().over(Window.partitionBy(*groupe, local).orderBy(ORDRE))
-    df = df.withColumn(
-        f"_{name}_inexistant", local.isNotNull() & (F.from_utc_timestamp(ete, PARIS) != local)
-    ).withColumn(
-        f"_{name}_utc",
-        F.when(absolu, texte.cast("timestamp"))
-        .when(ambigu & (occurrence > 1), ete + F.expr("INTERVAL 1 HOUR"))
-        .otherwise(ete),
+    return df.withColumns(
+        {
+            INEXISTANT: local.isNotNull() & (F.from_utc_timestamp(ete, PARIS) != local),
+            name: F.when(absolu, texte.cast("timestamp"))
+            .when(ambigu & (occurrence > 1), ete + F.expr("INTERVAL 1 HOUR"))
+            .otherwise(ete),
+        }
     )
-    if inexistant := df.filter(F.col(f"_{name}_inexistant")).select(name).first():
+
+
+def _typee(column: Column) -> SparkColumn:
+    if column.kind is ColumnKind.MEASURE:
+        return F.expr(f"try_cast(trim(`{column.name}`) as double)")
+    texte = _texte(F.col(column.name))
+    return F.coalesce(texte, F.lit("")) if column.vide_si_absent else texte
+
+
+# Valeurs d'origine des lignes désignées, dans l'ordre de la source. Les contrôles lisent le
+# résultat : chaque action Spark de plus recalculerait toute la table
+def _origines(table: pa.Table, brute: pa.Table, name: str, lignes: pa.ChunkedArray) -> pa.Array:
+    rangs = table[ORDRE].filter(lignes).combine_chunks()
+    return brute[name].combine_chunks().take(rangs.sort())
+
+
+def _verifier_instants(table: pa.Table, brute: pa.Table, name: str) -> None:
+    if inexistants := _origines(table, brute, name, table[INEXISTANT]).to_pylist():
         raise NonExistentLocalTimeError(
-            f"{inexistant[0]!r} n'existe pas dans le fuseau Europe/Paris (passage à l'heure d'été)"
+            f"{inexistants[0]!r} n'existe pas dans le fuseau Europe/Paris (passage à l'heure d'été)"
         )
-    if illisible := df.filter(F.col(f"_{name}_utc").isNull()).select(name).first():
-        raise ValueError(f"horodatage illisible : {illisible[0]!r}")
-    return df.drop(name, f"_{name}_inexistant").withColumnRenamed(f"_{name}_utc", name)
+    if illisibles := _origines(table, brute, name, pc.is_null(table[name])).to_pylist():
+        raise ValueError(f"horodatage illisible : {illisibles[0]!r}")
 
 
-# Mesure en double ; une valeur illisible devient nulle et est signalée
-def _mesure(df: DataFrame, name: str) -> DataFrame:
-    valeur = F.expr(f"try_cast(trim(`{name}`) as double)")
-    illisibles = df.filter(_texte(F.col(name)).isNotNull() & valeur.isNull())
-    for (exemple,) in illisibles.select(name).limit(3).collect():
+def _signaler_illisibles(table: pa.Table, brute: pa.Table, name: str) -> None:
+    textes = _origines(table, brute, name, pc.is_null(table[name])).drop_null()
+    for exemple in textes.filter(pc.not_equal(pc.utf8_trim(textes, " "), ""))[:3].to_pylist():
         logger.warning("valeur non numerique ignoree colonne=%s valeur=%r", name, exemple.strip())
-    return df.withColumn(name, valeur)
 
 
 def _table_brute(records: Sequence[dict[str, Any]], spec: DatasetSpec) -> pa.Table:
-    colonnes = {c.name: pa.array([_brut(r.get(c.name)) for r in records], pa.string())
-                for c in spec.columns}  # fmt: skip
+    colonnes = {
+        nom: pa.array(
+            [v if type(v := r.get(nom)) is str else _brut(v) for r in records], pa.string()
+        )
+        for nom in (c.name for c in spec.columns)
+    }
     colonnes[ORDRE] = pa.array(range(len(records)), pa.int64())
     return pa.table(colonnes)
 
@@ -103,33 +123,33 @@ def records_to_table(
     if missing := sorted(set(spec.schema.names) - seen - technical):
         logger.warning("colonnes absentes de la reponse API, remplies a null : %s", missing)
 
-    df = session().createDataFrame(_table_brute(records, spec))
+    brute = _table_brute(records, spec)
     requises = [c.name for c in spec.keys if not c.vide_si_absent]
-    complet = df.filter(_tout([_texte(F.col(n)).isNotNull() for n in requises]))
-    if (ecartes := df.count() - complet.count()) > 0:
-        logger.warning("%d enregistrement(s) sans cle complete %s ignore(s)", ecartes, requises)
-    if complet.isEmpty():
-        return spec.schema.empty_table()
-    df = complet
-
-    groupe = [c.name for c in spec.keys if c.kind is not ColumnKind.INSTANT]
-    for column in spec.columns:
-        if column.kind is ColumnKind.INSTANT:
-            df = _instant_utc(df, column.name, groupe)
-        elif column.kind is ColumnKind.MEASURE:
-            df = _mesure(df, column.name)
-        elif column.vide_si_absent:
-            df = df.withColumn(column.name, F.coalesce(_texte(F.col(column.name)), F.lit("")))
-        else:
-            df = df.withColumn(column.name, _texte(F.col(column.name)))
-
+    instant = spec.instant_column
+    # Un seul `withColumns` : Spark relit toute la table à chaque `withColumn` enchaîné
     df = (
-        df.withColumn(INGESTED_AT_COLUMN, F.lit(ingested_at.astimezone(UTC)).cast("timestamp"))
-        .withColumn(SOURCE_COLUMN, F.lit(spec.dataset_id))
-        .orderBy(*spec.key_names, ORDRE)
-        .select(*spec.schema.names)
+        session()
+        .createDataFrame(brute)
+        .filter(_tout([_texte(F.col(n)).isNotNull() for n in requises]))
+        .withColumns(
+            {c.name: _typee(c) for c in spec.columns if c.name != instant}
+            | {
+                INGESTED_AT_COLUMN: F.lit(ingested_at.astimezone(UTC)).cast("timestamp"),
+                SOURCE_COLUMN: F.lit(spec.dataset_id),
+            }
+        )
     )
-    return _au_schema(df.toArrow(), spec.schema)
+    if instant:
+        df = _instant_utc(df, instant, [n for n in spec.key_names if n != instant])
+    table = df.orderBy(*spec.key_names, ORDRE).toArrow()
+
+    if (ecartes := len(records) - table.num_rows) > 0:
+        logger.warning("%d enregistrement(s) sans cle complete %s ignore(s)", ecartes, requises)
+    if instant:
+        _verifier_instants(table, brute, instant)
+    for column in spec.measures:
+        _signaler_illisibles(table, brute, column.name)
+    return _au_schema(table, spec.schema)
 
 
 def _tout(conditions: list[SparkColumn]) -> SparkColumn:
