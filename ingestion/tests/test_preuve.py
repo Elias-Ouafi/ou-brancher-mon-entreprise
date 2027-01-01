@@ -26,6 +26,7 @@ from ingestion.prix_locaux import EstimationPrix
 from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
 from ingestion.urbanisme import PerimetrePlan, Urbanisme, ZoneUrbanisme
+from reporting.carte import verdict_carte
 from reporting.implantation import generer_rapport_implantation
 
 pytestmark = pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé (uv sync --group dbt)")
@@ -136,6 +137,10 @@ def test_la_preuve_se_lit_dans_chaque_sortie(
     criteres = diagnostic_en_dict(d)["verdict"]["criteres"]
     assert {c["nom"]: c["preuve"] for c in criteres} == preuves(d)
     assert {c["preuve"] for c in criteres} == set(PREUVES)
+    # La carte reçoit le libellé, et rien pour un critère non évalué
+    assert {c["nom"]: c["preuve"] for c in verdict_carte(d)["criteres"]} == {
+        nom: None if p == "inconnu" else PREUVES[p] for nom, p in preuves(d).items()
+    }
     texte = formater_diagnostic(d)
     assert "- Terrain (pour information, mesuré à l'adresse) :" in texte
     assert "- Accès (non évalué) :" in texte

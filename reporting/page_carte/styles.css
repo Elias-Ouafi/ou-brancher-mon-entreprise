@@ -125,7 +125,7 @@ a.btn { text-decoration: none; }
 /* Fiche d'une adresse : la décision et la démarche restent en vue, les critères défilent, les actions restent sous la main */
 .city.fiche { display: flex; flex-direction: column; overflow: hidden; }
 .fiche .corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); }
-.fiche.reduite .corps, .fiche.reduite .actions, .fiche.reduite .demarche, .fiche.reduite .onglets { display: none; }
+.fiche.reduite .suite, .fiche.reduite .actions, .fiche.reduite .demarche, .fiche.reduite .onglets { display: none; }
 .city.fiche.reduite { width: 400px; }
 .city header.tete { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 4px 12px; padding: 14px 14px 12px; }
 .city header.tete.ok { --rc: var(--good); }
@@ -249,6 +249,26 @@ button.hero:hover, button.mini:hover, button.hero:focus-visible, button.mini:foc
 .explication p { margin: 6px 0 0; }
 .communs { font-size: 13px; color: var(--parch-dim); } .communs summary { cursor: pointer; padding: 4px 0; }
 .communs > div { padding: 8px 0; border-bottom: 1px solid var(--gold-dim); } .communs p { margin: 4px 0 0; line-height: 1.4; }
+/* Niveau de preuve : discret, en gris, jamais une couleur qui note */
+.preuve { display: block; font-weight: 400; font-size: 11.5px; color: var(--parch-dim); }
+/* Sous les critères : communes comparables et fichiers sources, repliés */
+.annexe { margin: 0; padding: 0 14px; border-top: 1px solid var(--gold-dim); background: var(--panel); font-size: 12.5px; line-height: 1.45; color: var(--parch-dim); overflow-wrap: anywhere; }
+p.annexe { padding: 10px 14px; }
+.annexe summary { padding: 10px 0; cursor: pointer; }
+.annexe > summary { font-size: 13px; font-weight: 700; color: var(--parch); }
+.annexe > summary small { margin-left: 8px; font-weight: 400; font-size: 12px; color: var(--parch-dim); }
+.annexe p { margin: 0 0 10px; }
+.annexe h4 { margin: 8px 0 2px; font-size: 13px; color: var(--parch); }
+.annexe h4::first-letter { text-transform: uppercase; }
+.annexe h4 small { display: block; font-weight: 400; }
+.annexe ul { list-style: none; margin: 0; padding: 0; }
+.annexe li { display: grid; gap: 1px; padding: 4px 0 8px; }
+.annexe a { color: var(--vert); }
+.annexe code { font-size: 11px; }
+.comparables { width: 100%; border-collapse: collapse; margin-bottom: 4px; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.comparables th, .comparables td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--gold-dim); text-align: left; vertical-align: top; color: var(--parch); }
+.comparables thead th { font-weight: 500; font-size: 11.5px; line-height: 1.3; color: var(--parch-dim); }
+.comparables small { display: block; font-weight: 400; font-size: 11.5px; line-height: 1.3; color: var(--parch-dim); }
 table.cote tr.identique th, table.cote tr.identique td { color: var(--parch-dim); }
 table.cote tr.intitule th { text-align: left; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .reduire svg, .chevron, .parcours, .tuile-info { transition: none; } }
@@ -277,6 +297,7 @@ table.cote tr.intitule th { text-align: left; font-weight: 700; }
 .puissance .reperes span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 /* Plusieurs adresses : onglets pour passer de l'une à l'autre, et tableau côte à côte */
 .onglets { display: flex; gap: 4px; overflow: auto hidden; padding: 6px 10px 0; background: var(--panel); border-bottom: 1px solid var(--gold-dim); }
+.fiche .onglets { flex: none; }
 .onglets button { display: flex; align-items: center; gap: 6px; min-width: 0; font: inherit; font-size: 12.5px; color: var(--parch-dim); background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; padding: 6px 10px; margin-bottom: -1px; cursor: pointer; }
 .onglets button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .onglets button:hover, .onglets button:focus-visible { color: var(--parch); outline: none; }
@@ -333,6 +354,16 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
   .lenses { left: max(16px, env(safe-area-inset-left, 0px)); align-items: center; }
   .explication { padding-left: 14px; }
   .city.fiche.reduite { width: auto; }
+  .city.fiche { display: block; overflow-y: auto; }
+  .fiche .actions { position: sticky; bottom: 0; }
+  /* Une commune par bloc, chaque mesure derrière son nom */
+  .comparables, .comparables tbody { display: block; }
+  .comparables thead { display: none; }
+  .comparables tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--gold-dim); }
+  .comparables tbody th { display: block; padding: 0 0 4px; border: 0; }
+  .comparables td { display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; border: 0; }
+  .comparables td::before { content: attr(data-nom); color: var(--parch-dim); }
+  .comparables td span { text-align: right; }
   .sceau { width: 36px; height: 36px; font-size: 20px; }
   .city header.tete h2 { font-size: 19px; }
   .types { grid-template-columns: 1fr 1fr; }
