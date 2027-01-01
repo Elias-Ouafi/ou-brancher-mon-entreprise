@@ -1,5 +1,6 @@
 -- `rang` numérote les périodes sans trou ; `nb_periodes` dit combien en font une année : deux
--- semestres chez Eurostat, quatre trimestres au Royaume-Uni, un tarif annuel en Suisse
+-- semestres chez Eurostat, quatre trimestres au Royaume-Uni, un tarif annuel en Suisse.
+-- Eurostat écrit 0 un prix de tranche non publié
 select
     pays as code_eurostat,
     tranche,
@@ -8,7 +9,7 @@ select
     2 as nb_periodes,
     prix_eur_kwh
 from {{ source('bronze', 'eurostat_nrg_pc_205_ue') }}
-where fiscalite = 'X_VAT' and prix_eur_kwh is not null
+where fiscalite = 'X_VAT' and prix_eur_kwh > 0
 union all
 select
     pays as code_eurostat,

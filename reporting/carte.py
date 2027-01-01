@@ -204,12 +204,12 @@ select code_tranche as t, conso_min_mwh as mn, conso_max_mwh as mx,
 from gold.fct_prix_entreprise_tranche order by conso_min_mwh
 """
 
-# Une ligne par pays hors de France, au code d'Eurostat, qui écrit 0 un prix de tranche non publié
+# Une ligne par pays hors de France, au code d'Eurostat
 _MONDE_SQL = {
     "pays": """
 select code_eurostat as pays, any_value(iso3) as iso3, any_value(intensite_g_co2e_kwh) as co2,
-    any_value(annee_carbone) as annee_carbone, min(nullif(prix_reference_eur_kwh, 0)) as prix_bas,
-    max(nullif(prix_reference_eur_kwh, 0)) as prix_haut
+    any_value(annee_carbone) as annee_carbone, min(prix_reference_eur_kwh) as prix_bas,
+    max(prix_reference_eur_kwh) as prix_haut
 from gold.fct_pays_ue where code_eurostat <> 'FR' group by code_eurostat
 """,
     "survie": """
