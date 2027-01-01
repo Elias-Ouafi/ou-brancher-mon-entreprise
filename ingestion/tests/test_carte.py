@@ -4,21 +4,24 @@ import json
 import math
 import os
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
+import duckdb
 import httpx
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from pytest_httpx import HTTPXMock
 
-from ingestion import cli
+from ingestion import cli, manifeste
 from ingestion.acces_routier import Acces
 from ingestion.config import Settings
 from ingestion.diagnostic import Friche
 from ingestion.extract_geo import (
     CONTOURS_JEU,
+    PAYS_JEU,
     RELIEF_JEU,
     TERRES_JEU,
     AltimetrieClient,
@@ -38,6 +41,7 @@ from ingestion.hexagones import (
     points_terrestres,
 )
 from ingestion.main_oeuvre import MainOeuvre
+from ingestion.manifeste import Fichier
 from ingestion.tests.test_diagnostic import territoire as _territoire
 from ingestion.zones_activite import ZoneActivite
 from reporting import carte, contrat_carte
@@ -344,6 +348,59 @@ def test_donnees_de_la_carte(settings_carte: Settings, grilles: list) -> None:
     assert donnees["adresse"]["commune"] == territoire().commune
     assert len(donnees["villes"]) == 18
     assert donnees["donnees"].startswith("Données chargées le 01/07/2026")
+
+
+FICHIER = {
+    "url": "https://exemple.fr/a.csv?x=1&y=2",
+    "sha256": "ab" * 32,
+    "octets": 1200,
+    "telecharge_le": datetime(2026, 7, 1, 9, 30, tzinfo=UTC),
+}
+
+
+# Une base chargée avant le manifeste dit « non disponible », jeu par jeu
+def test_fichiers_sources_des_donnees(settings_carte: Settings, donnees: dict) -> None:
+    assert [s["n"] for s in donnees["sources"]] == list(carte.JEUX_CARTE.values())
+    assert {(s["s"], len(s["f"])) for s in donnees["sources"]} == {("non disponible", 0)}
+    with duckdb.connect(str(settings_carte.duckdb_path)) as connection:
+        manifeste.creer_table(connection)
+        manifeste.enregistrer(
+            connection, CONTOURS_JEU, Path("a.geojson"), datetime.now(UTC), [Fichier(**FICHIER)]
+        )
+    lues = {s["n"]: s for s in carte.lire_donnees_gold(settings_carte.duckdb_path)["sources"]}
+    contours = lues[carte.JEUX_CARTE[CONTOURS_JEU]]
+    assert contours["s"] == "disponible"
+    assert contours["f"] == [
+        {"u": FICHIER["url"], "h": "ab" * 32, "o": 1200, "d": "2026-07-01T09:30:00+00:00"}
+    ]
+    # Un lien de la page ne mène qu'à une adresse web
+    donnees["sources"] = [contours | {"f": [contours["f"][0] | {"u": "javascript:alert(1)"}]}]
+    with pytest.raises(contrat_carte.ContratCarteError, match=r"DATA\.sources\.0\.f\.0\.u"):
+        carte.rendre_html(donnees)
+
+
+# Un jeu ajouté à un modèle que lit la carte doit paraître parmi ses sources. Les profils de charge
+# et Tempo ne servent qu'au coût mois par mois, absent de la fiche
+def test_aucun_jeu_de_la_carte_sans_nom() -> None:
+    racine = Path(carte.__file__).parents[1]
+    modeles = {
+        f.stem: f.read_text(encoding="utf-8") for f in (racine / "dbt/models").rglob("*.sql")
+    }
+    requetes = "".join(
+        f.read_text(encoding="utf-8")
+        for f in (Path(carte.__file__), *(racine / "ingestion/diagnostic").glob("*.py"))
+    )
+    a_lire = set(re.findall(r"(?:gold|silver)\.(\w+)", requetes)) & modeles.keys()
+    lus: set[str] = set()
+    jeux: set[str] = set()
+    while a_lire:
+        modele = a_lire.pop()
+        lus.add(modele)
+        a_lire |= set(re.findall(r"ref\('(\w+)'\)", modeles[modele])) & modeles.keys() - lus
+        jeux |= set(re.findall(r"source\('bronze', '(\w+)'\)", modeles[modele]))
+    assert len(jeux) > 30
+    assert jeux - carte.JEUX_CARTE.keys() == {"enedis_profils_charge_sup36", "rte_tempo"}
+    assert carte.JEUX_CARTE.keys() - jeux == {CONTOURS_JEU, TERRES_JEU, PAYS_JEU, RELIEF_JEU}
 
 
 # Friches, zones d'activité, Seveso et pôles de fret : seuls ceux qui ont une position tombant sur

@@ -209,6 +209,20 @@ class OrdreGrandeur(_Modele):
     s: Texte
 
 
+class FichierSource(_Modele):
+    # La page en fait un lien : rien d'autre qu'une adresse web
+    u: Annotated[str, Field(pattern=r"^https?://")]
+    h: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]  # SHA-256
+    o: NonNegativeInt  # octets
+    d: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}T")]
+
+
+class SourceCarte(_Modele):
+    n: Texte
+    s: Literal["disponible", "partiel", "non disponible"]
+    f: list[FichierSource]
+
+
 class DonneesCarte(_Modele):
     genereLe: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
     rayonScene: PositiveFloat
@@ -229,6 +243,7 @@ class DonneesCarte(_Modele):
     seuils: list[SeuilTension]
     ordres: list[OrdreGrandeur]
     donnees: Texte | None
+    sources: list[SourceCarte]
 
     # Un rang hors de sa liste donnerait une case sans zone ni pays, sans erreur dans la page
     @model_validator(mode="after")
@@ -269,6 +284,7 @@ class CritereCarte(_Modele):
     groupe: Groupe
     demarche: str
     avis: Literal["", "atout", "dans la moyenne", "point faible"]  # vide : sans avis
+    preuve: Texte | None  # null : non évalué
 
 
 class ResumeCritere(_Modele):
@@ -347,6 +363,35 @@ class Bassin(_Modele):
     contour: list[list[tuple[float, float]]]  # x, z de scène
 
 
+class SecteurCommune(_Modele):
+    secteur: Texte
+    part_salaries: Part
+
+
+class CommuneComparable(_Modele):
+    code_insee_commune: Texte
+    commune: Texte
+    code_departement: Departement
+    nb_habitants: PositiveFloat  # 15 ans et plus
+    nb_salaries: PositiveInt
+    nb_habitants_30_km: PositiveFloat
+    secteurs: list[SecteurCommune]
+    ecart_activites: Part | None  # null : commune de l'adresse
+    zone_emploi: Texte
+    # Survie dans la zone d'emploi, toutes activités
+    nb_ouvertures: PositiveInt | None
+    part_active: Part | None
+    part_active_france: Part | None
+    position_france: Literal["au-dessus", "comparable", "en dessous"] | None
+
+
+class Comparables(_Modele):
+    intro: Texte
+    limite: Texte | None
+    motif: Texte | None  # pourquoi la liste est vide
+    communes: list[CommuneComparable]  # celle de l'adresse, puis l'ordre alphabétique
+
+
 class VerdictCarte(_Modele):
     phrase: Texte
     demarche: Texte
@@ -365,6 +410,7 @@ class VerdictCarte(_Modele):
     couches: Couches
     facteurs: list[Annotated[FacteurNiveau | FacteurMesure, Field(discriminator="t")]]
     bassin: Bassin | None
+    comparables: Comparables | None
 
 
 class AdresseCarte(_Modele):

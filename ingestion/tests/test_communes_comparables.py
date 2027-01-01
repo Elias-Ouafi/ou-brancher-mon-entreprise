@@ -21,6 +21,8 @@ from ingestion.diagnostic import (
 )
 from ingestion.tests.medallion import DBT_BIN, dbt, load_bronze
 from ingestion.tests.test_diagnostic import territoire
+from reporting.carte import comparables_carte
+from reporting.contrat_carte import Comparables
 
 pytestmark = pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé (uv sync --group dbt)")
 
@@ -160,6 +162,11 @@ def test_sorties_sans_effet_sur_la_conclusion(base: Path) -> None:
     contenu = diagnostic_en_dict(diagnostic)["communes_comparables"]
     assert contenu["adresse"]["commune"] == "Lyon"
     assert contenu["communes"][0]["zone_emploi"] == "Zone 9008"
+    # Sur la carte : la commune de l'adresse, puis le même ordre
+    carte = comparables_carte(diagnostic)
+    Comparables.model_validate(carte)
+    assert [p["commune"] for p in carte["communes"][:3]] == ["Lyon", "Évian", "Ville C"]
+    assert carte["motif"] is None and carte["limite"]
 
 
 @pytest.mark.parametrize(
@@ -175,6 +182,8 @@ def test_rien_plutot_qu_une_ressemblance_forcee(base: Path, code: str, motif: st
     comparables = lire_diagnostic(lieu, database=base).communes_comparables
     assert comparables.communes == []
     assert motif in comparables.motif_absence
+    carte = comparables_carte(lire_diagnostic(lieu, database=base))
+    assert carte["communes"] == [] and motif in carte["motif"]
 
 
 def test_corse_non_disponible(base: Path) -> None:

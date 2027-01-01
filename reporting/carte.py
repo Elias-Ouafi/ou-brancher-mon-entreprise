@@ -19,6 +19,7 @@ import httpx
 from ingestion.config import Settings, get_settings
 from ingestion.diagnostic import (
     DISTANCE_ZONE_UTILE_KM,
+    PREUVES,
     Diagnostic,
     DiagnosticIndisponibleError,
     DonneesAbsentesError,
@@ -33,11 +34,14 @@ from ingestion.diagnostic import (
     reponse,
     verdict,
 )
+from ingestion.diagnostic.chargements import SOURCES_CHARGEES
+from ingestion.diagnostic.lignes_site import INTRO_COMPARABLES
 from ingestion.eau import LIBELLES_NIVEAU, NIVEAUX
 from ingestion.europe import PRODUCTEURS_DIPLOMES, REPERES_LOCAUX
 from ingestion.extract_geo import (
     CONTOURS_JEU,
     PAYS_JEU,
+    RELIEF_JEU,
     TERRES_JEU,
     completer_altitudes,
     dernier_geojson,
@@ -59,6 +63,7 @@ from ingestion.hexagones import (
     lire_terres,
     points_terrestres,
 )
+from ingestion.manifeste import lire_manifeste
 from reporting import charte, contrat_carte
 
 logger = logging.getLogger(__name__)
@@ -254,6 +259,49 @@ from gold.fct_puissance_postes_ue group by pays
 PAYS_CHIFFRES = frozenset({"AT", "BE", "CH", "DE", "ES", "IE", "IT", "LU", "NL", "PT", "UK"})
 
 
+# Jeux du bronze et fonds dont la carte ou la fiche tire un chiffre, un nom ou un tracé
+JEUX_CARTE = {
+    **SOURCES_CHARGEES,
+    "energies_et_puissances_regionales_liees_au_contraintes": "énergies et puissances régionales",
+    "enedis_conso_secteurs_commune": "consommation Enedis par secteur",
+    "edf_sei_production": "production EDF SEI (Corse, outre-mer)",
+    "sites_production": "sites de production",
+    "ports_fret": "ports de fret",
+    "aeroports_fret": "aéroports de fret",
+    "chantiers_rail_route": "chantiers rail-route",
+    "etudiants_commune": "étudiants par commune",
+    "zones_emploi": "zones d'emploi Insee",
+    "communes_centres": "centres des communes",
+    "mouvements_communes": "fusions de communes Insee",
+    "ember_intensite_carbone": "carbone par pays Ember",
+    "eurostat_nrg_pc_205_ue": "prix Eurostat des pays voisins",
+    "prix_hors_ue": "prix Royaume-Uni et Suisse",
+    "eurostat_bd_hgnace_r": "survie Eurostat des pays voisins",
+    "survie_nationale": "survie Royaume-Uni et Suisse",
+    "diplomes_commune_ue": "diplômés des pays voisins",
+    "omi_prix_locaux": "prix des locaux Italie (OMI)",
+    "valeurs_locatives": "valeurs locatives Royaume-Uni et Irlande",
+    "reperes_ue": "terrains et logements des pays voisins",
+    "puissance_postes_ue": "puissance des postes Royaume-Uni et Portugal",
+    CONTOURS_JEU: "contours des départements",
+    TERRES_JEU: "terres émergées",
+    PAYS_JEU: "contours des pays",
+    RELIEF_JEU: "relief IGN",
+}
+
+
+def _sources(connection: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
+    sources = []
+    for jeu, nom in JEUX_CARTE.items():
+        lu = lire_manifeste(connection, jeu)
+        fichiers = [
+            {"u": f["url"], "h": f["sha256"], "o": f["octets"], "d": f["telecharge_le"]}
+            for f in lu["fichiers"]
+        ]
+        sources.append({"n": nom, "s": lu["statut"], "f": fichiers})
+    return sources
+
+
 def _lignes(connection: duckdb.DuckDBPyConnection, sql: str) -> list[dict[str, Any]]:
     relation = connection.execute(sql)
     colonnes = [colonne[0] for colonne in relation.description]
@@ -311,6 +359,7 @@ def lire_donnees_gold(database: Path) -> dict[str, Any]:
                 gold[f"monde_{jeu}"] = _lignes(connection, sql)
             except duckdb.CatalogException:
                 gold[f"monde_{jeu}"] = []
+        gold["sources"] = _sources(connection)
         gold["donnees"] = ligne_chargements(lire_chargements(connection))
         return gold
 
@@ -476,6 +525,7 @@ def construire_donnees(
         "seuils": gold.get("seuils", []),
         "ordres": gold.get("ordres", []),
         "donnees": gold.get("donnees"),
+        "sources": gold.get("sources", []),
         "adresse": construire_adresse(grilles, territoire, verdict_adresse, autres),
     }
 
@@ -734,6 +784,18 @@ def bassin_carte(d: Diagnostic) -> dict[str, Any] | None:
     }
 
 
+def comparables_carte(d: Diagnostic) -> dict[str, Any] | None:
+    if (c := d.communes_comparables) is None:
+        return None
+    return {
+        "intro": INTRO_COMPARABLES[0].upper() + INTRO_COMPARABLES[1:],
+        "limite": d.limites.get("communes_comparables"),
+        "motif": c.motif_absence,
+        # Sans commune à comparer, celle de l'adresse seule ne situe rien
+        "communes": [asdict(p) for p in (c.adresse, *c.communes)] if c.communes else [],
+    }
+
+
 def verdict_carte(diagnostic: Diagnostic) -> dict[str, Any]:
     criteres = verdict(diagnostic)
     zone = diagnostic.zone_rte
@@ -752,7 +814,10 @@ def verdict_carte(diagnostic: Diagnostic) -> dict[str, Any]:
             "zone": vie.zone_emploi,
             "annees": [vie.premiere_annee, vie.derniere_annee],
         },
-        "criteres": [asdict(c) for c in criteres],
+        "criteres": [
+            asdict(c) | {"preuve": None if c.preuve == "inconnu" else PREUVES[c.preuve]}
+            for c in criteres
+        ],
         "resume": resume_adresse(diagnostic),
         "proposes": ligne_proposes(diagnostic),
         "cout_raccordement": cout_raccordement_court(diagnostic)
@@ -776,6 +841,7 @@ def verdict_carte(diagnostic: Diagnostic) -> dict[str, Any]:
         "couches": couches_carte(diagnostic),
         "facteurs": facteurs_carte(diagnostic),
         "bassin": bassin_carte(diagnostic),
+        "comparables": comparables_carte(diagnostic),
     }
 
 
