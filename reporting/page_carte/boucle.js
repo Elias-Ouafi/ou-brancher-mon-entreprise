@@ -52,12 +52,12 @@ function tick(ms) {
   requestAnimationFrame(tick);
 }
 setLens(lens); secherTerre();
-// Ouverture sur le monde ; avec une adresse, plongée jusqu'à sa case
+// Ouverture sur le monde ; avec une adresse, plongée jusqu'à sa case, sautée quand la démo en ligne rouvre une vue
 montrerMonde(true); cadrer(DISTANCE_MONDE);
 if (!adresseTile) { ficheVide(); setTimeout(() => lancerVague(mondeCentre.x, mondeCentre.z), 400); }
 else if (!VERDICT) showDep(DATA.adresse.departement, adresseTile);
 if (PLUSIEURS) { if (REDUCED) vueAdresses(true); else { showCote(); setTimeout(() => vueAdresses(false, 2400), 700); } }
-else if (adresseTile) { if (REDUCED) vueAdresse(true); else { if (VERDICT) showVerdict(true); setTimeout(() => VERDICT ? vueAdresse(false, 2400) : allerA(adresseTile.x, adresseTile.z, 26, false, { duree: 2400, apres: sortirTuile, devance: .78 }), 700); } }
+else if (adresseTile) { if (REDUCED || window.VUE_RECUE) vueAdresse(true); else { if (VERDICT) showVerdict(true); setTimeout(() => VERDICT ? vueAdresse(false, 2400) : allerA(adresseTile.x, adresseTile.z, 26, false, { duree: 2400, apres: sortirTuile, devance: .78 }), 700); } }
 // Les programmes se compilent ensemble, page réactive, avant la première image
 renderer.compileAsync(scene, camera).then(() => requestAnimationFrame(ms => { tick(ms);
   // Ceux de la tuile de la fiche suivent la première image : compilés à son arrivée, ils figeaient la page une demi-seconde

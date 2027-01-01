@@ -8,6 +8,7 @@ LICENCE OUVERTE (Etalab), https://www.etalab.gouv.fr/licence-ouverte-open-licenc
 - Enedis : consommation des entreprises (à l'adresse, par commune et secteur), profils de charge, continuité d'alimentation ;
   lignes HTA, lues à la demande (Licence Ouverte 2.0) ; barème de raccordement, version 8
 - Commission de régulation de l'énergie : quotes-parts des zones de mutualisation de RTE (délibérations de 2024 à 2026)
+- RTE, schéma décennal de développement du réseau (SDDR 2025) : zones de renforcement
 - EDF SEI : production des zones non interconnectées
 - ADEME : Base Carbone
 - Géorisques : GASPAR, zonage sismique
@@ -18,6 +19,8 @@ LICENCE OUVERTE (Etalab), https://www.etalab.gouv.fr/licence-ouverte-open-licenc
 - Ministère de la Transition écologique : trafic routier ; SDES : fret maritime, permis de
   construire (Sitadel)
 - DGAC : trafic aérien
+- ANCT et DGE : sites clés en main France 2030 (Licence Ouverte 2.0)
+- VigiEau : restrictions d'eau, lues à la demande (Licence Ouverte 2.0)
 - France Travail : enquête Besoins en main-d'œuvre
 - Géoportail de l'urbanisme (IGN, API Carto) : zonage et servitudes, lus à la demande
 - Ministère chargé de l'Enseignement supérieur : étudiants inscrits par établissement

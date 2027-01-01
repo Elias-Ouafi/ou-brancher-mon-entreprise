@@ -51,8 +51,8 @@ function enregistrer(blob, nom) { const lien = document.createElement("a"); lien
 // Image : la vue rendue en haute définition, sur un cartouche (adresses, date, sources)
 function exporterImage() {
   const pr = renderer.getPixelRatio(); renderer.setPixelRatio(Math.max(2, pr)); renderer.setSize(innerWidth, innerHeight); choisirDetail(); renderer.render(scene, camera);
-  const W = renderer.domElement.width, H = renderer.domElement.height, e = W / innerWidth, pas = 19 * e, marge = 18 * e, lignes = ADRESSES.length;
-  const bande = marge * 2 + pas * (2 + lignes) + 6 * e, cv = document.createElement("canvas"); cv.width = W; cv.height = H + bande;
+  const W = renderer.domElement.width, H = renderer.domElement.height, e = W / innerWidth, pas = 19 * e, marge = 18 * e, lignes = ADRESSES.length, credit = window.CREDIT_IMAGE;
+  const bande = marge * 2 + pas * (2 + lignes + !!credit) + 6 * e, cv = document.createElement("canvas"); cv.width = W; cv.height = H + bande;
   const c = cv.getContext("2d"), police = (px, gras) => `${gras ? 700 : 400} ${px * e}px ${getComputedStyle(document.body).fontFamily}`;
   c.drawImage(renderer.domElement, 0, 0);
   renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight);
@@ -63,6 +63,7 @@ function exporterImage() {
   c.font = police(13); ADRESSES.forEach((a, k) => { y += pas; c.fillText(`${lignes > 1 ? k + 1 + ". " : ""}${a.libelle}${a.verdict ? " — " + a.verdict.phrase : ""}`, marge, y); });
   y += pas; c.fillStyle = CHARTE("discret"); c.font = police(12);
   c.fillText(`${FRAICHEUR} ${LIMITE}`.slice(0, 230), marge, y);
+  if (credit) c.fillText(credit, marge, y + pas, W - 2 * marge);
   cv.toBlob(b => enregistrer(b, "carte-brancher.png"), "image/png"); }
 $("image").onclick = exporterImage;
 async function analyser(projet, lireApres = false) {

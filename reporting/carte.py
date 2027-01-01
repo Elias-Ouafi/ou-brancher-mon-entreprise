@@ -103,6 +103,8 @@ MARQUEUR_MODULES = "/*__MODULES__*/\n"
 MARQUEUR_AMORCE = "/*__AMORCE__*/\n"
 MARQUEUR_DONNEES = "/*__DONNEES__*/null"
 MARQUEUR_SCRIPTS = "<!--__SCRIPTS__-->"
+# Vides dans la carte locale : la démo en ligne (`vitrine.py`) y place ce qui lui est propre
+MARQUEURS_VITRINE = ("<!--__TETE__-->", "<!--__CORPS__-->", "<!--__BARRE__-->")
 MARQUEUR_CHARTE = "/*__CHARTE__*/"
 # Gardé dans la page générée : l'adresse se remplace sans reconstruire la carte
 MARQUEUR_ADRESSE = "/*__ADRESSE__*/"
@@ -919,16 +921,31 @@ def _json(valeur: Any) -> str:
 
 
 # Un import entre fichiers ne marche pas en file:// : la page finale ne fait qu'un
-def gabarit() -> str:
+def gabarit(ajouts: dict[str, str] | None = None) -> str:
     def lire(nom: str) -> str:
         return (PAGE / nom).read_text(encoding="utf-8")
 
-    html = GABARIT.read_text(encoding="utf-8").replace(MARQUEUR_STYLES, lire("styles.css"))
+    html = GABARIT.read_text(encoding="utf-8")
+    for marqueur in MARQUEURS_VITRINE:
+        html = html.replace(marqueur, (ajouts or {}).get(marqueur, ""))
+    html = html.replace(MARQUEUR_STYLES, lire("styles.css"))
     html = html.replace(MARQUEUR_MODULES, "\n".join(lire(f"{nom}.js") for nom in MODULES_PAGE))
     return html.replace(MARQUEUR_AMORCE, lire("amorce.js"))
 
 
-def rendre_html(donnees: dict[str, Any]) -> str:
+def modele_compresse() -> bytes:
+    return gzip.compress(MODELES.read_bytes(), mtime=0)
+
+
+def sons_en_json(exclus: frozenset[str] = frozenset()) -> str:
+    fichiers = (p for p in sorted(SONS.glob("*.mp3")) if p.stem not in exclus)
+    return json.dumps({p.stem: base64.b64encode(p.read_bytes()).decode() for p in fichiers})
+
+
+# `embarquer=False` : le modèle et les sons restent hors de la page, qui les télécharge
+def rendre_html(
+    donnees: dict[str, Any], *, ajouts: dict[str, str] | None = None, embarquer: bool = True
+) -> str:
     donnees = dict(donnees)
     adresse = donnees.pop("adresse", None)
     texte = _json(donnees)
@@ -939,11 +956,11 @@ def rendre_html(donnees: dict[str, Any]) -> str:
         f"{(VENDOR / nom).read_text(encoding='utf-8')}\n</script>"
         for identifiant, nom in MODULES.items()
     )
-    glb = base64.b64encode(gzip.compress(MODELES.read_bytes(), mtime=0)).decode()
-    scripts += f'\n<script type="text/plain" id="glb">{glb}</script>'
-    sons = {p.stem: base64.b64encode(p.read_bytes()).decode() for p in sorted(SONS.glob("*.mp3"))}
-    scripts += f'\n<script type="text/plain" id="sons">{json.dumps(sons)}</script>'
-    html = gabarit().replace(MARQUEUR_SCRIPTS, scripts).replace(MARQUEUR_DONNEES, texte)
+    if embarquer:
+        glb = base64.b64encode(modele_compresse()).decode()
+        scripts += f'\n<script type="text/plain" id="glb">{glb}</script>'
+        scripts += f'\n<script type="text/plain" id="sons">{sons_en_json()}</script>'
+    html = gabarit(ajouts).replace(MARQUEUR_SCRIPTS, scripts).replace(MARQUEUR_DONNEES, texte)
     html = html.replace(MARQUEUR_CHARTE, charte.css())
     return placer_adresse(html, adresse)
 
@@ -1008,15 +1025,7 @@ def chemin(settings: Settings, output: Path | None) -> Path:
     return output or Path(settings.reports_dir) / "carte.html"
 
 
-def generer_carte(
-    *,
-    settings: Settings | None = None,
-    territoire: Territoire | None = None,
-    verdict_adresse: dict[str, Any] | None = None,
-    autres: list[Seconde] | None = None,
-    output: Path | None = None,
-) -> Path:
-    settings = settings or get_settings()
+def lire_donnees(settings: Settings, **adresse: Any) -> dict[str, Any]:
     gold = lire_donnees_gold(Path(settings.duckdb_path))
     grilles = _grilles(settings)
     try:
@@ -1026,17 +1035,28 @@ def generer_carte(
     except (httpx.HTTPError, RetryableStatusError) as error:
         logger.warning("relief incomplet, cases manquantes a plat : %s", error)
         altitudes = lire_altitudes(settings)
-    html = rendre_html(
-        construire_donnees(
-            grilles,
-            altitudes,
-            gold,
-            territoire=territoire,
-            verdict_adresse=verdict_adresse,
-            autres=autres,
-            monde=_monde(grilles, settings),
-        )
+    return construire_donnees(
+        grilles,
+        altitudes,
+        gold,
+        monde=_monde(grilles, settings),
+        **adresse,
     )
+
+
+def generer_carte(
+    *,
+    settings: Settings | None = None,
+    territoire: Territoire | None = None,
+    verdict_adresse: dict[str, Any] | None = None,
+    autres: list[Seconde] | None = None,
+    output: Path | None = None,
+) -> Path:
+    settings = settings or get_settings()
+    donnees = lire_donnees(
+        settings, territoire=territoire, verdict_adresse=verdict_adresse, autres=autres
+    )
+    html = rendre_html(donnees)
     path = chemin(settings, output)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(html, encoding="utf-8")

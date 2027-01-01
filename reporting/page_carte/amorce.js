@@ -20,11 +20,12 @@ try {
   const three = module(texte("three-module").replaceAll("'./three.core.js'", `'${coeur}'`));
   const orbite = module(texte("three-orbit").replace("from 'three'", `from '${three}'`));
   window.THREE = { ...await import(three), ...await import(orbite) };
-  window.GLB = await new Response(new Blob([octets(texte("glb").trim())]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  // La démo en ligne télécharge le modèle à part ; la carte locale le porte
+  window.GLB = window.MODELE ? await window.MODELE : await new Response(new Blob([octets(texte("glb").trim())]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   window.MATIERES = await lireMatieres(window.GLB);
 } catch (e) {
   console.error(e);
-  document.body.insertAdjacentHTML("beforeend", '<div class="erreur frame">Affichage 3D indisponible : ouvrir la carte dans un navigateur récent.</div>');
+  document.body.insertAdjacentHTML("beforeend", `<div class="erreur frame">${e.lisible ? e.message : "Affichage 3D indisponible : ouvrir la carte dans un navigateur récent."}</div>`);
 }
 // Sans WebGL (poste sans accélération, navigateur restreint) la carte ne peut pas se dessiner : la fiche s'affiche seule
 const webgl = (() => { try { const cv = document.createElement("canvas"); return !!(cv.getContext("webgl2") || cv.getContext("webgl")); } catch { return false; } })();

@@ -39,7 +39,10 @@ logger = logging.getLogger("ingestion")
 
 # Commandes qui répondent à une question : seule la réponse s'affiche, sans journal technique
 QUESTIONS = frozenset(
-    {"app", "essentiel", "diagnose", "compare", "sites", "carte", "demo", "europe", "geocode"}
+    {
+        *("app", "essentiel", "diagnose", "compare", "sites", "carte", "demo", "vitrine"),
+        *("europe", "geocode"),
+    }
 )
 
 COMMANDE_REFRESH = "python -m ingestion.cli refresh --months 180"
@@ -435,6 +438,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--sans-ouvrir", action="store_true", help="écrit la carte sans ouvrir le navigateur"
     )
 
+    vitrine = subparsers.add_parser(
+        "vitrine", help="démo en ligne : dossier statique à publier, cinq adresses d'exemple"
+    )
+    vitrine.add_argument("--output", help="dossier écrit (défaut : data/vitrine)")
+    vitrine.add_argument(
+        "--brouillon",
+        action="store_true",
+        help="écrit un aperçu marqué « brouillon » même si une source ne répond pas",
+    )
+
     europe = subparsers.add_parser(
         "europe",
         help="prix et carbone moyens d'un pays (UE, Royaume-Uni, Suisse) ; survie à 3 ans,"
@@ -764,6 +777,19 @@ def main(argv: list[str] | None = None) -> int:
             carte_demo = settings_demo.reports_dir / "carte.html"
             if carte_demo.exists() and not args.sans_ouvrir:
                 webbrowser.open(carte_demo.resolve().as_uri())
+        case "vitrine":
+            from reporting.vitrine import construire, resumer
+
+            _signaler("Cinq adresses à analyser, sources publiques comprises (2 min environ)")
+            try:
+                dossier, analyses = construire(
+                    settings,
+                    Path(args.output) if args.output else None,
+                    brouillon=args.brouillon,
+                )
+            except ECHECS_PREVUS as error:
+                return _echec(error)
+            print(resumer(dossier, analyses))
         case "europe":
             from ingestion.europe import (
                 formater_europe,

@@ -44,6 +44,8 @@ function choisir(v) { if (v === "cote") return vueAdresses(); const k = +v, t = 
 if (adresseTile) { const b = document.createElement("button"); b.textContent = PLUSIEURS ? "Adresses" : "Adresse"; b.onclick = () => PLUSIEURS ? vueAdresses() : vueAdresse(); boutons.appendChild(b); }
 soleil(emprises[0].x, emprises[0].z);
 
+// Une case dont dépend une adresse montre le lien elle aussi
+function ouvrirCase(t) { eclairerLiens([...new Set([...autourAdresses.values()].filter(G => G.t === t).flatMap(G => G.adresses))].map(A => ADRESSES.indexOf(A)), t); showDep(t.dep, t); }
 // Survol et sélection
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = document.getElementById("tip"); let hovered = -1, down = null;
 const pickPays = () => { const h = ray.intersectObjects([mondeLots, voisinsLots])[0]; return h ? h.object.userData.tuiles[h.instanceId].pays : null; };
@@ -73,8 +75,7 @@ renderer.domElement.addEventListener("pointerdown", e => { down = [e.clientX, e.
 renderer.domElement.addEventListener("pointerup", e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6 || e.button !== 0) return; const i = pick(e); if (i < 0) { const pays = pickPays(); if (pays && pays.e) showPays(pays); return; }
   if (vueMonde) return montrerCarte(land[i].g);
   v3.set(land[i].x, curH[i], land[i].z).project(camera); const k = ADRESSES.findIndex(a => a.tile === land[i] && a.verdict); if (k >= 0) { reagir(k, v3.x); return showVerdict(false, k); }
-  // Une case dont dépend une adresse montre le lien elle aussi
-  jouerSon(sonPrincipal(land[i]), v3.x); eclairerLiens([...new Set([...autourAdresses.values()].filter(G => G.t === land[i]).flatMap(G => G.adresses))].map(A => ADRESSES.indexOf(A)), land[i]); showDep(land[i].dep, land[i]); });
+  jouerSon(sonPrincipal(land[i]), v3.x); ouvrirCase(land[i]); });
 document.querySelectorAll(".lens").forEach(b => b.onclick = () => setLens(b.dataset.lens));
 const changerHeure = h => { heure = h; soleil(...soleilXZ); poserTuiles(); };
 document.getElementById("heureCurseur").oninput = e => changerHeure(+e.target.value);
