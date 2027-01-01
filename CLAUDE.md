@@ -51,8 +51,9 @@ les trois, sur un cas du persona (12 MW à Dunkerque par défaut).
   (skill `nouvelle-source`).
 - Code le plus simple possible ; commentaires sur la logique seulement (règle, piège d'une source,
   raison d'un choix), jamais d'en-tête d'utilité par fonction ou par modèle.
-- Documentation en français, dans README et PLAN seulement, au présent : ni historique, ni
-  intention abandonnée, ni date de jalon (git garde la chronologie). Tout chiffre a sa source et sa limite ;
+- Documentation en français (sauf un résumé de cinq lignes en anglais en tête du README), dans README et PLAN
+  seulement, au présent : ni historique, ni intention abandonnée, ni date de jalon (git garde la chronologie).
+  Tout chiffre a sa source et sa limite ;
   « non disponible » plutôt qu'un chiffre inventé. Le PDF fait exception : court et visuel, il ne
   garde que la limite de chaque critère ; texte, Markdown et JSON les portent toutes.
 - Application : deux adresses au plus, saisies dans la fenêtre d'accueil ; au-delà, `compare`.

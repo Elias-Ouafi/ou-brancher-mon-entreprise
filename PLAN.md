@@ -1,9 +1,9 @@
 # Plan du projet
 
 Objectif : Aider les décideurs d'une entreprise à juger s'il est judicieux de s'implanter à une adresse donnée.
-Périmètre : la France (métropole, Corse, outre-mer), et quelques critères dans l'UE, au Royaume-Uni et en Suisse. L'analyse est locale et à la demande ;
-seule une démo statique de la carte peut être en ligne. Ce fichier porte
-l'état, la suite et les décisions en vigueur ; le [README](README.md) dit comment s'en servir.
+Périmètre : la France (métropole, Corse, outre-mer), et quelques critères dans l'UE, au Royaume-Uni et en Suisse.
+L'analyse est locale et à la demande ; seule une démo statique de la carte peut être en ligne. Ce fichier porte l'état, la suite et
+les décisions en vigueur ; le [README](README.md) dit comment s'en servir.
 
 ## Persona
 
@@ -166,7 +166,7 @@ Dans l'ordre, un lieu à la fois, en corrigeant entre deux :
 2. Communautés françaises de la donnée et de la géomatique : GeoRezo, Journal du hacker.
 3. Show HN, en anglais, avec le lien direct de la démo et sans demander de votes.
 4. Reddit, dans une communauté de visualisation ou de cartographie.
-5. Article technique sur un blog de développeurs : 42 tables publiques, dbt et DuckDB jusqu'à la carte 3D, et pourquoi le
+5. Article technique sur un blog de développeurs : 50 tables publiques, dbt et DuckDB jusqu'à la carte 3D, et pourquoi le
    modèle de survie n'affiche aucune probabilité.
 6. [EarthCiv](https://github.com/earthciv/earthciv) : demander si sa vitrine accepte une carte qui n'est pas bâtie sur USACiv.
 

@@ -301,7 +301,7 @@ les lignes vivantes dans une base neuve, compare le nombre de lignes de chaque t
 l'ancienne reste en place. Fermer l'application avant : Windows refuse de remplacer un fichier ouvert.
 
 Les tables bronze n'ont pas de clé primaire, dont l'index pesait près d'un tiers de la base : la fusion garantit l'unicité et un test dbt la
-contrôle sur chaque table. Avec 42 tables bronze chargées, le warehouse occupe environ 700 Mo.
+contrôle sur chaque table. Avec les 50 tables bronze chargées, le warehouse occupe moins de 1 Go.
 
 ### Interroger les métriques
 
