@@ -626,6 +626,37 @@ models:
                 values: [au-dessus, comparable, en dessous]
       - name: part_active_france
         data_tests: [not_null]
+  - name: fct_profil_commune
+    description: >
+      Taille et accès de chaque commune de France continentale : habitants de 15 ans et plus,
+      salariés (Flores) et habitants de 15 ans et plus à 30 km à vol d'oiseau, elle comprise.
+    columns:
+      - name: code_insee_commune
+        data_tests: [unique, not_null]
+      - name: code_zone_emploi
+        data_tests: [not_null]
+      - name: nb_habitants
+        data_tests: [not_null]
+      - name: nb_salaries
+        data_tests: [not_null]
+      - name: nb_habitants_30_km
+        data_tests: [not_null]
+  - name: fct_communes_comparables
+    description: >
+      Cinq à huit communes semblables à chaque commune d'au moins 100 salariés : habitants, salariés
+      et habitants à 30 km de la moitié au double, 30 % au plus de salariés à changer de secteur
+      (`ecart_activites`), une par zone d'emploi, jamais celle de la commune. Sans ligne sinon.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_insee_commune, code_comparable]
+    columns:
+      - name: code_insee_commune
+        data_tests: [not_null]
+      - name: code_comparable
+        data_tests: [not_null]
+      - name: ecart_activites
+        data_tests: [not_null]
   - name: fct_ordres_grandeur_activite
     description: >
       Puissance, consommation et surface proposées au formulaire selon l'activité, à deux chiffres

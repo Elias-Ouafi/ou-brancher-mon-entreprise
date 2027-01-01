@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Any
 
 from ingestion.acces_routier import Acces
 from ingestion.courbe import BilanCourbe
@@ -246,6 +247,38 @@ class Survie:
     part_active_france: float
     # `au-dessus`, `comparable` ou `en dessous`
     position_france: str
+
+
+@dataclass(frozen=True, slots=True)
+class ProfilCommune:
+    code_insee_commune: str
+    commune: str
+    code_departement: str
+    # 15 ans et plus, seul âge chargé
+    nb_habitants: float
+    nb_salaries: int
+    nb_habitants_30_km: float
+    # Les deux premiers secteurs : {`secteur`, `part_salaries`}
+    secteurs: list[dict[str, Any]]
+    # Part des salariés à changer de secteur pour retrouver la répartition de la commune de
+    # l'adresse ; `None` pour celle-ci
+    ecart_activites: float | None
+    zone_emploi: str
+    # Toutes activités, pour que les zones se lisent sur le même périmètre ; `None` sous 100
+    # ouvertures, ce qui n'arrive qu'à la commune de l'adresse
+    nb_ouvertures: int | None
+    part_active: float | None
+    part_active_france: float | None
+    position_france: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class CommunesComparables:
+    adresse: ProfilCommune | None
+    # Par ordre alphabétique : aucun classement
+    communes: list[ProfilCommune]
+    # Pourquoi la liste est vide
+    motif_absence: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -701,6 +734,7 @@ class Diagnostic:
     tissu: TissuEconomique | None = None
     # `None` si Sirene n'est pas chargé ou si la zone d'emploi compte trop peu d'ouvertures
     survie: Survie | None = None
+    communes_comparables: CommunesComparables | None = None
     main_oeuvre: MainOeuvre | None = None
     # Contour de la zone à 45 min ([polygone][anneau][lon, lat]), pour la carte seulement
     zone_trajet: list[list[list[list[float]]]] | None = None

@@ -1345,11 +1345,11 @@ def load_bronze(
         loader.merge_parquet(path)
 
 
-def dbt(commande: str, database: Path, tmp_path: Path) -> None:
+def dbt(commande: str, database: Path, tmp_path: Path, *options: str) -> None:
     assert DBT_BIN is not None, "dbt non installé"
     result = subprocess.run(
         [
-            DBT_BIN, commande,
+            DBT_BIN, commande, *options,
             "--project-dir", str(DBT_DIR),
             "--profiles-dir", str(DBT_DIR),
             "--target-path", str(tmp_path / "target"),

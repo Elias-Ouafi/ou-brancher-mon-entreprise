@@ -11,6 +11,7 @@ from ingestion.diagnostic.modeles import (
     Friche,
     PermisActivite,
     PlanPrevention,
+    ProfilCommune,
     Recharge,
     ReseauChaleur,
     SecteurTissu,
@@ -287,6 +288,33 @@ def ligne_survie(s: Survie, activite: str | None) -> str:
         f" {POSITIONS_SURVIE[s.position_france]} à activités égales"
         f" ({pourcentage(s.part_active_france)})"
     )
+
+
+INTRO_COMPARABLES = (
+    "par ordre alphabétique, sans classement. Critères : de la moitié au double des habitants de"
+    " 15 ans et plus, des salariés et des habitants à 30 km à vol d'oiseau ; au plus 30 % des"
+    " salariés à changer de secteur pour retrouver la même répartition ; une seule commune par zone"
+    " d'emploi, hors celle de l'adresse"
+)
+
+
+def ligne_profil_commune(p: ProfilCommune) -> str:
+    morceaux = [
+        f"{nombre_fr(p.nb_habitants)} habitants de 15 ans et plus",
+        f"{nombre_fr(p.nb_salaries)} salariés, d'abord "
+        + " et ".join(f"{s['secteur']} ({pourcentage(s['part_salaries'])})" for s in p.secteurs),
+        f"{nombre_fr(p.nb_habitants_30_km)} habitants à 30 km",
+    ]
+    if p.ecart_activites is not None:
+        morceaux.append(f"écart d'activités de {pourcentage(p.ecart_activites)}")
+    survie = (
+        "survie non évaluée"
+        if p.part_active is None
+        else f"{pourcentage(p.part_active)} encore actifs 3 ans après,"
+        f" {POSITIONS_SURVIE[p.position_france]}"
+    )
+    morceaux.append(f"zone d'emploi {p.zone_emploi}, toutes activités : {survie}")
+    return f"{p.commune} ({p.code_departement}) : {' ; '.join(morceaux)}"
 
 
 # L'industrie couvre cinq des 17 secteurs
