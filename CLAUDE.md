@@ -43,16 +43,17 @@ les trois, sur un cas du persona (12 MW à Dunkerque par défaut).
 - Persona : toute personne qui a un pouvoir de décision dans une entreprise qui veut ouvrir une antenne ou
   déplacer ses locaux, toutes tailles et tous secteurs, bureaux compris (« Persona » de PLAN). Les projets de
   1 à 50 MW en sont le cas le plus exigeant en électricité, pas la limite.
-- Local et à la demande : jamais de tâche planifiée, cron, workflow programmé ni Airflow ; pas
-  d'hébergement en ligne. Le projet se présente à des recruteurs depuis le dépôt GitHub et se lance
-  sur son poste.
+- Local et à la demande : jamais de tâche planifiée, cron, workflow programmé ni Airflow. L'analyse se lance
+  sur son poste ; seule une démo statique de la carte peut être en ligne, sans serveur, compte ni suivi des
+  visiteurs, publiée à la main. Le projet se présente à des recruteurs depuis le dépôt GitHub.
 - Nouvelle source : producteur officiel, licence ouverte ; bronze Parquet immuable + `MERGE`
   DuckDB, silver et gold en dbt, limite dans le seed `limites_methodologiques`
   (skill `nouvelle-source`).
 - Code le plus simple possible ; commentaires sur la logique seulement (règle, piège d'une source,
   raison d'un choix), jamais d'en-tête d'utilité par fonction ou par modèle.
-- Documentation en français, dans README et PLAN seulement, au présent : ni historique, ni
-  intention abandonnée, ni date de jalon (git garde la chronologie). Tout chiffre a sa source et sa limite ;
+- Documentation en français (sauf un résumé de cinq lignes en anglais en tête du README), dans README et PLAN
+  seulement, au présent : ni historique, ni intention abandonnée, ni date de jalon (git garde la chronologie).
+  Tout chiffre a sa source et sa limite ;
   « non disponible » plutôt qu'un chiffre inventé. Le PDF fait exception : court et visuel, il ne
   garde que la limite de chaque critère ; texte, Markdown et JSON les portent toutes.
 - Application : deux adresses au plus, saisies dans la fenêtre d'accueil ; au-delà, `compare`.

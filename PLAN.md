@@ -1,8 +1,9 @@
 # Plan du projet
 
 Objectif : Aider les décideurs d'une entreprise à juger s'il est judicieux de s'implanter à une adresse donnée.
-Périmètre : la France (métropole, Corse, outre-mer), et quelques critères dans l'UE, au Royaume-Uni et en Suisse, à la demande, en local. Ce fichier porte
-l'état, la suite et les décisions en vigueur ; le [README](README.md) dit comment s'en servir.
+Périmètre : la France (métropole, Corse, outre-mer), et quelques critères dans l'UE, au Royaume-Uni et en Suisse.
+L'analyse est locale et à la demande ; seule une démo statique de la carte peut être en ligne. Ce fichier porte l'état, la suite et
+les décisions en vigueur ; le [README](README.md) dit comment s'en servir.
 
 ## Persona
 
@@ -135,9 +136,45 @@ existe en open data officiel (skill `nouvelle-source`).
 
 | N° | Étape | Statut | Ce qu'elle apporterait | Condition |
 |---|---|---|---|---|
-| 1 | Modèle de survie : jugement sur les ouvertures de 2023 | En attente | Dire si une probabilité peut s'afficher. Le niveau national de l'année reste la cause du défaut de fiabilité : le remplacer par la survie à 1 et 2 ans des ouvertures récentes a été essayé et dégrade 2019 et 2020, quand les fermetures ont baissé ; la forme juridique et un modèle de risque par année d'âge n'apportent rien de net | Fichier Sirene de décembre 2027 ; un seul passage de `modele_survie --jugement`, aucun affichage avant |
-| 2 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
-| 3 | Extension internationale | En attente | Les critères qui manquent encore à l'adresse dans les onze pays (« Ordre des pays »), la puissance disponible d'abord, affichée au Portugal et dans une partie du Royaume-Uni seulement. Pays nordiques et États-Unis non classés | Puissance disponible : accord écrit de la CNMC (Espagne) et de Netbeheer Nederland (Pays-Bas) sur la réutilisation ; compte à créer chez UK Power Networks, SP Energy Networks et Electricity North West (Royaume-Uni). Diplômés à 45 min : un calcul de zone hors de France, celui de l'IGN s'y arrêtant. Prix par zone (Italie, pays nordiques) : jeton ENTSO-E, contours des zones et droit de réutiliser les prix, non confirmé |
+| 1 | Démo en ligne de la carte 3D | À faire | Essayer le projet en un clic, sans Python ni Java. Une commande construit un dossier statique, publié à la main sur GitHub Pages : vraies données, 3 à 5 adresses d'exemple précalculées, des sites d'activité, jamais un particulier. La page dit que l'analyse d'une autre adresse se fait en local et donne les sources avec leur date. En ligne, le modèle 3D et les sons, embarqués dans la page locale, se chargent à part, avec une progression | Licence de chaque donnée, son et police publiés vérifiée pour une mise en ligne. Dossier bâti à partir des seules adresses d'exemple : la carte locale garde la dernière adresse analysée |
+| 2 | Lien vers une vue | À faire | Rouvrir et envoyer exactement ce que l'on voit : vue, caméra, case et adresse d'exemple dans le fragment (#) de l'URL. Une adresse saisie dans l'application locale n'entre jamais dans un lien | Étape 1 |
+| 3 | Aperçu de partage | À faire | Un lien collé dans un message montre la carte 3D : balises Open Graph et Twitter, image de 1 200 × 630 pixels issue de la carte ; adresse de la démo ajoutée au cartouche de l'image exportée | Étape 1 |
+| 4 | Fluidité de la 3D mesurée, téléphone compris | À faire | Une démo qui ne perd pas le visiteur au chargement : panneau `?perf=1` (temps par image, appels de dessin, triangles, temps de chargement), mesures sur un PC sans carte graphique dédiée, où seul le temps par image est connu, et sur un téléphone, puis correction des points lents mesurés. Commandes tactiles, déjà présentes, vérifiées sur le téléphone | Objectifs chiffrés fixés avant la première mesure ; captures avant et après sans perte visible |
+| 5 | Vidéo de 30 secondes | À faire | Montrer la 3D à qui ne clique pas : 1080p, lisible sans le son, rendue par un script rejouable. France en 3D, plongée sur Dunkerque, conclusion, critère déplié, comparaison avec Ajaccio, adresse de la démo. Chiffres lus dans les données, jamais écrits à la main | Étapes 1 et 4 |
+| 6 | Vitrine GitHub | À faire | Comprendre le projet en dix secondes : lien de la démo et vidéo en tête du README, résumé de cinq lignes en anglais, site et image d'aperçu du dépôt, description et sujets alignés sur le persona (bureaux compris), invitation à adapter le projet à un autre pays | Étapes 1, 3 et 5 |
+| 7 | Publication hors LinkedIn | À faire | Des retours d'utilisateurs et de praticiens de la donnée, un lieu à la fois (« Lieux de publication ») | Étapes 1 à 6 ; règles de chaque lieu relues le jour même |
+| 8 | Manifeste des sources | À faire | Prouver de quel fichier vient chaque chiffre : URL, SHA-256, taille et date de chaque fichier téléchargé, lisibles depuis la carte. L'empreinte se prend au téléchargement et se rattache au Parquet bronze, y compris quand un contenu identique le fait réutiliser : cette détection compare les données typées, pas le fichier d'origine | Ni identifiant ni jeton dans les URL gardées |
+| 9 | Contrat de données de la carte | À faire | Une erreur de données bloque la construction au lieu de s'afficher : schéma, dans le code, des données envoyées à `carte.html` (clés, types, unités, règle du « non disponible », jamais 0 pour inconnu), contrôlé à la construction et en test | Aucune |
+| 10 | Découpage de `carte.html` | À faire | Modifier une partie de la carte sans relire les 2 000 lignes : modules scène, tuiles, animations, sons, fiche, formulaire et état, assemblés par `carte.py` en une seule page, comme le sont déjà three.js, le modèle 3D et les sons | Étape 9 ; rendu identique et ouverture en `file://` vérifiés |
+| 11 | Niveau de preuve par critère | À faire | Savoir à quel point se fier à chaque réponse : mesuré à l'adresse, mesuré à la commune ou à la zone (département compris, à défaut), repère national, non évalué ; visible dans la fiche 3D et le PDF. Un critère non évalué reste sans ligne dans la fiche, où le compte des facteurs le nomme | Ni note ni total |
+| 12 | Clients et concurrents à proximité | Piste | Répondre aux commerces et aux services : établissements du même secteur et habitants dans un temps de trajet. Aujourd'hui, les établissements se comptent par commune et zone d'emploi, en 17 secteurs, et les habitants de 15 ans ou plus à 45 min en voiture seulement | Source officielle sous licence ouverte ; un constat, jamais un potentiel de chiffre d'affaires |
+| 13 | Explorateur de données | Piste | Relier un tableau et un nuage de points à la carte 3D : deux indicateurs au choix par zone d'emploi ou département ; la sélection s'éclaire sur la carte | Besoin exprimé dans les retours de l'étape 7 ; ni score ni classement |
+| 14 | Calculs de la carte hors du fil principal | Piste | Une interface qui répond pendant la préparation de la scène | L'étape 4 montre des blocages dus à ces calculs |
+| 15 | Communes comparables | À faire | Situer l'adresse face à des lieux semblables : 5 à 10 communes proches par taille, activités et accès, avec la survie observée de leur zone d'emploi ; les critères de ressemblance sont affichés | Un constat, sans classement ni probabilité ; hors conclusion |
+| 16 | Écart de survie avec marge d'incertitude | Piste | Dire si la zone fait mieux ou moins bien que la France à activité égale, et avec quelle certitude : modèle spatial bayésien (BYM2) par zone d'emploi, comparé au lissage actuel. Aujourd'hui, la sortie dit « plus », « comme » ou « moins qu'en France » à deux erreurs types, sans marge affichée ni emprunt aux zones voisines | Meilleur que le lissage actuel sur les essais 2018 à 2021 et marges justes (un intervalle à 90 % contient environ 90 % des cas) ; règles fixées avant l'essai |
+| 17 | TabICLv2 face au modèle de survie | Piste | Savoir si un modèle pré-entraîné tire plus du lieu | Mêmes variables, mêmes quatre essais et mêmes départements mis de côté ; prise en charge des effectifs pondérés et du volume (près de 200 000 ouvertures apprises pour l'essai 2021) vérifiée d'abord ; un seul essai |
+| 18 | Description du projet en langage courant | Piste | Remplir le formulaire sans jargon : un LLM propose les champs, l'utilisateur les valide | Facultatif, aucun texte envoyé à un service tiers sans accord, aucune conclusion produite par le LLM |
+| 19 | Maghreb et Moyen-Orient | Piste | Étudier une adresse hors d'Europe avec les critères de la commande `europe` (« Maghreb et Moyen-Orient », plus bas) : prix et carbone de l'électricité d'abord, puis survie, diplômés et prix des locaux là où ils sont publiés | Pays par pays : source officielle, licence ouverte et fichier lisible par un programme vérifiés avant de coder ; « non disponible » sinon. Un chiffre se lit face à son pays, jamais d'un pays à l'autre |
+| 20 | Modèle de survie : jugement sur les ouvertures de 2023 | En attente | Dire si une probabilité peut s'afficher. Le niveau national de l'année reste la cause du défaut de fiabilité : le remplacer par la survie à 1 et 2 ans des ouvertures récentes a été essayé et dégrade 2019 et 2020, quand les fermetures ont baissé ; la forme juridique et un modèle de risque par année d'âge n'apportent rien de net | Fichier Sirene de décembre 2027 ; un seul passage de `modele_survie --jugement`, aucun affichage avant |
+| 21 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
+| 22 | Extension internationale | En attente | Les critères qui manquent encore à l'adresse dans les onze pays (« Ordre des pays »), la puissance disponible d'abord, affichée au Portugal et dans une partie du Royaume-Uni seulement. Pays nordiques et États-Unis non classés | Puissance disponible : accord écrit de la CNMC (Espagne) et de Netbeheer Nederland (Pays-Bas) sur la réutilisation ; compte à créer chez UK Power Networks, SP Energy Networks et Electricity North West (Royaume-Uni). Diplômés à 45 min : un calcul de zone hors de France, celui de l'IGN s'y arrêtant. Prix par zone (Italie, pays nordiques) : jeton ENTSO-E, contours des zones et droit de réutiliser les prix, non confirmé |
+
+### Lieux de publication
+
+Dans l'ordre, un lieu à la fois, en corrigeant entre deux :
+
+1. data.gouv.fr : fiche « réutilisation » rattachée aux jeux de données utilisés.
+2. Communautés françaises de la donnée et de la géomatique : GeoRezo, Journal du hacker.
+3. Show HN, en anglais, avec le lien direct de la démo et sans demander de votes.
+4. Reddit, dans une communauté de visualisation ou de cartographie.
+5. Article technique sur un blog de développeurs : 50 tables publiques, dbt et DuckDB jusqu'à la carte 3D, et pourquoi le
+   modèle de survie n'affiche aucune probabilité.
+6. [EarthCiv](https://github.com/earthciv/earthciv) : demander si sa vitrine accepte une carte qui n'est pas bâtie sur USACiv.
+
+- Accroche : « Faut-il implanter votre entreprise à cette adresse ? La réponse en données publiques, sur une carte 3D. »
+- Claude prépare les brouillons dans `prive/` ; la relecture, l'adaptation et la publication reviennent à l'auteur du projet.
+- Mesure à 7 et 30 jours : étoiles, visites du dépôt, retours reçus, défauts corrigés. GitHub ne garde les visites que 14 jours :
+  les relever entre-temps.
 
 ### Ordre des pays
 
@@ -165,6 +202,25 @@ complète passe devant ; les pays hors UE viennent après. C'est un jugement de 
 - La version limitée aux employeurs, plus proche de celle du projet (`bd_salge1_nace_r`), n'a encore aucun taux de survie par région.
 - « Non trouvé » vaut pour les recherches faites, pas pour une absence prouvée. Licence et format de chaque source se vérifient avant de coder
   (skill `nouvelle-source`).
+
+### Maghreb et Moyen-Orient
+
+Pays non classés : trop peu de sources sont vérifiées. La Turquie est la plus accessible, ses prix et son carbone étant dans des sources déjà chargées.
+
+| Pays | Ce qui est trouvé | Ce qui manque |
+|---|---|---|
+| Turquie | Prix de l'électricité pour les entreprises jusqu'à 2026-S1 (Eurostat, [`nrg_pc_205`](https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table)) ; carbone 2025 dans le fichier Ember déjà lu | Survie par région : absente d'Eurostat (`bd_hgnace_r`) ; conditions de réutilisation de TurkStat non lues |
+| Tunisie | Répertoire des entreprises par gouvernorat ([INS](https://www.ins.tn/sites/default/files-ftp3/files/publication/pdf/RNE%202025.pdf), PDF) ; survie par grande région [selon la presse](https://www.tunisienumerique.com/mortalite-et-survie-du-tissu-entrepreneurial-un-tiers-des-entreprises-de-la-generation-2015-ont-disparu-en-2023/) | Tableau d'origine de la survie ; [licence de l'INS](https://ins.tn/en/conditions-utilisation), qui semble permettre l'usage commercial, à relire |
+| Maroc | Part de diplômés du supérieur par province et par commune, recensement 2024 ([HCP](https://www.hcp.ma/region-drta/Indicateurs-RGPH-2024-Province-Khenifra_a118.html), pages et PDF) | Fichier unique et licence, le portail data.gov.ma ne répondant pas ; survie non trouvée |
+| Arabie saoudite | Réutilisation commerciale permise avec la source, d'après les [conditions de GASTAT](https://stats.gov.sa/en/use-policy), à relire | Jeux par région à recenser |
+| Qatar | Portail [data.gov.qa](https://www.data.gov.qa), CC BY sur les 100 jeux lus sur 2 472 | Critères de l'adresse à recenser |
+| Bahreïn | Portail [data.gov.bh](https://www.data.gov.bh), 515 jeux | Licence non indiquée sur les 100 jeux lus |
+| Israël | Portail [data.gov.il](https://data.gov.il), licence « autre (ouverte) » sur la plupart des jeux lus | Texte de la licence ; survie par district non trouvée |
+| Algérie | Rien de réutilisable trouvé | Portail et licence officiels |
+| Libye, Mauritanie, Égypte, Jordanie, Liban, Palestine, Syrie, Irak, Iran, Émirats arabes unis, Koweït, Oman, Yémen | Non étudiés | Tout |
+
+- Hors Turquie, ni prix ni carbone : Eurostat ne couvre pas ces pays et le fichier Ember déjà lu non plus. Une autre source est à trouver.
+- Selon le pays, les sanctions et la sécurité pèsent plus que ces critères ; l'outil ne les évalue pas et devra le dire.
 
 ## KPI et métriques
 
@@ -242,7 +298,9 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 ## Décisions en vigueur
 
 **Périmètre**
-- Local et à la demande : aucune exécution planifiée, aucun hébergement.
+- Analyse locale et à la demande, aucune exécution planifiée. Seule une démo statique de la carte peut être en ligne, sans serveur, compte
+  ni suivi des visiteurs, publiée à la main.
+- Promotion hors LinkedIn, un lieu à la fois, publiée par l'auteur du projet.
 - Sources : producteur officiel, licence ouverte, méthode publiée. Tout chiffre a sa source et sa limite ;
   « non disponible » plutôt qu'un chiffre inventé.
 - Comparaison sans classement, y compris pour une probabilité issue d'un modèle : pour information, hors verdict et sans tri.
@@ -371,6 +429,7 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 **Carte, application et PDF**
 - Carte : page HTML autonome, three.js embarqué, grille hexagonale maison, fausses couleurs réservées à « Décider », qui garde une lumière neutre ;
   elle s'ouvre sur « Territoire ».
+- La carte reste en 3D (three.js, maquettes Blender, textures PBR, animations, sons) : ni version 2D, ni optimisation qui change le rendu.
 - « Décider » : couleur de la survie à 3 ans de la zone d'emploi face à la France, toutes activités (trop peu d'ouvertures par secteur), blanche si l'écart n'est pas
   établi, grise si non évalué. Une case prend la zone de la commune la plus proche de son centre, celle de l'adresse la zone de l'adresse. Un constat, ni l'effet du
   lieu ni les chances du projet. La note électrique d'une case se lit dans la fiche, indicative.

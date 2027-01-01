@@ -24,7 +24,7 @@ Modèle à suivre : le commit `a0a1e48` (DVF), `git show a0a1e48`.
 
 | Couche | Fichier |
 |---|---|
-| Spécification du jeu (colonnes typées, clé) | `ingestion/datasets.py` : un `DatasetSpec`, ajouté à `SPECS` |
+| Spécification du jeu (colonnes typées, clé) | `ingestion/datasets.py` : un `DatasetSpec`, ajouté à `BRONZE_SPECS` (et à `SPECS` pour un jeu ODRÉ) |
 | Extraction | `ingestion/extract_<source>.py` (httpx + tenacity, HTTPS seulement) |
 | Chargement bronze (Parquet immuable puis `MERGE`) | `ingestion/pipeline.py` |
 | Intégration au `refresh` | `ingestion/refresh.py` |
