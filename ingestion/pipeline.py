@@ -7,6 +7,7 @@ from pathlib import Path
 
 import duckdb
 
+from ingestion import manifeste
 from ingestion.config import Settings, get_settings
 from ingestion.datasets import (
     AEROPORTS_FRET,
@@ -285,12 +286,14 @@ def load_to_warehouse(
     settings: Settings | None = None,
     spec: DatasetSpec = NATIONAL_TR,
     ingested_at: datetime | None = None,
+    fichiers: list[manifeste.Fichier] | None = None,
 ) -> LoadResult:
     settings = settings or get_settings()
+    fichiers = manifeste.prendre() if fichiers is None else fichiers
     ensure_bronze_tables(settings=settings)
     loader = build_loader(settings, spec=spec)
     try:
-        return loader.merge_parquet(parquet_path, ingested_at=ingested_at)
+        return loader.merge_parquet(parquet_path, ingested_at=ingested_at, fichiers=fichiers)
     finally:
         loader.close()
 
@@ -391,6 +394,7 @@ def _target_month(latest: datetime, reference: datetime) -> tuple[int, int]:
     return year, month
 
 
+@manifeste.suivre()
 def run_ingestion(
     *,
     settings: Settings | None = None,
@@ -409,6 +413,7 @@ def run_ingestion(
     return outcome, result
 
 
+@manifeste.suivre()
 def run_tempo_ingestion(
     days: DayRange,
     *,
@@ -424,6 +429,7 @@ def run_tempo_ingestion(
     return outcome, result
 
 
+@manifeste.suivre()
 def run_ecowatt_ingestion(
     *,
     settings: Settings | None = None,
@@ -435,6 +441,7 @@ def run_ecowatt_ingestion(
     return _charger_fichier(lignes, RTE_ECOWATT, settings, run_id)
 
 
+@manifeste.suivre()
 def run_prix_entreprises_ingestion(
     *,
     settings: Settings | None = None,
@@ -473,6 +480,7 @@ def _charger_fichier(
     settings: Settings,
     run_id: str,
     now: datetime | None = None,
+    fichiers: list[manifeste.Fichier] | None = None,
 ) -> tuple[ExtractionOutcome, LoadResult]:
     ingested_at = (now or datetime.now(UTC)).astimezone(UTC)
     table = records_to_table(lignes, spec=spec, ingested_at=ingested_at)
@@ -490,7 +498,9 @@ def _charger_fichier(
         window_start=None,
         window_end=None,
     )
-    return outcome, load_to_warehouse(path, settings=settings, spec=spec, ingested_at=ingested_at)
+    return outcome, load_to_warehouse(
+        path, settings=settings, spec=spec, ingested_at=ingested_at, fichiers=fichiers
+    )
 
 
 def run_gaspar_ingestion(
@@ -500,8 +510,12 @@ def run_gaspar_ingestion(
 ) -> tuple[ExtractionOutcome, LoadResult]:
     settings = settings or get_settings()
     contenu = telecharger_archive(settings=settings)
-    _charger_fichier(lire_plans(contenu), GASPAR_PLANS, settings, run_id)
-    return _charger_fichier(lire_export(contenu), GASPAR_RISQUES, settings, run_id)
+    # Une seule archive pour les deux tables
+    fichiers = manifeste.prendre()
+    _charger_fichier(lire_plans(contenu), GASPAR_PLANS, settings, run_id, fichiers=fichiers)
+    return _charger_fichier(
+        lire_export(contenu), GASPAR_RISQUES, settings, run_id, fichiers=fichiers
+    )
 
 
 def run_zonage_sismique_ingestion(
@@ -532,11 +546,15 @@ def run_europe_ingestion(
     settings = settings or get_settings()
     with EurostatClient(settings) as client:
         prix = client.fetch_prix_entreprises_ue()
+        fichiers_prix = manifeste.prendre()
         survie = client.fetch_survie_regions()
+        fichiers_survie = manifeste.prendre()
     carbone = telecharger_intensites(settings=settings)
     return [
-        _charger_fichier(prix, EUROSTAT_PRIX_UE, settings, run_id),
-        _charger_fichier(survie, EUROSTAT_SURVIE_REGION, settings, run_id),
+        _charger_fichier(prix, EUROSTAT_PRIX_UE, settings, run_id, fichiers=fichiers_prix),
+        _charger_fichier(
+            survie, EUROSTAT_SURVIE_REGION, settings, run_id, fichiers=fichiers_survie
+        ),
         _charger_fichier(carbone, EMBER_INTENSITE_CARBONE, settings, run_id),
     ]
 
@@ -715,13 +733,21 @@ def run_survie_ingestion(
     lignes = telecharger_ouvertures(chargee, settings=settings)
     if lignes is None:
         # Vérifiée et inchangée : comme pour un Parquet réutilisé, seule la date avance, sur le
-        # dernier chargement
+        # dernier chargement et sur son manifeste
+        date_chargement = {"t": (now or datetime.now(UTC)).astimezone(UTC)}
+        dernier = f"(select max(ingested_at_utc) from {table})"
         with duckdb.connect(str(settings.duckdb_path)) as connection:
+            connection.execute("begin transaction")
             connection.execute(
-                f"update {table} set ingested_at_utc = $t"
-                f" where ingested_at_utc = (select max(ingested_at_utc) from {table})",
-                {"t": (now or datetime.now(UTC)).astimezone(UTC)},
+                f"update bronze.{manifeste.TABLE} set charge_le = $t"
+                f" where jeu = '{OUVERTURES_SIRENE.table_name}' and charge_le = {dernier}",
+                date_chargement,
             )
+            connection.execute(
+                f"update {table} set ingested_at_utc = $t where ingested_at_utc = {dernier}",
+                date_chargement,
+            )
+            connection.execute("commit")
         return None
     return _charger_fichier(lignes, OUVERTURES_SIRENE, settings, run_id, now)
 

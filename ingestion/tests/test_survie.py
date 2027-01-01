@@ -12,6 +12,7 @@ import pyarrow.parquet as pq
 import pytest
 from pytest_httpx import HTTPXMock
 
+from ingestion import manifeste
 from ingestion.comparaison import lignes
 from ingestion.config import Settings
 from ingestion.diagnostic import formater_diagnostic, formater_essentiel, lire_diagnostic, verdict
@@ -235,7 +236,8 @@ def test_chargement_une_fois_par_cohorte_et_fichiers_effaces(
         httpx_mock.add_response(url=f"{URL}{nom}", content=chemin.read_bytes())
 
     premier, second = datetime(2026, 12, 5, tzinfo=UTC), datetime(2027, 1, 5, tzinfo=UTC)
-    assert run_survie_ingestion(settings=reglages, now=premier) is not None
+    with manifeste.suivre():
+        assert run_survie_ingestion(settings=reglages, now=premier) is not None
     assert list(reglages.sirene_dir.glob("*.parquet")) == []
     # Même cohorte : la fiche seule est relue, et la date avance
     assert run_survie_ingestion(settings=reglages, now=second) is None
@@ -245,8 +247,33 @@ def test_chargement_une_fois_par_cohorte_et_fichiers_effaces(
             "select code_commune, annee, nb_ouvertures, ingested_at_utc"
             " from bronze.ouvertures_sirene_naf"
         ).fetchall() == [("01001", "2022", 1.0, second)]
+        lu = manifeste.lire_manifeste(connection, "ouvertures_sirene_naf")
+    # Le manifeste suit la date : les fichiers du calcul restent rattachés aux lignes
+    assert lu["statut"] == "disponible"
+    empreintes = {f["url"]: f["sha256"] for f in lu["fichiers"]}
+    for nom, chemin in chemins.items():
+        assert empreintes[f"{URL}{nom}"] == hashlib.sha256(chemin.read_bytes()).hexdigest()
     # Aucun en-tête ne nomme le projet
     assert all("brancher" not in str(r.headers).lower() for r in httpx_mock.get_requests())
+
+
+# Un essai interrompu laisse le fichier : il n'est pas retéléchargé, son empreinte est relue
+def test_empreinte_d_un_fichier_deja_telecharge(
+    httpx_mock: HTTPXMock, reglages: Settings, tmp_path: Path
+) -> None:
+    chemins = _fichiers(tmp_path / "source", [("60000000100011", "2022-01-10", "01001", "O", None)])
+    _publier(httpx_mock, chemins)
+    reglages.sirene_dir.mkdir()
+    for nom, chemin in chemins.items():
+        (reglages.sirene_dir / f"{nom}.parquet").write_bytes(chemin.read_bytes())
+    with manifeste.suivre():
+        telecharger_ouvertures(None, settings=reglages)
+        fiche, *fichiers = manifeste.prendre()
+    assert fiche.url == f"{URL}fiche"
+    assert [(f.url, f.sha256, f.octets) for f in fichiers] == [
+        (f"{URL}{nom}", hashlib.sha256(c.read_bytes()).hexdigest(), c.stat().st_size)
+        for nom, c in chemins.items()
+    ]
 
 
 def test_telechargement_tronque_refuse(

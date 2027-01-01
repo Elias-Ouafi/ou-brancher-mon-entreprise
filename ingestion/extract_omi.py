@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 
+from ingestion import manifeste
 from ingestion.config import Settings, get_settings
 from ingestion.extract_geo import _retrying, _verifier
 from ingestion.extract_odre import USER_AGENT, ExtractionError
@@ -106,6 +107,8 @@ def telecharger_quotations(*, settings: Settings | None = None) -> list[dict[str
                     break
             else:
                 raise OmiError("quotations OMI : fichier toujours en préparation")
+            # Demande et suivis portent le jeton : seul le fichier entre au manifeste
+            manifeste.prendre()
             contenu = _verifier(http.get(f"{base}/rf/{suivi[0]['progrRich']}")).content
         except (KeyError, TypeError, ValueError) as error:
             raise OmiError(f"quotations OMI : réponse inattendue {error!r}") from error

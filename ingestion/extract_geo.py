@@ -5,11 +5,13 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
+import duckdb
 import httpx
 import pyarrow as pa
 import pyarrow.parquet as pq
 from tenacity import Retrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
+from ingestion import manifeste
 from ingestion.config import Settings, get_settings
 from ingestion.datasets import safe_run_id
 from ingestion.extract_odre import RETRYABLE_STATUS_CODES, USER_AGENT, RetryableStatusError
@@ -64,6 +66,7 @@ def _verifier(response: httpx.Response) -> httpx.Response:
     # Une redirection vers http:// ferait transiter le fichier en clair
     if response.url.scheme != "https":
         raise ValueError(f"telechargement hors https refuse : {response.url}")
+    manifeste.noter(response)
     return response
 
 
@@ -184,12 +187,30 @@ def completer_altitudes(
     return altitudes
 
 
+# Les fonds n'ont pas de table bronze : leur manifeste s'écrit ici, pas à la fusion
+def _enregistrer_fonds(jeu: str, path: Path, settings: Settings) -> None:
+    Path(settings.duckdb_path).parent.mkdir(parents=True, exist_ok=True)
+    with duckdb.connect(str(settings.duckdb_path)) as connection:
+        manifeste.creer_table(connection)
+        manifeste.enregistrer(connection, jeu, path, datetime.now(UTC), manifeste.prendre())
+
+
 def run_geo_ingestion(*, settings: Settings | None = None, run_id: str = "manual") -> int:
     settings = settings or get_settings()
-    contours = telecharger_geojson(CONTOURS_JEU, settings.contours_url, settings=settings)
-    terres = telecharger_geojson(TERRES_JEU, settings.terres_url, settings=settings)
-    telecharger_geojson(PAYS_JEU, settings.pays_url, settings=settings)
-    grilles = construire_grilles(lire_contours(contours), terres=lire_terres(terres))
+    fonds = {}
+    for jeu, url in (
+        (CONTOURS_JEU, settings.contours_url),
+        (TERRES_JEU, settings.terres_url),
+        (PAYS_JEU, settings.pays_url),
+    ):
+        fonds[jeu] = telecharger_geojson(jeu, url, settings=settings)
+        _enregistrer_fonds(jeu, fonds[jeu], settings)
+    grilles = construire_grilles(
+        lire_contours(fonds[CONTOURS_JEU]), terres=lire_terres(fonds[TERRES_JEU])
+    )
     points = points_terrestres(grilles)
     completer_altitudes(points, settings=settings, run_id=run_id)
+    relief = (Path(settings.bronze_dir) / RELIEF_JEU).glob("ingest_date=*/*.parquet")
+    if dernier := max(relief, key=lambda f: f.stat().st_mtime_ns, default=None):
+        _enregistrer_fonds(RELIEF_JEU, dernier, settings)
     return len(points)

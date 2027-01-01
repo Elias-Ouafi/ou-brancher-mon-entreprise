@@ -55,11 +55,16 @@ def test_la_base_reduite_donne_le_meme_diagnostic(medallion_db: Path, base_redui
 def test_la_base_reduite_ecarte_le_bronze_et_les_tables_non_lues(base_reduite: Path) -> None:
     with duckdb.connect(str(base_reduite), read_only=True) as connection:
         tables = connection.execute(
-            "select schema_name, table_name, estimated_size from duckdb_tables()"
+            "select schema_name, table_name from duckdb_tables()"
         ).fetchall()
-    assert {nom for schema, nom, _ in tables if schema == "silver"} == SILVER_INCLUS
-    assert {schema for schema, *_ in tables} == {"bronze", "silver", "gold"}
-    assert all(lignes == 1 for schema, _, lignes in tables if schema == "bronze")
+        bronze = connection.execute(
+            "select distinct column_name from information_schema.columns"
+            " where table_schema = 'bronze' and table_name != 'manifeste_sources'"
+        ).fetchall()
+    assert {nom for schema, nom in tables if schema == "silver"} == SILVER_INCLUS
+    assert {schema for schema, _ in tables} == {"bronze", "silver", "gold"}
+    # Du bronze, les seules dates de chargement, plus le manifeste des fichiers
+    assert bronze == [("ingested_at_utc",)]
 
 
 # Une table citée par l'application mais absente du paquet ne se verrait qu'à l'ouverture

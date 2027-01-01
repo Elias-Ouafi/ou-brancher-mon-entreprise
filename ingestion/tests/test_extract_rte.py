@@ -8,6 +8,7 @@ import pytest
 from pydantic import SecretStr
 from pytest_httpx import HTTPXMock
 
+from ingestion import manifeste
 from ingestion.config import Settings
 from ingestion.extract_rte import (
     CALENDAR_PATH,
@@ -77,6 +78,17 @@ def test_calendar_is_parsed_and_sorted(httpx_mock: HTTPXMock, rte_settings: Sett
     # Bornes en minuit heure de Paris, avec décalage explicite
     assert calendar_request.url.params["start_date"] == "2026-09-01T00:00:00+02:00"
     assert calendar_request.url.params["end_date"] == "2026-09-04T00:00:00+02:00"
+
+
+def test_la_demande_de_jeton_reste_hors_du_manifeste(
+    httpx_mock: HTTPXMock, rte_settings: Settings
+) -> None:
+    httpx_mock.add_response(url=TOKEN_URL, json={"access_token": "jeton", "expires_in": 7200})
+    httpx_mock.add_response(json=_calendar(("2026-09-01", "BLUE")))
+    with manifeste.suivre(), RteTempoClient(rte_settings) as client:
+        client.fetch_calendar(DayRange.month(2026, 9), today=date(2026, 10, 1))
+        [fichier] = manifeste.prendre()
+    assert fichier.url.startswith(RTE_BASE) and TOKEN_PATH not in fichier.url
 
 
 def test_token_request_uses_basic_auth(httpx_mock: HTTPXMock, rte_settings: Settings) -> None:

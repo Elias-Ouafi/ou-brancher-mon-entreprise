@@ -9,6 +9,7 @@ from typing import Any
 import duckdb
 import httpx
 
+from ingestion import manifeste
 from ingestion.config import Settings, get_settings
 from ingestion.extract_geo import _retrying, _verifier
 from ingestion.extract_odre import ExtractionError
@@ -228,6 +229,7 @@ def _telecharger_fichier(http: httpx.Client, ressource: dict[str, Any], cible: P
     empreinte = ressource["checksum"]["value"]
     if cible.exists() and _empreinte(cible) == empreinte:
         logger.info("Sirene : fichier deja telecharge %s", cible)
+        manifeste.noter_fichier(ressource["url"], cible)
         return
     with http.stream("GET", ressource["url"]) as reponse, cible.open("wb") as sortie:
         _verifier(reponse)
