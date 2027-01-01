@@ -9,6 +9,7 @@
 .chargement { position: fixed; z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(340px, calc(100vw - 32px)); padding: 16px 20px; border-radius: 14px; text-align: center; font-size: 14px; }
 .chargement progress { display: block; width: 100%; margin: 10px 0 4px; accent-color: var(--vert); }
 .sans-webgl .chargement, body:has(> .erreur) .chargement { display: none; }
+.sans-webgl #copierLien, body:has(> .erreur) #copierLien { display: none; }
 .sans-webgl .topbar { position: static; }
 .sans-webgl .city { margin-top: 16px; }
 @media (max-width: 760px) { .vitrine select { flex: 1 1 0; min-width: 150px; } }

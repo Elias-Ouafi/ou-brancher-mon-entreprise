@@ -8,7 +8,9 @@ window.CREDIT_IMAGE = VITRINE.credit;
 // La carte se construit autour de son adresse : en changer recharge la page, modèle et sons venant alors du cache
 un("exemple").value = exemple.id;
 un("exemple").onchange = e => { location.hash = "a=" + e.target.value; };
-addEventListener("hashchange", () => { if (demande() !== exemple) location.reload(); });
+addEventListener("hashchange", () => { if (demande() !== exemple) location.reload(); else if (window.revenirVue) window.revenirVue(); });
+window.EXEMPLE = exemple.id;
+window.VUE_RECUE = ["v", "c", "t"].some(cle => new URLSearchParams(location.hash.slice(1)).has(cle));
 un("ouvrirSources").onclick = () => un("sources").showModal();
 if (exemple.manques.length) { un("brouillon").hidden = false;
   un("brouillon").textContent = `Brouillon, à ne pas publier. Sources non consultées pour cette adresse : ${exemple.manques.join(" ; ")}. Leur absence sur la carte ne veut pas dire « rien trouvé ».`; }

@@ -172,5 +172,22 @@ def test_exemples() -> None:
 def test_carte_locale_sans_la_demo() -> None:
     page = carte.gabarit()
     assert "__TETE__" not in page and "__CORPS__" not in page and "__BARRE__" not in page
-    for fragment in ('id="exemple"', 'id="chargement"', "noindex", "fetch(nom)"):
+    for fragment in ('id="exemple"', 'id="chargement"', "noindex", "fetch(nom)", "copierLien"):
         assert fragment not in page
+
+
+# Le lien ne porte que des nombres, le nom d'une vue et l'identifiant d'un exemple ; la carte
+# locale, qui connaît l'adresse saisie, n'écrit ni ne lit aucun fragment
+def test_lien_vers_une_vue_sans_adresse_saisie() -> None:
+    locale = carte.gabarit()
+    for acces in ("location.hash", "location.href", "replaceState", "pushState", "clipboard"):
+        assert acces not in locale
+    fin = (vitrine.PAGE / "fin.js").read_text(encoding="utf-8")
+    ecrire = fin.split("function ecrireLien()", 1)[1].split("let lienEcrit", 1)[0]
+    assert "`#a=${window.EXEMPLE}&v=${lens}&c=${c}" in ecrire
+    assert "libelle" not in fin and "adresse.commune" not in fin
+    chargement = (vitrine.PAGE / "chargement.js").read_text(encoding="utf-8")
+    assert "window.EXEMPLE = exemple.id;" in chargement
+    # Rien de ce que porte le fragment n'entre dans la page en HTML
+    assert "innerHTML" not in fin and "innerHTML" not in chargement
+    assert "insertAdjacentHTML" not in fin and "insertAdjacentHTML" not in chargement
