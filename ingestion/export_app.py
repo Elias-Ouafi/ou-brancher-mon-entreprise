@@ -27,6 +27,7 @@ SILVER_INCLUS = frozenset(
         "fct_diplomes_commune",
         "fct_plans_prevention_commune",
         "fct_risques_commune",
+        "fct_ventes_locaux",
     }
 )
 

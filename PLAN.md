@@ -99,6 +99,7 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | Foncier et site | Friches, zones d'activité, réseaux de chaleur, prix des locaux (DVF) dit atout, dans la moyenne ou point faible face à la médiane nationale (1 429 €/m², 219 564 ventes, 2021 à 2025), bâtiment et solaire, obligations de solarisation, vue aérienne datée, accès routier (entrée d'autoroute comprise) | `ingestion/zones_activite.py`, `solaire.py`, `image_site.py`, `acces_routier.py`, `extract_*.py` |
 | Demande de recharge | Points de charge ouverts au public à 10 km, trafic de la section du réseau national la plus proche (`diagnose`) | `ingestion/extract_mobilite.py` |
 | Aires de repos ou de service | Pour un projet de recharge, sur le continent : les trois plus proches à moins de 5 km (BD TOPO) et la procédure de raccordement d'Enedis propre aux autoroutes concédées (`diagnose`, `compare`, critère Trafic) | `ingestion/zones_activite.py`, `ligne_aires` dans `ingestion/diagnostic/lignes_site.py` |
+| Prix des locaux à l'adresse | Avec `--surface` et une adresse à la voie : prix au m², coût d'achat et fourchette estimés d'après les 100 ventes les plus proches (`essentiel`, `diagnose`, `compare`, coût du site) ; entraîné par `refresh`, lu sans scikit-learn en 0,1 s environ | `ingestion/modele_prix_locaux.py`, `prix_locaux.py`, table `gold.modele_prix_locaux` |
 | Recherche de sites | `sites` : friches et sites clés en main d'un département compatibles avec le projet, sans classement | `ingestion/sites.py` |
 | Eau et main-d'œuvre | Arrêtés VigiEau, zones de répartition des eaux ; diplômés dans l'isochrone de 45 min, situés parmi les établissements français (atout, dans la moyenne, point faible) et rapportés aux postes du projet avec `--postes` (`diagnose`, `compare`), recrutements techniques | `ingestion/eau.py`, `main_oeuvre.py`, `infra/calibrer_vivier.py` |
 | Pôles de formation | Étudiants inscrits par commune (universités, écoles, lycées) à la dernière rentrée, d'au moins 3 000 sur le continent et 1 000 en Corse et outre-mer ; carte seulement | `ingestion/extract_main_oeuvre.py`, `fct_poles_formation` |
@@ -124,7 +125,7 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | PDF et charte | PDF court (3 ou 4 pages selon les réponses des sources) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 1 105 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 1 113 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
@@ -197,6 +198,18 @@ non tenue) : elles ne servent plus. Répondre « actif » partout donne environ 
 **Fait affiché à la place** : la survie observée dans la zone d'emploi, pour 99,4 % des communes (34 664 sur 34 875), sinon
 « non évalué » ; moins de 0,01 s ajouté à `essentiel`.
 
+**Modèle de prix des locaux** : combien coûterait au m² un local de cette surface à cette adresse ? Une vente n'est décrite que par celles des années
+d'avant. Les variables ont été choisies sur les ventes de 2024 ; celles de 2025 (41 543) jugent.
+
+| KPI | Définition | Résultat sur 2025 |
+|---|---|---|
+| Gain sur la médiane de la commune | Baisse de l'erreur absolue moyenne, en logarithme ; intervalle à 95 % par département | 23,4 % (21,2 à 25,4) |
+| Erreur médiane | Écart entre prix estimé et prix payé | 32 %, contre 41 % avec la médiane de la commune |
+| Fiabilité de la fourchette | Ventes qui y tombent, 50 % attendus | 49 % |
+
+Il n'existe pas de modèle du bénéfice : aucune source lue ne montre que l'adresse fait la marge. En France, la région explique moins de 1 % des écarts de
+rentabilité comptable entre entreprises ([Stavropoulos et al.](https://repub.eur.nl/pub/77760/2015-014.pdf), 2003-2011) ; l'effet à une maille plus fine n'y est pas mesuré.
+
 **Modèle d'implantation** (en attente) : à quoi il servirait au porteur de projet.
 
 | KPI | Définition | Seuil |
@@ -222,7 +235,7 @@ Les seuils de 65 % et 55 % sont des objectifs de projet ; aucune norme ne les do
 
 L'exactitude est exclue : répondre « non » partout donne 97,64 % sur 2023-2025.
 
-**Validation des deux modèles** : toujours dans le temps, variables arrêtées avant la fenêtre prédite, et par départements
+**Validation des modèles de survie et d'implantation** : toujours dans le temps, variables arrêtées avant la fenêtre prédite, et par départements
 entiers mis de côté, contre l'apprentissage du voisinage. Pour l'implantation, la fenêtre 2023-2025 a servi : elle ne peut plus
 départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucun choix n'a vue, à partir de 2026.
 
@@ -290,6 +303,8 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 - Accise : tarif normal au seed daté (26,35 €/MWh depuis le 1er août 2026) ; tarif réduit sous conditions que l'outil dit sans les vérifier.
 - Prix des locaux : ventes DVF seulement, aucun loyer (aucune source ouverte). Atout, dans la moyenne ou point faible : médiane de la commune (à défaut
   du département) face à la médiane nationale, la moyenne étant tirée par les ventes les plus chères. La marge de 25 % est un choix de lecture ; hors conclusion.
+- Prix estimé à l'adresse : il chiffre l'achat, jamais l'avis, qui compare des villes. Ni estimation au centre d'une commune, ni hors de 15 à 5 000 m² ;
+  la médiane prend alors le relais. Toujours avec sa fourchette.
 - Facteurs : un compte, jamais une note ni un total. Les critères identiques partout et la survie n'y entrent pas ; ceux qui ne sont pas évalués sont nommés.
 - Ordres de grandeur proposés au formulaire : un site courant du pays, à deux chiffres significatifs, avec sa source ; champ vide sans source officielle sous licence ouverte (data center). Une valeur
   saisie n'est jamais remplacée ; puissance ou consommation saisie, l'autre n'est plus proposée. Le rapport dit ce qui n'a pas été saisi.

@@ -20,6 +20,7 @@ from ingestion.main_oeuvre import (
     MainOeuvre,
     Recrutements,
 )
+from ingestion.prix_locaux import EstimationPrix
 from ingestion.reseau_hta import ReseauHta
 from ingestion.solaire import (
     Batiment,
@@ -522,11 +523,18 @@ class PrixLocaux:
     # Médiane de toutes les ventes du pays ; `en dessous`, `comparable` ou `au-dessus`
     prix_m2_france: float
     position_france: str
+    # Sans surface, sans voie ou sans modèle entraîné : None, la médiane reste seule
+    estimation: EstimationPrix | None = None
 
     # Un prix bas est un atout pour qui achète
     @property
     def avis(self) -> str:
         return AVIS_PRIX[self.position_france]
+
+    # Le meilleur prix connu pour chiffrer un achat ; l'avis, lui, compare des villes
+    @property
+    def prix_m2_projet(self) -> float:
+        return self.estimation.prix_m2 if self.estimation else self.prix_m2_median
 
 
 @dataclass(frozen=True, slots=True)
@@ -744,9 +752,11 @@ class Diagnostic:
             maille = "la commune" if locaux.niveau == "commune" else "le département"
             achat = PosteCout(
                 "achat des locaux",
-                locaux.prix_m2_median * self.surface_m2,
+                locaux.prix_m2_projet * self.surface_m2,
                 False,
-                f"médiane des ventes dans {maille}",
+                "estimé d'après les ventes voisines"
+                if locaux.estimation
+                else f"médiane des ventes dans {maille}",
             )
         return [
             energie,

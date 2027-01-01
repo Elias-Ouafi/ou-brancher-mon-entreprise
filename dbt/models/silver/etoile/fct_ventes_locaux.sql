@@ -13,6 +13,8 @@ with ventes as (
         code_departement,
         valeur_fonciere,
         surface_bati_m2,
+        latitude,
+        longitude,
         valeur_fonciere / nullif(surface_bati_m2, 0) as prix_m2
     from {{ source('bronze', 'ventes_locaux') }}
     where nature_mutation = 'Vente'

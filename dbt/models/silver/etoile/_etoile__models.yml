@@ -47,7 +47,7 @@ models:
     description: >
       Grain : une vente (`id_mutation`).
       Ventes de locaux d'activité seuls, avec prix au m² ; les arrondissements de Paris, Lyon et
-      Marseille sont ramenés à leur commune.
+      Marseille sont ramenés à leur commune. Position de la vente pour le prix attendu à l'adresse.
     columns:
       - name: id_mutation
         data_tests:
