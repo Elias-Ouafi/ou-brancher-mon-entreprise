@@ -425,7 +425,11 @@ models:
       - name: rang
         data_tests: [not_null]
       - name: prix_eur_kwh
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 0.001
   - name: carbone_pays
     description: >
       Intensité carbone annuelle de la production électrique par pays, en cycle de vie (Ember).
