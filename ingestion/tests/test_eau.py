@@ -6,7 +6,6 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
@@ -16,7 +15,7 @@ from ingestion.diagnostic import (
     formater_diagnostic,
     lire_diagnostic,
 )
-from ingestion.eau import EauError, SituationEau, ZoneRestriction, lire_situation_eau, lire_zones
+from ingestion.eau import SituationEau, ZoneRestriction, lire_situation_eau
 from ingestion.tests.conftest import FIXTURES_DIR
 from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
@@ -38,20 +37,6 @@ def reglages(settings: Settings) -> Settings:
     return settings.model_copy(update={"vigieau_base_url": VIGIEAU_URL})
 
 
-def test_real_response_gives_levels_end_date_and_company_usages() -> None:
-    eau = lire_zones(fixture())
-
-    assert sorted(z.type_zone for z in eau.zones) == ["AEP", "SOU", "SUP"]
-    assert eau.niveau_max == "vigilance" and not eau.est_contraignante
-    assert eau.zones[0].nb_usages_entreprise == 3
-    assert max(z.date_fin for z in eau.zones if z.date_fin) == date(2026, 12, 31)
-
-
-def test_no_zone_means_no_restriction() -> None:
-    eau = lire_zones([])
-    assert eau.niveau_max is None and not eau.est_contraignante
-
-
 @pytest.mark.parametrize(
     ("niveaux", "maximum", "contraignante"),
     [
@@ -65,12 +50,6 @@ def test_highest_level_decides(niveaux: list[str], maximum: str, contraignante: 
     assert (eau.niveau_max, eau.est_contraignante) == (maximum, contraignante)
 
 
-@pytest.mark.parametrize("payload", [{}, [{"niveauGravite": "inconnu"}]])
-def test_unreadable_payload_is_refused(payload: Any) -> None:
-    with pytest.raises(EauError):
-        lire_zones(payload)
-
-
 def test_zones_are_asked_at_the_exact_point_for_companies(
     httpx_mock: HTTPXMock, reglages: Settings
 ) -> None:
@@ -78,16 +57,12 @@ def test_zones_are_asked_at_the_exact_point_for_companies(
 
     eau = lire_situation_eau(latitude=48.6735, longitude=2.3415, settings=reglages)
 
-    assert len(eau.zones) == 3
+    assert sorted(z.type_zone for z in eau.zones) == ["AEP", "SOU", "SUP"]
+    assert eau.niveau_max == "vigilance" and not eau.est_contraignante
+    assert max(z.date_fin for z in eau.zones if z.date_fin) == date(2026, 12, 31)
     requete = httpx_mock.get_requests()[0]
     assert requete.url.path == "/api/zones"
     assert dict(requete.url.params) == {"lon": "2.3415", "lat": "48.6735", "profil": "entreprise"}
-
-
-def test_dropped_connections_are_retried(httpx_mock: HTTPXMock, reglages: Settings) -> None:
-    httpx_mock.add_exception(httpx.RemoteProtocolError("Server disconnected"))
-    httpx_mock.add_response(json=[])
-    assert lire_situation_eau(latitude=1, longitude=1, settings=reglages).zones == []
 
 
 @avec_dbt

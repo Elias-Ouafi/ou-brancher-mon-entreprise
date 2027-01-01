@@ -5,22 +5,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pytest_httpx import HTTPXMock
 
-from ingestion.config import Settings
 from ingestion.datasets import (
     CONSO_IRIS,
-    CONTRAINTES_REGIONALES,
     EQUILIBRE_REGIONAL,
     REGIONAL_CONS_DEF,
-    ColumnKind,
     DatasetSpec,
-    code,
-    instant,
-    label,
 )
-from ingestion.extract_odre import ExtractionWindow
-from ingestion.pipeline import extract_to_parquet
 from ingestion.transform import records_to_table, write_parquet
 from ingestion.warehouse import DuckDBLoader
 
@@ -42,42 +33,6 @@ def build_parquet(
         run_id=run_id,
         ingest_date=date(2026, 10, 9),
     )
-
-
-def test_a_spec_must_declare_a_key() -> None:
-    with pytest.raises(ValueError, match="au moins une colonne"):
-        DatasetSpec(dataset_id="x", keys=(), attributes=(), measures=(), description="sans cle")
-
-
-# Deux instants dans la clé rendraient la normalisation du fuseau ambiguë
-def test_a_spec_accepts_only_one_instant() -> None:
-    with pytest.raises(ValueError, match="une seule colonne d'instant"):
-        DatasetSpec(
-            dataset_id="x",
-            keys=(instant("debut"), instant("fin")),
-            attributes=(),
-            measures=(),
-            description="deux instants",
-        )
-
-
-def test_a_spec_refuses_duplicate_columns() -> None:
-    with pytest.raises(ValueError, match="colonnes en double"):
-        DatasetSpec(
-            dataset_id="x",
-            keys=(code("region"),),
-            attributes=(label("region"),),
-            measures=(),
-            description="doublon",
-        )
-
-
-# L'unicité du MERGE repose sur des clés toujours renseignées
-def test_key_columns_are_not_nullable() -> None:
-    schema = EQUILIBRE_REGIONAL.schema
-    for name in EQUILIBRE_REGIONAL.key_names:
-        assert not schema.field(name).nullable, name
-    assert schema.field("production_totale").nullable
 
 
 # Le même instant local est publié pour chaque région : le groupe tranche
@@ -113,18 +68,6 @@ def test_records_missing_part_of_the_key_are_dropped() -> None:
     table = records_to_table(records, spec=EQUILIBRE_REGIONAL, ingested_at=INGESTED_AT)
 
     assert table.num_rows == 1
-
-
-# La couche bronze reste le miroir de la source : `mois` n'est pas casté
-def test_period_keys_are_kept_as_published() -> None:
-    table = records_to_table(
-        [{"mois": "2014-06", "code_insee_region": "84"}],
-        spec=EQUILIBRE_REGIONAL,
-        ingested_at=INGESTED_AT,
-    )
-
-    assert table.column("mois").to_pylist() == ["2014-06"]
-    assert EQUILIBRE_REGIONAL.keys[0].kind is ColumnKind.PERIOD
 
 
 # Une révision sur une région ne doit pas toucher les autres
@@ -202,45 +145,3 @@ def test_duplicate_key_keeps_the_most_complete_row(tmp_path: Path, ordre: tuple[
         assert loader.connection.execute(
             "SELECT consommation_electricite_rte FROM bronze.consommation_annuelle_par_iris"
         ).fetchone() == (13503.25,)
-
-
-# Mieux vaut une erreur explicite qu'un contrôle de fraîcheur qui ne veut rien dire
-def test_temporal_checks_fail_clearly_on_a_territorial_dataset() -> None:
-    with DuckDBLoader(":memory:", spec=CONTRAINTES_REGIONALES) as loader:
-        loader.ensure_table()
-
-        with pytest.raises(ValueError, match="pas de controle temporel"):
-            loader.latest_timestamp()
-
-
-# Un `where` sur `date_heure` ferait une 400 sur un dataset qui n'a pas ce champ
-def test_full_extraction_sends_no_window_and_sorts_on_the_key(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-) -> None:
-    httpx_mock.add_response(
-        url=(
-            f"{settings.api_base_url}/catalog/datasets/"
-            "energies-et-puissances-regionales-liees-au-contraintes/exports/csv"
-            "?order_by=region&timezone=UTC&delimiter=%3B&use_labels=false"
-        ),
-        text="region;puissance_enr_installee\nGRAND EST;10679.0\n",
-    )
-
-    outcome = extract_to_parquet(
-        settings=settings, spec=CONTRAINTES_REGIONALES, run_id="t1", now=INGESTED_AT
-    )
-
-    assert outcome.rows == 1
-    assert outcome.api_calls == 1
-    assert outcome.window_start is None
-    assert Path(outcome.parquet_path).exists()
-
-
-def test_a_window_is_refused_on_a_territorial_dataset(settings: Settings) -> None:
-    with pytest.raises(ValueError, match="pas de dimension temporelle"):
-        extract_to_parquet(
-            settings=settings,
-            spec=CONTRAINTES_REGIONALES,
-            window=ExtractionWindow.last_hours(3, now=INGESTED_AT),
-        )

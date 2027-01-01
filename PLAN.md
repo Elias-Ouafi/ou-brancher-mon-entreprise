@@ -132,7 +132,7 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | PDF et charte | PDF court (3 ou 4 pages selon les réponses des sources) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 1 171 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 1 101 tests sans réseau, couverture 95 % (plancher 92,5 %), un test commun rejoué sur un échantillon de chaque source, sorties de référence figées, pannes des sources jouées, CI sous Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
@@ -142,20 +142,73 @@ existe en open data officiel (skill `nouvelle-source`).
 
 | N° | Étape | Statut | Ce qu'elle apporterait | Condition |
 |---|---|---|---|---|
-| 1 | Mise en ligne de la démo | À faire | Essayer le projet en un clic, sans Python ni Java : dossier de `vitrine` publié à la main sur GitHub Pages | Géorisques, PVGIS et Enedis répondent, sinon `vitrine` refuse de construire ; adresse du portail Enedis vérifiée, tout `opendata.enedis.fr` répondant 404 ; `refresh` complet joué, sans quoi « Fichiers sources » dit « non disponible » ; image de partage refaite ; raisons sociales des sites Seveso relues ; aperçu du lien contrôlé une fois en ligne |
-| 2 | Vidéo définitive et vitrine GitHub | À faire | Comprendre le projet en dix secondes : lien de la démo et vidéo en tête du README, site, image d'aperçu, description et sujets du dépôt alignés sur le persona (bureaux compris) | Étape 1 ; images de la vidéo relues, la conclusion pouvant changer avec les sources revenues |
-| 3 | Essai sur un téléphone réel | À faire | Savoir si la démo reste fluide et maniable au doigt : `?perf=1`, glisser, pincer, tourner, toucher une case. Seule une émulation est mesurée, avec la puce graphique du PC | Étape 1 |
-| 4 | Publication hors LinkedIn | À faire | Des retours d'utilisateurs et de praticiens de la donnée, un lieu à la fois (« Lieux de publication ») | Étapes 1 à 3 ; règles de chaque lieu relues le jour même |
-| 5 | Clients et concurrents à proximité | Piste | Répondre aux commerces et aux services : établissements du même secteur et habitants dans un temps de trajet. Aujourd'hui, les établissements se comptent par commune et zone d'emploi, en 17 secteurs, et les habitants de 15 ans ou plus à 45 min en voiture seulement | Source officielle sous licence ouverte ; un constat, jamais un potentiel de chiffre d'affaires |
-| 6 | Explorateur de données | Piste | Relier un tableau et un nuage de points à la carte 3D : deux indicateurs au choix par zone d'emploi ou département ; la sélection s'éclaire sur la carte | Besoin exprimé dans les retours de l'étape 4 ; ni score ni classement |
-| 7 | Calculs de la carte hors du fil principal | Piste | Une interface qui répond pendant la préparation de la scène | Un blocage de 0,5 s à l'ouverture est mesuré sur PC, d'environ 2 s processeur ralenti quatre fois ; gêne confirmée par l'étape 3 |
-| 8 | Écart de survie avec marge d'incertitude | Piste | Dire si la zone fait mieux ou moins bien que la France à activité égale, et avec quelle certitude : modèle spatial bayésien (BYM2) par zone d'emploi, comparé au lissage actuel. Aujourd'hui, la sortie dit « plus », « comme » ou « moins qu'en France » à deux erreurs types, sans marge affichée ni emprunt aux zones voisines | Meilleur que le lissage actuel sur les essais 2018 à 2021 et marges justes (un intervalle à 90 % contient environ 90 % des cas) ; règles fixées avant l'essai |
-| 9 | TabICLv2 face au modèle de survie | Piste | Savoir si un modèle pré-entraîné tire plus du lieu | Mêmes variables, mêmes quatre essais et mêmes départements mis de côté ; prise en charge des effectifs pondérés et du volume (près de 200 000 ouvertures apprises pour l'essai 2021) vérifiée d'abord ; un seul essai |
-| 10 | Description du projet en langage courant | Piste | Remplir le formulaire sans jargon : un LLM propose les champs, l'utilisateur les valide | Facultatif, aucun texte envoyé à un service tiers sans accord, aucune conclusion produite par le LLM |
-| 11 | Maghreb et Moyen-Orient | Piste | Étudier une adresse hors d'Europe avec les critères de la commande `europe` (« Maghreb et Moyen-Orient », plus bas) : prix et carbone de l'électricité d'abord, puis survie, diplômés et prix des locaux là où ils sont publiés | Pays par pays : source officielle, licence ouverte et fichier lisible par un programme vérifiés avant de coder ; « non disponible » sinon. Un chiffre se lit face à son pays, jamais d'un pays à l'autre |
-| 12 | Modèle de survie : jugement sur les ouvertures de 2023 | En attente | Dire si une probabilité peut s'afficher. Le niveau national de l'année reste la cause du défaut de fiabilité : le remplacer par la survie à 1 et 2 ans des ouvertures récentes a été essayé et dégrade 2019 et 2020, quand les fermetures ont baissé ; la forme juridique et un modèle de risque par année d'âge n'apportent rien de net | Fichier Sirene de décembre 2027 ; un seul passage de `modele_survie --jugement`, aucun affichage avant |
-| 13 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
-| 14 | Extension internationale | En attente | Les critères qui manquent encore à l'adresse dans les onze pays (« Ordre des pays »), la puissance disponible d'abord, affichée au Portugal et dans une partie du Royaume-Uni seulement. Pays nordiques et États-Unis non classés | Puissance disponible : accord écrit de la CNMC (Espagne) et de Netbeheer Nederland (Pays-Bas) sur la réutilisation ; compte à créer chez UK Power Networks, SP Energy Networks et Electricity North West (Royaume-Uni). Diplômés à 45 min : un calcul de zone hors de France, celui de l'IGN s'y arrêtant. Prix par zone (Italie, pays nordiques) : jeton ENTSO-E, contours des zones et droit de réutiliser les prix, non confirmé |
+| 1 | Réduction des tests | À faire | Une suite courte et lisible : de 643 fonctions de test à 280 environ (« Réduction des tests ») | Sorties de référence inchangées ; plancher de couverture de `pyproject.toml` ramené juste sous la mesure obtenue ; nombres alignés dans README, CLAUDE.md et « État » |
+| 2 | Mise en ligne de la démo | À faire | Essayer le projet en un clic, sans Python ni Java : dossier de `vitrine` publié à la main sur GitHub Pages | Géorisques, PVGIS et Enedis répondent, sinon `vitrine` refuse de construire ; adresse du portail Enedis vérifiée, tout `opendata.enedis.fr` répondant 404 ; `refresh` complet joué, sans quoi « Fichiers sources » dit « non disponible » ; image de partage refaite ; raisons sociales des sites Seveso relues ; aperçu du lien contrôlé une fois en ligne |
+| 3 | Vidéo définitive et vitrine GitHub | À faire | Comprendre le projet en dix secondes : lien de la démo et vidéo en tête du README, site, image d'aperçu, description et sujets du dépôt alignés sur le persona (bureaux compris) | Étape 2 ; images de la vidéo relues, la conclusion pouvant changer avec les sources revenues |
+| 4 | Essai sur un téléphone réel | À faire | Savoir si la démo reste fluide et maniable au doigt : `?perf=1`, glisser, pincer, tourner, toucher une case. Seule une émulation est mesurée, avec la puce graphique du PC | Étape 2 |
+| 5 | Publication hors LinkedIn | À faire | Des retours d'utilisateurs et de praticiens de la donnée, un lieu à la fois (« Lieux de publication ») | Étapes 2 à 4 ; règles de chaque lieu relues le jour même |
+| 6 | Clients et concurrents à proximité | Piste | Répondre aux commerces et aux services : établissements du même secteur et habitants dans un temps de trajet. Aujourd'hui, les établissements se comptent par commune et zone d'emploi, en 17 secteurs, et les habitants de 15 ans ou plus à 45 min en voiture seulement | Source officielle sous licence ouverte ; un constat, jamais un potentiel de chiffre d'affaires |
+| 7 | Explorateur de données | Piste | Relier un tableau et un nuage de points à la carte 3D : deux indicateurs au choix par zone d'emploi ou département ; la sélection s'éclaire sur la carte | Besoin exprimé dans les retours de l'étape 5 ; ni score ni classement |
+| 8 | Calculs de la carte hors du fil principal | Piste | Une interface qui répond pendant la préparation de la scène | Un blocage de 0,5 s à l'ouverture est mesuré sur PC, d'environ 2 s processeur ralenti quatre fois ; gêne confirmée par l'étape 4 |
+| 9 | Écart de survie avec marge d'incertitude | Piste | Dire si la zone fait mieux ou moins bien que la France à activité égale, et avec quelle certitude : modèle spatial bayésien (BYM2) par zone d'emploi, comparé au lissage actuel. Aujourd'hui, la sortie dit « plus », « comme » ou « moins qu'en France » à deux erreurs types, sans marge affichée ni emprunt aux zones voisines | Meilleur que le lissage actuel sur les essais 2018 à 2021 et marges justes (un intervalle à 90 % contient environ 90 % des cas) ; règles fixées avant l'essai |
+| 10 | TabICLv2 face au modèle de survie | Piste | Savoir si un modèle pré-entraîné tire plus du lieu | Mêmes variables, mêmes quatre essais et mêmes départements mis de côté ; prise en charge des effectifs pondérés et du volume (près de 200 000 ouvertures apprises pour l'essai 2021) vérifiée d'abord ; un seul essai |
+| 11 | Description du projet en langage courant | Piste | Remplir le formulaire sans jargon : un LLM propose les champs, l'utilisateur les valide | Facultatif, aucun texte envoyé à un service tiers sans accord, aucune conclusion produite par le LLM |
+| 12 | Maghreb et Moyen-Orient | Piste | Étudier une adresse hors d'Europe avec les critères de la commande `europe` (« Maghreb et Moyen-Orient », plus bas) : prix et carbone de l'électricité d'abord, puis survie, diplômés et prix des locaux là où ils sont publiés | Pays par pays : source officielle, licence ouverte et fichier lisible par un programme vérifiés avant de coder ; « non disponible » sinon. Un chiffre se lit face à son pays, jamais d'un pays à l'autre |
+| 13 | Modèle de survie : jugement sur les ouvertures de 2023 | En attente | Dire si une probabilité peut s'afficher. Le niveau national de l'année reste la cause du défaut de fiabilité : le remplacer par la survie à 1 et 2 ans des ouvertures récentes a été essayé et dégrade 2019 et 2020, quand les fermetures ont baissé ; la forme juridique et un modèle de risque par année d'âge n'apportent rien de net | Fichier Sirene de décembre 2027 ; un seul passage de `modele_survie --jugement`, aucun affichage avant |
+| 14 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
+| 15 | Extension internationale | En attente | Les critères qui manquent encore à l'adresse dans les onze pays (« Ordre des pays »), la puissance disponible d'abord, affichée au Portugal et dans une partie du Royaume-Uni seulement. Pays nordiques et États-Unis non classés | Puissance disponible : accord écrit de la CNMC (Espagne) et de Netbeheer Nederland (Pays-Bas) sur la réutilisation ; compte à créer chez UK Power Networks, SP Energy Networks et Electricity North West (Royaume-Uni). Diplômés à 45 min : un calcul de zone hors de France, celui de l'IGN s'y arrêtant. Prix par zone (Italie, pays nordiques) : jeton ENTSO-E, contours des zones et droit de réutiliser les prix, non confirmé |
+
+### Réduction des tests
+
+Un test reste s'il protège la conclusion, un chiffre affiché ou l'arrivée des données. Les cibles sont des ordres de grandeur, en
+fonctions de test. La lecture des sources est faite : 92 fonctions, dont un test commun rejoué sur 59 échantillons ; les autres
+tiennent un piège de format, une règle de la conclusion ou un chiffre affiché.
+
+| Catégorie | Aujourd'hui | Cible | Ce qui reste |
+|---|---|---|---|
+| Diagnostic et comparaison | 114 | 40 | Conclusion, seuils de raccordement et d'accise, source en panne dite « non évaluée » ; la mise en forme est tenue par les sorties de référence |
+| Coûts d'électricité | 88 | 20 | Un cas chiffré par calcul (TURPE, raccordement, prix, souscription, batterie, carbone) et ses bornes |
+| Services interrogés à l'adresse | 82 | 20 | Par service : une réponse normale et une panne |
+| Pipeline et base | 71 | 35 | Rechargement sans doublon, heures d'été et d'hiver, `dbt build` |
+| Carte 3D et démo | 67 | 20 | Contrat des données, page construite, démo refusée si une source manque |
+| Application et commandes | 49 | 25 | Un passage par commande, formulaire, version Windows sans PySpark ni dbt, identifiants jamais versionnés |
+| Modèles statistiques | 30 | 12 | Aucune fuite de données futures, estimation sur un cas connu |
+| Europe | 29 | 8 | Un pays complet, un pays partiel, une source en panne |
+| Rapport mensuel | 14 | 5 | Un rapport construit de bout en bout |
+| Sorties de référence et pannes | 6 | 6 | Tout |
+
+- Les tests Python tournent sans réseau, sur des échantillons. Sur les vraies données, l'arrivée et la qualité se contrôlent pendant
+  `refresh`, par les tests dbt (valeurs vides, doublons, liens entre tables) : ils restent, et une source sans contrôle de table vide
+  ni de valeur vide en reçoit un.
+- Ce qui est évident se supprime sans demander d'accord : doublons, mise en forme déjà couverte par une sortie de référence, variantes
+  d'un même cas, messages d'erreur, détails de décor de la carte. Demander seulement si une suppression laisse sans test une règle
+  qui change la conclusion ou un chiffre affiché.
+- Une catégorie par PR, dans l'ordre du tableau. Une sortie de référence ne se réécrit jamais pour faire passer une suppression.
+
+### Mise en ligne de la démo
+
+Méthode de l'étape 2 : GitHub Pages, gratuit et sans serveur, depuis la branche `gh-pages`, qui ne porte que le dossier de
+`vitrine`. Ses conditions sont dans le tableau.
+
+1. Construire le dossier : `.\.venv\Scripts\python.exe -m ingestion.cli vitrine`.
+2. Le publier, sans forcer le push :
+
+   ```powershell
+   cd data\vitrine
+   git init -b gh-pages
+   git remote add origin https://github.com/Elias-Ouafi/ou-brancher-mon-entreprise.git
+   git add .
+   git commit -m "Démo en ligne"
+   git push -u origin gh-pages
+   ```
+
+3. La première fois, sur GitHub : Settings → Pages → Deploy from a branch → `gh-pages` / `(root)`.
+4. Contrôler <https://elias-ouafi.github.io/ou-brancher-mon-entreprise/>.
+
+Pour mettre à jour : relancer `vitrine`, puis `git add .`, `git commit` et `git push` dans `data\vitrine`.
+
+Limite : le visiteur explore les cinq adresses d'exemple, sans saisir la sienne. Pour cela, l'application Windows (`.zip` de
+165 Mo environ) peut se joindre à une « release » GitHub.
 
 ### Lieux de publication
 

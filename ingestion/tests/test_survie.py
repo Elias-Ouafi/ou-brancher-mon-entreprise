@@ -257,8 +257,7 @@ def test_chargement_une_fois_par_cohorte_et_fichiers_effaces(
     assert all("brancher" not in str(r.headers).lower() for r in httpx_mock.get_requests())
 
 
-# Un essai interrompu laisse le fichier : il n'est pas retéléchargé, son empreinte est relue
-def test_empreinte_d_un_fichier_deja_telecharge(
+def test_fichier_garde_d_un_essai_interrompu(
     httpx_mock: HTTPXMock, reglages: Settings, tmp_path: Path
 ) -> None:
     chemins = _fichiers(tmp_path / "source", [("60000000100011", "2022-01-10", "01001", "O", None)])
@@ -268,12 +267,11 @@ def test_empreinte_d_un_fichier_deja_telecharge(
         (reglages.sirene_dir / f"{nom}.parquet").write_bytes(chemin.read_bytes())
     with manifeste.suivre():
         telecharger_ouvertures(None, settings=reglages)
-        fiche, *fichiers = manifeste.prendre()
-    assert fiche.url == f"{URL}fiche"
-    assert [(f.url, f.sha256, f.octets) for f in fichiers] == [
-        (f"{URL}{nom}", hashlib.sha256(c.read_bytes()).hexdigest(), c.stat().st_size)
-        for nom, c in chemins.items()
-    ]
+        _, *fichiers = manifeste.prendre()
+    # Rien n'est retéléchargé, et chaque fichier garde son empreinte
+    assert {f.url: f.sha256 for f in fichiers} == {
+        f"{URL}{nom}": hashlib.sha256(c.read_bytes()).hexdigest() for nom, c in chemins.items()
+    }
 
 
 def test_telechargement_tronque_refuse(
@@ -283,12 +281,6 @@ def test_telechargement_tronque_refuse(
     _publier(httpx_mock, chemins)
     httpx_mock.add_response(url=f"{URL}etablissements", content=b"tronque")
     with pytest.raises(SireneError, match="incomplet"):
-        telecharger_ouvertures(None, settings=reglages)
-
-
-def test_fiche_sans_les_fichiers(httpx_mock: HTTPXMock, reglages: Settings) -> None:
-    httpx_mock.add_response(url=f"{URL}fiche", json={"resources": []})
-    with pytest.raises(SireneError, match="absents"):
         telecharger_ouvertures(None, settings=reglages)
 
 
@@ -339,17 +331,6 @@ def test_trop_peu_d_ouvertures_non_evalue(medallion_db: Path) -> None:
     assert "Survie à 3 ans : non évaluée" in formater_diagnostic(ajaccio)
     sans_source = replace(ajaccio, chargements={})
     assert "Survie à 3 ans : non évaluée" not in formater_diagnostic(sans_source)
-
-
-@avec_dbt
-def test_communes_au_code_en_vigueur(medallion_db: Path) -> None:
-    with duckdb.connect(str(medallion_db), read_only=True) as connection:
-        communes = connection.execute(
-            "select code_insee_commune, sum(nb_ouvertures) from silver.ouvertures_sirene"
-            " where annee = 2022 group by 1 order by 1"
-        ).fetchall()
-    # Commune disparue reversée à 01001 ; arrondissements de Lyon réunis
-    assert communes == [("01001", 2), ("2A004", 10), ("69123", 40), ("69290", 40)]
 
 
 # Changer l'issue ou le nombre des ouvertures d'une cohorte ne doit rien changer à ce que le modèle

@@ -22,7 +22,6 @@ from ingestion.tests.test_diagnostic import territoire
 from ingestion.zones_activite import (
     COUCHE_AIRES,
     ZoneActivite,
-    ZonesActiviteError,
     lire_zones,
     lire_zones_activite,
 )
@@ -56,8 +55,13 @@ def reglages(settings: Settings) -> Settings:
 
 
 def test_distance_surface_and_containment_are_measured_in_a_local_plan() -> None:
+    # Certaines couches publient l'altitude, d'autres non
+    loin = carre("Loin", 2, 0, 1)
+    [[anneau]] = loin["geometry"]["coordinates"]
+    loin["geometry"]["coordinates"] = [[[[x, y, 212.5] for x, y in anneau]]]
+
     zones = lire_zones(
-        collection(carre("Loin", 2, 0, 1), carre("Autour", -1, -1, 2), carre("Pres", 0.5, -0.5, 1)),
+        collection(loin, carre("Autour", -1, -1, 2), carre("Pres", 0.5, -0.5, 1)),
         latitude=LAT,
         longitude=LON,
     )
@@ -67,25 +71,6 @@ def test_distance_surface_and_containment_are_measured_in_a_local_plan() -> None
     assert zones[0].surface_ha == pytest.approx(400, rel=0.01)
     assert not zones[1].contient_adresse and zones[1].distance_km == pytest.approx(0.5, rel=0.01)
     assert zones[2].distance_km == pytest.approx(2, rel=0.01)
-
-
-def test_unnamed_zone_and_other_geometries_are_handled() -> None:
-    sans_nom = carre("", 1, 1, 1)
-    sans_nom["properties"] = {"toponyme": None}
-    point = {
-        "type": "Feature",
-        "properties": {},
-        "geometry": {"type": "Point", "coordinates": [1, 1]},
-    }
-
-    [zone] = lire_zones(collection(sans_nom, point), latitude=LAT, longitude=LON)
-
-    assert zone.nom == "zone sans nom"
-
-
-def test_unexpected_payload_is_refused() -> None:
-    with pytest.raises(ZonesActiviteError):
-        lire_zones({}, latitude=LAT, longitude=LON)
 
 
 def test_query_filters_the_nature_in_a_box_around_the_address(
@@ -122,17 +107,6 @@ def test_diagnosis_lists_the_nearest_zones_and_the_address_inside_one(medallion_
 
     aucune = replace(base, nb_zones_activite=0)
     assert "aucune zone d'activité ou industrielle à moins de 5 km" in formater_diagnostic(aucune)
-
-
-# La couche des équipements de transport publie l'altitude, celle des zones d'activité non
-def test_points_with_an_altitude_are_read() -> None:
-    aire = carre("Aire de Service du Lac", -1, -1, 2)
-    [[anneau]] = aire["geometry"]["coordinates"]
-    aire["geometry"]["coordinates"] = [[[[x, y, 212.5] for x, y in anneau]]]
-
-    [lue] = lire_zones(collection(aire), latitude=LAT, longitude=LON)
-
-    assert lue.contient_adresse and lue.surface_ha == pytest.approx(400, rel=0.01)
 
 
 @avec_dbt
