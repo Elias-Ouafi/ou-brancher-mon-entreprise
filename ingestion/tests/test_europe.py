@@ -20,11 +20,12 @@ from ingestion.europe import (
 from ingestion.extract_ember import EmberError, lire_csv, telecharger_intensites
 from ingestion.extract_eurostat import EurostatClient, aplatir_json_stat
 from ingestion.geocode import AdresseIntrouvableError, GeocodingError
-from ingestion.regions_ue import REGION_PAR_PAYS
+from ingestion.regions_ue import RATTACHEMENTS, Rattachement
 
 NOMINATIM_URL = "https://nominatim.test/search"
+INVERSE_URL = "https://nominatim.test/reverse"
 IGN_URL = "https://ign.test/items"
-PDOK_URL = "https://pdok.test/items"
+PDOK_URL = "https://pdok.test/collections"
 EMBER_URL = "https://ember.test/yearly.csv"
 ENTETE_EMBER = (
     "Area,ISO 3 code,Year,Area type,Electricity source,Generation (TWh),"
@@ -32,15 +33,25 @@ ENTETE_EMBER = (
 )
 
 
-def reponse_nominatim(pays: str) -> list[dict[str, Any]]:
+def reponse_nominatim(pays: str, type_lieu: str = "road", rang: int = 26) -> list[dict[str, Any]]:
     return [
         {
             "display_name": "Via Roma, Milan, Lombardie, Italie",
             "lat": "45.4642",
             "lon": "9.1900",
-            "address": {"country_code": pays, "ISO3166-2-lvl6": "IT-MI", "city": "Milan"},
+            "place_rank": rang,
+            "category": "boundary" if rang <= 16 else "place",
+            "type": "administrative",
+            "boundingbox": ["45.0", "46.0", "9.0", "10.0"],
+            "addresstype": type_lieu,
+            "address": {"country_code": pays},
         }
     ]
+
+
+def commune_italienne(nom: str, istat: str | None, cadastral: str) -> dict[str, Any]:
+    codes = {"ref:ISTAT": istat, "ref:catasto": cadastral} if istat else {}
+    return {"name": nom, "extratags": codes or None}
 
 
 # Un carré de 0,2 degré autour du centre donné
@@ -127,25 +138,70 @@ def test_address_abroad_gives_its_country(httpx_mock: HTTPXMock, settings: Setti
     assert requete.url.params["accept-language"] == "fr"
 
 
-# La province s'appelle comme sa capitale : elle ne doit pas passer pour la commune du hameau
-def test_hamlet_keeps_its_municipality_not_its_province(
+# Le centre d'une province ou d'une île tombe dans un village quelconque : aucun chiffre local, et
+# aucune question au service des communes
+@pytest.mark.parametrize(("type_lieu", "rang"), [("county", 12), ("state", 8), ("island", 17)])
+def test_too_wide_a_place_gets_no_local_figure(
+    httpx_mock: HTTPXMock,
+    settings: Settings,
+    medallion_db: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    type_lieu: str,
+    rang: int,
+) -> None:
+    httpx_mock.add_response(json=reponse_nominatim("it", type_lieu, rang))
+
+    sortie = sortie_europe(settings, monkeypatch, capsys, medallion_db)
+
+    assert "Pays : Italie (IT)" in sortie
+    assert "préciser une commune ou une rue" in sortie
+    assert "Diplômés du supérieur" not in sortie
+
+
+def test_natural_area_is_too_wide(httpx_mock: HTTPXMock, settings: Settings) -> None:
+    vallee = reponse_nominatim("it", "valley", 22)
+    vallee[0]["category"] = "natural"
+    parc = reponse_nominatim("nl", "protected_area", 25)
+    parc[0] |= {"category": "boundary", "type": "protected_area"}
+    for reponse in (vallee, parc):
+        httpx_mock.add_response(json=reponse)
+        assert not localiser("un lieu", settings=settings).precise
+
+
+# La ville d'un même nom ailleurs dans le monde ne remplace pas la province
+def test_city_comes_before_the_province_of_the_same_name(
     httpx_mock: HTTPXMock, settings: Settings
 ) -> None:
-    hameau = {
-        "display_name": "Pula, Costa Rei, Muravera, Cagliari, Sardaigne, Italie",
-        "lat": "39.25",
-        "lon": "9.57",
-        "address": {"country_code": "it", "village": "Costa Rei", "county": "Cagliari"},
+    province = reponse_nominatim("it", "county", 12)
+    ailleurs = reponse_nominatim("it", "town", 16)
+    ailleurs[0] |= {"lat": "8.04", "display_name": "Ailleurs", "namedetails": {"name": "Trento"}}
+    ville = reponse_nominatim("it", "city", 16)
+    ville[0] |= {
+        "lat": "45.50",
+        "display_name": "Ville",
+        "namedetails": {"name": "Trient", "name:it": "Trénto"},
     }
-    httpx_mock.add_response(json=[hameau])
-    reglages = settings.model_copy(update={"nominatim_url": NOMINATIM_URL})
+    voisine = reponse_nominatim("it", "village", 16)
+    voisine[0] |= {"display_name": "Voisine", "namedetails": {"name": "Civezzano Trento"}}
+    httpx_mock.add_response(json=province + ailleurs + voisine + ville)
+    httpx_mock.add_response(json=province + ailleurs)
 
-    assert localiser("Costa Rei", settings=reglages).communes == (
-        "Costa Rei",
-        "Muravera",
-        "Costa Rei",
-        "Pula",
-    )
+    lieu = localiser("Trento, Italia", settings=settings)
+    assert (lieu.libelle, lieu.precise) == ("Ville", True)
+    assert not localiser("Trento", settings=settings).precise
+
+
+# Rome et Madrid ont le rang 15 ; au rang 14, seul un lieu néerlandais est une commune
+@pytest.mark.parametrize(
+    ("pays", "rang", "precise"), [("nl", 14, True), ("it", 14, False), ("it", 15, True)]
+)
+def test_rank_of_a_municipality(
+    httpx_mock: HTTPXMock, settings: Settings, pays: str, rang: int, precise: bool
+) -> None:
+    httpx_mock.add_response(json=reponse_nominatim(pays, "municipality", rang))
+
+    assert localiser("Zaanstad", settings=settings).precise is precise
 
 
 def test_unknown_address_abroad_is_reported(httpx_mock: HTTPXMock, settings: Settings) -> None:
@@ -195,9 +251,12 @@ def test_europe_command_end_to_end(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     httpx_mock.add_response(json=reponse_nominatim("it"))
+    httpx_mock.add_response(json=commune_italienne("Milano", "015146", "F205"))
     reglages = settings.model_copy(
         update={
             "nominatim_url": NOMINATIM_URL,
+            "nominatim_inverse_url": INVERSE_URL,
+            "nominatim_pause_seconds": 0.0,
             "duckdb_path": medallion_db,
         }
     )
@@ -217,6 +276,16 @@ def test_europe_command_end_to_end(
     assert "60,0 % des 1 050 entreprises créées en 2021 dans la région Milano" in sortie
     assert "faute d'assez de créations dans les transports et l'entreposage" in sortie
     assert "recalculé" not in sortie
+    assert "40 à Milano, 40,0 % des habitants de 9 ans et plus (Italie : 20,0 %" in sortie
+    assert "commerces : de 2 000 à 3 000 €/m²" in sortie
+    assert "loyer non disponible" in sortie
+    assert "Commune retenue pour les chiffres locaux : Milano" in sortie
+    # L'état rare et cher ne compte pas, ni le loyer au m² net
+    assert "bureaux : de 1 500 à 5 000 €/m² à l'achat selon la zone (2 zones)" in sortie
+    assert (
+        "médiane 3 000 €/m², +50 % face à la zone italienne médiane ; loyer de 10,0 à 12,0"
+        in sortie
+    )
 
 
 def test_europe_command_refuses_a_country_outside_the_union(
@@ -310,117 +379,187 @@ def test_survival_uses_the_sector_when_it_has_enough_openings(medallion_db: Path
     assert survie(medallion_db, "ITC4D") is None
 
 
-def region(lieu: Localisation, settings: Settings, database: Path) -> str | None:
-    reglages = settings.model_copy(update={"ign_es_url": IGN_URL, "pdok_corop_url": PDOK_URL})
+def rattacher(lieu: Localisation, settings: Settings, database: Path) -> Rattachement | None:
+    reglages = settings.model_copy(
+        update={
+            "ign_es_url": IGN_URL,
+            "pdok_cbs_url": PDOK_URL,
+            "nominatim_inverse_url": INVERSE_URL,
+            "nominatim_pause_seconds": 0.0,
+        }
+    )
     with duckdb.connect(str(database), read_only=True) as connection:
-        return REGION_PAR_PAYS[lieu.code_pays](lieu, connection, reglages)
+        return RATTACHEMENTS[lieu.code_pays](lieu, connection, reglages)
 
 
 # La province contient aussi le point, sans code de région ; la commune voisine ne le contient pas
-def test_spanish_region_comes_from_the_municipality(
+def test_spanish_address_comes_from_the_municipality(
     httpx_mock: HTTPXMock, settings: Settings, medallion_db: Path
 ) -> None:
+    palma = {"codnut3": "ES532", "nationalcode": "34040707040", "nameunit": "Palma"}
     entites = [
-        territoire(2.65, 39.57, nationallevelname="Provincia", codnut3=None),
-        territoire(3.65, 39.57, nationallevelname="Municipio", codnut3="ES533"),
-        territoire(2.65, 39.57, nationallevelname="Municipio", codnut3="ES532"),
+        territoire(2.65, 39.57, codnut3=None, nationalcode="34040700000", nameunit="Illes Balears"),
+        territoire(3.65, 39.57, codnut3="ES533", nationalcode="34040707032", nameunit="Maó"),
+        territoire(2.65, 39.57, **palma),
     ]
     entites[2]["geometry"] = {
         "type": "Polygon",
         "coordinates": entites[2]["geometry"]["coordinates"][0],
     }
     httpx_mock.add_response(json={"features": entites})
+    httpx_mock.add_response(json={"features": []})
+    lieu = Localisation("Palma", "ES", 39.57, 2.65)
 
-    assert region(Localisation("Palma", "ES", 39.57, 2.65), settings, medallion_db) == "ES532"
+    assert rattacher(lieu, settings, medallion_db) == Rattachement("ES532", "07040", "Palma")
+    assert rattacher(lieu, settings, medallion_db) is None
     requete = httpx_mock.get_requests()[0]
     assert requete.url.params["bbox"] == "2.649900,39.569900,2.650100,39.570100"
 
 
-def test_dutch_region_follows_the_latest_boundaries(
+def decoupages_neerlandais(httpx_mock: HTTPXMock, corop: str = "CR23") -> None:
+    # Le point simulé par Nominatim, 45,4642 et 9,19, sert aussi ici
+    communes = [
+        territoire(9.19, 45.4642, statcode="GM0457", statnaam="Weesp", jaarcode=2016),
+        territoire(9.19, 45.4642, statcode="GM0363", statnaam="Amsterdam", jaarcode=2024),
+        territoire(9.19, 45.4642, statcode="GM9999", statnaam="Fusion", jaarcode=2026),
+    ]
+    regions = [
+        territoire(9.19, 45.4642, statcode="CR24", jaarcode=2016),
+        territoire(9.19, 45.4642, statcode=corop, jaarcode=2026),
+    ]
+    httpx_mock.add_response(json={"features": communes})
+    httpx_mock.add_response(json={"features": regions})
+
+
+# La commune suit le découpage des diplômés (2024), la région le plus récent
+def test_dutch_address_follows_the_right_boundaries(
     httpx_mock: HTTPXMock, settings: Settings, medallion_db: Path
 ) -> None:
-    amsterdam = Localisation("Amsterdam", "NL", 52.37, 4.9)
-    entites = [
-        territoire(4.9, 52.37, statcode="CR24", jaarcode=2016),
-        territoire(4.9, 52.37, statcode="CR23", jaarcode=2026),
+    decoupages_neerlandais(httpx_mock)
+    lieu = Localisation("Amsterdam", "NL", 45.4642, 9.19)
+
+    attendu = Rattachement("NL32B", "GM0363", "Amsterdam")
+    assert rattacher(lieu, settings, medallion_db) == attendu
+    chemins = [r.url.path for r in httpx_mock.get_requests()]
+    assert chemins == [
+        "/collections/gemeente_gegeneraliseerd/items",
+        "/collections/coropgebied_gegeneraliseerd/items",
     ]
-    httpx_mock.add_response(json={"features": entites})
-    httpx_mock.add_response(json={"features": []})
-
-    assert region(amsterdam, settings, medallion_db) == "NL32B"
-    assert region(amsterdam, settings, medallion_db) is None
 
 
+# Muravera : province de Cagliari depuis 2026, mais région du Sud Sardegna pour Eurostat
 @pytest.mark.parametrize(
-    ("province", "communes", "attendu"),
+    ("istat", "attendu"),
     [
-        ("IT-MI", ("Milan",), "ITC4C"),
-        ("IT-23", ("Aoste",), "ITC20"),
-        ("IT-OT", ("Olbia",), "ITG2D"),
-        ("IT-SU", ("Carbonia",), "ITG2H"),
-        # Nouvelle province de Cagliari : l'ancienne ville métropolitaine, ou l'ancien Sud
-        ("IT-CA", ("Quartu Sant'Aleni/Quartu Sant'Elena",), "ITG2F"),
-        ("IT-CA", ("Costa Rei", "Muravera"), "ITG2H"),
-        ("IT-CA", (), None),
-        (None, ("Milan",), None),
+        ("111042", Rattachement("ITG2H", "111042", "Muravera", "F808")),
+        ("999001", Rattachement(None, "999001", "Muravera", "F808")),
+        (None, None),
     ],
 )
-def test_italian_region_comes_from_the_province(
+def test_italian_address_reads_the_codes_of_its_municipality(
+    httpx_mock: HTTPXMock,
     settings: Settings,
     medallion_db: Path,
-    province: str | None,
-    communes: tuple[str, ...],
-    attendu: str | None,
+    istat: str | None,
+    attendu: Rattachement | None,
 ) -> None:
-    lieu = Localisation("Italie", "IT", 45.0, 9.0, province, communes)
+    httpx_mock.add_response(json=commune_italienne("Muravera", istat, "F808"))
 
-    assert region(lieu, settings, medallion_db) == attendu
+    assert rattacher(Localisation("Costa Rei", "IT", 39.25, 9.57), settings, medallion_db) == (
+        attendu
+    )
 
 
 @pytest.mark.parametrize("reponse", [{"erreur": "inattendue"}, {"features": [{"autre": 1}]}])
-def test_malformed_region_answer_is_reported(
+def test_malformed_municipality_answer_is_reported(
     httpx_mock: HTTPXMock, settings: Settings, medallion_db: Path, reponse: Any
 ) -> None:
     httpx_mock.add_response(json=reponse)
 
-    with pytest.raises(GeocodingError, match="région de l'adresse"):
-        region(Localisation("Palma", "ES", 39.57, 2.65), settings, medallion_db)
+    with pytest.raises(GeocodingError, match="commune de l'adresse"):
+        rattacher(Localisation("Palma", "ES", 39.57, 2.65), settings, medallion_db)
+
+
+def sortie_europe(
+    reglages: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    database: Path,
+) -> str:
+    reglages = reglages.model_copy(
+        update={
+            "nominatim_url": NOMINATIM_URL,
+            "nominatim_inverse_url": INVERSE_URL,
+            "nominatim_pause_seconds": 0.0,
+            "pdok_cbs_url": PDOK_URL,
+            "duckdb_path": database,
+        }
+    )
+    monkeypatch.setattr(cli, "get_settings", lambda: reglages)
+    assert cli.main(["europe", "--adresse", "une adresse"]) == 0
+    return capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
-    ("statut", "corop", "attendu"),
-    [
-        (500, "CR23", "le service qui donne la région ne répond pas"),
-        (200, "CR99", "région de l'adresse non reconnue"),
-        (200, "CR01", "non disponible dans cette région"),
-        (200, "CR23", "taux recalculé"),
-    ],
+    ("corop", "attendu"),
+    [("CR01", "Survie à 3 ans : non disponible dans cette région"), ("CR23", "taux recalculé")],
 )
-def test_europe_command_says_what_the_survival_lacks(
+def test_dutch_address_end_to_end(
+    httpx_mock: HTTPXMock,
+    settings: Settings,
+    medallion_db: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    corop: str,
+    attendu: str,
+) -> None:
+    httpx_mock.add_response(json=reponse_nominatim("nl"))
+    decoupages_neerlandais(httpx_mock, corop)
+
+    sortie = sortie_europe(settings, monkeypatch, capsys, medallion_db)
+
+    assert "Pays : Pays-Bas (NL)" in sortie
+    assert attendu in sortie
+    assert "50 à Amsterdam, 50,0 %" in sortie
+    assert "Prix des locaux : non disponible, aucune source ouverte trouvée" in sortie
+    assert "Puissance disponible : non disponible" in sortie
+
+
+def test_italian_municipality_without_figures(
+    httpx_mock: HTTPXMock,
+    settings: Settings,
+    medallion_db: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    httpx_mock.add_response(json=reponse_nominatim("it"))
+    httpx_mock.add_response(json=commune_italienne("Muravera", "111042", "F808"))
+
+    sortie = sortie_europe(settings, monkeypatch, capsys, medallion_db)
+
+    assert "Diplômés du supérieur : non disponibles pour Muravera" in sortie
+    assert "Prix des locaux : non disponible pour Muravera (OMI)" in sortie
+
+
+@pytest.mark.parametrize(
+    ("statut", "attendu"),
+    [(500, "le service qui donne la commune ne répond pas"), (200, "commune non reconnue")],
+)
+def test_europe_command_survives_a_missing_municipality(
     httpx_mock: HTTPXMock,
     settings: Settings,
     medallion_db: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     statut: int,
-    corop: str,
     attendu: str,
 ) -> None:
-    httpx_mock.add_response(json=reponse_nominatim("nl"))
-    entite = territoire(9.19, 45.4642, statcode=corop, jaarcode=2026)
-    httpx_mock.add_response(status_code=statut, json={"features": [entite]})
-    reglages = settings.model_copy(
-        update={
-            "nominatim_url": NOMINATIM_URL,
-            "pdok_corop_url": PDOK_URL,
-            "duckdb_path": medallion_db,
-        }
-    )
-    monkeypatch.setattr(cli, "get_settings", lambda: reglages)
+    httpx_mock.add_response(json=reponse_nominatim("it"))
+    httpx_mock.add_response(status_code=statut, json=commune_italienne("Mare", None, ""))
 
-    assert cli.main(["europe", "--adresse", "Amsterdam"]) == 0
-    sortie = capsys.readouterr().out
-    assert "Pays : Pays-Bas (NL)" in sortie
+    sortie = sortie_europe(settings, monkeypatch, capsys, medallion_db)
+
+    assert "Pays : Italie (IT)" in sortie
     assert attendu in sortie
 
 

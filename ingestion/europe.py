@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import logging
+import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import httpx
@@ -12,7 +15,7 @@ from ingestion.diagnostic import DonneesAbsentesError
 from ingestion.diagnostic.formats import nombre_fr, pourcentage
 from ingestion.extract_odre import USER_AGENT
 from ingestion.geocode import AdresseIntrouvableError, GeocodingError
-from ingestion.regions_ue import REGION_PAR_PAYS
+from ingestion.regions_ue import RATTACHEMENTS, Rattachement
 
 logger = logging.getLogger(__name__)
 
@@ -30,9 +33,9 @@ class Localisation:
     code_pays: str
     latitude: float
     longitude: float
-    # Province (ISO 3166-2) et noms où chercher la commune, pour la région d'une adresse italienne
-    code_province: str | None = None
-    communes: tuple[str, ...] = ()
+    # Faux pour une province, une région ou une île : le point rendu est leur centre, et la commune
+    # qui s'y trouve n'a rien à voir avec le projet
+    precise: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,15 +71,45 @@ class SurvieRegion:
     recodee: bool
 
 
-# Pour un hameau, la commune n'est que dans le libellé, avant la province : celle de Cagliari porte
-# le nom d'une commune, d'où l'arrêt. Lu depuis la province : un commerce peut porter le nom d'une
-# autre commune
-def _communes_possibles(lieu: dict[str, str], libelle: str) -> tuple[str, ...]:
-    noms = [lieu[cle] for cle in ("city", "town", "village") if cle in lieu]
-    parties = libelle.split(", ")
-    if lieu.get("county") in parties:
-        parties = parties[: parties.index(lieu["county"])]
-    return (*noms, *reversed(parties))
+# 15 pour Rome et Madrid, 16 pour les autres communes
+RANG_COMMUNE = 15
+
+
+def _sans_accent(texte: str) -> str:
+    decompose = unicodedata.normalize("NFKD", texte.strip().casefold())
+    return "".join(c for c in decompose if not unicodedata.combining(c))
+
+
+# Une province, une île, une vallée ou un lac : son centre tombe dans une commune quelconque. Au
+# rang 14, un regroupement de communes, sauf aux Pays-Bas où c'est la commune elle-même
+def _est_vaste(lieu: dict[str, Any]) -> bool:
+    rang_minimal = 14 if lieu["address"].get("country_code") == "nl" else RANG_COMMUNE
+    return (
+        lieu["place_rank"] < rang_minimal
+        or lieu["addresstype"] in {"island", "archipelago"}
+        or lieu["category"] in {"natural", "water", "waterway"}
+        or (lieu["category"] == "boundary" and lieu["type"] != "administrative")
+    )
+
+
+# « Trento » rend d'abord la province, et « Vlissingen » un centre situé en mer : la ville du même
+# nom, si elle est dans ce périmètre, passe devant
+def _retenir(resultats: list[dict[str, Any]], adresse: str) -> dict[str, Any]:
+    cherche = _sans_accent(adresse.split(",")[0])
+    premier = resultats[0]
+    if not _est_vaste(premier) and premier["place_rank"] >= RANG_COMMUNE:
+        return premier
+    sud, nord, ouest, est = map(float, premier["boundingbox"])
+    for lieu in resultats[1:]:
+        if (
+            (lieu["category"], lieu["type"]) == ("boundary", "administrative")
+            and lieu["place_rank"] in {RANG_COMMUNE, RANG_COMMUNE + 1}
+            and cherche in map(_sans_accent, (lieu.get("namedetails") or {}).values())
+            and sud <= float(lieu["lat"]) <= nord
+            and ouest <= float(lieu["lon"]) <= est
+        ):
+            return lieu
+    return premier
 
 
 # Pays d'une adresse hors de France (Nominatim, OpenStreetMap) : la BAN ne couvre que la France
@@ -91,8 +124,9 @@ def localiser(adresse: str, *, settings: Settings | None = None) -> Localisation
                 params={
                     "q": adresse,
                     "format": "jsonv2",
-                    "limit": 1,
+                    "limit": 6,
                     "addressdetails": 1,
+                    "namedetails": 1,
                     "accept-language": "fr",
                 },
             )
@@ -102,16 +136,13 @@ def localiser(adresse: str, *, settings: Settings | None = None) -> Localisation
     resultats = response.json()
     if not resultats:
         raise AdresseIntrouvableError(adresse)
-    meilleur = resultats[0]
-    lieu = meilleur["address"]
+    meilleur = _retenir(resultats, adresse)
     return Localisation(
         libelle=meilleur["display_name"],
-        code_pays=lieu["country_code"].upper(),
+        code_pays=meilleur["address"]["country_code"].upper(),
         latitude=float(meilleur["lat"]),
         longitude=float(meilleur["lon"]),
-        # La Vallée d'Aoste n'a pas de province, seulement une région
-        code_province=lieu.get("ISO3166-2-lvl6") or lieu.get("ISO3166-2-lvl4"),
-        communes=_communes_possibles(lieu, meilleur["display_name"]),
+        precise=not _est_vaste(meilleur),
     )
 
 
@@ -123,38 +154,121 @@ order by activite = 'ensemble'
 """
 
 
-# Une panne du service des régions ne prive pas du prix et du carbone du pays
-def ligne_survie_region(
+# Ce que les données ouvertes disent de l'adresse elle-même. Une panne du service des communes ne
+# prive pas du prix et du carbone du pays
+def lignes_locales(
     localisation: Localisation,
     pays: Pays,
     *,
     activite: str | None = None,
     settings: Settings | None = None,
-) -> str | None:
+) -> list[str]:
     settings = settings or get_settings()
-    if (trouver_region := REGION_PAR_PAYS.get(localisation.code_pays)) is None:
-        return None
+    if (rattacher := RATTACHEMENTS.get(localisation.code_pays)) is None:
+        return []
+    if not localisation.precise:
+        return [
+            "Survie, diplômés et locaux : non disponibles pour un lieu aussi vaste, préciser une"
+            " commune ou une rue"
+        ]
     with duckdb.connect(str(settings.duckdb_path), read_only=True) as connection:
         try:
-            region = trouver_region(localisation, connection, settings)
-            survie = region and lire_survie_region(connection, region, activite)
+            lieu = rattacher(localisation, connection, settings)
+            if lieu is None:
+                return [
+                    "Survie, diplômés et locaux : non disponibles, commune non reconnue,"
+                    " préciser une rue"
+                ]
+            survie = lire_survie_region(connection, lieu.code_region, activite)
+            return [
+                f"Commune retenue pour les chiffres locaux : {lieu.commune}",
+                "Survie à 3 ans : non disponible dans cette région (Eurostat)"
+                if survie is None
+                else formater_survie_region(survie, pays, activite),
+                _ligne_diplomes(connection, lieu, pays),
+                *_lignes_locaux(connection, lieu),
+                "Puissance disponible : non disponible, aucune source ouverte réutilisable",
+            ]
         except GeocodingError as error:
             logger.warning("%s", error)
-            return "Survie à 3 ans : non disponible, le service qui donne la région ne répond pas"
+            return [
+                "Survie, diplômés et locaux : non disponibles, le service qui donne la commune ne"
+                " répond pas"
+            ]
         except duckdb.CatalogException as error:
             raise DonneesAbsentesError(
                 f"couche gold incomplete : {str(error).splitlines()[0]}"
             ) from error
-    if region is None:
-        return "Survie à 3 ans : non disponible, région de l'adresse non reconnue"
-    if not survie:
-        return "Survie à 3 ans : non disponible dans cette région (Eurostat)"
-    return formater_survie_region(survie, pays, activite)
+
+
+PRODUCTEURS_DIPLOMES = {
+    "ES": "INE",
+    "IT": "Istat",
+    "NL": "CBS, estimation provisoire sur échantillon",
+}
+
+
+def _ligne_diplomes(connection: duckdb.DuckDBPyConnection, lieu: Rattachement, pays: Pays) -> str:
+    row = connection.execute(
+        """
+        select nb_diplomes, part_diplomes, part_diplomes_pays, population_reference, annee
+        from gold.fct_diplomes_commune_ue
+        where pays = $pays and code_commune = $commune
+        """,
+        {"pays": pays.code_eurostat, "commune": lieu.code_commune},
+    ).fetchone()
+    if row is None:
+        return f"Diplômés du supérieur : non disponibles pour {lieu.commune}"
+    nombre, part, part_pays, population, annee = row
+    return (
+        f"Diplômés du supérieur : {nombre_fr(nombre)} à {lieu.commune}, {pourcentage(part)} des"
+        f" {population} ({pays.pays} : {pourcentage(part_pays)} ;"
+        f" {PRODUCTEURS_DIPLOMES[pays.code_eurostat]}, {annee})\n"
+        "  Habitants de la commune seulement, pas la zone à 45 min donnée pour la France."
+    )
+
+
+def _lignes_locaux(connection: duckdb.DuckDBPyConnection, lieu: Rattachement) -> list[str]:
+    if lieu.code_cadastral is None:
+        return ["Prix des locaux : non disponible, aucune source ouverte trouvée"]
+    rows = connection.execute(
+        """
+        select
+            type_local, semestre, nb_zones, vente_min_eur_m2, vente_max_eur_m2,
+            vente_mediane_eur_m2, vente_mediane_pays_eur_m2, loyer_min_eur_m2_mois,
+            loyer_max_eur_m2_mois
+        from gold.fct_prix_locaux_italie
+        where code_cadastral = $commune
+        order by type_local
+        """,
+        {"commune": lieu.code_cadastral},
+    ).fetchall()
+    if not rows:
+        return [f"Prix des locaux : non disponible pour {lieu.commune} (OMI)"]
+    lignes = [f"Prix des locaux à {lieu.commune} (Agenzia delle Entrate, OMI, {rows[0][1]}) :"]
+    for type_local, _, zones, bas, haut, mediane, mediane_pays, loyer_bas, loyer_haut in rows:
+        ecart = (mediane / mediane_pays - 1) * 100
+        ligne = (
+            f"  {type_local} : de {nombre_fr(bas)} à {nombre_fr(haut)} €/m² à l'achat selon la zone"
+            f" ({zones} zone{'s' if zones > 1 else ''}), médiane {nombre_fr(mediane)} €/m²,"
+            f" {ecart:+.0f} % face à la zone italienne médiane"
+        )
+        if loyer_bas is None:
+            ligne += " ; loyer non disponible"
+        else:
+            ligne += (
+                f" ; loyer de {nombre_fr(loyer_bas, 1)} à {nombre_fr(loyer_haut, 1)} €/m² par mois"
+            )
+        lignes.append(ligne)
+    lignes.append(
+        "  Estimations de l'administration, pas des ventes ; la zone de l'adresse n'est pas située."
+    )
+    return lignes
 
 
 # Le secteur du projet s'il compte assez de créations, sinon toutes activités
 def lire_survie_region(
-    connection: duckdb.DuckDBPyConnection, region: str, activite: str | None = None
+    connection: duckdb.DuckDBPyConnection, region: str | None, activite: str | None = None
 ) -> SurvieRegion | None:
     resultat = connection.execute(_SURVIE_SQL, {"region": region, "activite": activite or ""})
     row = resultat.fetchone()
@@ -262,7 +376,7 @@ def _ecart(valeur: float | None, reference: float | None) -> str:
 
 
 def formater_europe(
-    localisation: Localisation, pays: Pays, france: Pays | None, survie: str | None = None
+    localisation: Localisation, pays: Pays, france: Pays | None, locales: Sequence[str] = ()
 ) -> str:
     lignes = [localisation.libelle, f"Pays : {pays.pays} ({pays.code_eurostat})", ""]
     prix = f"Prix moyen : {_prix(pays)} pour la tranche {pays.code_tranche}"
@@ -284,11 +398,10 @@ def formater_europe(
         if france is not None and france.intensite_g_co2e_kwh is not None:
             carbone += f" ; France : {france.intensite_g_co2e_kwh:.0f} selon Ember"
         lignes.append(carbone)
-    if survie is not None:
-        lignes.append(survie)
+    lignes += locales
     lignes.append(
-        "À savoir : prix et carbone sont des moyennes nationales. Le prix varie selon le pays et"
-        " la consommation ; le carbone est celui de la production du pays, sans les échanges aux"
-        " frontières."
+        "À savoir : le prix et le carbone de l'électricité sont des moyennes nationales. Le"
+        " prix varie selon le pays et la consommation ; le carbone est celui de la production du"
+        " pays, sans les échanges aux frontières."
     )
     return "\n".join(lignes)

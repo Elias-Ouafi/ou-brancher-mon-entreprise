@@ -16,6 +16,7 @@ from ingestion.datasets import (
     COMMUNES_CENTRES,
     CONTINUITE_ALIMENTATION,
     DIPLOMES_COMMUNE,
+    DIPLOMES_COMMUNE_UE,
     EDF_SEI_PRODUCTION,
     EMBER_INTENSITE_CARBONE,
     ENEDIS_CONSO_ENTREPRISES,
@@ -29,6 +30,7 @@ from ingestion.datasets import (
     GASPAR_RISQUES,
     MOUVEMENTS_COMMUNES,
     NATIONAL_TR,
+    OMI_PRIX_LOCAUX,
     OUVERTURES_SIRENE,
     PERMIS_ACTIVITE,
     POPULATION_COMMUNE,
@@ -49,6 +51,7 @@ from ingestion.datasets import (
     ZONES_REPARTITION_EAUX,
     DatasetSpec,
 )
+from ingestion.extract_diplomes_ue import telecharger_diplomes_ue
 from ingestion.extract_dvf import telecharger_ventes_locaux
 from ingestion.extract_edf_sei import telecharger_production
 from ingestion.extract_ember import telecharger_intensites
@@ -71,6 +74,7 @@ from ingestion.extract_main_oeuvre import (
 )
 from ingestion.extract_mobilite import telecharger_bornes, telecharger_trafic
 from ingestion.extract_odre import ExtractionWindow, OdreClient
+from ingestion.extract_omi import telecharger_quotations
 from ingestion.extract_production import telecharger_centres, telecharger_sites
 from ingestion.extract_reseaux_chaleur import telecharger_reseaux_chaleur
 from ingestion.extract_rte import DayRange, RteEcowattClient, RteTempoClient
@@ -534,6 +538,26 @@ def run_europe_ingestion(
         _charger_fichier(survie, EUROSTAT_SURVIE_REGION, settings, run_id),
         _charger_fichier(carbone, EMBER_INTENSITE_CARBONE, settings, run_id),
     ]
+
+
+def run_diplomes_ue_ingestion(
+    *,
+    settings: Settings | None = None,
+    run_id: str = "manual",
+) -> tuple[ExtractionOutcome, LoadResult]:
+    settings = settings or get_settings()
+    lignes = telecharger_diplomes_ue(settings=settings)
+    return _charger_fichier(lignes, DIPLOMES_COMMUNE_UE, settings, run_id)
+
+
+def run_omi_ingestion(
+    *,
+    settings: Settings | None = None,
+    run_id: str = "manual",
+) -> tuple[ExtractionOutcome, LoadResult]:
+    settings = settings or get_settings()
+    lignes = telecharger_quotations(settings=settings)
+    return _charger_fichier(lignes, OMI_PRIX_LOCAUX, settings, run_id)
 
 
 def run_production_ingestion(

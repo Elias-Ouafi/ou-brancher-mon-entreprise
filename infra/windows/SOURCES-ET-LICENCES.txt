@@ -26,7 +26,10 @@ LICENCE OUVERTE (Etalab), https://www.etalab.gouv.fr/licence-ouverte-open-licenc
 
 CREATIVE COMMONS ATTRIBUTION 4.0, https://creativecommons.org/licenses/by/4.0/
 - Eurostat : prix de l'électricité (nrg_pc_205), créations et survie des entreprises par région (bd_hgnace_r)
-- Istat : liste des communes italiennes et de leurs régions ; CBS : régions des Pays-Bas
+- Istat : liste des communes italiennes et de leurs régions, diplômés par commune
+- CBS : régions des Pays-Bas, diplômés par commune (86232NED)
+- INE (Espagne) : diplômés par commune, recensement de 2021
+- Agenzia delle Entrate – OMI : prix et loyers des locaux en Italie
 - Ember : intensité carbone par pays
 
 ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/

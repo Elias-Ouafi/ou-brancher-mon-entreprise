@@ -21,6 +21,7 @@ from ingestion.datasets import (
     CONTRAINTES_OUVRAGES,
     CONTRAINTES_REGIONALES,
     DIPLOMES_COMMUNE,
+    DIPLOMES_COMMUNE_UE,
     EDF_SEI_PRODUCTION,
     EMBER_INTENSITE_CARBONE,
     ENEDIS_CONSO_ENTREPRISES,
@@ -36,6 +37,7 @@ from ingestion.datasets import (
     MOUVEMENTS_COMMUNES,
     NATIONAL_CONS_DEF,
     NATIONAL_TR,
+    OMI_PRIX_LOCAUX,
     OUVERTURES_SIRENE,
     PERMIS_ACTIVITE,
     POPULATION_COMMUNE,
@@ -617,6 +619,63 @@ def survie_regions() -> list[dict[str, Any]]:
         }
         for region, annee, activite, indicateur, nombre in lignes
     ]
+
+
+# La ligne au code du pays est le pays entier, pas une commune
+def diplomes_ue() -> list[dict[str, Any]]:
+    lignes = [
+        ("IT", "IT", "2025", 200.0, 1_000.0),
+        ("IT", "015146", "2025", 40.0, 100.0),
+        ("NL", "NL", "2024", 300.0, 1_000.0),
+        ("NL", "GM0363", "2024", 50.0, 100.0),
+    ]
+    return [
+        {
+            "pays": pays,
+            "code_commune": code,
+            "annee": annee,
+            "population_reference": "habitants de 9 ans et plus",
+            "nb_diplomes": diplomes,
+            "nb_habitants": habitants,
+        }
+        for pays, code, annee, diplomes, habitants in lignes
+    ]
+
+
+# Milan : deux zones de bureaux (milieux 2 000 et 4 000), dont l'une a aussi un état rare et cher,
+# l'autre un loyer au m² net. Rome tire la médiane du pays à 2 000
+def prix_locaux_italie() -> list[dict[str, Any]]:
+    lignes = [
+        ("F205", "B1", "6", "NORMALE", "P", "L", 1_500.0, 2_500.0, 10.0, 12.0),
+        ("F205", "B1", "6", "OTTIMO", "", "L", 9_000.0, 11_000.0, 50.0, 60.0),
+        ("F205", "D2", "6", "NORMALE", "P", "N", 3_000.0, 5_000.0, 90.0, 95.0),
+        ("H501", "B1", "6", "NORMALE", "P", "L", 500.0, 1_500.0, 5.0, 6.0),
+        ("C744", "B1", "6", "NORMALE", "P", "L", 0.0, 0.0, 0.0, 0.0),
+        ("F205", "B1", "5", "NORMALE", "P", "N", 2_000.0, 3_000.0, 9.0, 9.5),
+        ("F205", "B1", "9", "NORMALE", "P", "L", 100.0, 200.0, 1.0, 2.0),
+    ]
+    return [
+        {
+            "code_cadastral": commune,
+            "section": "",
+            "zone": zone,
+            "code_type": code_type,
+            "etat": etat,
+            "semestre": "2026-S1",
+            "commune": commune,
+            "libelle_type": code_type,
+            "etat_dominant": dominant,
+            "surface_loyer": surface,
+            "vente_min_eur_m2": vente_min,
+            "vente_max_eur_m2": vente_max,
+            "loyer_min_eur_m2_mois": loyer_min,
+            "loyer_max_eur_m2_mois": loyer_max,
+        }
+        for (
+            commune, zone, code_type, etat, dominant, surface,
+            vente_min, vente_max, loyer_min, loyer_max,
+        ) in lignes
+    ]  # fmt: skip
 
 
 # La dernière année compte : France 40 g en 2025 (50 g en 2024), Italie 300 g
@@ -1229,6 +1288,8 @@ def build_warehouse(tmp_path: Path, *, with_tempo: bool = True) -> Path:
     load_bronze(database, tmp_path, PROFILS_CHARGE_SUP36, profils_charge_sup36())
     load_bronze(database, tmp_path, EUROSTAT_PRIX_UE, prix_ue())
     load_bronze(database, tmp_path, EUROSTAT_SURVIE_REGION, survie_regions())
+    load_bronze(database, tmp_path, DIPLOMES_COMMUNE_UE, diplomes_ue())
+    load_bronze(database, tmp_path, OMI_PRIX_LOCAUX, prix_locaux_italie())
     load_bronze(database, tmp_path, EMBER_INTENSITE_CARBONE, ember_intensites())
     load_bronze(database, tmp_path, SITES_PRODUCTION, sites_production())
     load_bronze(database, tmp_path, COMMUNES_CENTRES, communes_centres())

@@ -175,6 +175,25 @@ sources:
               - accepted_values:
                   arguments:
                     values: [ENT_BRTH_NR, ENT_SRVL_Y3_NR]
+      - name: diplomes_commune_ue
+        description: >
+          Diplômés du supérieur par commune en Espagne (INE, recensement 2021), en Italie (Istat,
+          recensement permanent) et aux Pays-Bas (CBS), CC BY 4.0. La ligne dont la commune porte
+          le code du pays est le pays entier. Les âges comptés diffèrent : `population_reference`.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [pays, code_commune]
+      - name: omi_prix_locaux
+        description: >
+          Fourchettes de prix (€/m²) et de loyer (€/m² par mois) des locaux professionnels par zone
+          OMI, type et état, dernier semestre (Agenzia delle Entrate, CC BY). Estimations de
+          l'administration, pas des transactions. `etat_dominant` vaut P pour l'état courant de la
+          zone ; `surface_loyer` : L, surface brute, N, nette.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [code_cadastral, section, zone, code_type, etat]
       - name: ember_intensite_carbone
         description: >
           Intensité carbone annuelle de la production électrique des pays de l'UE, en cycle de

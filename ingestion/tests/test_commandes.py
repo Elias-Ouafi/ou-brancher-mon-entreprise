@@ -172,6 +172,16 @@ CHAINES = [
         ],
     ),
     (
+        "run_diplomes_ue_ingestion",
+        {"telecharger_diplomes_ue": medallion.diplomes_ue},
+        [(datasets.DIPLOMES_COMMUNE_UE, medallion.diplomes_ue)],
+    ),
+    (
+        "run_omi_ingestion",
+        {"telecharger_quotations": medallion.prix_locaux_italie},
+        [(datasets.OMI_PRIX_LOCAUX, medallion.prix_locaux_italie)],
+    ),
+    (
         "run_prix_entreprises_ingestion",
         {"EurostatClient": _Client(fetch_prix_entreprises=medallion.prix_entreprises)},
         [(datasets.EUROSTAT_PRIX_ENTREPRISES, medallion.prix_entreprises)],

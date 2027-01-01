@@ -487,17 +487,17 @@ seeds:
         data_tests: [unique, not_null]
   - name: regions_italie
     description: >
-      Province (ISO 3166-2, sigle automobile) vers région NUTS 3 de 2024, d'après la liste des
-      communes de l'Istat du 21 février 2026. `commune` n'est remplie que dans les trois provinces
-      sardes à cheval sur deux régions. La Vallée d'Aoste a aussi son code de région, IT-23 ;
-      IT-SU, l'ancien Sud Sardegna, reste le code qu'OpenStreetMap donne au Sulcis Iglesiente.
-    data_tests:
-      - unique_combination:
-          arguments:
-            columns: [code_iso, commune]
+      Province (trois premiers chiffres du code Istat d'une commune, découpage de 2017 à 2025) vers
+      région NUTS 3 de 2024, d'après la liste des communes de l'Istat du 21 février 2026. Les
+      provinces sardes de 2026 ne suivent plus ces régions.
     columns:
+      - name: code_province
+        data_tests: [unique, not_null]
       - name: code_nuts3
-        data_tests: [not_null]
+        data_tests: [unique, not_null]
+    config:
+      column_types:
+        code_province: varchar
   - name: tranches_eurostat
     description: >
       Tranches de consommation annuelle d'électricité des entreprises, nomenclature
