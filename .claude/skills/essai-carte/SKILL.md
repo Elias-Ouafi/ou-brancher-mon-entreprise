@@ -1,6 +1,6 @@
 ---
 name: essai-carte
-description: Générer la carte 3D pour une adresse et la vérifier dans le navigateur intégré (rendu, console, deux vues, sons). À utiliser après toute modification de reporting/carte.py, reporting/carte.html, reporting/charte.py, reporting/app.py, ingestion/hexagones.py ou des modèles gold qu'affiche la carte.
+description: Générer la carte 3D pour une adresse et la vérifier dans le navigateur intégré (rendu, console, deux vues, sons). À utiliser après toute modification de reporting/carte.py, reporting/carte.html, reporting/page_carte/, reporting/contrat_carte.py, reporting/charte.py, reporting/app.py, ingestion/hexagones.py ou des modèles gold qu'affiche la carte.
 ---
 
 # Essayer la carte
