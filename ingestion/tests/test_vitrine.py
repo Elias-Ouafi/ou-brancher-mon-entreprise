@@ -7,6 +7,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from PIL import Image
 from pytest_httpx import HTTPXMock
 
 from ingestion import cli
@@ -78,7 +79,7 @@ def test_dossier_publiable(base: Settings, tmp_path: Path) -> None:
     dossier, analyses = vitrine.construire(base, tmp_path / "vitrine")
     contenu = {p.relative_to(dossier).as_posix(): p.read_bytes() for p in dossier.rglob("*.*")}
     assert set(contenu) == {
-        *("index.html", "carte.glb.gz", "sons.json", "donnees-odbl.json"),
+        *("index.html", "carte.glb.gz", "sons.json", "donnees-odbl.json", "partage.jpg"),
         *("licences/LICENSE-projet.txt", "licences/LICENSE-three.txt"),
         *("licences/OFL-Inter.txt", "licences/OFL-Spectral.txt"),
     }
@@ -122,6 +123,24 @@ def test_donnees_odbl_offertes(base: Settings, tmp_path: Path) -> None:
     donnees = json.loads((dossier / "donnees-odbl.json").read_text(encoding="utf-8"))
     assert donnees["licence"].startswith("ODbL 1.0")
     assert {c["departement"] for c in donnees["cases"]} == {"01", "69", "75", "971"}
+
+
+# Un aperçu ne suit pas une adresse relative, et son lecteur ne lit que le début de la page
+def test_apercu_de_partage(base: Settings, tmp_path: Path) -> None:
+    dossier, _ = vitrine.construire(base, tmp_path)
+    page = (dossier / "index.html").read_text(encoding="utf-8")
+    balises = dict(
+        re.findall(r'<meta (?:property|name)="((?:og|twitter):[^"]+)" content="([^"]+)">', page)
+    )
+    assert balises["og:url"] == vitrine.URL and vitrine.URL.startswith("https://")
+    assert balises["twitter:card"] == "summary_large_image"
+    assert page.index("twitter:card") < 3_000
+    textes = balises["og:title"] + balises["og:description"]
+    assert not re.search(r"\d", textes.replace("3D", ""))
+    image = Image.open(dossier / balises["og:image"].removeprefix(vitrine.URL))
+    assert image.format == "JPEG"
+    assert image.size == (int(balises["og:image:width"]), int(balises["og:image:height"]))
+    assert exemples_de(page)["credit"][-1].endswith(vitrine.URL)
 
 
 # Une source en panne : rien d'écrit sans l'option, et la page dit « non consulté »
@@ -172,6 +191,7 @@ def test_exemples() -> None:
 def test_carte_locale_sans_la_demo() -> None:
     page = carte.gabarit()
     assert "__TETE__" not in page and "__CORPS__" not in page and "__BARRE__" not in page
+    assert "__PARTAGE__" not in page and 'property="og:' not in page
     for fragment in ('id="exemple"', 'id="chargement"', "noindex", "fetch(nom)", "copierLien"):
         assert fragment not in page
 

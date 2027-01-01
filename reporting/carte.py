@@ -87,6 +87,7 @@ MODULES_PAGE = (
     "sons",  # son d'une case et musique d'ambiance
     "tuile_fiche",  # tuile 3D de la fiche
     "boucle",  # animation image par image et ouverture de la page
+    "perf",  # mesures de fluidité, avec ?perf=1
 )
 VENDOR = Path(__file__).with_name("vendor")
 # Exporté de Blender par infra/modeliser_carte.py
@@ -104,7 +105,13 @@ MARQUEUR_AMORCE = "/*__AMORCE__*/\n"
 MARQUEUR_DONNEES = "/*__DONNEES__*/null"
 MARQUEUR_SCRIPTS = "<!--__SCRIPTS__-->"
 # Vides dans la carte locale : la démo en ligne (`vitrine.py`) y place ce qui lui est propre
-MARQUEURS_VITRINE = ("<!--__TETE__-->", "<!--__CORPS__-->", "<!--__BARRE__-->")
+# Le partage passe avant les styles : un lecteur d'aperçu ne lit que le début d'une page
+MARQUEURS_VITRINE = (
+    "<!--__PARTAGE__-->",
+    "<!--__TETE__-->",
+    "<!--__CORPS__-->",
+    "<!--__BARRE__-->",
+)
 MARQUEUR_CHARTE = "/*__CHARTE__*/"
 # Gardé dans la page générée : l'adresse se remplace sans reconstruire la carte
 MARQUEUR_ADRESSE = "/*__ADRESSE__*/"

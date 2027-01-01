@@ -26,9 +26,10 @@ const mini = (nom, valeur, etat, detail) => cliquable(`mini ${esc(etat)}`, detai
 const PILL = { obstacle: ["bad", "obstacle relevé"], ok: ["good", "favorable"], attention: ["warn", "à vérifier"], inconnu: ["neutre", "non évalué"], info: ["neutre", "pour information"] };
 const cityEl = document.getElementById("city");
 const genre = (classes = "") => { cityEl.className = "city frame " + classes; };
-let reduite = false;
 // Écran étroit : l'en-tête prend presque toute la hauteur, la fiche entière défile. Sans `corps`, la maquette se coupe au bord de la fiche
 const ETROIT = matchMedia("(max-width: 760px)");
+// La fiche dépliée y cacherait la carte dès l'ouverture
+let reduite = ETROIT.matches;
 ETROIT.addEventListener("change", () => { const suite = cityEl.querySelector(".suite"); if (suite) suite.classList.toggle("corps", !ETROIT.matches); });
 const CHEVRON = '<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ficheVide = () => { selBand.set([]); cityEl.style.removeProperty("--rc"); cacherTuile();
