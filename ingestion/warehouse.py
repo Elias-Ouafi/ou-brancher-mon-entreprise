@@ -9,6 +9,7 @@ from typing import Protocol, runtime_checkable
 import duckdb
 import pyarrow as pa
 
+from ingestion import manifeste
 from ingestion.config import Settings, get_settings
 from ingestion.datasets import NATIONAL_TR, DatasetSpec
 
@@ -49,7 +50,11 @@ class WarehouseLoader(Protocol):
     def ensure_table(self) -> None: ...
 
     def merge_parquet(
-        self, parquet_path: Path | str, *, ingested_at: datetime | None = None
+        self,
+        parquet_path: Path | str,
+        *,
+        ingested_at: datetime | None = None,
+        fichiers: list[manifeste.Fichier] | None = None,
     ) -> LoadResult: ...
 
     def latest_timestamp(self, *, measure: str | None = None) -> datetime | None: ...
@@ -163,11 +168,16 @@ class DuckDBLoader:
         self.connection.execute(
             f"CREATE TABLE IF NOT EXISTS {self.qualified_table} (\n    {columns}\n)"
         )
+        manifeste.creer_table(self.connection)
 
     # Fusionne le Parquet sur la clé (idempotent, révisions écrasées). `ingested_at` prime sur la
     # date du fichier : un contenu inchangé réutilise le Parquet d'un chargement plus ancien
     def merge_parquet(
-        self, parquet_path: Path | str, *, ingested_at: datetime | None = None
+        self,
+        parquet_path: Path | str,
+        *,
+        ingested_at: datetime | None = None,
+        fichiers: list[manifeste.Fichier] | None = None,
     ) -> LoadResult:
         self.ensure_table()
         source = str(parquet_path)
@@ -205,6 +215,9 @@ class DuckDBLoader:
             if ingested_at is not None:
                 connection.execute("UPDATE _batch SET ingested_at_utc = $t", {"t": ingested_at})
             connection.execute(f"INSERT INTO {self.qualified_table} BY NAME SELECT * FROM _batch")
+            if fichiers and rows_merged:
+                charge_le = self._scalar("SELECT max(ingested_at_utc) FROM _batch")
+                manifeste.enregistrer(connection, self.table, source, charge_le, fichiers)
             connection.execute("COMMIT")
         except Exception:
             connection.execute("ROLLBACK")

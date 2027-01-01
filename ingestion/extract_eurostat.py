@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 from tenacity import Retrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
+from ingestion import manifeste
 from ingestion.config import Settings, get_settings
 from ingestion.extract_odre import (
     RETRYABLE_STATUS_CODES,
@@ -136,6 +137,7 @@ class EurostatClient:
             if response.status_code in RETRYABLE_STATUS_CODES:
                 raise RetryableStatusError(response.status_code)
             response.raise_for_status()
+            manifeste.noter(response)
             return response
 
         return self._retrying(envoyer)
