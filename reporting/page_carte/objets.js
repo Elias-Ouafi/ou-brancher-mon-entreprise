@@ -5,7 +5,7 @@ const autourAdresses = new Map();
 ADRESSES.forEach(A => { const V = A.verdict || {}, liste = Object.entries(V.couches || {}).flatMap(([genre, es]) => es.map(e => [genre, e])).concat((V.facteurs || []).map(e => [e.t, { ...e, case: A.case }]));
   for (const [genre, e] of liste) { const pole = genre === "acces" && (DATA.fret || []).find(p => p.m === e.t && p.n === e.n), t = caseDe(pole ? pole.case : e.case); if (!t || !t.land) continue;
     const type = genre === "acces" ? e.t : genre, cle = t.i + type; if (!autourAdresses.has(cle)) autourAdresses.set(cle, { t, genre, type, pole, es: [], adresses: [] });
-    const G = autourAdresses.get(cle); if (!G.es.some(x => (x.n || x.mot) === (e.n || e.mot))) G.es.push(e); if (!G.adresses.includes(A)) G.adresses.push(A); } });
+    const G = autourAdresses.get(cle); if (!G.es.some(x => (x.n || x.mot || x.km) === (e.n || e.mot || e.km))) G.es.push(e); if (!G.adresses.includes(A)) G.adresses.push(A); } });
 const compter = t => { if (t && t.land) nCase[t.i] = (nCase[t.i] || 0) + 1; };
 for (const s of [...DATA.production, ...DATA.sites, ...(DATA.fret || []), ...(DATA.formation || [])]) compter(caseDe(s.case));
 for (const { t, pole } of autourAdresses.values()) if (!pole) compter(t);

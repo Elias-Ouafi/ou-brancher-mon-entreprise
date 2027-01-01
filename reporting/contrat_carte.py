@@ -269,6 +269,7 @@ class CritereCarte(_Modele):
     groupe: Groupe
     demarche: str
     avis: Literal["", "atout", "dans la moyenne", "point faible"]  # vide : sans avis
+    preuve: Texte | None  # null : non évalué
 
 
 class ResumeCritere(_Modele):
@@ -376,8 +377,22 @@ class AdresseCarte(_Modele):
     autres: list[AdresseCarte] = []
 
 
+# Démo en ligne (`vitrine.py`)
+class ExempleVitrine(_Modele):
+    id: Annotated[str, Field(pattern=r"^[a-z-]+$")]  # dans le lien
+    adresse: AdresseCarte
+    manques: list[Texte]  # sources non consultées, vide dans un dossier publiable
+
+
+class Vitrine(_Modele):
+    poids: PositiveInt  # octets à télécharger, modèle et sons
+    credit: Texte  # ligne de l'image exportée
+    exemples: Annotated[list[ExempleVitrine], Field(min_length=1)]
+
+
 _DONNEES = TypeAdapter(DonneesCarte)
 _ADRESSE = TypeAdapter(AdresseCarte | None)
+_VITRINE = TypeAdapter(Vitrine)
 
 
 # Contrôle le JSON tel que la page le lira : une date ou un décimal y est déjà devenu du texte
@@ -403,3 +418,7 @@ def verifier_donnees(texte: str) -> None:
 
 def verifier_adresse(texte: str) -> None:
     _verifier(_ADRESSE, "DATA.adresse", texte)
+
+
+def verifier_vitrine(texte: str) -> None:
+    _verifier(_VITRINE, "VITRINE", texte)

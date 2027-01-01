@@ -11,7 +11,9 @@ const BOUCLE = 32, estAmbiance = nom => Object.values(AMBIANCE).includes(nom);
 const arreterSon = (temps = .06) => { son.demande++; if (son.sortie) { const g = son.sortie.gain, v = g.value; g.cancelScheduledValues(0); g.setValueAtTime(v, son.ctx.currentTime); g.setTargetAtTime(0, son.ctx.currentTime, temps); son.source.stop(son.ctx.currentTime + temps * 8); son.sortie = null; } };
 // Le son vient du côté de l'écran où se trouve la case ; `cote` va de -1 à 1
 async function jouerSon(nom, cote = 0) { const ambiance = estAmbiance(nom); if (ambiance && son.sortie && son.el.dataset.son === nom) return;
-  arreterSon(ambiance || estAmbiance(son.el.dataset.son) ? .5 : .06); son.el.dataset.son = nom; const demande = son.demande; if (!son.actif) return; const ctx = son.ctx ||= new AudioContext();
+  arreterSon(ambiance || estAmbiance(son.el.dataset.son) ? .5 : .06); son.el.dataset.son = nom; const demande = son.demande;
+  // La démo en ligne ne publie pas tous les sons : celui qui manque se tait
+  if (!son.actif || !SONS[nom]) return; const ctx = son.ctx ||= new AudioContext();
   if (ctx.state === "suspended") ctx.resume();
   if (!sonsLus.has(nom)) sonsLus.set(nom, ctx.decodeAudioData(Uint8Array.from(atob(SONS[nom]), c => c.charCodeAt(0)).buffer));
   const lu = await sonsLus.get(nom); if (demande !== son.demande || !son.actif) return;
