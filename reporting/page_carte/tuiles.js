@@ -23,17 +23,20 @@ const poser = g => { g.updateMatrixWorld(true); const c = g.userData.contact; if
 function enLot(calque, sujet) { const pieces = []; for (const g of maquettes[calque]) g.traverse(o => { if (o.isMesh) pieces.push(o); });
   // Ce qui bouge a son lot, sans ombre : la carte des ombres n'est pas refaite à chaque image, l'ombre resterait sur place
   for (const bouge of [false, true]) { const ps = pieces.filter(o => (o.parent.name === "mobile") === bouge); if (!ps.length) continue;
-    const geos = [...new Set(ps.flatMap(o => [o.geometry, o.geometry.userData.loin || o.geometry]))], lot = new THREE.BatchedMesh(ps.length, geos.reduce((n, g) => n + g.attributes.position.count, 0), geos.reduce((n, g) => n + g.index.count, 0), PEINTURE), ids = new Map(geos.map(g => [g, lot.addGeometry(g)]));
+    const vues = ps.map(o => { const { loin = o.geometry, horizon = loin } = o.geometry.userData; return [o.geometry, loin, horizon]; }), geos = [...new Set(vues.flat())], lot = new THREE.BatchedMesh(ps.length, geos.reduce((n, g) => n + g.attributes.position.count, 0), geos.reduce((n, g) => n + g.index.count, 0), PEINTURE), ids = new Map(geos.map(g => [g, lot.addGeometry(g)]));
     lot.sortObjects = false; lot.castShadow = !bouge; lot.receiveShadow = true; lot.sujets = [];
-    for (const o of ps) { o.lot = lot; o.idLot = lot.addInstance(ids.get(o.geometry)); o.details = [o.geometry, o.geometry.userData.loin || o.geometry].map(g => ids.get(g)); lot.sujets[o.idLot] = o.userData[sujet]; }
+    ps.forEach((o, k) => { o.lot = lot; o.idLot = lot.addInstance(ids.get(o.geometry)); o.details = vues[k].map(g => ids.get(g)); lot.sujets[o.idLot] = o.userData[sujet];
+      if (bouge) { o.geometry.computeBoundingBox(); o.infime = o.geometry.boundingBox.getSize(new THREE.Vector3()).length() < PIECE_MIN_HORIZON; } });
     markers[calque].add(lot); }
   const contacts = new THREE.InstancedMesh(contactGeo, OMBRE_CONTACT, maquettes[calque].length); contacts.frustumCulled = false; contacts.raycast = () => {}; markers[calque].add(contacts); maquettes[calque].forEach((g, rang) => { g.userData.contact = { lot: contacts, rang }; });
   for (const g of maquettes[calque]) { g.userData.calque = markers[calque]; poserAuSol(g); g.position.y = g.userData.y; poser(g); } }
-// Sous cette taille à l'écran, en pixels, une maquette prend sa version lointaine ; la marge évite qu'elle hésite entre les deux
-const TAILLE_LOIN = 70, ARBRE_LOIN = 8;
+// Sous ces tailles à l'écran, en pixels, une maquette prend sa version lointaine, puis celle d'horizon ; la marge évite qu'elle
+// hésite entre deux. À l'horizon, une pièce mobile plus petite qu'un pixel s'efface aussi : chacune coûtait un tirage
+const TAILLE_LOIN = 70, TAILLE_HORIZON = 14, ARBRE_LOIN = 8;
 function choisirDetail() { const parPixel = renderer.domElement.height / finesse / (2 * Math.tan(camera.fov * Math.PI / 360));
-  for (const calque of Object.keys(maquettes)) if (markers[calque].visible) for (const g of maquettes[calque]) { const u = g.userData, loin = g.scale.x * parPixel / camera.position.distanceTo(g.position) < TAILLE_LOIN * (u.loin ? 1.1 : 1);
-    if (loin === !!u.loin) continue; u.loin = loin; g.traverse(o => { if (o.lot) o.lot.setGeometryIdAt(o.idLot, o.details[+loin]); }); }
+  for (const calque of Object.keys(maquettes)) if (markers[calque].visible) for (const g of maquettes[calque]) { const u = g.userData, niveau = u.loin || 0, taille = g.scale.x * parPixel / camera.position.distanceTo(g.position);
+    const loin = (taille < TAILLE_LOIN * (niveau ? 1.1 : 1)) + (taille < TAILLE_HORIZON * (niveau > 1 ? 1.1 : 1));
+    if (loin === niveau) continue; u.loin = loin; g.traverse(o => { if (!o.lot) return; o.lot.setGeometryIdAt(o.idLot, o.details[loin]); if (o.infime) o.lot.setVisibleAt(o.idLot, loin < 2); }); }
   if (markers.vegetation.visible) for (const m of markers.vegetation.children) { const v = m.userData.vues; m.geometry = v.taille * parPixel / camera.position.distanceTo(v.centre) < ARBRE_LOIN * (m.geometry === v.loin ? 1.1 : 1) ? v.loin : v.pres; }
   semer(parPixel); detailler(parPixel); }
 // Pièce posée sur le parvis (SOL), teinte seule : `fondre` range ensuite la couleur dans les sommets
@@ -53,13 +56,13 @@ const modele = (g, nom, x, y, z, s = 1, ry = 0, accent = null, sy = s, sz = s) =
 // Toute une maquette en un maillage : des centaines de pièces pour un seul appel de dessin. Le pied des murs est assombri,
 // comme sous une lumière diffuse, et chaque pièce varie un peu de teinte
 // `loin` : la même maquette vue de loin, arrondis à peu de facettes, sans les pièces plus petites qu'un pixel
-const PIECE_MIN = .02;
+const PIECE_MIN = .02, PIECE_MIN_HORIZON = PIECE_MIN * TAILLE_LOIN / TAILLE_HORIZON;
 // `sol` : la pièce touche le sol, son pied s'assombrit
 // Les sommets partagés le restent : dépliée triangle par triangle, une maquette en calculait deux à trois fois plus à chaque image
-function fondre(g, loin = false, sol = true) { g.updateMatrixWorld(true); const inverse = g.matrixWorld.clone().invert(), nm = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3(), parts = []; let rang = 0, sommets = 0, coins = 0;
+function fondre(g, loin = false, sol = true, min = PIECE_MIN) { g.updateMatrixWorld(true); const inverse = g.matrixWorld.clone().invert(), nm = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3(), parts = []; let rang = 0, sommets = 0, coins = 0;
   const visiter = o => { if (o !== g && o.name === "mobile") return; for (const e of o.children) visiter(e); if (!o.isMesh || (loin && o.geometry.userData.loin === null)) return;
     const geo = plate(loin && o.geometry.userData.loin || o.geometry), m = new THREE.Matrix4().multiplyMatrices(inverse, o.matrixWorld), nuance = .95 + .1 * hash(++rang, 3);
-    if (loin) { if (!geo.boundingBox) geo.computeBoundingBox(); if (geo.boundingBox.getSize(p).multiply(n.setFromMatrixScale(m)).length() < PIECE_MIN) return; }
+    if (loin) { if (!geo.boundingBox) geo.computeBoundingBox(); if (geo.boundingBox.getSize(p).multiply(n.setFromMatrixScale(m)).length() < min) return; }
     parts.push({ geo, m, nuance, matiere: o.material }); sommets += geo.attributes.position.count; coins += (geo.index || geo.attributes.position).count; };
   visiter(g); const pos = new Float32Array(sommets * 3), nor = new Float32Array(sommets * 3), cl = new Float32Array(sommets * 3), ef = new Float32Array(sommets * 4), index = new Uint32Array(coins); let v = 0, i = 0;
   for (const { geo, m, nuance, matiere } of parts) { const { position: gp, normal: gn, color: gc } = geo.attributes, c = matiere.emissive.clone().multiplyScalar(matiere.emissiveIntensity).add(matiere.color), effet = matiere.userData.effet || [0, 0, 0, 0], uni = !sol || g.name === "mobile" || effet[3] > 0; nm.getNormalMatrix(m);
@@ -137,7 +140,7 @@ brume.frustumCulled = false; brume.renderOrder = 4; brume.visible = false; brume
 // L'eau d'une crue est la seule matière transparente des tuiles : on y voit les maisons et l'usine englouties
 const CRUE = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: .5, depthWrite: false, envMap: CIEL }); CRUE.onBeforeCompile = PEINTURE.onBeforeCompile; CRUE.customProgramCacheKey = PEINTURE.customProgramCacheKey;
 // Socle hexagonal à la couleur de l'avis ; dessous, une assise de roche étirée jusqu'au point le plus bas du sol
-const deuxVues = g => { const geo = fondre(g); geo.userData.loin = fondre(g, true); return geo; };
+const deuxVues = g => { const geo = fondre(g); geo.userData.loin = fondre(g, true); geo.userData.horizon = fondre(g, true, true, PIECE_MIN_HORIZON); return geo; };
 const assiseGeo = (() => { const g = new THREE.Group(); modele(g, "assise", 0, -SOL, 0, 1, 0, null); return deuxVues(g); })();
 // `cle` nomme une variante : ses maquettes partagent leurs maillages. Les pièces mobiles restent à part, chacune avec son
 // mouvement : une fonction du temps, qui repart de la position d'origine

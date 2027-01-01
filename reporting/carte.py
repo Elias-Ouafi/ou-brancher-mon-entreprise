@@ -87,6 +87,7 @@ MODULES_PAGE = (
     "sons",  # son d'une case et musique d'ambiance
     "tuile_fiche",  # tuile 3D de la fiche
     "boucle",  # animation image par image et ouverture de la page
+    "perf",  # mesures de fluidité, avec ?perf=1
 )
 VENDOR = Path(__file__).with_name("vendor")
 # Exporté de Blender par infra/modeliser_carte.py

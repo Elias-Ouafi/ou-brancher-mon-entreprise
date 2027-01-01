@@ -334,6 +334,8 @@ table.cote tbody th { font-weight: 500; color: var(--parch-dim); }
 .tip div { color: var(--parch-dim); }
 .erreur { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 16px; }
 
+.perf { position: fixed; z-index: 9; top: calc(var(--haut, 48px) + 8px); right: 16px; margin: 0; padding: 8px 12px; max-width: min(430px, calc(100vw - 56px)); font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; pointer-events: none; }
+
 /* Entre le téléphone et le grand écran, l'encart passe devant la légende */
 @media (max-width: 1040px) {
   .city { z-index: 5; }

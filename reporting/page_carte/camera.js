@@ -28,8 +28,10 @@ if (CHIFFRES.length) { const x = CHIFFRES.map(t => t.x), z = CHIFFRES.map(t => t
 GR.forEach((g, gi) => { if (!tiles.some(t => t.g === gi && t.land)) return; const b = document.createElement("button");
   b.dataset.carte = gi; b.textContent = nomCarte(gi); b.onclick = () => montrerCarte(gi); boutons.appendChild(b); });
 // Arrivée sur l'adresse : la caméra plonge, la case se soulève, puis sa tuile sort vers l'encart
-// L'encart couvre la gauche de l'écran : la caméra vise le milieu de ce qu'il laisse libre. Sur écran étroit, il couvre tout le bas
-const degager = (x, z, dist, bas = 7) => { const droite = cityEl.getBoundingClientRect().right; return droite > innerWidth * .65 ? [x, z + bas] : [x - dist * Math.tan(camera.fov * Math.PI / 360) * camera.aspect * droite / innerWidth, z]; };
+// L'encart couvre la gauche de l'écran : la caméra vise le milieu de ce qu'il laisse libre. Sur écran étroit, il couvre tout le bas,
+// plus ou moins haut selon que la fiche est dépliée : un point du sol, vu de biais, recule d'un tiers de plus qu'à l'écran
+const auDessus = dist => (innerHeight - barre.offsetHeight - cityEl.getBoundingClientRect().top) / innerHeight * dist * Math.tan(camera.fov * Math.PI / 360) * 4 / 3;
+const degager = (x, z, dist, bas = auDessus(dist)) => { const droite = cityEl.getBoundingClientRect().right; return droite > innerWidth * .65 ? [x, z + bas] : [x - dist * Math.tan(camera.fov * Math.PI / 360) * camera.aspect * droite / innerWidth, z]; };
 const vueAdresse = (immediat, duree = 1100) => { suivreCarte(adresseTile.g); showVerdict(true, 0); allerA(...degager(adresseTile.x, adresseTile.z, 26), 26, immediat, { duree, apres: sortirTuile, devance: .78 }); };
 // Plusieurs adresses : la caméra recule juste assez pour les tenir toutes, la tuile si elles la partagent,
 // la région si elles en occupent deux bouts, le monde si elles n'ont pas le même système électrique
