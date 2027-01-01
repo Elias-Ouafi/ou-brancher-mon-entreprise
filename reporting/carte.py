@@ -64,16 +64,38 @@ from reporting import charte, contrat_carte
 logger = logging.getLogger(__name__)
 
 GABARIT = Path(__file__).with_name("carte.html")
+# Styles et script de la page, assemblés dans `carte.html`. Les modules forment un seul script, dans
+# cet ordre : une constante se lit après sa déclaration, une fonction peut appeler un module suivant
+PAGE = Path(__file__).with_name("page_carte")
+MODULES_PAGE = (
+    "etat",  # données reçues, formats, cases et leurs voisines
+    "scene",  # rendu, lumières, ombres, matières du sol et de la mer
+    "relief",  # terre, mer, pays voisins, monde, frontières
+    "adresses",  # adresses épinglées, sites et zones RTE
+    "tuiles",  # maquettes de Blender, niveaux de détail, brume, mouvements des pièces
+    "objets",  # ce que chaque case porte : pôles, entreprise, arbres, zone à 45 min
+    "vues",  # « Décider » et « Territoire », légendes, villes, curseur horaire
+    "choix",  # décision d'une adresse, cases éclairées, confettis
+    "fiche",  # fiches de l'adresse, du département et du pays
+    "camera",  # vols, survol, clic et clavier
+    "formulaire",  # accueil, analyse, PDF, comparaison et image
+    "sons",  # son d'une case et musique d'ambiance
+    "tuile_fiche",  # tuile 3D de la fiche
+    "boucle",  # animation image par image et ouverture de la page
+)
 VENDOR = Path(__file__).with_name("vendor")
 # Exporté de Blender par infra/modeliser_carte.py
 MODELES = Path(__file__).with_name("modeles") / "carte.glb"
 SONS = Path(__file__).with_name("sons")
-# Identifiant lu par l'amorce de carte.html, fichier dont le nom fige la version
+# Identifiant lu par `page_carte/amorce.js`, fichier dont le nom fige la version
 MODULES = {
     "three-core": "three-r186.core.js",
     "three-module": "three-r186.module.js",
     "three-orbit": "OrbitControls-r186.js",
 }
+MARQUEUR_STYLES = "/*__STYLES__*/\n"
+MARQUEUR_MODULES = "/*__MODULES__*/\n"
+MARQUEUR_AMORCE = "/*__AMORCE__*/\n"
 MARQUEUR_DONNEES = "/*__DONNEES__*/null"
 MARQUEUR_SCRIPTS = "<!--__SCRIPTS__-->"
 MARQUEUR_CHARTE = "/*__CHARTE__*/"
@@ -830,6 +852,16 @@ def _json(valeur: Any) -> str:
     return json.dumps(valeur, ensure_ascii=False, default=str).replace("</", "<\\/")
 
 
+# Un import entre fichiers ne marche pas en file:// : la page finale ne fait qu'un
+def gabarit() -> str:
+    def lire(nom: str) -> str:
+        return (PAGE / nom).read_text(encoding="utf-8")
+
+    html = GABARIT.read_text(encoding="utf-8").replace(MARQUEUR_STYLES, lire("styles.css"))
+    html = html.replace(MARQUEUR_MODULES, "\n".join(lire(f"{nom}.js") for nom in MODULES_PAGE))
+    return html.replace(MARQUEUR_AMORCE, lire("amorce.js"))
+
+
 def rendre_html(donnees: dict[str, Any]) -> str:
     donnees = dict(donnees)
     adresse = donnees.pop("adresse", None)
@@ -845,8 +877,7 @@ def rendre_html(donnees: dict[str, Any]) -> str:
     scripts += f'\n<script type="text/plain" id="glb">{glb}</script>'
     sons = {p.stem: base64.b64encode(p.read_bytes()).decode() for p in sorted(SONS.glob("*.mp3"))}
     scripts += f'\n<script type="text/plain" id="sons">{json.dumps(sons)}</script>'
-    gabarit = GABARIT.read_text(encoding="utf-8")
-    html = gabarit.replace(MARQUEUR_SCRIPTS, scripts).replace(MARQUEUR_DONNEES, texte)
+    html = gabarit().replace(MARQUEUR_SCRIPTS, scripts).replace(MARQUEUR_DONNEES, texte)
     html = html.replace(MARQUEUR_CHARTE, charte.css())
     return placer_adresse(html, adresse)
 
@@ -950,7 +981,7 @@ def generer_carte(
 def carte_a_jour(path: Path, settings: Settings) -> bool:
     if not path.exists() or MARQUEUR_ADRESSE not in path.read_text(encoding="utf-8"):
         return False
-    sources = [Path(settings.duckdb_path), GABARIT, MODELES, *SONS.glob("*.mp3")]
+    sources = [Path(settings.duckdb_path), GABARIT, *PAGE.iterdir(), MODELES, *SONS.glob("*.mp3")]
     sources += (VENDOR / nom for nom in MODULES.values())
     sources += [Path(charte.__file__), *(charte.police(f, g) for f, g in charte.FICHIERS)]
     jeux = (CONTOURS_JEU, TERRES_JEU, PAYS_JEU)

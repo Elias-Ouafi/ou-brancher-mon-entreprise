@@ -505,6 +505,28 @@ def test_inconnu_jamais_zero(settings_carte: Settings, grilles: list) -> None:
     assert insulaires and {(d["gwh"], d["s"]) for d in insulaires} == {(None, None)}
 
 
+# Un fichier oublié dans la liste manquerait à la page sans autre signe ; un module ne fait pas
+# d'import, impossible en file://
+def test_page_assemblee_de_tous_ses_fichiers() -> None:
+    page = carte.gabarit()
+    attendus = {*(f"{nom}.js" for nom in carte.MODULES_PAGE), "amorce.js", "styles.css"}
+    assert {fichier.name for fichier in carte.PAGE.iterdir()} == attendus
+    for fichier in carte.PAGE.iterdir():
+        texte = fichier.read_text(encoding="utf-8")
+        assert texte in page, fichier.name
+        assert not re.search(r"^(import|export) ", texte, re.MULTILINE), fichier.name
+    for marqueur in (carte.MARQUEUR_STYLES, carte.MARQUEUR_MODULES, carte.MARQUEUR_AMORCE):
+        assert marqueur not in page
+
+
+# L'application Windows embarque chaque fichier que lit `carte.py`
+def test_application_windows_embarque_la_page() -> None:
+    script = Path(carte.__file__).parents[1] / "infra" / "construire_windows.py"
+    texte = script.read_text(encoding="utf-8")
+    for chemin in (carte.GABARIT, carte.PAGE, carte.VENDOR, carte.MODELES.parent, carte.SONS):
+        assert f'"{chemin.name}"' in texte
+
+
 def test_page_autonome_et_echappee(settings_carte: Settings, grilles: list) -> None:
     gold = carte.lire_donnees_gold(settings_carte.duckdb_path)
     gold["departements"][0]["n"] = "</script><b>"
@@ -532,7 +554,7 @@ def test_sons_embarques_et_sources(settings_carte: Settings, grilles: list) -> N
 
 # Une ambiance par conclusion possible, en fichier assez long pour la boucle de la page
 def test_ambiance_par_conclusion() -> None:
-    page = carte.GABARIT.read_text(encoding="utf-8")
+    page = carte.gabarit()
     ambiances = dict(re.findall(r'(\w+): "(\w+)"', page.split("AMBIANCE = {")[1].split("}")[0]))
     assert set(ambiances) == {"ok", "attention", "inconnu", "obstacle"}
     assert len({ambiances[e] for e in ("ok", "attention", "obstacle")}) == 3
@@ -544,7 +566,7 @@ def test_ambiance_par_conclusion() -> None:
 
 # Seul texte de la scène : les villes des adresses et les chefs-lieux de région
 def test_seules_les_villes_sont_nommees_sur_la_carte() -> None:
-    page = (carte.SONS.parent / "carte.html").read_text(encoding="utf-8")
+    page = carte.gabarit()
     assert 'id="labels"' not in page
     assert "LineDashedMaterial" not in page
     assert page.count("new THREE.Sprite(") == 1
@@ -736,7 +758,7 @@ def test_zone_d_emploi_d_une_case() -> None:
 
 
 def test_gabarit_sans_sources_ni_fleches_et_avec_les_memes_tuiles_dans_les_deux_vues() -> None:
-    gabarit = (Path(carte.__file__).parent / "carte.html").read_text(encoding="utf-8")
+    gabarit = carte.gabarit()
     for absent in ("Sources et limites", "Raccorder »", "fleche", 'data-lens="raccordement"'):
         assert absent not in gabarit
     assert gabarit.count("...TUILES_DECISION") == 2

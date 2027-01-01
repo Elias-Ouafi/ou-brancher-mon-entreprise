@@ -322,7 +322,7 @@ def test_niveau_du_vivier_hors_conclusion(diplomes: int, niveau: str) -> None:
 
 # Une grande tuile « Compétences » doit dire la même chose que le verdict
 def test_la_carte_reprend_les_reperes_du_vivier() -> None:
-    page = (Path(carte.__file__).parent / "carte.html").read_text(encoding="utf-8")
+    page = carte.gabarit()
     assert f"competences: [{VIVIER_FAIBLE}, {VIVIER_ATOUT}]" in page
     assert f"{nombre_fr(VIVIER_FAIBLE)} et {nombre_fr(VIVIER_ATOUT)}" in page
 

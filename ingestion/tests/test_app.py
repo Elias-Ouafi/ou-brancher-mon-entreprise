@@ -346,7 +346,7 @@ def test_serveur_local(settings: Settings) -> None:
 
 
 def test_gabarit_porte_les_marqueurs_de_l_application() -> None:
-    gabarit = carte.GABARIT.read_text(encoding="utf-8")
+    gabarit = carte.gabarit()
     assert app.MARQUEUR_APP in gabarit
     assert "connect-src 'self'" in gabarit
     # Fenêtre d'accueil : une adresse, une seconde à la demande, jamais une troisième
