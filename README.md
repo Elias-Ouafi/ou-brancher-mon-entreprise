@@ -5,6 +5,12 @@
 
 ![Démonstration en trois temps : la carte de France colorée par la survie des entreprises à 3 ans, une adresse saisie à Dunkerque, la réponse (ce qui bloque, ce qui aide, la démarche suivante) et un critère déplié ; puis le pipeline, des tables publiques à la carte 3D en passant par PySpark, dbt et DuckDB](docs/exemples/carte_demo.gif)
 
+> **In English.** Should you open or move your business to this French address?
+> This tool answers from public data only: what could block it (grid connection, zoning, flood and risk plans),
+> what sets it apart (graduates nearby, sale prices of premises, road access, business survival) and the next step to take.
+> It gives no score, and says "not available" rather than guess. It runs on your own machine, with a 3D map.
+> Stack: about 50 public tables, PySpark, dbt, DuckDB, three.js. Interface and documentation are in French.
+
 *Exemple de référence : un data center de 12 MW et 70 000 MWh par an à Dunkerque (59).*
 
 ## Pourquoi
@@ -266,6 +272,22 @@ pas sur le poste. L'indication compte surtout pour un raccordement à RTE.
 
 ![La France en vue Décider : survie à 3 ans de la zone d'emploi, du rouge (moins qu'en France) au vert (plus qu'en France)](docs/exemples/carte_france.png)
 
+### Démo à publier, image et vidéo
+
+`vitrine` construit le dossier de la démo. L'image d'aperçu d'un lien se refait depuis lui avec Chrome ; relancer ensuite `vitrine`, qui la copie.
+La vidéo de 30 secondes demande Windows, Chrome et Blender 4.5, et une minute et demie environ : elle écrit `data/video.mp4` et son aperçu
+animé `data/video.webp`.
+
+```powershell
+.\.venv\Scripts\python.exe infra/image_partage.py data/vitrine
+```
+
+```powershell
+.\.venv\Scripts\python.exe infra/video_carte.py data/vitrine
+```
+
+`?perf=1` à la fin de l'adresse de la carte affiche ses mesures de fluidité.
+
 ## Le rapport PDF
 
 Le diagnostic complet de l'exemple tient en quatre pages :
@@ -354,12 +376,18 @@ arbres dans `gold.modele_prix_locaux`, que l'application lit sans scikit-learn. 
 | `ingestion/` | CLI (`cli.py`), un `extract_*.py` par source, chargement (`pipeline.py`, `warehouse.py`), calculs (`turpe.py`, `courbe.py`), évaluation des modèles de survie et d'implantation (`modele_survie.py`, `modele_implantation.py`, `lien_electricite.py`), prix des locaux (`modele_prix_locaux.py` apprend, `prix_locaux.py` estime), clients à la demande |
 | `ingestion/diagnostic/` | `requetes` et `lecture` (warehouse), `modeles`, `lignes_*` (une ligne de sortie par indicateur), `verdict` (critères et conclusion), `essentiel`, `sections`, `completer` (sources à la demande) |
 | `reporting/` | Carte 3D (`carte.py`, squelette `carte.html`, modules et styles dans `page_carte/`, contrat des données `contrat_carte.py`), démo en ligne (`vitrine.py`, `page_vitrine/`), application (`app.py` ; `lanceur.py` pour Windows), PDF, Markdown, charte graphique |
-| `infra/` | Construction de l'application Windows (`construire_windows.py`), notice et licences livrées avec elle |
+| `infra/` | Construction de l'application Windows (`construire_windows.py`), notice et licences livrées avec elle ; maquettes et sons de la carte ; image et vidéo de la démo (`image_partage.py`, `video_carte.py`) |
 | `dbt/` | Modèles silver (dont l'étoile), intermédiaires, gold et sémantiques ; seeds, snapshots, tests de données et tests unitaires |
 | `ingestion/tests/` | Tests sans réseau et base synthétique (`medallion.py`) |
 
 Ajouter une source : producteur officiel, licence ouverte, extraction vers un Parquet bronze, `MERGE`,
 modèles silver et gold, limite dans le seed `limites_methodologiques`.
+
+## Adapter à un autre pays
+
+Le code est sous licence MIT. La voie la plus courte : une source officielle sous licence ouverte par critère, chargée en bronze puis modelée en
+silver et gold, avec sa limite dans `limites_methodologiques`. La commande `europe` montre ce qui existe déjà dans onze pays et ce qui y manque
+([PLAN.md](PLAN.md#ordre-des-pays)). Un manque s'affiche « non disponible », jamais un chiffre estimé sans le dire.
 
 ## Tests
 
@@ -367,7 +395,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (1 113 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (1 170 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et
