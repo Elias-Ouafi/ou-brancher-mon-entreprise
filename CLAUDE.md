@@ -43,9 +43,9 @@ les trois, sur un cas du persona (12 MW à Dunkerque par défaut).
 - Persona : toute personne qui a un pouvoir de décision dans une entreprise qui veut ouvrir une antenne ou
   déplacer ses locaux, toutes tailles et tous secteurs, bureaux compris (« Persona » de PLAN). Les projets de
   1 à 50 MW en sont le cas le plus exigeant en électricité, pas la limite.
-- Local et à la demande : jamais de tâche planifiée, cron, workflow programmé ni Airflow ; pas
-  d'hébergement en ligne. Le projet se présente à des recruteurs depuis le dépôt GitHub et se lance
-  sur son poste.
+- Local et à la demande : jamais de tâche planifiée, cron, workflow programmé ni Airflow. L'analyse se lance
+  sur son poste ; seule une démo statique de la carte peut être en ligne, sans serveur, compte ni suivi des
+  visiteurs, publiée à la main. Le projet se présente à des recruteurs depuis le dépôt GitHub.
 - Nouvelle source : producteur officiel, licence ouverte ; bronze Parquet immuable + `MERGE`
   DuckDB, silver et gold en dbt, limite dans le seed `limites_methodologiques`
   (skill `nouvelle-source`).
