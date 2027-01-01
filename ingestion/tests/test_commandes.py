@@ -159,11 +159,15 @@ CHAINES = [
     (
         "run_europe_ingestion",
         {
-            "EurostatClient": _Client(fetch_prix_entreprises_ue=medallion.prix_ue),
+            "EurostatClient": _Client(
+                fetch_prix_entreprises_ue=medallion.prix_ue,
+                fetch_survie_regions=medallion.survie_regions,
+            ),
             "telecharger_intensites": medallion.ember_intensites,
         },
         [
             (datasets.EUROSTAT_PRIX_UE, medallion.prix_ue),
+            (datasets.EUROSTAT_SURVIE_REGION, medallion.survie_regions),
             (datasets.EMBER_INTENSITE_CARBONE, medallion.ember_intensites),
         ],
     ),

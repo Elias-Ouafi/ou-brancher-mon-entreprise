@@ -25,7 +25,8 @@ LICENCE OUVERTE (Etalab), https://www.etalab.gouv.fr/licence-ouverte-open-licenc
   ouvertures d'établissements et survie à trois ans (base Sirene, décembre 2026, agrégée par commune) ; IGN : altimétrie, zones d'activité et aires de repos ou de service (BD TOPO, lues à la demande) ; Sandre : zones de répartition des eaux
 
 CREATIVE COMMONS ATTRIBUTION 4.0, https://creativecommons.org/licenses/by/4.0/
-- Eurostat : prix de l'électricité (nrg_pc_205)
+- Eurostat : prix de l'électricité (nrg_pc_205), créations et survie des entreprises par région (bd_hgnace_r)
+- Istat : liste des communes italiennes et de leurs régions ; CBS : régions des Pays-Bas
 - Ember : intensité carbone par pays
 
 ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/

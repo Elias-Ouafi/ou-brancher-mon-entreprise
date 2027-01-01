@@ -23,6 +23,7 @@ from ingestion.datasets import (
     ETUDIANTS_COMMUNE,
     EUROSTAT_PRIX_ENTREPRISES,
     EUROSTAT_PRIX_UE,
+    EUROSTAT_SURVIE_REGION,
     FRICHES,
     GASPAR_PLANS,
     GASPAR_RISQUES,
@@ -526,9 +527,11 @@ def run_europe_ingestion(
     settings = settings or get_settings()
     with EurostatClient(settings) as client:
         prix = client.fetch_prix_entreprises_ue()
+        survie = client.fetch_survie_regions()
     carbone = telecharger_intensites(settings=settings)
     return [
         _charger_fichier(prix, EUROSTAT_PRIX_UE, settings, run_id),
+        _charger_fichier(survie, EUROSTAT_SURVIE_REGION, settings, run_id),
         _charger_fichier(carbone, EMBER_INTENSITE_CARBONE, settings, run_id),
     ]
 

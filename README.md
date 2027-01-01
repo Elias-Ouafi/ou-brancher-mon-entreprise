@@ -152,7 +152,7 @@ Toutes s'écrivent `.\.venv\Scripts\python.exe -m ingestion.cli <commande>` ; `-
 | `demo` | `essentiel` et la carte sur une base synthétique |
 | `refresh` | Met à jour toutes les sources, puis `dbt build` et compactage du warehouse |
 | `compacter` | Réécrit le warehouse sans ses lignes mortes ; `refresh` le fait déjà |
-| `europe` | Prix et carbone du pays, dans l'UE |
+| `europe` | `--adresse "Via Torino 20, Milano, Italia" [--conso MWh] [--activite industrie]` : prix et carbone du pays, dans l'UE ; survie à 3 ans de la région en Espagne, en Italie et aux Pays-Bas |
 | `tempo`, `ecowatt`, `report` | Rapport mensuel carbone et créneaux Tempo (comptes RTE requis) |
 
 Les autres commandes de `--help` (`extract`, `ingest`, `load`, `consolidate`, `prix`, `freshness`, `coverage`,
@@ -338,7 +338,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (1 006 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (1 028 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

@@ -473,6 +473,31 @@ seeds:
         data_tests: [unique, not_null]
       - name: iso3
         data_tests: [unique, not_null]
+  - name: regions_pays_bas
+    description: >
+      Les 40 régions des Pays-Bas : code COROP du CBS, code NUTS 3 de 2024 et de 2021 (libellés du
+      CBS et d'Eurostat `bd_hgnace_r`). 15 codes changent entre les deux versions ; sans eux, ces
+      régions perdent leur survie à 3 ans.
+    columns:
+      - name: code_corop
+        data_tests: [unique, not_null]
+      - name: code_2024
+        data_tests: [unique, not_null]
+      - name: code_2021
+        data_tests: [unique, not_null]
+  - name: regions_italie
+    description: >
+      Province (ISO 3166-2, sigle automobile) vers région NUTS 3 de 2024, d'après la liste des
+      communes de l'Istat du 21 février 2026. `commune` n'est remplie que dans les trois provinces
+      sardes à cheval sur deux régions. La Vallée d'Aoste a aussi son code de région, IT-23 ;
+      IT-SU, l'ancien Sud Sardegna, reste le code qu'OpenStreetMap donne au Sulcis Iglesiente.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_iso, commune]
+    columns:
+      - name: code_nuts3
+        data_tests: [not_null]
   - name: tranches_eurostat
     description: >
       Tranches de consommation annuelle d'électricité des entreprises, nomenclature

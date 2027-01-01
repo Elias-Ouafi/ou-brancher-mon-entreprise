@@ -104,6 +104,7 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | Pôles de formation | Étudiants inscrits par commune (universités, écoles, lycées) à la dernière rentrée, d'au moins 3 000 sur le continent et 1 000 en Corse et outre-mer ; carte seulement | `ingestion/extract_main_oeuvre.py`, `fct_poles_formation` |
 | Coût du site | Postes chiffrés (énergie avec `--conso`, achat des locaux avec `--surface`) et postes manquants, sans total (`diagnose`, `compare`) | `couts_site` dans `ingestion/diagnostic/modeles.py` |
 | Tissu économique | Établissements et salariés (Insee, Flores 2024) de la commune et de sa zone d'emploi, premiers secteurs, et secteur du projet avec `--activite`, face à la France (`diagnose`, `compare`) | `ingestion/extract_tissu.py`, `fct_tissu_economique`, `zone_emploi_commune`, seed `dim_secteur_a17` |
+| Hors de France | Commande `europe` : prix et carbone moyens du pays dans l'UE-27, face à la France ; en Espagne, en Italie et aux Pays-Bas, survie à 3 ans de la région de l'adresse, face à son pays à activités égales, selon `--activite` | `ingestion/europe.py`, `regions_ue.py`, `fct_pays_ue`, `fct_survie_region_ue`, seeds `regions_italie`, `regions_pays_bas` |
 | Consommation par commune | Industrie et tertiaire raccordés à Enedis, par commune, secteur et année depuis 2011 ; sert au modèle d'implantation, aucune sortie ne l'affiche | `fct_conso_activite_commune` |
 | Entreprises voisines | Consommation Enedis par commune et à l'adresse, profils de charge réels (> 250 kVA) | `fct_conso_entreprises_*`, `profils_charge_reels` |
 | Permis d'activité | Permis d'industrie et d'entrepôt depuis 2013 (Sitadel), par commune en vigueur et par année ; surfaces par commune et année depuis 2002, pour le modèle d'implantation seulement ; `diagnose` compte ceux de 5 000 m² ou plus des cinq dernières années complètes, dans la commune et à 15 km | `ingestion/extract_sitadel.py`, `fct_permis_activite_commune`, `surfaces_activite_commune` |
@@ -123,19 +124,19 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | PDF et charte | PDF court (3 ou 4 pages selon les réponses des sources) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 1 006 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 1 028 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
 Une seule liste, dans l'ordre où la prendre. « À faire » : décidé ; « Piste » : à retenir si la condition est remplie ;
-« En attente » : ne pas reprendre sans décision. Aucune étape n'est engagée. Une nouvelle donnée n'entre que si sa source
+« En attente » : ne pas reprendre sans décision. Une nouvelle donnée n'entre que si sa source
 existe en open data officiel (skill `nouvelle-source`).
 
 | N° | Étape | Statut | Ce qu'elle apporterait | Condition |
 |---|---|---|---|---|
 | 1 | Modèle de survie : suivre le niveau national récent | Piste | Corriger sa fiabilité, seule condition non tenue : la survie nationale bouge d'une année à l'autre et le modèle, appris sur des années closes, la suit en retard. Avec le niveau exact, le gain sur le secteur passe de 0,30 à 0,73 % en 2018 et de 0,75 à 1,08 % en 2020, sans changement en 2019 et 2021 : c'est un plafond, ce niveau n'étant pas connu d'avance | Remplacer ce niveau par la survie à 1 et 2 ans des ouvertures récentes, lisible dans les mêmes fichiers Sirene ; activité plus fine en second. Effet du lieu séparé pour les antennes : essayé, sans gain établi. Jugement unique sur les ouvertures de 2023, en décembre 2027 ; aucun affichage avant |
 | 2 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
-| 3 | Extension internationale | En attente | Les critères de l'adresse hors de France, un pays à la fois : Espagne, Italie, Pays-Bas, Irlande, Portugal, Autriche, Allemagne, Belgique, Luxembourg, puis Royaume-Uni et Suisse (« Ordre des pays »). Pays nordiques et États-Unis non classés | Un calcul de zone à 45 min hors de France, celui de l'IGN s'y arrêtant. Prix par zone (Italie, pays nordiques) : jeton ENTSO-E, contours des zones et droit de réutiliser les prix, non confirmé |
+| 3 | Extension internationale | À faire | Les critères de l'adresse hors de France, un pays à la fois (« Ordre des pays »). Survie à 3 ans affichée en Espagne, en Italie et aux Pays-Bas ; ensuite, pour ces trois pays : les diplômés de la commune, puis les prix des locaux en Italie. Pays nordiques et États-Unis non classés | Puissance disponible (Espagne, Pays-Bas) : accord écrit de la CNMC et de Netbeheer Nederland sur la réutilisation. Diplômés à 45 min : un calcul de zone hors de France, celui de l'IGN s'y arrêtant. Prix par zone (Italie, pays nordiques) : jeton ENTSO-E, contours des zones et droit de réutiliser les prix, non confirmé |
 
 ### Ordre des pays
 
@@ -145,9 +146,9 @@ complète passe devant ; les pays hors UE viennent après, car il leur faut auss
 
 | Rang | Pays | Survie à 3 ans (régions NUTS 3) | Diplômés par commune | Puissance disponible | Prix des locaux |
 |---|---|---|---|---|---|
-| 1 | Espagne | Oui, 59 sur 59 | Oui ([INE](https://www.ine.es/jaxi/Tabla.htm?tpx=55249)) | Oui, [carte nationale de la CNMC](https://www.cnmc.es/prensa/mapas-capacidad-redes-electricas-20260415), demande comprise | Non trouvé |
-| 2 | Italie | Oui, 107 sur 107 | À confirmer (Istat, CC BY 4.0) | Non trouvé ; demandes de raccordement seulement (Terna) | Oui, ventes et loyers par zone (OMI, [CC BY selon la presse](https://www.edilizia.com/catasto/catalogo-dati-omi-quotazioni-immobiliari-download/)) |
-| 3 | Pays-Bas | Partielle, 25 sur 40 : ni Amsterdam, ni Rotterdam, ni La Haye, ni Utrecht | Oui, jusqu'au quartier ([CBS](https://data.overheid.nl/en/dataset/53791-bevolking-15-tot-75-jaar--opleidingsniveau--wijken-en-buurten--2023), CC BY 4.0) | Oui, [carte nationale](https://capaciteitskaart.netbeheernederland.nl) exportable | Non trouvé |
+| 1 | Espagne | Affichée, 58 sur 59 (El Hierro : moins de 100 créations) | Oui, 8 131 communes, recensement 2021 ([INE](https://www.ine.es/jaxi/files/tpx/es/csv_bdsc/55249.csv?nocab=1), CC BY 4.0) | Publiée, licence non établie : [CNMC](https://www.cnmc.es/prensa/mapas-capacidad-redes-electricas-20260415), 6 237 couples poste et tension du réseau de distribution ; e-distribución et REE écartés, usage commercial interdit | Non trouvé ; à défaut, prix du sol urbain par province ([ministère du Logement](https://datos.gob.es/es/catalogo/e05233601-precio-medio-del-suelo), CC BY 4.0) |
+| 2 | Italie | Affichée, 107 sur 107 | Oui, 7 896 communes, 2025 ([Istat](https://esploradati.istat.it), [CC BY 4.0](https://www.istat.it/note-legali/)) | Non trouvé ; Terna ne publie que des demandes de raccordement, usage commercial interdit | Oui, ventes et loyers par zone, contours compris, sans identification ([OMI](https://www.agenziaentrate.gov.it/portale/catalogo-dati-omi), CC BY) ; API non documentée, à états |
+| 3 | Pays-Bas | Affichée, 40 sur 40, dont 15 recalculées | Oui, jusqu'au quartier, 2024 provisoire (CBS, [86232NED](https://datasets.cbs.nl/odata/v1/CBS/86232NED/Properties), CC BY 4.0) | Publiée par code postal, licence non établie : [carte nationale](https://capaciteitskaart.netbeheernederland.nl) | Non trouvé : valeur fiscale totale par commune seulement |
 | 4 | Irlande | Oui, 8 sur 8 | À confirmer (CSO, petites zones) | Oui, [carte d'ESB Networks](https://esbnetworks.ie/network-capacity-map), demande comprise | Non trouvé |
 | 5 | Portugal | Oui, 26 sur 26 | À confirmer (INE) | Partielle : [charge horaire des postes](https://e-redes.opendatasoft.com/explore/dataset/diagrama-de-carga-de-subestacao) (E-REDES, CC BY 4.0), pas la capacité | Non trouvé |
 | 6 | Autriche | Oui, 35 sur 35 | Oui, avec les établissements ([Statistik Austria](https://data.statistik.gv.at/web/catalog.jsp)) | Non trouvé | Non trouvé |
@@ -281,7 +282,12 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 - Ordres de grandeur proposés au formulaire : un site courant du pays, à deux chiffres significatifs, avec sa source ; champ vide sans source officielle sous licence ouverte (data center). Une valeur
   saisie n'est jamais remplacée ; puissance ou consommation saisie, l'autre n'est plus proposée. Le rapport dit ce qui n'a pas été saisi.
 - Corse et outre-mer : gestionnaire insulaire à toute puissance ; seuils de 20 et 40 MW dits indicatifs.
-- UE-27 : moyennes nationales seulement ; hors UE refusé.
+- UE-27 : prix et carbone en moyennes nationales seulement ; hors UE refusé.
+- Survie hors de France : effectifs d'Eurostat (survivantes ÷ créations), jamais le taux publié, absent des 15 régions néerlandaises dont le
+  code change entre 2021 et 2024 ; le quotient redonne les taux publiés. Pour ces régions, la sortie dit que le périmètre a pu bouger. Face au pays,
+  jamais à la France ni à un autre pays. Mêmes seuils qu'en France : 100 créations, deux erreurs types.
+- Région d'une adresse hors de France : services nationaux sous CC BY 4.0 (IGN espagnol, CBS sur PDOK), lus à la demande ; en Italie, province et
+  commune d'OpenStreetMap, puis liste de l'Istat. Contours européens GISCO exclus : usage commercial interdit.
 - Écrêtage : capacité minimale, sans pertes ni dimensionnement de batterie ; aucun rendement ni coût, faute de source.
 - Raccordement flexible : l'offre et son échéance seulement ; ni délai gagné ni volume de limitation, non publiés.
 - Délais de mise en service : moyennes et repères nationaux affichés côte à côte, hors verdict, jamais additionnés ni

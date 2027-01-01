@@ -436,7 +436,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     europe = subparsers.add_parser(
-        "europe", help="prix et carbone moyens d'un pays de l'UE, face à la France"
+        "europe",
+        help="prix et carbone moyens d'un pays de l'UE ; survie à 3 ans de la région en Espagne,"
+        " en Italie et aux Pays-Bas",
     )
     europe.add_argument(
         "--adresse", required=True, help="adresse dans l'UE, entre guillemets (ex. Milano)"
@@ -445,6 +447,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--conso",
         type=_parse_conso,
         help="consommation annuelle en MWh (défaut : tranche des petites entreprises)",
+    )
+    europe.add_argument(
+        "--activite", choices=sorted(ACTIVITES), help="activité du projet : secteur de la survie"
     )
 
     coverage = subparsers.add_parser(
@@ -760,19 +765,27 @@ def main(argv: list[str] | None = None) -> int:
             if carte_demo.exists() and not args.sans_ouvrir:
                 webbrowser.open(carte_demo.resolve().as_uri())
         case "europe":
-            from ingestion.europe import formater_europe, lire_pays, localiser
+            from ingestion.europe import (
+                formater_europe,
+                ligne_survie_region,
+                lire_pays,
+                localiser,
+            )
 
             try:
                 localisation = localiser(args.adresse, settings=settings)
                 pays, france = lire_pays(
                     localisation.code_pays, conso_mwh=args.conso, settings=settings
                 )
+                survie = ligne_survie_region(
+                    localisation, pays, activite=args.activite, settings=settings
+                )
             except AdresseIntrouvableError as error:
                 logger.error("adresse introuvable : %s. Preciser la ville et le pays.", error)
                 return 1
             except ECHECS_PREVUS as error:
                 return _echec(error)
-            print(formater_europe(localisation, pays, france))
+            print(formater_europe(localisation, pays, france, survie))
         case "tempo":
             if args.month:
                 days = pipeline.tempo_days_for_month(args.month)

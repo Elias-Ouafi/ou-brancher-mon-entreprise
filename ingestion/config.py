@@ -57,6 +57,13 @@ class Settings(BaseSettings):
     # Nominatim (ODbL) : une requête par appel, règle d'usage du service
     nominatim_url: str = "https://nominatim.openstreetmap.org/search"
 
+    # Commune et région d'un point : IGN espagnol, CBS néerlandais (CC BY 4.0)
+    ign_es_url: str = "https://api-features.ign.es/collections/administrativeunit/items"
+    pdok_corop_url: str = (
+        "https://api.pdok.nl/cbs/gebiedsindelingen/ogc/v1/collections/"
+        "coropgebied_gegeneraliseerd/items"
+    )
+
     edf_sei_url: str = (
         "https://opendata.edf.fr/data-fair/api/v1/datasets/"
         "courbe-de-charge-de-la-production-delectricite-par-filiere/raw"
