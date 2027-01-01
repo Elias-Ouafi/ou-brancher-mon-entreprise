@@ -88,13 +88,13 @@ def test_les_risques_a_l_adresse_ou_ramenes_a_la_commune(lyon: Diagnostic) -> No
     assert preuves(replace(lyon, plans_prevention=None))["Risques"] == "inconnu"
 
 
-def test_le_prix_des_locaux_suit_sa_source(lyon: Diagnostic) -> None:
+def test_le_prix_des_locaux_reste_a_la_zone(lyon: Diagnostic) -> None:
     assert lyon.prix_locaux is not None
     for niveau in ("commune", "departement"):
         prix = replace(lyon.prix_locaux, niveau=niveau, estimation=None)
         assert preuves(replace(lyon, prix_locaux=prix))["Prix des locaux"] == "zone"
     estime = replace(lyon.prix_locaux, estimation=EstimationPrix(2000.0, 1500.0, 2600.0))
-    assert preuves(replace(lyon, prix_locaux=estime))["Prix des locaux"] == "adresse"
+    assert preuves(replace(lyon, prix_locaux=estime))["Prix des locaux"] == "zone"
     assert preuves(replace(lyon, prix_locaux=None))["Prix des locaux"] == "inconnu"
 
 

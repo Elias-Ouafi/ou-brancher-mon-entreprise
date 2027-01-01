@@ -473,8 +473,8 @@ def _critere_locaux(d: Diagnostic) -> Critere:
         f"{ligne_locaux(p, d.surface_m2, d.territoire.commune)}.",
         "departage",
         avis=p.avis,
-        # L'estimation ne se calcule qu'à partir d'une voie connue
-        preuve="adresse" if p.estimation else "zone",
+        # La réponse est la médiane, même quand le détail donne l'estimation à l'adresse
+        preuve="zone",
     )
 
 
