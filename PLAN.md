@@ -132,7 +132,7 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | PDF et charte | PDF court (3 ou 4 pages selon les réponses des sources) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 1 170 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 1 171 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
@@ -142,7 +142,7 @@ existe en open data officiel (skill `nouvelle-source`).
 
 | N° | Étape | Statut | Ce qu'elle apporterait | Condition |
 |---|---|---|---|---|
-| 1 | Mise en ligne de la démo | À faire | Essayer le projet en un clic, sans Python ni Java : dossier de `vitrine` publié à la main sur GitHub Pages | Géorisques, PVGIS et Enedis répondent, sinon `vitrine` refuse de construire ; image de partage refaite ; raisons sociales des sites Seveso relues ; aperçu du lien contrôlé une fois en ligne |
+| 1 | Mise en ligne de la démo | À faire | Essayer le projet en un clic, sans Python ni Java : dossier de `vitrine` publié à la main sur GitHub Pages | Géorisques, PVGIS et Enedis répondent, sinon `vitrine` refuse de construire ; adresse du portail Enedis vérifiée, tout `opendata.enedis.fr` répondant 404 ; `refresh` complet joué, sans quoi « Fichiers sources » dit « non disponible » ; image de partage refaite ; raisons sociales des sites Seveso relues ; aperçu du lien contrôlé une fois en ligne |
 | 2 | Vidéo définitive et vitrine GitHub | À faire | Comprendre le projet en dix secondes : lien de la démo et vidéo en tête du README, site, image d'aperçu, description et sujets du dépôt alignés sur le persona (bureaux compris) | Étape 1 ; images de la vidéo relues, la conclusion pouvant changer avec les sources revenues |
 | 3 | Essai sur un téléphone réel | À faire | Savoir si la démo reste fluide et maniable au doigt : `?perf=1`, glisser, pincer, tourner, toucher une case. Seule une émulation est mesurée, avec la puce graphique du PC | Étape 1 |
 | 4 | Publication hors LinkedIn | À faire | Des retours d'utilisateurs et de praticiens de la donnée, un lieu à la fois (« Lieux de publication ») | Étapes 1 à 3 ; règles de chaque lieu relues le jour même |
@@ -502,7 +502,7 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
   Vue de loin, la brume se peint en une passe au lieu de trois couches. Une vague ne recalcule que les cases qu'elle touche.
   Les shaders se compilent avant la première image, sans contrôle d'erreur : pour en déboguer un, remettre `checkShaderErrors`.
 - Étalonnage : ASC CDL réglé dans Blender, lu dans le `.glb`, appliqué par chaque matière sans seconde passe ; nul dans « Décider ».
-- Sons : œuvres existantes sous CC0, licence relue par le script, même niveau moyen. Bruits réels et brefs pour une case, musique d'ambiance en boucle de 32 s pour une conclusion.
+- Sons : œuvres existantes sous CC0, licence relue par le script sauf celle de la musique d'obstacle, dont la page a disparu, même niveau moyen. Bruits réels et brefs pour une case, musique d'ambiance en boucle de 32 s pour une conclusion.
 - Animations : chaque pièce mobile suit une fonction du temps, sans état ; l'eau coule dans la matière. Seules les maquettes
   proches du regard s'animent, sans ombre portée, et rien ne bouge si le système demande moins d'animations.
 - Charte unique dans `reporting/charte.py` ; ni Marianne ni identité de l'État.

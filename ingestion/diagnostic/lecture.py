@@ -521,7 +521,7 @@ def _communes_comparables(
     if communes:
         motif = None
     elif est_zni:
-        motif = "aucune donnée en base ne mesure l'accès d'un territoire insulaire"
+        motif = "calcul limité à la France continentale"
     elif adresse is None:
         motif = "données incomplètes pour cette commune"
     elif adresse.nb_salaries < 100:

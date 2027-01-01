@@ -211,3 +211,15 @@ def test_lien_vers_une_vue_sans_adresse_saisie() -> None:
     # Rien de ce que porte le fragment n'entre dans la page en HTML
     assert "innerHTML" not in fin and "innerHTML" not in chargement
     assert "insertAdjacentHTML" not in fin and "insertAdjacentHTML" not in chargement
+
+
+# Une classe commune ferait passer un style de la démo dans la fiche de la carte
+def test_styles_de_la_demo_sans_effet_sur_la_carte() -> None:
+    styles = (vitrine.PAGE / "tete.html").read_text("utf-8").split("<style>", 1)[1]
+    classes = set(re.findall(r"^\.([a-z][\w-]*)", styles, re.MULTILINE))
+    modules = "".join(
+        p.read_text("utf-8") for p in (vitrine.PAGE.parent / "page_carte").glob("*.js")
+    )
+    employees = {c for liste in re.findall(r'class="([^"$]*)', modules) for c in liste.split()}
+    assert "vitrine" in classes and "annexe" in employees
+    assert not classes & employees

@@ -23,7 +23,6 @@ from ingestion.diagnostic import (
     verdict,
 )
 from ingestion.diagnostic.chargements import PARIS_TZ, SOURCES_CHARGEES
-from ingestion.extract_geo import CONTOURS_JEU, PAYS_JEU, dernier_geojson
 from ingestion.geocode import geocode
 from ingestion.urbanisme import CATEGORIES
 from reporting import carte, charte, contrat_carte
@@ -70,29 +69,6 @@ SOURCES_A_LA_DEMANDE = {
     "zones_activite_erreur": "zones d'activité (IGN)",
     "main_oeuvre_erreur": "zone à 45 min (IGN)",
 }
-
-# Jeux que la carte affiche sans qu'ils entrent dans un diagnostic
-AUTRES_CHARGEMENTS = {
-    "sites_production": "sites de production ODRÉ",
-    "edf_sei_production": "production EDF SEI",
-    "ports_fret": "ports SDES",
-    "aeroports_fret": "aéroports DGAC",
-    "chantiers_rail_route": "chantiers rail-route SNCF Réseau",
-    "etudiants_commune": "étudiants",
-    "zones_emploi": "zones d'emploi Insee",
-    "communes_centres": "communes geo.api.gouv.fr",
-    "ember_intensite_carbone": "carbone par pays Ember",
-    "eurostat_nrg_pc_205_ue": "prix Eurostat par pays",
-    "eurostat_bd_hgnace_r": "survie Eurostat par région",
-    "survie_nationale": "survie, autres pays",
-    "prix_hors_ue": "prix de l'électricité hors UE",
-    "diplomes_commune_ue": "diplômes, autres pays",
-    "omi_prix_locaux": "locaux en Italie",
-    "valeurs_locatives": "valeurs locatives",
-    "reperes_ue": "logements et terrains, autres pays",
-    "puissance_postes_ue": "postes sources, autres pays",
-}
-FONDS = {CONTOURS_JEU: "contours des départements", PAYS_JEU: "pays Natural Earth"}
 
 
 class VitrineIncompleteError(DiagnosticIndisponibleError):
@@ -160,16 +136,17 @@ def lire_dates(settings: Settings) -> dict[str, date]:
                 "select table_name from information_schema.tables where table_schema = 'bronze'"
             ).fetchall()
         }
-        for jeu in (*SOURCES_CHARGEES, *AUTRES_CHARGEMENTS):
+        for jeu in carte.JEUX_CARTE:
             if jeu in presentes:
                 (dernier,) = connection.execute(
                     f"select max(ingested_at_utc) from bronze.{jeu}"
                 ).fetchone()
                 if dernier is not None:
                     dates[jeu] = dernier.astimezone(PARIS_TZ).date()
-    for jeu in FONDS:
-        if fichier := dernier_geojson(jeu, settings):
-            dates[jeu] = date.fromisoformat(fichier.parent.name.removeprefix("ingest_date="))
+    # Les fonds de carte et le relief restent en fichiers, sans table
+    for jeu in carte.JEUX_CARTE.keys() - presentes:
+        if dossiers := sorted((Path(settings.bronze_dir) / jeu).glob("ingest_date=*")):
+            dates[jeu] = date.fromisoformat(dossiers[-1].name.removeprefix("ingest_date="))
     return dates
 
 
@@ -230,7 +207,6 @@ def _page(
         }
     )
     contrat_carte.verifier_vitrine(vitrine)
-    noms = SOURCES_CHARGEES | AUTRES_CHARGEMENTS | FONDS
     valeurs = {
         "depot": DEPOT,
         "url": URL,
@@ -240,7 +216,9 @@ def _page(
         if any(cle.startswith("eurostat") for cle in dates)
         else "à une date inconnue",
         "dates": "".join(
-            f"<li>{escape(noms[jeu])} : {jour:%d/%m/%Y}</li>" for jeu, jour in dates.items()
+            f"<li>{escape(nom)} : {dates[jeu]:%d/%m/%Y}</li>"
+            for jeu, nom in carte.JEUX_CARTE.items()
+            if jeu in dates
         ),
         "reponses": "Brouillon : certaines n'ont pas répondu, la page nomme lesquelles."
         if any(a.manques for a in analyses)
