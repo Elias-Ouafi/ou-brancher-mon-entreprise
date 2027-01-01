@@ -3,7 +3,13 @@
 > **Ouvrir une antenne ou déplacer ses locaux à cette adresse : bonne idée ? Ce qui peut bloquer, ce qui
 > départage et la démarche suivante, en une commande, à partir des seules données publiques.**
 
-![Démonstration en trois temps : la carte de France colorée par la survie des entreprises à 3 ans, une adresse saisie à Dunkerque, la réponse (ce qui bloque, ce qui aide, la démarche suivante) et un critère déplié ; puis le pipeline, des 42 tables publiques à la carte 3D en passant par PySpark, dbt et DuckDB](docs/exemples/carte_demo.gif)
+![Démonstration en trois temps : la carte de France colorée par la survie des entreprises à 3 ans, une adresse saisie à Dunkerque, la réponse (ce qui bloque, ce qui aide, la démarche suivante) et un critère déplié ; puis le pipeline, des tables publiques à la carte 3D en passant par PySpark, dbt et DuckDB](docs/exemples/carte_demo.gif)
+
+> **In English.** Should you open or move your business to this French address?
+> This tool answers from public data only: what could block it (grid connection, zoning, flood and risk plans),
+> what sets it apart (graduates nearby, sale prices of premises, road access, business survival) and the next step to take.
+> It gives no score, and says "not available" rather than guess. It runs on your own machine, with a 3D map.
+> Stack: about 50 public tables, PySpark, dbt, DuckDB, three.js. Interface and documentation are in French.
 
 *Exemple de référence : un data center de 12 MW et 70 000 MWh par an à Dunkerque (59).*
 
@@ -35,6 +41,8 @@ Elle se lit en deux temps, puis à part ce qui ne change pas d'une adresse à l'
 | Ce qui départage | Compétences, prix des locaux, accès, tissu économique, survie à 3 ans | Diplômés à 45 min (atout, dans la moyenne ou point faible face aux autres établissements français), prix des locaux vendus (atout, dans la moyenne ou point faible face à la médiane nationale, à 25 % près), minutes jusqu'à l'autoroute, établissements, part de ceux ouverts dans la zone d'emploi encore actifs 3 ans après ; trafic pour la recharge |
 | Identique partout | Délai, carbone, facture | Repères nationaux ; en Corse et outre-mer, le carbone départage |
 
+Chaque critère dit d'où vient sa réponse : mesuré à l'adresse, mesuré à la commune ou à la zone, repère national, ou non évalué.
+
 L'ordre de ce qui départage suit le type de projet : c'est un jugement de synthèse, pas une note. Le zonage est lu en un
 point : seul un certificat d'urbanisme engage la collectivité.
 
@@ -59,6 +67,10 @@ en HTA à partir de 5 MW, le volume national des projets qui demandent le résea
 l'eau, le solaire, la main-d'œuvre, le tissu économique (commune et zone d'emploi), les bornes de recharge et le trafic autour du site,
 pour un hub de recharge les aires de repos ou de service à moins de 5 km et qui peut y demander le raccordement, les grands permis
 d'industrie et d'entrepôt des cinq dernières années, et une vue aérienne datée.
+
+Il situe aussi la commune face à cinq à huit communes semblables (taille, activités, habitants à 30 km), avec la part d'établissements encore actifs
+3 ans après dans leur zone d'emploi : un constat, sans classement. Non disponible pour les plus grandes villes, une grande partie de la banlieue
+parisienne, la Corse et l'outre-mer.
 
 ## Bonnes pratiques de raccordement
 
@@ -153,6 +165,7 @@ Toutes s'écrivent `.\.venv\Scripts\python.exe -m ingestion.cli <commande>` ; `-
 | `sites` | `--departement 59 [--surface m²] [--puissance MW]` : friches et sites clés en main (texte, CSV, JSON) |
 | `app` | Application locale dans le navigateur |
 | `carte` | Carte 3D autonome (`data/reports/carte.html`) |
+| `vitrine` | Démo statique de la carte dans `data/vitrine`, à publier à la main : cinq adresses d'exemple, aucune adresse saisie sur votre poste. Refuse de construire si une source ne répond pas ; `--brouillon` donne un aperçu marqué comme tel |
 | `demo` | `essentiel` et la carte sur une base synthétique |
 | `refresh` | Met à jour toutes les sources, puis `dbt build` et compactage du warehouse |
 | `compacter` | Réécrit le warehouse sans ses lignes mortes ; `refresh` le fait déjà |
@@ -219,6 +232,9 @@ restriction d'eau, vivier faible, locaux chers), **noir** si cela dépend du pro
 du nucléaire, électricité peu carbonée et production abondante, vaut pour tout le réseau : être à côté ne change ni le carbone ni la puissance raccordable.
 C'est un repère de lecture : la conclusion ne vient que de la fiche.
 
+Sous les critères, la fiche déplie les communes comparables et les fichiers sources : pour chaque jeu de données, l'adresse du fichier, son empreinte
+SHA-256, sa taille et sa date de téléchargement. Un jeu chargé avant ce relevé affiche « non disponible » jusqu'au `refresh` qui le recharge.
+
 La case de l'adresse porte la conclusion. Le cercle et l'antenne du bâtiment sont verts quand rien ne s'oppose au projet, orange
 quand une condition reste à lever, d'autant plus rouges qu'il y en a, et rouges devant un obstacle. À l'arrivée puis à
 chaque clic sur la case, une musique d'ambiance tourne en boucle, une par conclusion : lumineuse si rien ne s'oppose, avec des
@@ -256,6 +272,22 @@ pas sur le poste. L'indication compte surtout pour un raccordement à RTE.
 
 ![La France en vue Décider : survie à 3 ans de la zone d'emploi, du rouge (moins qu'en France) au vert (plus qu'en France)](docs/exemples/carte_france.png)
 
+### Démo à publier, image et vidéo
+
+`vitrine` construit le dossier de la démo. L'image d'aperçu d'un lien se refait depuis lui avec Chrome ; relancer ensuite `vitrine`, qui la copie.
+La vidéo de 30 secondes demande Windows, Chrome et Blender 4.5, et une minute et demie environ : elle écrit `data/video.mp4` et son aperçu
+animé `data/video.webp`.
+
+```powershell
+.\.venv\Scripts\python.exe infra/image_partage.py data/vitrine
+```
+
+```powershell
+.\.venv\Scripts\python.exe infra/video_carte.py data/vitrine
+```
+
+`?perf=1` à la fin de l'adresse de la carte affiche ses mesures de fluidité.
+
 ## Le rapport PDF
 
 Le diagnostic complet de l'exemple tient en quatre pages :
@@ -283,7 +315,8 @@ flowchart LR
 
 - **Bronze** : chaque lot est typé par PySpark, écrit en Parquet immuable
   (`data/bronze/<jeu>/ingest_date=…/`), puis fusionné par `MERGE` dans DuckDB : relancer ne duplique rien. Une source
-  relue sans changement réutilise le Parquet déjà écrit ; seule sa date de chargement avance.
+  relue sans changement réutilise le Parquet déjà écrit ; seule sa date de chargement avance. Chaque fichier téléchargé laisse son adresse, son empreinte
+  SHA-256, sa taille et sa date dans `bronze.manifeste_sources` : le retélécharger et recalculer l'empreinte dit si la source a changé.
 - **Silver** : dbt-duckdb (`dbt/`). Le nettoyage reste en vues ; l'étoile (`dbt/models/silver/etoile/`, dimensions `dim_*` et faits `fct_*` au grain le
   plus fin) s'écrit une seule fois, en tables, pour gold, les sorties et l'analyse en SQL ou en outil de BI.
 - **Intermédiaire** : étapes isolées d'un modèle trop long pour se lire d'une traite (`int_*`), calculs horaires et tables d'apprentissage des
@@ -342,13 +375,19 @@ arbres dans `gold.modele_prix_locaux`, que l'application lit sans scikit-learn. 
 |---|---|
 | `ingestion/` | CLI (`cli.py`), un `extract_*.py` par source, chargement (`pipeline.py`, `warehouse.py`), calculs (`turpe.py`, `courbe.py`), évaluation des modèles de survie et d'implantation (`modele_survie.py`, `modele_implantation.py`, `lien_electricite.py`), prix des locaux (`modele_prix_locaux.py` apprend, `prix_locaux.py` estime), clients à la demande |
 | `ingestion/diagnostic/` | `requetes` et `lecture` (warehouse), `modeles`, `lignes_*` (une ligne de sortie par indicateur), `verdict` (critères et conclusion), `essentiel`, `sections`, `completer` (sources à la demande) |
-| `reporting/` | Carte 3D (`carte.py`, `carte.html`), application (`app.py` ; `lanceur.py` pour Windows), PDF, Markdown, charte graphique |
-| `infra/` | Construction de l'application Windows (`construire_windows.py`), notice et licences livrées avec elle |
+| `reporting/` | Carte 3D (`carte.py`, squelette `carte.html`, modules et styles dans `page_carte/`, contrat des données `contrat_carte.py`), démo en ligne (`vitrine.py`, `page_vitrine/`), application (`app.py` ; `lanceur.py` pour Windows), PDF, Markdown, charte graphique |
+| `infra/` | Construction de l'application Windows (`construire_windows.py`), notice et licences livrées avec elle ; maquettes et sons de la carte ; image et vidéo de la démo (`image_partage.py`, `video_carte.py`) |
 | `dbt/` | Modèles silver (dont l'étoile), intermédiaires, gold et sémantiques ; seeds, snapshots, tests de données et tests unitaires |
 | `ingestion/tests/` | Tests sans réseau et base synthétique (`medallion.py`) |
 
 Ajouter une source : producteur officiel, licence ouverte, extraction vers un Parquet bronze, `MERGE`,
 modèles silver et gold, limite dans le seed `limites_methodologiques`.
+
+## Adapter à un autre pays
+
+Le code est sous licence MIT. La voie la plus courte : une source officielle sous licence ouverte par critère, chargée en bronze puis modelée en
+silver et gold, avec sa limite dans `limites_methodologiques`. La commande `europe` montre ce qui existe déjà dans onze pays et ce qui y manque
+([PLAN.md](PLAN.md#ordre-des-pays)). Un manque s'affiche « non disponible », jamais un chiffre estimé sans le dire.
 
 ## Tests
 
@@ -356,7 +395,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (1 113 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (1 171 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

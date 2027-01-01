@@ -5,8 +5,8 @@ from pathlib import Path
 
 import duckdb
 
+from ingestion import manifeste
 from ingestion.config import Settings
-from ingestion.diagnostic.chargements import SOURCES_CHARGEES
 from ingestion.extract_geo import (
     CONTOURS_JEU,
     PAYS_JEU,
@@ -33,7 +33,11 @@ SILVER_INCLUS = frozenset(
 
 
 def _a_copier(schema: str, table: str) -> bool:
-    return schema == "gold" or (schema == "silver" and table in SILVER_INCLUS)
+    return (
+        schema == "gold"
+        or (schema == "silver" and table in SILVER_INCLUS)
+        or (schema == "bronze" and table == manifeste.TABLE)
+    )
 
 
 # Mêmes schémas et mêmes noms que le warehouse complet : les requêtes ne changent pas
@@ -51,11 +55,12 @@ def exporter_base(source: Path, destination: Path) -> None:
                 connection.execute(
                     f'create table {schema}."{table}" as from source.{schema}."{table}"'
                 )
-            elif schema == "bronze" and table in SOURCES_CHARGEES:
-                # Du bronze, il ne reste que la date de chargement affichée par chaque sortie
+            elif schema == "bronze":
+                # Du bronze, il ne reste que les dates de chargement : chaque sortie affiche la
+                # dernière, et elles relient chaque jeu à son manifeste
                 connection.execute(
                     f'create table bronze."{table}" as'
-                    f' select max(ingested_at_utc) as ingested_at_utc from source.bronze."{table}"'
+                    f' select distinct ingested_at_utc from source.bronze."{table}"'
                 )
         connection.execute("detach source")
 

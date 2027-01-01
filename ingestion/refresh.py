@@ -9,6 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from ingestion import manifeste
 from ingestion.compactage import compacter
 from ingestion.config import Settings, get_settings
 from ingestion.datasets import NATIONAL_CONS_DEF, NATIONAL_TR, TERRITORIAL_SPECS
@@ -170,7 +171,8 @@ def run_refresh(
     bilan = []
     for nom, executer in etapes:
         try:
-            executer()
+            with manifeste.suivre():
+                executer()
         except Exception as error:
             logger.error("refresh %s en echec : %s", nom, error)
             bilan.append(Etape(nom, str(error) or type(error).__name__))

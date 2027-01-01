@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 from tenacity import Retrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
+from ingestion import manifeste
 from ingestion.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -238,6 +239,7 @@ class OdreClient:
             if response.status_code in RETRYABLE_STATUS_CODES:
                 raise RetryableStatusError(response.status_code)
             response.raise_for_status()
+            manifeste.noter(response)
             return response
 
         send: Callable[[], httpx.Response] = _send

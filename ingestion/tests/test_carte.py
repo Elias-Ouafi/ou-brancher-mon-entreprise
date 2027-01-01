@@ -4,20 +4,24 @@ import json
 import math
 import os
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
+import duckdb
 import httpx
+import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from pytest_httpx import HTTPXMock
 
-from ingestion import cli
+from ingestion import cli, manifeste
 from ingestion.acces_routier import Acces
 from ingestion.config import Settings
 from ingestion.diagnostic import Friche
 from ingestion.extract_geo import (
     CONTOURS_JEU,
+    PAYS_JEU,
     RELIEF_JEU,
     TERRES_JEU,
     AltimetrieClient,
@@ -37,9 +41,10 @@ from ingestion.hexagones import (
     points_terrestres,
 )
 from ingestion.main_oeuvre import MainOeuvre
+from ingestion.manifeste import Fichier
 from ingestion.tests.test_diagnostic import territoire as _territoire
 from ingestion.zones_activite import ZoneActivite
-from reporting import carte
+from reporting import carte, contrat_carte
 
 
 def territoire():
@@ -256,19 +261,29 @@ def settings_alti(settings: Settings) -> Settings:
 def test_altitudes_mises_en_cache_puis_relues(
     httpx_mock: HTTPXMock, settings_alti: Settings
 ) -> None:
-    httpx_mock.add_response(method="POST", url=ELEVATION_URL, json={"elevations": [-99999, 812.4]})
-    points = [(5.123456, 45.5), (4.0, 45.1)]
+    # En mer, et au ras du rivage où le service interpole avec sa valeur « hors couverture »
+    httpx_mock.add_response(
+        method="POST", url=ELEVATION_URL, json={"elevations": [-99999, -13406.3, 812.4]}
+    )
+    points = [(5.123456, 45.5), (4.0, 45.1), (4.5, 45.1)]
 
     altitudes = completer_altitudes(points, settings=settings_alti)
-    assert altitudes == {(5.12346, 45.5): 812.4, (4.0, 45.1): None}
+    assert altitudes == {(5.12346, 45.5): 812.4, (4.0, 45.1): None, (4.5, 45.1): None}
     corps = json.loads(httpx_mock.get_requests()[0].content)
-    assert corps["zonly"] == "true" and corps["lon"] == "4.00000|5.12346"
+    assert corps["zonly"] == "true" and corps["lon"] == "4.00000|4.50000|5.12346"
 
     # Deuxième passage : tout est en bronze, aucune requête
     assert completer_altitudes(points, settings=settings_alti) == altitudes
     assert len(httpx_mock.get_requests()) == 1
     fichiers = list((settings_alti.bronze_dir / RELIEF_JEU).glob("ingest_date=*/*.parquet"))
-    assert len(fichiers) == 1 and pq.read_table(fichiers[0]).num_rows == 2
+    assert len(fichiers) == 1 and pq.read_table(fichiers[0]).num_rows == 3
+
+    # Un bronze écrit avant ce tri garde la valeur interpolée : elle est écartée à la lecture
+    table = pq.read_table(fichiers[0])
+    brutes = pa.array([-99999.0, -13406.3, 812.4])
+    rang = table.schema.get_field_index("altitude_m")
+    pq.write_table(table.set_column(rang, "altitude_m", brutes), fichiers[0])
+    assert lire_altitudes(settings_alti) == altitudes
 
 
 def test_altitudes_par_lots_de_5000(httpx_mock: HTTPXMock, settings_alti: Settings) -> None:
@@ -333,6 +348,59 @@ def test_donnees_de_la_carte(settings_carte: Settings, grilles: list) -> None:
     assert donnees["adresse"]["commune"] == territoire().commune
     assert len(donnees["villes"]) == 18
     assert donnees["donnees"].startswith("Données chargées le 01/07/2026")
+
+
+FICHIER = {
+    "url": "https://exemple.fr/a.csv?x=1&y=2",
+    "sha256": "ab" * 32,
+    "octets": 1200,
+    "telecharge_le": datetime(2026, 7, 1, 9, 30, tzinfo=UTC),
+}
+
+
+# Une base chargée avant le manifeste dit « non disponible », jeu par jeu
+def test_fichiers_sources_des_donnees(settings_carte: Settings, donnees: dict) -> None:
+    assert [s["n"] for s in donnees["sources"]] == list(carte.JEUX_CARTE.values())
+    assert {(s["s"], len(s["f"])) for s in donnees["sources"]} == {("non disponible", 0)}
+    with duckdb.connect(str(settings_carte.duckdb_path)) as connection:
+        manifeste.creer_table(connection)
+        manifeste.enregistrer(
+            connection, CONTOURS_JEU, Path("a.geojson"), datetime.now(UTC), [Fichier(**FICHIER)]
+        )
+    lues = {s["n"]: s for s in carte.lire_donnees_gold(settings_carte.duckdb_path)["sources"]}
+    contours = lues[carte.JEUX_CARTE[CONTOURS_JEU]]
+    assert contours["s"] == "disponible"
+    assert contours["f"] == [
+        {"u": FICHIER["url"], "h": "ab" * 32, "o": 1200, "d": "2026-07-01T09:30:00+00:00"}
+    ]
+    # Un lien de la page ne mène qu'à une adresse web
+    donnees["sources"] = [contours | {"f": [contours["f"][0] | {"u": "javascript:alert(1)"}]}]
+    with pytest.raises(contrat_carte.ContratCarteError, match=r"DATA\.sources\.0\.f\.0\.u"):
+        carte.rendre_html(donnees)
+
+
+# Un jeu ajouté à un modèle que lit la carte doit paraître parmi ses sources. Les profils de charge
+# et Tempo ne servent qu'au coût mois par mois, absent de la fiche
+def test_aucun_jeu_de_la_carte_sans_nom() -> None:
+    racine = Path(carte.__file__).parents[1]
+    modeles = {
+        f.stem: f.read_text(encoding="utf-8") for f in (racine / "dbt/models").rglob("*.sql")
+    }
+    requetes = "".join(
+        f.read_text(encoding="utf-8")
+        for f in (Path(carte.__file__), *(racine / "ingestion/diagnostic").glob("*.py"))
+    )
+    a_lire = set(re.findall(r"(?:gold|silver)\.(\w+)", requetes)) & modeles.keys()
+    lus: set[str] = set()
+    jeux: set[str] = set()
+    while a_lire:
+        modele = a_lire.pop()
+        lus.add(modele)
+        a_lire |= set(re.findall(r"ref\('(\w+)'\)", modeles[modele])) & modeles.keys() - lus
+        jeux |= set(re.findall(r"source\('bronze', '(\w+)'\)", modeles[modele]))
+    assert len(jeux) > 30
+    assert jeux - carte.JEUX_CARTE.keys() == {"enedis_profils_charge_sup36", "rte_tempo"}
+    assert carte.JEUX_CARTE.keys() - jeux == {CONTOURS_JEU, TERRES_JEU, PAYS_JEU, RELIEF_JEU}
 
 
 # Friches, zones d'activité, Seveso et pôles de fret : seuls ceux qui ont une position tombant sur
@@ -420,6 +488,102 @@ def test_zone_de_recrutement_posee_en_coordonnees_de_scene(grilles: list) -> Non
     assert carte.bassin_carte(SimpleNamespace(main_oeuvre=None, zone_trajet=None)) is None
 
 
+@pytest.fixture
+def donnees(settings_carte: Settings, pays: Path, grilles: list) -> dict:
+    gold = carte.lire_donnees_gold(settings_carte.duckdb_path)
+    altitudes = {point: 300.0 for point in points_terrestres(grilles)}
+    monde = construire_monde(lire_pays(pays), grilles)
+    return carte.construire_donnees(grilles, altitudes, gold, monde=monde)
+
+
+def _casser(donnees: dict, chemin: tuple, valeur: object) -> None:
+    *parents, cle = chemin
+    for parent in parents:
+        donnees = donnees[parent]
+    donnees[cle] = valeur
+
+
+# Le message nomme la clé fautive, et la page n'est pas écrite
+@pytest.mark.parametrize(
+    ("chemin", "valeur", "cle"),
+    [
+        (("production", 0, "mw"), 0, "DATA.production.0.mw"),
+        (("production", 0, "mw"), "3600", "DATA.production.0.mw"),
+        (("departements", 0, "co2"), math.nan, "DATA.departements.0.co2"),
+        (("prix", 0, "prix_ttc"), 0.2, "DATA.prix.0.prix_ttc"),
+        (("fret", 0, "m"), "fluvial", "DATA.fret.0.m"),
+        (("horaire", "94"), [500] * 23, "DATA.horaire.94"),
+        (("genereLe",), None, "DATA.genereLe"),
+    ],
+)
+def test_contrat_nomme_la_cle_fautive(
+    donnees: dict, chemin: tuple, valeur: object, cle: str
+) -> None:
+    carte.rendre_html(donnees)
+    _casser(donnees, chemin, valeur)
+    with pytest.raises(contrat_carte.ContratCarteError, match=re.escape(f"{cle} : ")):
+        carte.rendre_html(donnees)
+
+
+def test_contrat_cle_absente_et_cases(donnees: dict) -> None:
+    rang, case = next((i, c) for i, c in enumerate(donnees["cases"]) if len(c) == 9)
+    for place, valeur in ((4, -13115), (8, len(donnees["survie"])), (0, 9)):
+        fautive = [*case]
+        fautive[place] = valeur
+        donnees["cases"][rang] = fautive
+        with pytest.raises(contrat_carte.ContratCarteError, match=rf"cases\.{rang}"):
+            carte.rendre_html(donnees)
+    donnees["cases"][rang] = case
+    del donnees["departements"][0]["gwh"]
+    with pytest.raises(contrat_carte.ContratCarteError, match=r"DATA\.departements\.0\.gwh"):
+        carte.rendre_html(donnees)
+
+
+def test_contrat_bloque_la_construction(
+    settings_carte: Settings, httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    httpx_mock.add_exception(httpx.ConnectError("hors ligne"), is_reusable=True)
+    gold = carte.lire_donnees_gold(settings_carte.duckdb_path)
+    gold["prix"][0]["e"] = 0
+    monkeypatch.setattr(carte, "lire_donnees_gold", lambda _: gold)
+    with pytest.raises(carte.DiagnosticIndisponibleError, match=r"DATA\.prix\.0\.e"):
+        carte.generer_carte(settings=settings_carte)
+    assert not carte.chemin(settings_carte, None).exists()
+
+
+# Une valeur inconnue voyage en null : la page dit « n.d. » ou se tait, jamais 0
+def test_inconnu_jamais_zero(settings_carte: Settings, grilles: list) -> None:
+    gold = carte.lire_donnees_gold(settings_carte.duckdb_path)
+    gold["production"][0]["gwh"] = 0.0
+    donnees = carte.construire_donnees(grilles, {}, gold)
+    assert donnees["production"][0]["gwh"] is None
+    assert {(c[4], c[5]) for c in donnees["cases"] if len(c) == 9} == {(None, None)}
+    insulaires = [d for d in donnees["departements"] if d["z"]]
+    assert insulaires and {(d["gwh"], d["s"]) for d in insulaires} == {(None, None)}
+
+
+# Un fichier oublié dans la liste manquerait à la page sans autre signe ; un module ne fait pas
+# d'import, impossible en file://
+def test_page_assemblee_de_tous_ses_fichiers() -> None:
+    page = carte.gabarit()
+    attendus = {*(f"{nom}.js" for nom in carte.MODULES_PAGE), "amorce.js", "styles.css"}
+    assert {fichier.name for fichier in carte.PAGE.iterdir()} == attendus
+    for fichier in carte.PAGE.iterdir():
+        texte = fichier.read_text(encoding="utf-8")
+        assert texte in page, fichier.name
+        assert not re.search(r"^(import|export) ", texte, re.MULTILINE), fichier.name
+    for marqueur in (carte.MARQUEUR_STYLES, carte.MARQUEUR_MODULES, carte.MARQUEUR_AMORCE):
+        assert marqueur not in page
+
+
+# L'application Windows embarque chaque fichier que lit `carte.py`
+def test_application_windows_embarque_la_page() -> None:
+    script = Path(carte.__file__).parents[1] / "infra" / "construire_windows.py"
+    texte = script.read_text(encoding="utf-8")
+    for chemin in (carte.GABARIT, carte.PAGE, carte.VENDOR, carte.MODELES.parent, carte.SONS):
+        assert f'"{chemin.name}"' in texte
+
+
 def test_page_autonome_et_echappee(settings_carte: Settings, grilles: list) -> None:
     gold = carte.lire_donnees_gold(settings_carte.duckdb_path)
     gold["departements"][0]["n"] = "</script><b>"
@@ -447,7 +611,7 @@ def test_sons_embarques_et_sources(settings_carte: Settings, grilles: list) -> N
 
 # Une ambiance par conclusion possible, en fichier assez long pour la boucle de la page
 def test_ambiance_par_conclusion() -> None:
-    page = carte.GABARIT.read_text(encoding="utf-8")
+    page = carte.gabarit()
     ambiances = dict(re.findall(r'(\w+): "(\w+)"', page.split("AMBIANCE = {")[1].split("}")[0]))
     assert set(ambiances) == {"ok", "attention", "inconnu", "obstacle"}
     assert len({ambiances[e] for e in ("ok", "attention", "obstacle")}) == 3
@@ -459,7 +623,7 @@ def test_ambiance_par_conclusion() -> None:
 
 # Seul texte de la scène : les villes des adresses et les chefs-lieux de région
 def test_seules_les_villes_sont_nommees_sur_la_carte() -> None:
-    page = (carte.SONS.parent / "carte.html").read_text(encoding="utf-8")
+    page = carte.gabarit()
     assert 'id="labels"' not in page
     assert "LineDashedMaterial" not in page
     assert page.count("new THREE.Sprite(") == 1
@@ -575,6 +739,12 @@ def test_essentiel_place_l_adresse_sur_la_carte(
     # L'anneau teinté de la carte : domaine et gestionnaire du projet, lus du diagnostic
     assert verdict_adresse["raccordement"] == {"mw": 100, "domaine": "HTB", "gestionnaire": "RTE"}
     assert verdict_adresse["phrase"].startswith("À lever d'abord : raccordement")
+    grilles = carte._grilles(settings_carte)
+    epingle = carte.construire_adresse(grilles, territoire(), verdict_adresse)
+    contrat_carte.verifier_adresse(carte._json(epingle))
+    epingle["verdict"]["carbone"]["g"] = 0
+    with pytest.raises(contrat_carte.ContratCarteError, match=r"adresse\.verdict\.carbone\.g"):
+        contrat_carte.verifier_adresse(carte._json(epingle))
     assert cli.main(["essentiel", "--adresse", "Lyon", "--sans-carte"]) == 0
     assert len(appels) == 1
 
@@ -645,7 +815,7 @@ def test_zone_d_emploi_d_une_case() -> None:
 
 
 def test_gabarit_sans_sources_ni_fleches_et_avec_les_memes_tuiles_dans_les_deux_vues() -> None:
-    gabarit = (Path(carte.__file__).parent / "carte.html").read_text(encoding="utf-8")
+    gabarit = carte.gabarit()
     for absent in ("Sources et limites", "Raccorder »", "fleche", 'data-lens="raccordement"'):
         assert absent not in gabarit
     assert gabarit.count("...TUILES_DECISION") == 2

@@ -313,7 +313,11 @@ def reglages(medallion_db: Path, tmp_path: Path) -> Settings:
     ],
 )
 def test_niveau_du_vivier_hors_conclusion(diplomes: int, niveau: str) -> None:
-    d = SimpleNamespace(main_oeuvre=MainOeuvre(45, 2, diplomes, 0, 2e6, "2023"), postes=None)
+    d = SimpleNamespace(
+        main_oeuvre=MainOeuvre(45, 2, diplomes, 0, 2e6, "2023"),
+        postes=None,
+        territoire=SimpleNamespace(est_precis=True),
+    )
     critere = _critere_competences(d)
     assert critere.valeur.endswith(f" min, {niveau}")
     assert "moins de 130 000" in critere.detail and "plus de 760 000" in critere.detail
@@ -322,7 +326,7 @@ def test_niveau_du_vivier_hors_conclusion(diplomes: int, niveau: str) -> None:
 
 # Une grande tuile « Compétences » doit dire la même chose que le verdict
 def test_la_carte_reprend_les_reperes_du_vivier() -> None:
-    page = (Path(carte.__file__).parent / "carte.html").read_text(encoding="utf-8")
+    page = carte.gabarit()
     assert f"competences: [{VIVIER_FAIBLE}, {VIVIER_ATOUT}]" in page
     assert f"{nombre_fr(VIVIER_FAIBLE)} et {nombre_fr(VIVIER_ATOUT)}" in page
 

@@ -468,6 +468,7 @@
         "cout_raccordement": "Un minimum, pas un devis. En HTA : distance à vol d'oiseau à la ligne la plus proche, alors que le tracé réel est plus long et que cette ligne n'a pas toujours la capacité ; le barème ne vaut que si seul du réseau HTA est créé. Au-delà de 40 MW, ou de 100 MW divisés par la distance en km au poste source, tout est sur devis et sans réfaction ; cette distance n'est pas publiée. Renforcement, poste source, armoire de coupure et poste de livraison sont sur devis et peuvent dominer à forte puissance. La fourchette couvre les deux zones tarifaires, faute de charger les unités urbaines. En HTB : quote-part due selon le poste de raccordement, que seule l'étude de RTE fixe ; la distance à la commune de référence ne prouve pas l'appartenance à la zone. Rien n'est chiffré en Corse, en outre-mer, ni dans une commune où Enedis ne publie aucune entreprise raccordée : elle relève sans doute d'une entreprise locale de distribution.",
         "aires_autoroutieres": "Une aire a rarement une adresse à elle : le point trouvé peut tomber à plusieurs kilomètres, vérifier sur la carte. La couche ne dit ni si l'aire est sur le réseau national, ni si l'autoroute est concédée, ni si l'aire figure parmi les 917 du schéma directeur d'avril 2026, publié par le ministère des Transports dans un PDF sans texte exploitable. Hors autoroute concédée, la procédure ordinaire d'Enedis s'applique. Trois aires au plus sont citées.",
         "survie_3_ans": "Pour information, hors conclusion. Un constat sur des ouvertures passées, ni une probabilité ni un effet du lieu. À activité et type égaux, le lieu ajoute un gain de prévision établi mais faible (1,2 %, intervalle de 0,4 à 2,4 % sur les ouvertures de 2022), porté surtout par la Seine-Saint-Denis et les sociétés nouvelles ; pour les antennes de sociétés existantes, aucun gain n'est établi. Une probabilité par adresse n'est pas affichée, les fermetures annoncées par le modèle s'écartant trop de celles observées. Compte les établissements déclarés employeurs dès l'ouverture par des sociétés commerciales : ni micro-entrepreneurs, ni personnes physiques, ni associations, ni administrations, ni établissements devenus employeurs plus tard. Encore actif ne dit ni rentable, ni resté sur place : une activité déménagée ou reprise compte comme active. Les fermetures s'enregistrent en retard : la survie des dernières années peut être un peu surestimée. En France, 92 % des premiers établissements de sociétés nouvelles et 86 % des antennes ouverts de 2018 à 2022 étaient actifs trois ans après. Moins de 100 ouvertures dans la zone : non évalué ; dans le secteur du projet : toutes activités.",
+        "communes_comparables": "Pour information, hors conclusion : un constat, ni un classement, ni une probabilité, ni une prévision pour l'adresse. Les seuils de ressemblance (du simple au double, 30 % d'écart d'activités, huit communes au plus) sont un choix de l'outil. L'accès est approché par les habitants de 15 ans et plus dont la commune a son centre à moins de 30 km à vol d'oiseau : ni temps de trajet, ni autoroute, ni gare, ni port, et une île proche y compte les habitants du continent ; aucune mesure complète n'étant en base pour tout le pays ; près d'une frontière, les habitants des pays voisins ne sont pas comptés. Les 17 secteurs sont larges et les salariés sont comptés au lieu de l'établissement. La survie est celle de toute la zone d'emploi, pas de la commune, toutes activités, et les villes d'une même zone ne sont pas montrées ensemble. Non disponible en Corse et en outre-mer, sous 100 salariés, et quand moins de cinq communes sont assez proches, ce qui est le cas des plus grandes villes et d'une grande partie de la banlieue parisienne.",
         "ordres_grandeur": "Valeurs proposées au formulaire selon l'activité, à remplacer par celles du projet : un site courant du pays, pas une estimation du projet. Consommation de l'industrie et de l'entreposage : médiane, entre communes, de la consommation moyenne d'un site raccordé à Enedis, sans les sites raccordés à RTE. Surface : médiane des permis de construire de 1 000 m² et plus, extensions comprises ; ce plancher est un choix du projet et la médiane en dépend. Puissance d'un site industriel ou logistique, consommation et surface d'une station de recharge, toute valeur d'un data center : non disponibles sous licence ouverte, laissées vides."
       },
       "risques": {
@@ -1115,6 +1116,34 @@
         "part_active_france": 0.9,
         "position_france": "comparable"
       },
+      "communes_comparables": {
+        "adresse": {
+          "code_insee_commune": "69123",
+          "commune": "Lyon",
+          "code_departement": "69",
+          "nb_habitants": 450000.0,
+          "nb_salaries": 1000,
+          "nb_habitants_30_km": 452500.0,
+          "secteurs": [
+            {
+              "secteur": "commerce",
+              "part_salaries": 0.6
+            },
+            {
+              "secteur": "information et communication",
+              "part_salaries": 0.4
+            }
+          ],
+          "ecart_activites": null,
+          "zone_emploi": "Lyon",
+          "nb_ouvertures": 400,
+          "part_active": 0.9,
+          "part_active_france": 0.86,
+          "position_france": "au-dessus"
+        },
+        "communes": [],
+        "motif_absence": "moins de cinq communes assez proches, dans des zones d'emploi différentes"
+      },
       "main_oeuvre": null,
       "main_oeuvre_erreur": null,
       "marge_mensuelle_eur": null,
@@ -1187,7 +1216,8 @@
             "detail": "Raccordement courant au réseau de distribution ; délai et coût fixés par l'étude du gestionnaire. Ligne HTA souterraine d'Enedis à 87 m à vol d'oiseau : au moins 13 600 € à 17 400 € HT pour la rejoindre ; si elle doit partir du poste source, environ 64 200 € par kilomètre hors grande agglomération.",
             "groupe": "condition",
             "demarche": "demander une étude de raccordement à Enedis (ou ELD), seule à dire la puissance disponible et le délai",
-            "avis": ""
+            "avis": "",
+            "preuve": "national"
           },
           {
             "nom": "Terrain",
@@ -1196,7 +1226,8 @@
             "detail": "Constructible en principe ; le règlement de la zone dit si l'activité y est admise. Site clé en main le plus proche : Salaise-sur-Sanne, à 46 km, annoncé prêt en 2026 - 2027. 2 friche(s) de 1 ha ou plus à moins de 10 km.",
             "groupe": "condition",
             "demarche": "demander à la mairie de Lyon un certificat d'urbanisme opérationnel pour le projet",
-            "avis": ""
+            "avis": "",
+            "preuve": "adresse"
           },
           {
             "nom": "Risques",
@@ -1205,7 +1236,8 @@
             "detail": "Vallée de la chimie (risque industriel, approuvé en 2016), PPRI du Grand Lyon (inondation, approuvé en 2009). Le règlement du plan peut interdire ou conditionner la construction selon la zone : le consulter en mairie avant de s'engager.",
             "groupe": "condition",
             "demarche": "lire le règlement et la carte du plan de prévention, en mairie ou sur georisques.gouv.fr",
-            "avis": ""
+            "avis": "",
+            "preuve": "zone"
           },
           {
             "nom": "Prix des locaux",
@@ -1214,7 +1246,8 @@
             "detail": "3 250 €/m² à la vente à Lyon (médiane de 6 ventes, quartiles 2 625 à 3 875 ; dernière vente en 07/2025 ; DVF), dans la moyenne face à la médiane nationale de 2 750 €/m².",
             "groupe": "departage",
             "demarche": "",
-            "avis": "dans la moyenne"
+            "avis": "dans la moyenne",
+            "preuve": "zone"
           },
           {
             "nom": "Compétences",
@@ -1223,7 +1256,8 @@
             "detail": "Lu par le diagnostic complet (diagnose).",
             "groupe": "departage",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "inconnu"
           },
           {
             "nom": "Tissu économique",
@@ -1232,7 +1266,8 @@
             "detail": "Zone d'emploi Lyon, 400 établissements et 4 000 salariés fin 2024, dont 90 établissements et 1 000 salariés dans la commune ; premiers secteurs de la zone : commerce (40,0 %), information et communication (30,0 %), industrie agroalimentaire (20,0 %). Même secteur que le projet : information et communication, 60 établissements et 1 200 salariés dans la zone d'emploi, soit 30,0 % de ses salariés (5,0 % en France), dont 30 établissements et 400 salariés dans la commune.",
             "groupe": "departage",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "zone"
           },
           {
             "nom": "Accès",
@@ -1241,7 +1276,8 @@
             "detail": "Lu par le diagnostic complet (diagnose).",
             "groupe": "departage",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "inconnu"
           },
           {
             "nom": "Survie à 3 ans",
@@ -1250,7 +1286,8 @@
             "detail": "90,0 % des 150 établissements ouverts de 2018 à 2022 dans la zone d'emploi Lyon (information et communication) étaient encore actifs 3 ans après, comme en France à activités égales (90,0 %). Un constat sur le passé, pas la probabilité que le projet vive : l'activité pèse davantage que le lieu, dont l'effet n'est pas établi pour une antenne.",
             "groupe": "departage",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "zone"
           },
           {
             "nom": "Délai",
@@ -1259,7 +1296,8 @@
             "detail": "Repère national, jamais une prévision pour l'adresse : le délai dépend de la file d'attente et de la saturation du poste.",
             "groupe": "commun",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "national"
           },
           {
             "nom": "Carbone",
@@ -1268,7 +1306,8 @@
             "detail": "France continentale : sous le seuil de 100 gCO₂e/kWh de la taxonomie européenne.",
             "groupe": "commun",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "national"
           },
           {
             "nom": "Facture",
@@ -1277,7 +1316,8 @@
             "detail": "non publié par Eurostat pour 70 000 MWh/an",
             "groupe": "commun",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "inconnu"
           }
         ]
       }
@@ -1517,6 +1557,7 @@
         "cout_raccordement": "Un minimum, pas un devis. En HTA : distance à vol d'oiseau à la ligne la plus proche, alors que le tracé réel est plus long et que cette ligne n'a pas toujours la capacité ; le barème ne vaut que si seul du réseau HTA est créé. Au-delà de 40 MW, ou de 100 MW divisés par la distance en km au poste source, tout est sur devis et sans réfaction ; cette distance n'est pas publiée. Renforcement, poste source, armoire de coupure et poste de livraison sont sur devis et peuvent dominer à forte puissance. La fourchette couvre les deux zones tarifaires, faute de charger les unités urbaines. En HTB : quote-part due selon le poste de raccordement, que seule l'étude de RTE fixe ; la distance à la commune de référence ne prouve pas l'appartenance à la zone. Rien n'est chiffré en Corse, en outre-mer, ni dans une commune où Enedis ne publie aucune entreprise raccordée : elle relève sans doute d'une entreprise locale de distribution.",
         "aires_autoroutieres": "Une aire a rarement une adresse à elle : le point trouvé peut tomber à plusieurs kilomètres, vérifier sur la carte. La couche ne dit ni si l'aire est sur le réseau national, ni si l'autoroute est concédée, ni si l'aire figure parmi les 917 du schéma directeur d'avril 2026, publié par le ministère des Transports dans un PDF sans texte exploitable. Hors autoroute concédée, la procédure ordinaire d'Enedis s'applique. Trois aires au plus sont citées.",
         "survie_3_ans": "Pour information, hors conclusion. Un constat sur des ouvertures passées, ni une probabilité ni un effet du lieu. À activité et type égaux, le lieu ajoute un gain de prévision établi mais faible (1,2 %, intervalle de 0,4 à 2,4 % sur les ouvertures de 2022), porté surtout par la Seine-Saint-Denis et les sociétés nouvelles ; pour les antennes de sociétés existantes, aucun gain n'est établi. Une probabilité par adresse n'est pas affichée, les fermetures annoncées par le modèle s'écartant trop de celles observées. Compte les établissements déclarés employeurs dès l'ouverture par des sociétés commerciales : ni micro-entrepreneurs, ni personnes physiques, ni associations, ni administrations, ni établissements devenus employeurs plus tard. Encore actif ne dit ni rentable, ni resté sur place : une activité déménagée ou reprise compte comme active. Les fermetures s'enregistrent en retard : la survie des dernières années peut être un peu surestimée. En France, 92 % des premiers établissements de sociétés nouvelles et 86 % des antennes ouverts de 2018 à 2022 étaient actifs trois ans après. Moins de 100 ouvertures dans la zone : non évalué ; dans le secteur du projet : toutes activités.",
+        "communes_comparables": "Pour information, hors conclusion : un constat, ni un classement, ni une probabilité, ni une prévision pour l'adresse. Les seuils de ressemblance (du simple au double, 30 % d'écart d'activités, huit communes au plus) sont un choix de l'outil. L'accès est approché par les habitants de 15 ans et plus dont la commune a son centre à moins de 30 km à vol d'oiseau : ni temps de trajet, ni autoroute, ni gare, ni port, et une île proche y compte les habitants du continent ; aucune mesure complète n'étant en base pour tout le pays ; près d'une frontière, les habitants des pays voisins ne sont pas comptés. Les 17 secteurs sont larges et les salariés sont comptés au lieu de l'établissement. La survie est celle de toute la zone d'emploi, pas de la commune, toutes activités, et les villes d'une même zone ne sont pas montrées ensemble. Non disponible en Corse et en outre-mer, sous 100 salariés, et quand moins de cinq communes sont assez proches, ce qui est le cas des plus grandes villes et d'une grande partie de la banlieue parisienne.",
         "ordres_grandeur": "Valeurs proposées au formulaire selon l'activité, à remplacer par celles du projet : un site courant du pays, pas une estimation du projet. Consommation de l'industrie et de l'entreposage : médiane, entre communes, de la consommation moyenne d'un site raccordé à Enedis, sans les sites raccordés à RTE. Surface : médiane des permis de construire de 1 000 m² et plus, extensions comprises ; ce plancher est un choix du projet et la médiane en dépend. Puissance d'un site industriel ou logistique, consommation et surface d'une station de recharge, toute valeur d'un data center : non disponibles sous licence ouverte, laissées vides."
       },
       "risques": {
@@ -1994,6 +2035,11 @@
         }
       },
       "survie": null,
+      "communes_comparables": {
+        "adresse": null,
+        "communes": [],
+        "motif_absence": "calcul limité à la France continentale"
+      },
       "main_oeuvre": null,
       "main_oeuvre_erreur": null,
       "marge_mensuelle_eur": null,
@@ -2068,7 +2114,8 @@
             "detail": "Raccordement courant au réseau de distribution ; délai et coût fixés par l'étude du gestionnaire.",
             "groupe": "condition",
             "demarche": "demander une étude de raccordement à EDF SEI, seule à dire la puissance disponible et le délai",
-            "avis": ""
+            "avis": "",
+            "preuve": "national"
           },
           {
             "nom": "Terrain",
@@ -2077,7 +2124,8 @@
             "detail": "Constructible en principe ; le règlement de la zone dit si l'activité y est admise. 0 friche(s) de 1 ha ou plus à moins de 10 km.",
             "groupe": "condition",
             "demarche": "demander à la mairie d'Ajaccio un certificat d'urbanisme opérationnel pour le projet",
-            "avis": ""
+            "avis": "",
+            "preuve": "adresse"
           },
           {
             "nom": "Risques",
@@ -2086,7 +2134,8 @@
             "detail": "PPRIF d'Ajaccio (feu de forêt, prescrit en 2007). Le règlement du plan peut interdire ou conditionner la construction selon la zone : le consulter en mairie avant de s'engager.",
             "groupe": "condition",
             "demarche": "lire le règlement et la carte du plan de prévention, en mairie ou sur georisques.gouv.fr",
-            "avis": ""
+            "avis": "",
+            "preuve": "zone"
           },
           {
             "nom": "Prix des locaux",
@@ -2095,7 +2144,8 @@
             "detail": "Trop peu de ventes publiées, ou source non chargée.",
             "groupe": "departage",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "inconnu"
           },
           {
             "nom": "Compétences",
@@ -2104,7 +2154,8 @@
             "detail": "Lu par le diagnostic complet (diagnose).",
             "groupe": "departage",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "inconnu"
           },
           {
             "nom": "Tissu économique",
@@ -2113,7 +2164,8 @@
             "detail": "Zone d'emploi Ajaccio, 50 établissements et 500 salariés fin 2024, dont 1 établissement et 5 salariés dans la commune ; premiers secteurs de la zone : commerce (100,0 %). Même secteur que le projet : information et communication, aucun établissement dans la zone d'emploi, soit 0,00 % de ses salariés (5,0 % en France), dont aucun établissement dans la commune.",
             "groupe": "departage",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "zone"
           },
           {
             "nom": "Accès",
@@ -2122,7 +2174,8 @@
             "detail": "Lu par le diagnostic complet (diagnose).",
             "groupe": "departage",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "inconnu"
           },
           {
             "nom": "Survie à 3 ans",
@@ -2131,7 +2184,8 @@
             "detail": "Trop peu d'ouvertures dans la zone d'emploi, ou source non chargée.",
             "groupe": "departage",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "inconnu"
           },
           {
             "nom": "Carbone",
@@ -2140,7 +2194,8 @@
             "detail": "Corse : au-dessus du seuil de 100 gCO₂e/kWh de la taxonomie européenne. Le moins carboné vers 0 h (445 gCO₂e/kWh), le plus vers 19 h (1 336), heure locale ; profil EDF SEI 2025.",
             "groupe": "departage",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "zone"
           },
           {
             "nom": "Délai",
@@ -2149,7 +2204,8 @@
             "detail": "Aucun délai de raccordement publié pour cette puissance ou ce territoire.",
             "groupe": "commun",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "inconnu"
           },
           {
             "nom": "Facture",
@@ -2158,7 +2214,8 @@
             "detail": "non publié par Eurostat pour 70 000 MWh/an",
             "groupe": "commun",
             "demarche": "",
-            "avis": ""
+            "avis": "",
+            "preuve": "inconnu"
           }
         ]
       }

@@ -617,7 +617,7 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
     limites = [
         limite for (limite,) in _rows(warehouse, "SELECT limite FROM gold.limites_methodologiques")
     ]
-    assert len(limites) == 51
+    assert len(limites) == 52
     for limite in limites:
         assert limite in texte
 
@@ -627,7 +627,7 @@ def test_full_diagnosis_ends_with_the_criteria(medallion_db: Path) -> None:
 
     texte = formater_diagnostic(diagnostic)
     _, criteres = texte.split("8. Brancher ici ?\n")
-    attendus = ("Raccordement (à vérifier)", "Risques", "Carbone (favorable)", "Facture", "Terrain")
+    attendus = ("Raccordement (à vérifier", "Risques", "Carbone (favorable", "Facture", "Terrain")
     for nom in attendus:
         assert nom in criteres
     assert "À lever d'abord : raccordement" in criteres

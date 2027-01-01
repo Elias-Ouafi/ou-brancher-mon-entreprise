@@ -357,6 +357,43 @@ order by survie.activite = 'ensemble'
 limit 1
 """
 
+# La commune de l'adresse, puis ses comparables par ordre alphabétique
+COMPARABLES_SQL = """
+with codes as (
+    select $commune as code_insee_commune, null as ecart_activites
+    union all
+    select code_comparable, ecart_activites
+    from gold.fct_communes_comparables
+    where code_insee_commune = $commune
+),
+secteurs as (
+    select
+        code_zone as code_insee_commune,
+        list(
+            {'secteur': libelle_secteur, 'part_salaries': part_salaries}
+            order by nb_salaries desc, code_secteur
+        )[:2] as secteurs
+    from gold.fct_tissu_economique
+    where maille = 'commune' and code_secteur <> '_T' and nb_salaries > 0
+        and code_zone in (select code_insee_commune from codes)
+    group by code_zone
+)
+select
+    code_insee_commune, communes.commune, communes.code_departement,
+    profil.nb_habitants, profil.nb_salaries, profil.nb_habitants_30_km,
+    coalesce(secteurs.secteurs, []) as secteurs, codes.ecart_activites,
+    zone.libelle_zone_emploi as zone_emploi,
+    survie.nb_ouvertures, survie.part_active, survie.part_active_france, survie.position_france
+from codes
+inner join gold.fct_profil_commune as profil using (code_insee_commune)
+inner join silver.dim_commune as communes using (code_insee_commune)
+inner join gold.zone_emploi_commune as zone using (code_insee_commune)
+left join secteurs using (code_insee_commune)
+left join gold.fct_survie_zone_emploi as survie
+    on survie.code_zone_emploi = zone.code_zone_emploi and survie.activite = 'ensemble'
+order by codes.ecart_activites is not null, strip_accents(communes.commune), code_insee_commune
+"""
+
 # Communes dans l'emprise de l'isochrone, placées par la dimension commune ; le test point dans
 # polygone se fait en Python
 # Diplômés du bassin d'emploi, pour recruter autour du site

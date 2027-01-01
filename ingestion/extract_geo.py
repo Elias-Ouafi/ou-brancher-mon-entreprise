@@ -5,11 +5,13 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
+import duckdb
 import httpx
 import pyarrow as pa
 import pyarrow.parquet as pq
 from tenacity import Retrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
+from ingestion import manifeste
 from ingestion.config import Settings, get_settings
 from ingestion.datasets import safe_run_id
 from ingestion.extract_odre import RETRYABLE_STATUS_CODES, USER_AGENT, RetryableStatusError
@@ -33,8 +35,9 @@ ELEVATION_PATH = "/1.0/calcul/alti/rest/elevation.json"
 RESSOURCE_ALTI = "ign_rge_alti_wld"
 # Plafond du service par requête
 POINTS_PAR_REQUETE = 5000
-# Valeur renvoyée hors couverture (en mer)
-SANS_DONNEE = -99999.0
+# Hors couverture (en mer), le service rend -99999, et une interpolation avec cette valeur au ras du
+# rivage : -77 854 m, par exemple. Aucun point de la carte n'est si bas, sauf ceux-là
+ALTITUDE_MIN_M = -10
 
 SCHEMA_RELIEF = pa.schema(
     [
@@ -64,6 +67,7 @@ def _verifier(response: httpx.Response) -> httpx.Response:
     # Une redirection vers http:// ferait transiter le fichier en clair
     if response.url.scheme != "https":
         raise ValueError(f"telechargement hors https refuse : {response.url}")
+    manifeste.noter(response)
     return response
 
 
@@ -136,8 +140,12 @@ class AltimetrieClient:
             altitudes = self._retrying(envoyer).json()["elevations"]
             if len(altitudes) != len(lot):
                 raise ValueError(f"{len(altitudes)} altitudes recues pour {len(lot)} points")
-            resultat.extend(None if a <= SANS_DONNEE else float(a) for a in altitudes)
+            resultat.extend(_altitude_lue(a) for a in altitudes)
         return resultat
+
+
+def _altitude_lue(altitude: float | None) -> float | None:
+    return None if altitude is None or altitude < ALTITUDE_MIN_M else float(altitude)
 
 
 # Altitudes déjà connues : seules les nouvelles cases sont demandées à l'IGN
@@ -147,7 +155,7 @@ def lire_altitudes(settings: Settings | None = None) -> dict[tuple[float, float]
     for path in sorted((Path(settings.bronze_dir) / RELIEF_JEU).glob("ingest_date=*/*.parquet")):
         table = pq.read_table(path, columns=["lon", "lat", "altitude_m"]).to_pydict()
         for lon, lat, altitude in zip(table["lon"], table["lat"], table["altitude_m"], strict=True):
-            altitudes[arrondir(lon, lat)] = altitude
+            altitudes[arrondir(lon, lat)] = _altitude_lue(altitude)
     return altitudes
 
 
@@ -184,12 +192,30 @@ def completer_altitudes(
     return altitudes
 
 
+# Les fonds n'ont pas de table bronze : leur manifeste s'écrit ici, pas à la fusion
+def _enregistrer_fonds(jeu: str, path: Path, settings: Settings) -> None:
+    Path(settings.duckdb_path).parent.mkdir(parents=True, exist_ok=True)
+    with duckdb.connect(str(settings.duckdb_path)) as connection:
+        manifeste.creer_table(connection)
+        manifeste.enregistrer(connection, jeu, path, datetime.now(UTC), manifeste.prendre())
+
+
 def run_geo_ingestion(*, settings: Settings | None = None, run_id: str = "manual") -> int:
     settings = settings or get_settings()
-    contours = telecharger_geojson(CONTOURS_JEU, settings.contours_url, settings=settings)
-    terres = telecharger_geojson(TERRES_JEU, settings.terres_url, settings=settings)
-    telecharger_geojson(PAYS_JEU, settings.pays_url, settings=settings)
-    grilles = construire_grilles(lire_contours(contours), terres=lire_terres(terres))
+    fonds = {}
+    for jeu, url in (
+        (CONTOURS_JEU, settings.contours_url),
+        (TERRES_JEU, settings.terres_url),
+        (PAYS_JEU, settings.pays_url),
+    ):
+        fonds[jeu] = telecharger_geojson(jeu, url, settings=settings)
+        _enregistrer_fonds(jeu, fonds[jeu], settings)
+    grilles = construire_grilles(
+        lire_contours(fonds[CONTOURS_JEU]), terres=lire_terres(fonds[TERRES_JEU])
+    )
     points = points_terrestres(grilles)
     completer_altitudes(points, settings=settings, run_id=run_id)
+    relief = (Path(settings.bronze_dir) / RELIEF_JEU).glob("ingest_date=*/*.parquet")
+    if dernier := max(relief, key=lambda f: f.stat().st_mtime_ns, default=None):
+        _enregistrer_fonds(RELIEF_JEU, dernier, settings)
     return len(points)

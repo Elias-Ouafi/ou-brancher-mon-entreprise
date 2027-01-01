@@ -31,7 +31,7 @@ SONS = {
     "oiseaux": ("4a3822b4-2eb1-4ed0-8dfd-31bc31389537", 2.2, 5, 400),
 }
 # Ambiance de chaque conclusion : identifiant Openverse, début en secondes, coupe-bas en hertz.
-# BOUCLE vaut autant dans carte.html ; la fin se fond dans le début, puis MARGE se répète
+# BOUCLE vaut autant dans `sons.js` ; la fin se fond dans le début, puis MARGE se répète
 MUSIQUES = {
     "serein": ("0d1c0350-b572-4e32-9af0-378316c667f8", 8, 60),
     "attente": ("240ba5e2-82b8-4a1f-8482-4a758f858815", 32, 60),

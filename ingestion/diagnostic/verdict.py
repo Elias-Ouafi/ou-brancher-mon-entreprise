@@ -53,6 +53,8 @@ class Critere:
     # Ce qu'un critère pour information change au projet : `atout`, `point faible` ou rien. À part
     # de l'état, qui seul pèse sur la conclusion
     avis: str = ""
+    # Maille de la donnée qui fonde la réponse (clé de `PREUVES`) ; par défaut rien n'a été lu
+    preuve: str = "inconnu"
 
 
 GROUPES = {
@@ -67,6 +69,13 @@ ETATS_CRITERE = {
     "attention": "à vérifier",
     "inconnu": "non évalué",
     "info": "pour information",
+}
+
+PREUVES = {
+    "adresse": "mesuré à l'adresse",
+    "zone": "mesuré à la commune ou à la zone",
+    "national": "repère national",
+    "inconnu": "non évalué",
 }
 
 
@@ -106,6 +115,8 @@ def verdict(diagnostic: Diagnostic) -> list[Critere]:
     return [*conditions, *departage, *communs, _critere_facture(d)]
 
 
+# Le gestionnaire se déduit de la puissance et des seuils nationaux ; la capacité sur place n'est
+# pas publique, même quand le détail donne la distance au réseau
 def _critere_raccordement(d: Diagnostic) -> Critere:
     if d.seuil is None:
         return Critere(
@@ -128,6 +139,7 @@ def _critere_raccordement(d: Diagnostic) -> Critere:
             f"Réseau insulaire géré par {d.seuil.gestionnaire}, sans RTE : à cette puissance, son"
             " étude fixe la capacité disponible et le délai ; elle est indispensable.",
             demarche=demarche,
+            preuve="national",
         )
     if "RTE" not in d.seuil.gestionnaire:
         return Critere(
@@ -137,6 +149,7 @@ def _critere_raccordement(d: Diagnostic) -> Critere:
             "Raccordement courant au réseau de distribution ; délai et coût fixés par l'étude"
             f" du gestionnaire.{extension_courte(d)}",
             demarche=demarche,
+            preuve="national",
         )
     zone = d.zone_rte
     if zone is not None and zone.distance_km <= DISTANCE_ZONE_UTILE_KM:
@@ -151,7 +164,9 @@ def _critere_raccordement(d: Diagnostic) -> Critere:
             " 7 ans annoncés, étude RTE indispensable."
         )
     detail += extension_courte(d)
-    return Critere("Raccordement", "attention", valeur, detail, demarche=demarche)
+    return Critere(
+        "Raccordement", "attention", valeur, detail, demarche=demarche, preuve="national"
+    )
 
 
 # Plans cités dans le verdict ; le diagnostic complet les donne tous
@@ -162,6 +177,16 @@ NB_PLANS_CITES = 3
 # obstacle ni un « hors périmètre » ne s'affirment sur ce point
 def _au_numero(d: Diagnostic) -> bool:
     return d.territoire.precision == "housenumber"
+
+
+# Une limite de zone se joue à quelques mètres : il faut le numéro
+def _preuve_au_point(d: Diagnostic) -> str:
+    return "adresse" if _au_numero(d) else "zone"
+
+
+# Un trajet change peu le long d'une voie ; sans elle, le point est souvent la mairie
+def _preuve_a_la_voie(d: Diagnostic) -> str:
+    return "adresse" if d.territoire.est_precis else "zone"
 
 
 SANS_NUMERO = " Point lu au milieu de la voie : préciser le numéro pour une réponse sûre."
@@ -190,6 +215,7 @@ def _critere_risques(d: Diagnostic) -> Critere:
             f"{lieu} Selon la zone du plan, construire y est interdit, limité ou libre."
             f"{voisinage_court(d.voisinage)}",
             demarche=DEMARCHE_RISQUES,
+            preuve=_preuve_au_point(d),
         )
     if plans is None:
         return Critere(
@@ -199,11 +225,13 @@ def _critere_risques(d: Diagnostic) -> Critere:
             "Lancer refresh pour charger l'export GASPAR.",
         )
     if not plans:
+        au_rapport = d.risques is not None and d.risques.maille == "adresse"
         return Critere(
             "Risques",
             "info",
             "aucun plan de prévention dans la commune",
             risques_recenses(d.risques) + voisinage_court(d.voisinage),
+            preuve=_preuve_au_point(d) if au_rapport else "zone",
         )
     nombre = f"{len(plans)} plan{'s' if len(plans) > 1 else ''} de prévention dans la commune"
     if (
@@ -221,6 +249,7 @@ def _critere_risques(d: Diagnostic) -> Critere:
             f"{nombre}, à plus de {MARGE_M} m de l'adresse : {liste_plans(plans, NB_PLANS_CITES)}."
             f" À confirmer en mairie.{voisinage_court(d.voisinage)}",
             demarche=DEMARCHE_RISQUES,
+            preuve="adresse",
         )
     return Critere(
         "Risques",
@@ -230,6 +259,7 @@ def _critere_risques(d: Diagnostic) -> Critere:
         " conditionner la construction selon la zone : le consulter en mairie avant de"
         f" s'engager.{voisinage_court(d.voisinage)}",
         demarche=DEMARCHE_RISQUES,
+        preuve="zone",
     )
 
 
@@ -249,6 +279,7 @@ def _critere_carbone(d: Diagnostic) -> Critere:
         f"{nombre_court(c.intensite_acv_g_co2e_kwh)} gCO₂e/kWh",
         detail,
         "departage" if d.est_zni else "commun",
+        preuve="zone" if d.est_zni else "national",
     )
 
 
@@ -264,6 +295,7 @@ def _critere_facture(d: Diagnostic) -> Critere:
             prix,
             "Préciser la consommation (en MWh par an) pour la facture annuelle.",
             "commun",
+            preuve="national",
         )
     detail = f"{prix}, identique partout en France."
     if (a := d.acheminement) is not None:
@@ -281,6 +313,7 @@ def _critere_facture(d: Diagnostic) -> Critere:
         f"{euros_arrondis(p.facture_eur(p.prix_reference_eur_kwh))} HTVA par an",
         detail,
         "commun",
+        preuve="national",
     )
 
 
@@ -302,6 +335,7 @@ def _critere_delai(d: Diagnostic) -> Critere:
         "Repère national, jamais une prévision pour l'adresse : le délai dépend de la file"
         " d'attente et de la saturation du poste.",
         "commun",
+        preuve="national",
     )
 
 
@@ -321,6 +355,7 @@ def _critere_terrain(d: Diagnostic) -> Critere:
             f"Règles de construction à demander à {mairie}.{autour}",
             demarche=demarche,
         )
+    preuve = _preuve_au_point(d)
     valeur = " et ".join(z.description for z in zones)
     fermees = [z for z in zones if z.est_fermee]
     if len(fermees) == len(zones) and not _au_numero(d):
@@ -331,6 +366,7 @@ def _critere_terrain(d: Diagnostic) -> Critere:
             "Une activité industrielle ou logistique n'y est en principe pas constructible."
             f"{autour}",
             demarche=demarche,
+            preuve=preuve,
         )
     if len(fermees) == len(zones):
         return Critere(
@@ -341,6 +377,7 @@ def _critere_terrain(d: Diagnostic) -> Critere:
             f" évolution du plan d'urbanisme.{autour}",
             demarche=f"demander à {mairie} si le plan d'urbanisme peut évoluer, ou changer de"
             " terrain",
+            preuve=preuve,
         )
     if fermees:
         return Critere(
@@ -349,6 +386,7 @@ def _critere_terrain(d: Diagnostic) -> Critere:
             valeur,
             f"L'adresse est à la limite de deux zones.{autour}",
             demarche=demarche,
+            preuve=preuve,
         )
     return Critere(
         "Terrain",
@@ -357,6 +395,7 @@ def _critere_terrain(d: Diagnostic) -> Critere:
         "Constructible en principe ; le règlement de la zone dit si l'activité y est admise."
         f"{autour}",
         demarche=demarche,
+        preuve=preuve,
     )
 
 
@@ -402,7 +441,15 @@ def _critere_competences(d: Diagnostic) -> Critere:
         detail += f" Par poste : {ligne_diplomes_par_poste(d.diplomes_par_poste, d.postes)}."
     valeur = f"{diplomes} diplômés à {m.minutes} min, {m.niveau}"
     # `info` même pour un point faible : `attention` le ferait peser sur la conclusion
-    return Critere("Compétences", "info", valeur, detail, "departage", avis=m.niveau)
+    return Critere(
+        "Compétences",
+        "info",
+        valeur,
+        detail,
+        "departage",
+        avis=m.niveau,
+        preuve=_preuve_a_la_voie(d),
+    )
 
 
 def _critere_locaux(d: Diagnostic) -> Critere:
@@ -426,6 +473,8 @@ def _critere_locaux(d: Diagnostic) -> Critere:
         f"{ligne_locaux(p, d.surface_m2, d.territoire.commune)}.",
         "departage",
         avis=p.avis,
+        # La réponse est la médiane, même quand le détail donne l'estimation à l'adresse
+        preuve="zone",
     )
 
 
@@ -441,7 +490,14 @@ def _critere_acces(d: Diagnostic) -> Critere:
     else:
         valeur = f"autoroute {route.nom} à {nombre_fr(route.duree_min)} min"
     detail = ligne_acces(d.acces_routier)
-    return Critere("Accès", "info", valeur, f"{detail[0].upper()}{detail[1:]}.", "departage")
+    return Critere(
+        "Accès",
+        "info",
+        valeur,
+        f"{detail[0].upper()}{detail[1:]}.",
+        "departage",
+        preuve=_preuve_a_la_voie(d),
+    )
 
 
 def _critere_tissu(d: Diagnostic) -> Critere:
@@ -464,6 +520,7 @@ def _critere_tissu(d: Diagnostic) -> Critere:
         f"{nombre_fr(t.zone.nb_etablissements)} établissements dans la zone d'emploi",
         detail,
         "departage",
+        preuve="zone",
     )
 
 
@@ -487,6 +544,7 @@ def _critere_survie(d: Diagnostic) -> Critere:
         " projet vive : l'activité pèse davantage que le lieu, dont l'effet n'est pas établi pour"
         " une antenne.",
         "departage",
+        preuve="zone",
     )
 
 
@@ -504,7 +562,15 @@ def _critere_trafic(d: Diagnostic) -> Critere:
         a = d.aires[0]
         lieu = "l'adresse est dedans" if a.contient_adresse else distance_fr(a.distance_km)
         detail += f" Aire la plus proche : {a.nom} ({lieu})."
-    return Critere("Trafic", "info", valeur, f"{detail[0].upper()}{detail[1:]}", "departage")
+    # Le comptage est celui de la route nationale la plus proche, pas celui de la rue
+    return Critere(
+        "Trafic",
+        "info",
+        valeur,
+        f"{detail[0].upper()}{detail[1:]}",
+        "departage",
+        preuve="zone",
+    )
 
 
 DEPARTAGE = {

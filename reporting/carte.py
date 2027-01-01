@@ -19,6 +19,7 @@ import httpx
 from ingestion.config import Settings, get_settings
 from ingestion.diagnostic import (
     DISTANCE_ZONE_UTILE_KM,
+    PREUVES,
     Diagnostic,
     DiagnosticIndisponibleError,
     DonneesAbsentesError,
@@ -33,11 +34,14 @@ from ingestion.diagnostic import (
     reponse,
     verdict,
 )
+from ingestion.diagnostic.chargements import SOURCES_CHARGEES
+from ingestion.diagnostic.lignes_site import INTRO_COMPARABLES
 from ingestion.eau import LIBELLES_NIVEAU, NIVEAUX
 from ingestion.europe import PRODUCTEURS_DIPLOMES, REPERES_LOCAUX
 from ingestion.extract_geo import (
     CONTOURS_JEU,
     PAYS_JEU,
+    RELIEF_JEU,
     TERRES_JEU,
     completer_altitudes,
     dernier_geojson,
@@ -59,23 +63,55 @@ from ingestion.hexagones import (
     lire_terres,
     points_terrestres,
 )
-from reporting import charte
+from ingestion.manifeste import lire_manifeste
+from reporting import charte, contrat_carte
 
 logger = logging.getLogger(__name__)
 
 GABARIT = Path(__file__).with_name("carte.html")
+# Styles et script de la page, assemblés dans `carte.html`. Les modules forment un seul script, dans
+# cet ordre : une constante se lit après sa déclaration, une fonction peut appeler un module suivant
+PAGE = Path(__file__).with_name("page_carte")
+MODULES_PAGE = (
+    "etat",  # données reçues, formats, cases et leurs voisines
+    "scene",  # rendu, lumières, ombres, matières du sol et de la mer
+    "relief",  # terre, mer, pays voisins, monde, frontières
+    "adresses",  # adresses épinglées, sites et zones RTE
+    "tuiles",  # maquettes de Blender, niveaux de détail, brume, mouvements des pièces
+    "objets",  # ce que chaque case porte : pôles, entreprise, arbres, zone à 45 min
+    "vues",  # « Décider » et « Territoire », légendes, villes, curseur horaire
+    "choix",  # décision d'une adresse, cases éclairées, confettis
+    "fiche",  # fiches de l'adresse, du département et du pays
+    "camera",  # vols, survol, clic et clavier
+    "formulaire",  # accueil, analyse, PDF, comparaison et image
+    "sons",  # son d'une case et musique d'ambiance
+    "tuile_fiche",  # tuile 3D de la fiche
+    "boucle",  # animation image par image et ouverture de la page
+    "perf",  # mesures de fluidité, avec ?perf=1
+)
 VENDOR = Path(__file__).with_name("vendor")
 # Exporté de Blender par infra/modeliser_carte.py
 MODELES = Path(__file__).with_name("modeles") / "carte.glb"
 SONS = Path(__file__).with_name("sons")
-# Identifiant lu par l'amorce de carte.html, fichier dont le nom fige la version
+# Identifiant lu par `page_carte/amorce.js`, fichier dont le nom fige la version
 MODULES = {
     "three-core": "three-r186.core.js",
     "three-module": "three-r186.module.js",
     "three-orbit": "OrbitControls-r186.js",
 }
+MARQUEUR_STYLES = "/*__STYLES__*/\n"
+MARQUEUR_MODULES = "/*__MODULES__*/\n"
+MARQUEUR_AMORCE = "/*__AMORCE__*/\n"
 MARQUEUR_DONNEES = "/*__DONNEES__*/null"
 MARQUEUR_SCRIPTS = "<!--__SCRIPTS__-->"
+# Vides dans la carte locale : la démo en ligne (`vitrine.py`) y place ce qui lui est propre
+# Le partage passe avant les styles : un lecteur d'aperçu ne lit que le début d'une page
+MARQUEURS_VITRINE = (
+    "<!--__PARTAGE__-->",
+    "<!--__TETE__-->",
+    "<!--__CORPS__-->",
+    "<!--__BARRE__-->",
+)
 MARQUEUR_CHARTE = "/*__CHARTE__*/"
 # Gardé dans la page générée : l'adresse se remplace sans reconstruire la carte
 MARQUEUR_ADRESSE = "/*__ADRESSE__*/"
@@ -102,15 +138,17 @@ CHEFS_LIEUX = (
     ("Mamoudzou", "976", 45.20, -12.79),
 )
 Seconde = tuple[Territoire, dict[str, Any] | None]
-_LIGNE_ADRESSE = re.compile(r"^(DATA\.adresse = /\*__ADRESSE__\*/).*$", re.MULTILINE)
+_LIGNE_ADRESSE = re.compile(r"^(DATA\.adresse = /\*__ADRESSE__\*/)(.*);$", re.MULTILINE)
 
+# RTE ne compte que ses clients : sur un réseau insulaire, ses zéros veulent dire « non disponible »
 _DEPARTEMENTS_SQL = """
 select
     d.code_departement as c, d.departement as n, d.code_insee_region as r, d.region as rn,
     d.est_zni as z, d.annee_pression as an,
-    round(d.conso_industrielle_departement_gwh, 0) as gwh,
+    case when not d.est_zni then round(d.conso_industrielle_departement_gwh, 0) end as gwh,
     d.rang_pression_departement as rk, d.nb_departements_classes as nc,
-    d.nb_sites_departement as s, round(d.taux_couverture_region, 2) as tc,
+    case when not d.est_zni then d.nb_sites_departement end as s,
+    round(d.taux_couverture_region, 2) as tc,
     d.nb_postes_rte as p, d.nb_postes_htb3 as p3, d.nb_postes_en_projet as pp,
     d.nb_contraintes_departement as k, c.intensite_acv_g_co2e_kwh as co2
 from gold.fct_diagnostic_territoire d
@@ -230,6 +268,49 @@ from gold.fct_puissance_postes_ue group by pays
 PAYS_CHIFFRES = frozenset({"AT", "BE", "CH", "DE", "ES", "IE", "IT", "LU", "NL", "PT", "UK"})
 
 
+# Jeux du bronze et fonds dont la carte ou la fiche tire un chiffre, un nom ou un tracé
+JEUX_CARTE = {
+    **SOURCES_CHARGEES,
+    "energies_et_puissances_regionales_liees_au_contraintes": "énergies et puissances régionales",
+    "enedis_conso_secteurs_commune": "consommation Enedis par secteur",
+    "edf_sei_production": "production EDF SEI (Corse, outre-mer)",
+    "sites_production": "sites de production",
+    "ports_fret": "ports de fret",
+    "aeroports_fret": "aéroports de fret",
+    "chantiers_rail_route": "chantiers rail-route",
+    "etudiants_commune": "étudiants par commune",
+    "zones_emploi": "zones d'emploi Insee",
+    "communes_centres": "centres des communes",
+    "mouvements_communes": "fusions de communes Insee",
+    "ember_intensite_carbone": "carbone par pays Ember",
+    "eurostat_nrg_pc_205_ue": "prix Eurostat des pays voisins",
+    "prix_hors_ue": "prix Royaume-Uni et Suisse",
+    "eurostat_bd_hgnace_r": "survie Eurostat des pays voisins",
+    "survie_nationale": "survie Royaume-Uni et Suisse",
+    "diplomes_commune_ue": "diplômés des pays voisins",
+    "omi_prix_locaux": "prix des locaux Italie (OMI)",
+    "valeurs_locatives": "valeurs locatives Royaume-Uni et Irlande",
+    "reperes_ue": "terrains et logements des pays voisins",
+    "puissance_postes_ue": "puissance des postes Royaume-Uni et Portugal",
+    CONTOURS_JEU: "contours des départements",
+    TERRES_JEU: "terres émergées",
+    PAYS_JEU: "contours des pays",
+    RELIEF_JEU: "relief IGN",
+}
+
+
+def _sources(connection: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
+    sources = []
+    for jeu, nom in JEUX_CARTE.items():
+        lu = lire_manifeste(connection, jeu)
+        fichiers = [
+            {"u": f["url"], "h": f["sha256"], "o": f["octets"], "d": f["telecharge_le"]}
+            for f in lu["fichiers"]
+        ]
+        sources.append({"n": nom, "s": lu["statut"], "f": fichiers})
+    return sources
+
+
 def _lignes(connection: duckdb.DuckDBPyConnection, sql: str) -> list[dict[str, Any]]:
     relation = connection.execute(sql)
     colonnes = [colonne[0] for colonne in relation.description]
@@ -287,6 +368,7 @@ def lire_donnees_gold(database: Path) -> dict[str, Any]:
                 gold[f"monde_{jeu}"] = _lignes(connection, sql)
             except duckdb.CatalogException:
                 gold[f"monde_{jeu}"] = []
+        gold["sources"] = _sources(connection)
         gold["donnees"] = ligne_chargements(lire_chargements(connection))
         return gold
 
@@ -382,8 +464,8 @@ def construire_donnees(
                     case.c,
                     case.r,
                     case.departement,
-                    round(fmean(mesures)) if mesures else 0,
-                    round(max(mesures)) if mesures else 0,
+                    round(fmean(mesures)) if mesures else None,
+                    round(max(mesures)) if mesures else None,
                     round(case.lat, 2),
                     round(case.lon, 2),
                     rangs_zones.get(
@@ -428,7 +510,8 @@ def construire_donnees(
                 "c": p["c"],
                 "f": p["f"],
                 "mw": p["mw"],
-                "gwh": p["gwh"],
+                # Une production non publiée arrive à 0 de la source (Corse, outre-mer)
+                "gwh": p["gwh"] or None,
                 "ni": p["ni"],
                 "case": reperer(grilles, p["lo"], p["la"], p["c"]),
             }
@@ -451,6 +534,7 @@ def construire_donnees(
         "seuils": gold.get("seuils", []),
         "ordres": gold.get("ordres", []),
         "donnees": gold.get("donnees"),
+        "sources": gold.get("sources", []),
         "adresse": construire_adresse(grilles, territoire, verdict_adresse, autres),
     }
 
@@ -709,6 +793,18 @@ def bassin_carte(d: Diagnostic) -> dict[str, Any] | None:
     }
 
 
+def comparables_carte(d: Diagnostic) -> dict[str, Any] | None:
+    if (c := d.communes_comparables) is None:
+        return None
+    return {
+        "intro": INTRO_COMPARABLES[0].upper() + INTRO_COMPARABLES[1:],
+        "limite": d.limites.get("communes_comparables"),
+        "motif": c.motif_absence,
+        # Sans commune à comparer, celle de l'adresse seule ne situe rien
+        "communes": [asdict(p) for p in (c.adresse, *c.communes)] if c.communes else [],
+    }
+
+
 def verdict_carte(diagnostic: Diagnostic) -> dict[str, Any]:
     criteres = verdict(diagnostic)
     zone = diagnostic.zone_rte
@@ -727,7 +823,10 @@ def verdict_carte(diagnostic: Diagnostic) -> dict[str, Any]:
             "zone": vie.zone_emploi,
             "annees": [vie.premiere_annee, vie.derniere_annee],
         },
-        "criteres": [asdict(c) for c in criteres],
+        "criteres": [
+            asdict(c) | {"preuve": None if c.preuve == "inconnu" else PREUVES[c.preuve]}
+            for c in criteres
+        ],
         "resume": resume_adresse(diagnostic),
         "proposes": ligne_proposes(diagnostic),
         "cout_raccordement": cout_raccordement_court(diagnostic)
@@ -751,6 +850,7 @@ def verdict_carte(diagnostic: Diagnostic) -> dict[str, Any]:
         "couches": couches_carte(diagnostic),
         "facteurs": facteurs_carte(diagnostic),
         "bassin": bassin_carte(diagnostic),
+        "comparables": comparables_carte(diagnostic),
     }
 
 
@@ -827,27 +927,55 @@ def _json(valeur: Any) -> str:
     return json.dumps(valeur, ensure_ascii=False, default=str).replace("</", "<\\/")
 
 
-def rendre_html(donnees: dict[str, Any]) -> str:
+# Un import entre fichiers ne marche pas en file:// : la page finale ne fait qu'un
+def gabarit(ajouts: dict[str, str] | None = None) -> str:
+    def lire(nom: str) -> str:
+        return (PAGE / nom).read_text(encoding="utf-8")
+
+    html = GABARIT.read_text(encoding="utf-8")
+    for marqueur in MARQUEURS_VITRINE:
+        html = html.replace(marqueur, (ajouts or {}).get(marqueur, ""))
+    html = html.replace(MARQUEUR_STYLES, lire("styles.css"))
+    html = html.replace(MARQUEUR_MODULES, "\n".join(lire(f"{nom}.js") for nom in MODULES_PAGE))
+    return html.replace(MARQUEUR_AMORCE, lire("amorce.js"))
+
+
+def modele_compresse() -> bytes:
+    return gzip.compress(MODELES.read_bytes(), mtime=0)
+
+
+def sons_en_json(exclus: frozenset[str] = frozenset()) -> str:
+    fichiers = (p for p in sorted(SONS.glob("*.mp3")) if p.stem not in exclus)
+    return json.dumps({p.stem: base64.b64encode(p.read_bytes()).decode() for p in fichiers})
+
+
+# `embarquer=False` : le modèle et les sons restent hors de la page, qui les télécharge
+def rendre_html(
+    donnees: dict[str, Any], *, ajouts: dict[str, str] | None = None, embarquer: bool = True
+) -> str:
     donnees = dict(donnees)
     adresse = donnees.pop("adresse", None)
+    texte = _json(donnees)
+    contrat_carte.verifier_donnees(texte)
     # En texte inerte : un module ES ne s'importe pas en file://, l'amorce en fait des URL blob:
     scripts = "\n".join(
         f'<script type="text/plain" id="{identifiant}">\n'
         f"{(VENDOR / nom).read_text(encoding='utf-8')}\n</script>"
         for identifiant, nom in MODULES.items()
     )
-    glb = base64.b64encode(gzip.compress(MODELES.read_bytes(), mtime=0)).decode()
-    scripts += f'\n<script type="text/plain" id="glb">{glb}</script>'
-    sons = {p.stem: base64.b64encode(p.read_bytes()).decode() for p in sorted(SONS.glob("*.mp3"))}
-    scripts += f'\n<script type="text/plain" id="sons">{json.dumps(sons)}</script>'
-    gabarit = GABARIT.read_text(encoding="utf-8")
-    html = gabarit.replace(MARQUEUR_SCRIPTS, scripts).replace(MARQUEUR_DONNEES, _json(donnees))
+    if embarquer:
+        glb = base64.b64encode(modele_compresse()).decode()
+        scripts += f'\n<script type="text/plain" id="glb">{glb}</script>'
+        scripts += f'\n<script type="text/plain" id="sons">{sons_en_json()}</script>'
+    html = gabarit(ajouts).replace(MARQUEUR_SCRIPTS, scripts).replace(MARQUEUR_DONNEES, texte)
     html = html.replace(MARQUEUR_CHARTE, charte.css())
     return placer_adresse(html, adresse)
 
 
 def placer_adresse(html: str, adresse: dict[str, Any] | None) -> str:
-    html, remplacements = _LIGNE_ADRESSE.subn(lambda m: f"{m.group(1)}{_json(adresse)};", html)
+    texte = _json(adresse)
+    contrat_carte.verifier_adresse(texte)
+    html, remplacements = _LIGNE_ADRESSE.subn(lambda m: f"{m.group(1)}{texte};", html)
     if remplacements != 1:
         raise ValueError("ligne de l'adresse introuvable dans la carte")
     return html
@@ -856,6 +984,12 @@ def placer_adresse(html: str, adresse: dict[str, Any] | None) -> str:
 def reprendre_adresse(ancienne: str, nouvelle: str) -> str:
     ligne = _LIGNE_ADRESSE.search(ancienne)
     if ligne is None:
+        return nouvelle
+    # Écrite par une version antérieure, elle peut ne plus convenir à la page : elle est retirée
+    try:
+        contrat_carte.verifier_adresse(ligne.group(2))
+    except contrat_carte.ContratCarteError as error:
+        logger.warning("adresse de la carte précédente abandonnée : %s", error)
         return nouvelle
     return _LIGNE_ADRESSE.sub(lambda _: ligne.group(0), nouvelle, count=1)
 
@@ -898,15 +1032,7 @@ def chemin(settings: Settings, output: Path | None) -> Path:
     return output or Path(settings.reports_dir) / "carte.html"
 
 
-def generer_carte(
-    *,
-    settings: Settings | None = None,
-    territoire: Territoire | None = None,
-    verdict_adresse: dict[str, Any] | None = None,
-    autres: list[Seconde] | None = None,
-    output: Path | None = None,
-) -> Path:
-    settings = settings or get_settings()
+def lire_donnees(settings: Settings, **adresse: Any) -> dict[str, Any]:
     gold = lire_donnees_gold(Path(settings.duckdb_path))
     grilles = _grilles(settings)
     try:
@@ -916,17 +1042,28 @@ def generer_carte(
     except (httpx.HTTPError, RetryableStatusError) as error:
         logger.warning("relief incomplet, cases manquantes a plat : %s", error)
         altitudes = lire_altitudes(settings)
-    html = rendre_html(
-        construire_donnees(
-            grilles,
-            altitudes,
-            gold,
-            territoire=territoire,
-            verdict_adresse=verdict_adresse,
-            autres=autres,
-            monde=_monde(grilles, settings),
-        )
+    return construire_donnees(
+        grilles,
+        altitudes,
+        gold,
+        monde=_monde(grilles, settings),
+        **adresse,
     )
+
+
+def generer_carte(
+    *,
+    settings: Settings | None = None,
+    territoire: Territoire | None = None,
+    verdict_adresse: dict[str, Any] | None = None,
+    autres: list[Seconde] | None = None,
+    output: Path | None = None,
+) -> Path:
+    settings = settings or get_settings()
+    donnees = lire_donnees(
+        settings, territoire=territoire, verdict_adresse=verdict_adresse, autres=autres
+    )
+    html = rendre_html(donnees)
     path = chemin(settings, output)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(html, encoding="utf-8")
@@ -937,7 +1074,7 @@ def generer_carte(
 def carte_a_jour(path: Path, settings: Settings) -> bool:
     if not path.exists() or MARQUEUR_ADRESSE not in path.read_text(encoding="utf-8"):
         return False
-    sources = [Path(settings.duckdb_path), GABARIT, MODELES, *SONS.glob("*.mp3")]
+    sources = [Path(settings.duckdb_path), GABARIT, *PAGE.iterdir(), MODELES, *SONS.glob("*.mp3")]
     sources += (VENDOR / nom for nom in MODULES.values())
     sources += [Path(charte.__file__), *(charte.police(f, g) for f, g in charte.FICHIERS)]
     jeux = (CONTOURS_JEU, TERRES_JEU, PAYS_JEU)

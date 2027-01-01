@@ -44,6 +44,7 @@ from ingestion.diagnostic.lignes_facture import (
     part_va,
 )
 from ingestion.diagnostic.lignes_site import (
+    INTRO_COMPARABLES,
     ligne_acces,
     ligne_aires,
     ligne_diplomes_par_poste,
@@ -53,6 +54,7 @@ from ingestion.diagnostic.lignes_site import (
     ligne_main_oeuvre,
     ligne_meme_secteur,
     ligne_permis_activite,
+    ligne_profil_commune,
     ligne_recharge,
     ligne_recrutements,
     ligne_reseaux_chaleur,
@@ -78,6 +80,7 @@ from ingestion.diagnostic.modeles import (
 from ingestion.diagnostic.verdict import (
     ETATS_CRITERE,
     GROUPES,
+    PREUVES,
     facteurs,
     lignes_reponse,
     phrase_verdict,
@@ -576,6 +579,15 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
         limite(s, "survie_3_ans")
     elif "ouvertures_sirene_naf" in d.chargements:
         texte(s, "Survie à 3 ans : non évaluée, trop peu d'ouvertures dans la zone d'emploi.")
+    if (c := d.communes_comparables) is not None:
+        if c.motif_absence is not None:
+            texte(s, f"Communes comparables : non disponible, {c.motif_absence}.")
+        else:
+            texte(s, f"Communes comparables, {INTRO_COMPARABLES}.")
+            texte(s, f"Commune de l'adresse : {ligne_profil_commune(c.adresse)}")
+            for profil in c.communes:
+                texte(s, f"- {ligne_profil_commune(profil)}")
+        limite(s, "communes_comparables")
     if d.nb_zones_activite is not None:
         texte(
             s, f"Zones d'activité : {ligne_zones_activite(d.nb_zones_activite, d.zones_activite)}"
@@ -624,7 +636,8 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
         texte(s, f"{titre}{ordre} :")
         for c in criteres:
             if c.groupe == groupe:
-                texte(s, f"- {c.nom} ({ETATS_CRITERE[c.etat]}) : {c.valeur}. {c.detail}")
+                preuve = "" if c.preuve == "inconnu" else f", {PREUVES[c.preuve]}"
+                texte(s, f"- {c.nom} ({ETATS_CRITERE[c.etat]}{preuve}) : {c.valeur}. {c.detail}")
     return resultat
 
 

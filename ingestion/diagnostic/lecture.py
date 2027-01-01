@@ -21,6 +21,7 @@ from ingestion.diagnostic.modeles import (
     Accise,
     BaremeHta,
     Carbone,
+    CommunesComparables,
     Continuite,
     ContrainteOuvrage,
     CoutProfil,
@@ -37,6 +38,7 @@ from ingestion.diagnostic.modeles import (
     PlanPrevention,
     PrixEntreprise,
     PrixLocaux,
+    ProfilCommune,
     QuotePart,
     Recharge,
     ReseauChaleur,
@@ -58,6 +60,7 @@ from ingestion.diagnostic.requetes import (
     BORNES_SQL,
     CARBONE_HORAIRE_SQL,
     CARBONE_SQL,
+    COMPARABLES_SQL,
     CONTINUITE_SQL,
     CONTRAINTES_SQL,
     COUT_SQL,
@@ -329,6 +332,12 @@ def lire_diagnostic(
                 if "ouvertures_sirene_naf" in chargements
                 else None
             )
+            communes_comparables = (
+                _communes_comparables(connection, commune, est_zni=bool(ligne and ligne["est_zni"]))
+                if {"tissu_economique", "diplomes_commune", "ouvertures_sirene_naf"}
+                <= chargements.keys()
+                else None
+            )
             poles_proches = connection.execute(
                 POLES_PROCHES_SQL,
                 {
@@ -445,6 +454,7 @@ def lire_diagnostic(
         zones_repartition=zones_repartition,
         tissu=tissu,
         survie=None if survie is None else Survie(**survie),
+        communes_comparables=communes_comparables,
         recrutements=None if recrutements is None else Recrutements(**recrutements),
         **ligne,
     )
@@ -497,6 +507,30 @@ def _tissu(connection: duckdb.DuckDBPyConnection, commune: str) -> TissuEconomiq
         return None
     _, libelle, millesime, *_ = lignes[0]
     return TissuEconomique(libelle, millesime, zone, maille("commune"))
+
+
+def _communes_comparables(
+    connection: duckdb.DuckDBPyConnection, commune: str, *, est_zni: bool
+) -> CommunesComparables:
+    resultat = connection.execute(COMPARABLES_SQL, {"commune": commune})
+    colonnes = [d[0] for d in resultat.description]
+    profils = [
+        ProfilCommune(**dict(zip(colonnes, ligne, strict=True))) for ligne in resultat.fetchall()
+    ]
+    adresse, communes = (profils[0], profils[1:]) if profils else (None, [])
+    if communes:
+        motif = None
+    elif est_zni:
+        motif = "calcul limité à la France continentale"
+    elif adresse is None:
+        motif = "données incomplètes pour cette commune"
+    elif adresse.nb_salaries < 100:
+        motif = "moins de 100 salariés dans la commune, sa répartition par secteur ne dit rien"
+    elif not adresse.secteurs:
+        motif = "répartition par secteur sous secret statistique dans la commune"
+    else:
+        motif = "moins de cinq communes assez proches, dans des zones d'emploi différentes"
+    return CommunesComparables(adresse, communes, motif)
 
 
 def _delais(connection: duckdb.DuckDBPyConnection, seuil: Seuil | None) -> list[Delai]:

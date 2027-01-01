@@ -6,7 +6,7 @@ import bpy
 import numpy as np
 
 COTE = 256
-# Rang de la couche, pas (taille d'une répétition, une maquette mesurant 1), métal. `carte.html` lit
+# Rang de la couche, pas (taille d'une répétition, une maquette mesurant 1), métal. `amorce.js` lit
 # les images et ces réglages dans les matières `matiere_<nom>` du fichier exporté
 MATIERES = {
     "enduit": (0.22, 0.0),
