@@ -83,6 +83,13 @@ def dbt_build(settings: Settings) -> None:
         raise RuntimeError(f"dbt build en echec : {derniere_ligne}")
 
 
+# Import tardif : scikit-learn est facultatif, son absence ne doit coûter que l'estimation
+def entrainer_prix_locaux(settings: Settings) -> None:
+    from ingestion.modele_prix_locaux import entrainer
+
+    entrainer(Path(settings.duckdb_path))
+
+
 # Toutes les extractions, puis dbt et le compactage ; une étape en échec n'arrête pas les suivantes
 def run_refresh(
     *, settings: Settings | None = None, months: int | None = None, run_id: str = "refresh"
@@ -157,6 +164,7 @@ def run_refresh(
             lambda: run_continuite_ingestion(settings=settings, run_id=run_id),
         ),
         ("dbt-build", lambda: dbt_build(settings)),
+        ("modele-prix-locaux", lambda: entrainer_prix_locaux(settings)),
         ("compactage", lambda: compacter(Path(settings.duckdb_path))),
     ]
     bilan = []

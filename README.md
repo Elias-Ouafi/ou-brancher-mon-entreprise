@@ -46,6 +46,10 @@ La **survie à 3 ans** est un constat sur d'autres entreprises (Insee, base Sire
 prédictif a été entraîné sur les ouvertures passées : l'activité précise y compte plus que le lieu, qui n'améliore la prévision que de 0,5 % environ à activité égale, rien n'est établi
 pour une antenne et ses probabilités ne sont pas assez fiables, donc l'outil ne les affiche pas ([résultats](PLAN.md#kpi-et-métriques)).
 
+Avec `--surface`, le **prix des locaux est estimé à l'adresse** : un modèle statistique part des 100 ventes les plus proches (DVF) et donne un prix
+au m², un coût d'achat et une fourchette où tombe une vente sur deux. Sur les ventes de 2025, qu'il n'avait pas vues, il réduit l'erreur de 23 % face à la
+médiane de la commune ; l'erreur médiane reste de 32 %. Ce sont des ventes, pas des loyers, bureaux et entrepôts confondus ([résultats](PLAN.md#kpi-et-métriques)).
+
 `sites` fait la recherche inverse : les friches et sites clés en main d'un département compatibles
 avec le projet, sans classement ni preuve de capacité électrique.
 
@@ -323,11 +327,20 @@ $env:ECO2MIX_DUCKDB_PATH = "$PWD\data\warehouse\eco2mix.duckdb"; $env:PYTHONUTF8
 Quatre années d'ouvertures, en une vingtaine de secondes. `--jugement` lira les ouvertures de 2023, quand leurs trois ans
 seront publiés (fichier Sirene de décembre 2027).
 
+### Évaluer le prix des locaux
+
+```powershell
+.\.venv\Scripts\python.exe -m ingestion.modele_prix_locaux
+```
+
+Une demi-minute environ : apprend sur les ventes passées, puis juge sur la dernière année. `refresh` entraîne le modèle sur toutes les ventes et range ses
+arbres dans `gold.modele_prix_locaux`, que l'application lit sans scikit-learn. Sans scikit-learn au `refresh`, seule la médiane s'affiche.
+
 ### Où lire le code
 
 | Dossier | Contenu |
 |---|---|
-| `ingestion/` | CLI (`cli.py`), un `extract_*.py` par source, chargement (`pipeline.py`, `warehouse.py`), calculs (`turpe.py`, `courbe.py`), évaluation des modèles de survie et d'implantation (`modele_survie.py`, `modele_implantation.py`, `lien_electricite.py`), clients à la demande |
+| `ingestion/` | CLI (`cli.py`), un `extract_*.py` par source, chargement (`pipeline.py`, `warehouse.py`), calculs (`turpe.py`, `courbe.py`), évaluation des modèles de survie et d'implantation (`modele_survie.py`, `modele_implantation.py`, `lien_electricite.py`), prix des locaux (`modele_prix_locaux.py` apprend, `prix_locaux.py` estime), clients à la demande |
 | `ingestion/diagnostic/` | `requetes` et `lecture` (warehouse), `modeles`, `lignes_*` (une ligne de sortie par indicateur), `verdict` (critères et conclusion), `essentiel`, `sections`, `completer` (sources à la demande) |
 | `reporting/` | Carte 3D (`carte.py`, `carte.html`), application (`app.py` ; `lanceur.py` pour Windows), PDF, Markdown, charte graphique |
 | `infra/` | Construction de l'application Windows (`construire_windows.py`), notice et licences livrées avec elle |
@@ -343,7 +356,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (1 105 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (1 113 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

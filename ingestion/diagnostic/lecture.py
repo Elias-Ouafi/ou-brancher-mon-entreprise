@@ -95,6 +95,7 @@ from ingestion.geocode import Territoire, adresse_normalisee, code_commune_paren
 from ingestion.main_oeuvre import (
     Recrutements,
 )
+from ingestion.prix_locaux import estimer
 from ingestion.turpe import DOMAINES_PAR_CLASSE, Acheminement, lire_acheminement, lire_souscription
 from ingestion.zones_activite import _distance_segment, _plan
 
@@ -312,6 +313,11 @@ def lire_diagnostic(
                 if "ventes_locaux" in chargements
                 else None
             )
+            # Le centre d'une commune n'est pas une adresse : il faut au moins la voie
+            if prix_locaux is not None and surface_m2 and territoire.est_precis:
+                prix_locaux["estimation"] = estimer(
+                    connection, territoire.latitude, territoire.longitude, surface_m2
+                )
             recrutements = (
                 _une_ligne(connection, RECRUTEMENTS_SQL, {"departement": departement})
                 if "recrutements_bmo" in chargements

@@ -12,6 +12,7 @@ dependencies = [
     "pyarrow>=16.0",
     "pyspark>=4.0,<5",
     "duckdb>=1.0",
+    "numpy>=1.26",
     # requis par le client Python DuckDB pour rendre les TIMESTAMPTZ
     "pytz>=2024.1",
     "pydantic-settings>=2.2",
@@ -46,7 +47,8 @@ report = [
     "matplotlib>=3.8",
     "reportlab>=4.0",
 ]
-# Modèle d'implantation (ingestion/modele_implantation.py), jamais importé par l'application
+# Modèles statistiques (ingestion/modele_*.py), jamais importés par l'application ; `refresh` y entraîne
+# le prix des locaux
 ml = [
     "scikit-learn>=1.5,<2",
 ]

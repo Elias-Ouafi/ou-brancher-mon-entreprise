@@ -157,8 +157,10 @@ def _locaux(d: Diagnostic) -> str:
     lieu = "" if p.niveau == "commune" else " (département)"
     ligne = f"{nombre_fr(p.prix_m2_median)} €/m²{lieu}, {p.avis}, {nombre_fr(p.nb_ventes)} ventes"
     if d.surface_m2:
-        cout = euros_arrondis(p.prix_m2_median * d.surface_m2)
+        cout = euros_arrondis(p.prix_m2_projet * d.surface_m2)
         ligne += f" ; {cout} pour {nombre_fr(d.surface_m2)} m²"
+        if p.estimation:
+            ligne += " à cette adresse"
     return ligne
 
 

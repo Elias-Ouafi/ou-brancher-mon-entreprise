@@ -319,7 +319,15 @@ def ligne_locaux(p: PrixLocaux, surface_m2: float | None, commune: str) -> str:
         f" {nombre_fr(p.prix_m2_q3)} ; dernière vente en {p.derniere_vente:%m/%Y} ; DVF),"
         f" {p.avis} face à la médiane nationale de {nombre_fr(p.prix_m2_france)} €/m²"
     )
-    if surface_m2:
+    if surface_m2 and (e := p.estimation):
+        ligne += (
+            f". Pour {nombre_fr(surface_m2)} m² à cette adresse : environ"
+            f" {nombre_fr(round(e.prix_m2, -1))} €/m² d'après les ventes voisines, soit"
+            f" {euros_arrondis(e.prix_m2 * surface_m2)} à l'achat (une vente sur deux entre"
+            f" {euros_arrondis(e.prix_m2_bas * surface_m2)} et"
+            f" {euros_arrondis(e.prix_m2_haut * surface_m2)})"
+        )
+    elif surface_m2:
         bas, haut = p.prix_m2_q1 * surface_m2, p.prix_m2_q3 * surface_m2
         ligne += (
             f". Pour {nombre_fr(surface_m2)} m² : environ"
