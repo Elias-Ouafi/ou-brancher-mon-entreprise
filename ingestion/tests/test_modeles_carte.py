@@ -340,7 +340,8 @@ def test_modules_a_l_unite(glb: dict, modeles: dict) -> None:
         assert bas[1] == pytest.approx(y, abs=0.001), nom
 
 
-def test_modeles_embarques_dans_la_page() -> None:
+def test_modeles_embarques_dans_la_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(carte.contrat_carte, "verifier_donnees", lambda texte: None)
     html = carte.rendre_html({"cases": []})
     [texte] = re.findall(r'<script type="text/plain" id="glb">([^<]+)</script>', html)
     assert gzip.decompress(base64.b64decode(texte)) == carte.MODELES.read_bytes()

@@ -33,8 +33,9 @@ ELEVATION_PATH = "/1.0/calcul/alti/rest/elevation.json"
 RESSOURCE_ALTI = "ign_rge_alti_wld"
 # Plafond du service par requête
 POINTS_PAR_REQUETE = 5000
-# Valeur renvoyée hors couverture (en mer)
-SANS_DONNEE = -99999.0
+# Hors couverture (en mer), le service rend -99999, et une interpolation avec cette valeur au ras du
+# rivage : -77 854 m, par exemple. Aucun point de la carte n'est si bas, sauf ceux-là
+ALTITUDE_MIN_M = -10
 
 SCHEMA_RELIEF = pa.schema(
     [
@@ -136,8 +137,12 @@ class AltimetrieClient:
             altitudes = self._retrying(envoyer).json()["elevations"]
             if len(altitudes) != len(lot):
                 raise ValueError(f"{len(altitudes)} altitudes recues pour {len(lot)} points")
-            resultat.extend(None if a <= SANS_DONNEE else float(a) for a in altitudes)
+            resultat.extend(_altitude_lue(a) for a in altitudes)
         return resultat
+
+
+def _altitude_lue(altitude: float | None) -> float | None:
+    return None if altitude is None or altitude < ALTITUDE_MIN_M else float(altitude)
 
 
 # Altitudes déjà connues : seules les nouvelles cases sont demandées à l'IGN
@@ -147,7 +152,7 @@ def lire_altitudes(settings: Settings | None = None) -> dict[tuple[float, float]
     for path in sorted((Path(settings.bronze_dir) / RELIEF_JEU).glob("ingest_date=*/*.parquet")):
         table = pq.read_table(path, columns=["lon", "lat", "altitude_m"]).to_pydict()
         for lon, lat, altitude in zip(table["lon"], table["lat"], table["altitude_m"], strict=True):
-            altitudes[arrondir(lon, lat)] = altitude
+            altitudes[arrondir(lon, lat)] = _altitude_lue(altitude)
     return altitudes
 
 

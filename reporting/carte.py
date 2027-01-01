@@ -59,7 +59,7 @@ from ingestion.hexagones import (
     lire_terres,
     points_terrestres,
 )
-from reporting import charte
+from reporting import charte, contrat_carte
 
 logger = logging.getLogger(__name__)
 
@@ -102,15 +102,17 @@ CHEFS_LIEUX = (
     ("Mamoudzou", "976", 45.20, -12.79),
 )
 Seconde = tuple[Territoire, dict[str, Any] | None]
-_LIGNE_ADRESSE = re.compile(r"^(DATA\.adresse = /\*__ADRESSE__\*/).*$", re.MULTILINE)
+_LIGNE_ADRESSE = re.compile(r"^(DATA\.adresse = /\*__ADRESSE__\*/)(.*);$", re.MULTILINE)
 
+# RTE ne compte que ses clients : sur un réseau insulaire, ses zéros veulent dire « non disponible »
 _DEPARTEMENTS_SQL = """
 select
     d.code_departement as c, d.departement as n, d.code_insee_region as r, d.region as rn,
     d.est_zni as z, d.annee_pression as an,
-    round(d.conso_industrielle_departement_gwh, 0) as gwh,
+    case when not d.est_zni then round(d.conso_industrielle_departement_gwh, 0) end as gwh,
     d.rang_pression_departement as rk, d.nb_departements_classes as nc,
-    d.nb_sites_departement as s, round(d.taux_couverture_region, 2) as tc,
+    case when not d.est_zni then d.nb_sites_departement end as s,
+    round(d.taux_couverture_region, 2) as tc,
     d.nb_postes_rte as p, d.nb_postes_htb3 as p3, d.nb_postes_en_projet as pp,
     d.nb_contraintes_departement as k, c.intensite_acv_g_co2e_kwh as co2
 from gold.fct_diagnostic_territoire d
@@ -180,12 +182,12 @@ select code_tranche as t, conso_min_mwh as mn, conso_max_mwh as mx,
 from gold.fct_prix_entreprise_tranche order by conso_min_mwh
 """
 
-# Une ligne par pays hors de France, au code d'Eurostat
+# Une ligne par pays hors de France, au code d'Eurostat, qui écrit 0 un prix de tranche non publié
 _MONDE_SQL = {
     "pays": """
 select code_eurostat as pays, any_value(iso3) as iso3, any_value(intensite_g_co2e_kwh) as co2,
-    any_value(annee_carbone) as annee_carbone, min(prix_reference_eur_kwh) as prix_bas,
-    max(prix_reference_eur_kwh) as prix_haut
+    any_value(annee_carbone) as annee_carbone, min(nullif(prix_reference_eur_kwh, 0)) as prix_bas,
+    max(nullif(prix_reference_eur_kwh, 0)) as prix_haut
 from gold.fct_pays_ue where code_eurostat <> 'FR' group by code_eurostat
 """,
     "survie": """
@@ -382,8 +384,8 @@ def construire_donnees(
                     case.c,
                     case.r,
                     case.departement,
-                    round(fmean(mesures)) if mesures else 0,
-                    round(max(mesures)) if mesures else 0,
+                    round(fmean(mesures)) if mesures else None,
+                    round(max(mesures)) if mesures else None,
                     round(case.lat, 2),
                     round(case.lon, 2),
                     rangs_zones.get(
@@ -428,7 +430,8 @@ def construire_donnees(
                 "c": p["c"],
                 "f": p["f"],
                 "mw": p["mw"],
-                "gwh": p["gwh"],
+                # Une production non publiée arrive à 0 de la source (Corse, outre-mer)
+                "gwh": p["gwh"] or None,
                 "ni": p["ni"],
                 "case": reperer(grilles, p["lo"], p["la"], p["c"]),
             }
@@ -830,6 +833,8 @@ def _json(valeur: Any) -> str:
 def rendre_html(donnees: dict[str, Any]) -> str:
     donnees = dict(donnees)
     adresse = donnees.pop("adresse", None)
+    texte = _json(donnees)
+    contrat_carte.verifier_donnees(texte)
     # En texte inerte : un module ES ne s'importe pas en file://, l'amorce en fait des URL blob:
     scripts = "\n".join(
         f'<script type="text/plain" id="{identifiant}">\n'
@@ -841,13 +846,15 @@ def rendre_html(donnees: dict[str, Any]) -> str:
     sons = {p.stem: base64.b64encode(p.read_bytes()).decode() for p in sorted(SONS.glob("*.mp3"))}
     scripts += f'\n<script type="text/plain" id="sons">{json.dumps(sons)}</script>'
     gabarit = GABARIT.read_text(encoding="utf-8")
-    html = gabarit.replace(MARQUEUR_SCRIPTS, scripts).replace(MARQUEUR_DONNEES, _json(donnees))
+    html = gabarit.replace(MARQUEUR_SCRIPTS, scripts).replace(MARQUEUR_DONNEES, texte)
     html = html.replace(MARQUEUR_CHARTE, charte.css())
     return placer_adresse(html, adresse)
 
 
 def placer_adresse(html: str, adresse: dict[str, Any] | None) -> str:
-    html, remplacements = _LIGNE_ADRESSE.subn(lambda m: f"{m.group(1)}{_json(adresse)};", html)
+    texte = _json(adresse)
+    contrat_carte.verifier_adresse(texte)
+    html, remplacements = _LIGNE_ADRESSE.subn(lambda m: f"{m.group(1)}{texte};", html)
     if remplacements != 1:
         raise ValueError("ligne de l'adresse introuvable dans la carte")
     return html
@@ -856,6 +863,12 @@ def placer_adresse(html: str, adresse: dict[str, Any] | None) -> str:
 def reprendre_adresse(ancienne: str, nouvelle: str) -> str:
     ligne = _LIGNE_ADRESSE.search(ancienne)
     if ligne is None:
+        return nouvelle
+    # Écrite par une version antérieure, elle peut ne plus convenir à la page : elle est retirée
+    try:
+        contrat_carte.verifier_adresse(ligne.group(2))
+    except contrat_carte.ContratCarteError as error:
+        logger.warning("adresse de la carte précédente abandonnée : %s", error)
         return nouvelle
     return _LIGNE_ADRESSE.sub(lambda _: ligne.group(0), nouvelle, count=1)
 

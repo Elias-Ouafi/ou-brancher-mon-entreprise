@@ -304,11 +304,11 @@ def test_page_servie_en_mode_application(
     settings = settings.model_copy(update={"reports_dir": tmp_path / "reports"})
     page = settings.reports_dir / "carte.html"
     page.parent.mkdir()
-    page.write_text(
-        f'<script>const APP = {app.MARQUEUR_APP};\nDATA.adresse = /*__ADRESSE__*/{{"a": 1}};'
-        "</script>",
-        encoding="utf-8",
+    epingle = json.dumps(
+        {"libelle": "Lyon", "commune": "Lyon", "departement": "69", "case": None, "verdict": None}
     )
+    ancienne = f"const APP = {app.MARQUEUR_APP};\nDATA.adresse = /*__ADRESSE__*/{epingle};\n"
+    page.write_text(ancienne, encoding="utf-8")
     monkeypatch.setattr(carte, "carte_a_jour", lambda *args: True)
     reponse = app.traiter("GET", "/", b"", settings)
     assert b"const APP = true;" in reponse.corps
@@ -321,8 +321,13 @@ def test_page_servie_en_mode_application(
     monkeypatch.setattr(carte, "carte_a_jour", lambda *args: False)
     monkeypatch.setattr(carte, "generer_carte", refaire)
     corps = app.traiter("GET", "/", b"", settings).corps.decode()
-    assert 'DATA.adresse = /*__ADRESSE__*/{"a": 1};' in corps
+    assert f"DATA.adresse = /*__ADRESSE__*/{epingle};" in corps
     assert "const APP = true;" in corps
+
+    # Une épingle que la page ne sait plus lire est retirée
+    page.write_text(ancienne.replace('"commune"', '"ville"'), encoding="utf-8")
+    corps = app.traiter("GET", "/", b"", settings).corps.decode()
+    assert "DATA.adresse = /*__ADRESSE__*/null;" in corps
 
 
 def test_serveur_local(settings: Settings) -> None:

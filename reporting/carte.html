@@ -457,7 +457,7 @@ const tiles = [], grid = new Map();
 for (const row of DATA.cases) {
   const [g, c, r, dep, alt, altMax, lat, lon, ze] = row, [x, z] = centre(g, c, r);
   grid.set(g + "," + c + "," + r, tiles.length);
-  tiles.push({ g, c, r, x, z, land: row.length > 4, fog: row.length === 4, pays: row.length === 4 && DATA.monde ? DATA.monde.pays[dep] : null, zone: ze == null ? null : DATA.survie[ze], dep, alt: alt || 0, altMax: altMax || 0, lat, lon });
+  tiles.push({ g, c, r, x, z, land: row.length > 4, fog: row.length === 4, pays: row.length === 4 && DATA.monde ? DATA.monde.pays[dep] : null, zone: ze == null ? null : DATA.survie[ze], dep, sansAlt: alt == null, alt: alt || 0, altMax: altMax || 0, lat, lon });
 }
 const tileAt = (g, c, r) => { const i = grid.get(g + "," + c + "," + r); return i == null ? null : tiles[i]; };
 const nb = (t, k) => { const a = (30 + 60 * k) * Math.PI / 180, x = t.x + HW * Math.sin(a), z = t.z + HW * Math.cos(a);
@@ -1423,7 +1423,7 @@ const contenuCase = t => { const l = [
   ...prodObjs.filter(o => o.t === t).map(o => [SOCLES[avisFiliere(o.p.f)], `<b>${esc(nomFiliere(o.p.f))}</b> · ${esc(o.p.n)}, ${fmt(o.p.mw)} MW`, avisFiliere(o.p.f)]),
   ...zoneObjs.filter(o => o.t === t).map(o => [CHARTE("encre"), `<b>Zone prioritaire RTE</b> · ${esc(o.z.n)}`]) ];
   l.sort((a, b) => (a[3] ?? CONTEXTE) - (b[3] ?? CONTEXTE) || poidsAvis(a[2], a[4]) - poidsAvis(b[2], b[4]));
-  if (!l.length) l.push([srgb(t.biome), t.altMax >= 1000 ? `jusqu'à ${fmt(t.altMax)} m` : `${fmt(t.alt)} m d'altitude`]);
+  if (!l.length) l.push([srgb(t.biome), t.sansAlt ? "altitude non disponible" : t.altMax >= 1000 ? `jusqu'à ${fmt(t.altMax)} m` : `${fmt(t.alt)} m d'altitude`]);
   return `<ul class="tuile-contenu" aria-label="Sur cette case">${l.map(([c, x, avis]) => `<li><i style="background:${c}"${avis ? ` role="img" aria-label="${MOT_AVIS[avis]}" title="${MOT_AVIS[avis]}"` : ""}></i>${x}</li>`).join("")}</ul>`; };
 const ETATS = `<div class="etats">× obstacle relevé · ✓ favorable · ! à vérifier avant de s'engager · i pour information · — non évalué. Un onglet ouvre le détail d'une adresse.</div>`;
 const onglets = choisi => ADRESSES.length < 2 ? "" : `<div class="onglets" role="tablist">${ADRESSES.map((a, k) => `<button type="button" role="tab" aria-selected="${choisi === k}" data-adresse="${k}">${rang(k)}<span>${esc(a.libelle)}</span></button>`).join("")}<button type="button" role="tab" aria-selected="${choisi === "cote"}" data-adresse="cote"><span>Côte à côte</span></button></div>`;
@@ -1481,7 +1481,7 @@ function showDep(code, tuile) { const d = DEP[code]; if (!d) return;
   cityEl.style.setProperty("--rc", REGION_COLORS[d.r] || CHARTE("encart"));
   cityEl.innerHTML = `<header><h2>${esc(d.n)}</h2><div class="sub">${esc(d.c)} · ${esc(d.rn)}</div><button class="close" aria-label="Fermer la fiche">×</button></header>
   <div class="${tuile ? "tuile-corps" : ""}">${tuile ? `<div class="tuile-gauche">${placeTuile(tuile)}${contenuCase(tuile)}</div>` : ""}<div class="tuile-info"><div class="heros">${heroCarbone(d.co2)}${heroPrix()}</div>
-  <div class="minis">${mini(`Conso. industrielle ${d.an || ""}`, `${fmt(d.gwh)} GWh`, "info", d.rk ? `Rang ${d.rk} sur ${d.nc} départements.` : "")}${tuile ? mini("Raccordement de la case", avis(tuile.elec), { favorable: "ok", défavorable: "attention" }[avis(tuile.elec)] || "info", noteElectrique(tuile)) : ""}${mini("Postes RTE", fmt(d.p), "info", `Dont ${fmt(d.p3)} en 400 kV${d.pp ? ", " + d.pp + " en projet" : ""}.`)}${mini("Couverture régionale", d.tc == null ? "n.d." : fmt(d.tc * 100) + " %", equilibre, d.tc == null ? "" : d.tc >= 1 ? "La région produit plus qu'elle ne consomme." : "La région importe une partie de son électricité.")}${mini("Contraintes RTE prévues", fmt(d.k), "info", "Contraintes prévues sur le réseau de transport du département d'ici 3 à 5 ans (RTE) ; ce n'est pas une capacité d'accueil, qui reste non publique.")}</div><div class="detail" hidden></div></div></div>`;
+  <div class="minis">${mini(`Conso. industrielle ${d.an || ""}`, d.gwh == null ? "n.d." : `${fmt(d.gwh)} GWh`, "info", d.rk ? `Rang ${d.rk} sur ${d.nc} départements.` : "")}${tuile ? mini("Raccordement de la case", avis(tuile.elec), { favorable: "ok", défavorable: "attention" }[avis(tuile.elec)] || "info", noteElectrique(tuile)) : ""}${mini("Postes RTE", fmt(d.p), "info", `Dont ${fmt(d.p3)} en 400 kV${d.pp ? ", " + d.pp + " en projet" : ""}.`)}${mini("Couverture régionale", d.tc == null ? "n.d." : fmt(d.tc * 100) + " %", equilibre, d.tc == null ? "" : d.tc >= 1 ? "La région produit plus qu'elle ne consomme." : "La région importe une partie de son électricité.")}${mini("Contraintes RTE prévues", fmt(d.k), "info", "Contraintes prévues sur le réseau de transport du département d'ici 3 à 5 ans (RTE) ; ce n'est pas une capacité d'accueil, qui reste non publique.")}</div><div class="detail" hidden></div></div></div>`;
   fermetureFiche(); if (tuile) montrerPaire(tuile); }
 function fermetureFiche() { cityEl.querySelector(".close").onclick = () => { if (!VERDICT) { eclairerLiens([]); return ficheVide(); } eclairerLiens(PLUSIEURS ? ADRESSES.map((_, k) => k) : [courante]); if (PLUSIEURS) showCote(); else showVerdict(); }; }
 // Hors de France : les chiffres du pays ; ceux d'une adresse viennent de la commande `europe`
@@ -1539,7 +1539,7 @@ soleil(emprises[0].x, emprises[0].z);
 // Survol et sélection
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = document.getElementById("tip"); let hovered = -1, down = null;
 const pickPays = () => { const h = ray.intersectObjects([mondeLots, voisinsLots])[0]; return h ? h.object.userData.tuiles[h.instanceId].pays : null; };
-const lensLine = (t, d) => lens === "decision" ? `Survie à 3 ans : ${survieCase(t)}` : !d ? "" : `Électricité ${d.co2 == null ? "n.d." : (d.co2 <= 100 ? "décarbonée" : "carbonée") + " (" + fmt(d.co2) + " g/kWh)"} · couverture régionale ${d.tc == null ? "n.d." : fmt(d.tc * 100) + " %"} · ${fmt(d.gwh)} GWh industriels`;
+const lensLine = (t, d) => lens === "decision" ? `Survie à 3 ans : ${survieCase(t)}` : !d ? "" : `Électricité ${d.co2 == null ? "n.d." : (d.co2 <= 100 ? "décarbonée" : "carbonée") + " (" + fmt(d.co2) + " g/kWh)"} · couverture régionale ${d.tc == null ? "n.d." : fmt(d.tc * 100) + " %"} · ${d.gwh == null ? "n.d." : fmt(d.gwh)} GWh industriels`;
 function pick(e) { const b = renderer.domElement.getBoundingClientRect(); mouse.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1); ray.setFromCamera(mouse, camera); const h = ray.intersectObject(landMesh)[0]; return h ? Math.floor(h.faceIndex / 18) : -1; }
 const pickLot = calque => { if (!markers[calque].visible) return null; const h = ray.intersectObject(markers[calque], true)[0]; return h ? h.object.sujets[h.batchId] : null; };
 const pickHub = () => pickLot("production"), pickFret = () => pickLot("fret"), pickSite = () => pickLot("sites"), pickFormation = () => pickLot("formation");
@@ -1558,7 +1558,7 @@ renderer.domElement.addEventListener("pointermove", e => { if (e.pointerType !==
   const pays = i < 0 && pickPays(); if (i < 0) renderer.domElement.style.cursor = pays && pays.e ? "pointer" : ""; if (pays) return dire(esc(pays.n), esc(ETENDUE_PAYS[pays.e][0].toUpperCase() + ETENDUE_PAYS[pays.e].slice(1)));
   if (i < 0) { tip.hidden = true; return; } const t = land[i], d = DEP[t.dep], A = ADRESSES.filter(a => a.tile === t), zone = zoneObjs.find(o => o.t === t);
   if (A.length) return dire(A.map(a => (ADRESSES.length > 1 ? rang(ADRESSES.indexOf(a)) + " " : "") + esc(a.libelle)).join("<br>"), ...A.filter(a => a.verdict).map(a => esc(a.verdict.phrase)));
-  dire(`${esc(d ? d.n : t.dep)} (${esc(t.dep)})`, d && d.rn !== d.n && esc(d.rn), zone && `Zone industrielle de RTE : ${esc(zone.z.n)}${zone.z.a ? `, ${zone.z.a}` : ""}`, esc(lensLine(t, d)), `Altitude moyenne ${fmt(t.alt)} m`); });
+  dire(`${esc(d ? d.n : t.dep)} (${esc(t.dep)})`, d && d.rn !== d.n && esc(d.rn), zone && `Zone industrielle de RTE : ${esc(zone.z.n)}${zone.z.a ? `, ${zone.z.a}` : ""}`, esc(lensLine(t, d)), `Altitude moyenne ${t.sansAlt ? "n.d." : fmt(t.alt) + " m"}`); });
 renderer.domElement.addEventListener("pointerleave", () => { tip.hidden = true; hovered = -1; hoverBand.set([]); });
 // Reprendre la main pendant un vol : la tuile sort quand même
 renderer.domElement.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; if (vol) { const f = vol.fait ? null : vol.apres; vol = null; if (f) f(); } });
