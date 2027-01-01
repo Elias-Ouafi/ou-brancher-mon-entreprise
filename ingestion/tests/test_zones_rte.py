@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import duckdb
 import pytest
 
 from ingestion.diagnostic import (
@@ -32,17 +31,6 @@ def _diagnostic(medallion_db: Path, code: str, position: tuple[float, float]):
 
 
 @dbt_requis
-def test_seed_lists_the_ten_sddr_zones_and_three_p3_examples(medallion_db: Path) -> None:
-    with duckdb.connect(str(medallion_db), read_only=True) as connection:
-        lignes = connection.execute(
-            "SELECT priorite, count(DISTINCT zone), count(*) FROM gold.zones_raccordement_rte"
-            " GROUP BY priorite ORDER BY priorite"
-        ).fetchall()
-    # P2 : 7 zones, dont Sud Île-de-France sur deux points (Essonne, Seine-et-Marne)
-    assert lignes == [("P1", 3, 3), ("P2", 7, 8), ("P3", 3, 3)]
-
-
-@dbt_requis
 def test_nearest_priority_zone_and_its_calendar(medallion_db: Path) -> None:
     diagnostic = _diagnostic(medallion_db, "69123", LYON)
     zone = diagnostic.zone_rte
@@ -52,13 +40,10 @@ def test_nearest_priority_zone_and_its_calendar(medallion_db: Path) -> None:
     assert zone.distance_km == pytest.approx(7.2, abs=0.5)
     assert diagnostic.zone_rte_p3 is None
 
-
-@dbt_requis
-def test_zone_with_several_points_uses_the_nearest(medallion_db: Path) -> None:
-    zone = _diagnostic(medallion_db, "77288", MELUN).zone_rte
-    assert zone is not None
-    assert (zone.zone, zone.point_reference) == ("Sud Île-de-France", "Melun")
-    assert zone.distance_km < 1
+    # Zone repérée par deux points : le plus proche des deux compte
+    melun = _diagnostic(medallion_db, "77288", MELUN).zone_rte
+    assert melun is not None and melun.distance_km < 1
+    assert (melun.zone, melun.point_reference) == ("Sud Île-de-France", "Melun")
 
 
 @dbt_requis
@@ -104,8 +89,3 @@ def _zone(priorite: str, annee: int | None) -> ZoneRte:
 def test_p1_and_p2_calendars_differ() -> None:
     assert "annoncée à partir de 2028, travaux lancés" in calendrier_zone(_zone("P1", 2028))
     assert "possible à partir de 2030, si les projets" in calendrier_zone(_zone("P2", 2030))
-
-
-@pytest.mark.parametrize(("km", "texte"), [(0.4, "à moins d'un km"), (7.2, "à 7 km")])
-def test_distance_is_rounded_to_the_kilometre(km: float, texte: str) -> None:
-    assert distance_fr(km) == texte

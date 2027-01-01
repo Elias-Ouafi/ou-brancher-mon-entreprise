@@ -16,11 +16,13 @@ from ingestion.config import Settings
 from ingestion.export_app import exporter_base
 from ingestion.extract_gaspar import telecharger_archive
 from ingestion.extract_omi import telecharger_quotations
-from ingestion.tests import test_dvf, test_gaspar, test_omi
-from ingestion.tests.test_mobilite import ENTETE, IRVE
+from ingestion.tests import echantillons
+from ingestion.tests.echantillons import IRVE, TRAFIC_RECENT
 
-RECENT = (ENTETE + "A0001;700000;6600000;701000;6600000;9000;2024;C;10\n").encode()
-ANCIEN = (ENTETE + "N0007;652000;6862000;653000;6862000;5000;2019;N;8\n").encode()
+RECENT = TRAFIC_RECENT.encode()
+ANCIEN = (
+    echantillons.ENTETE_TRAFIC + "N0007;652000;6862000;653000;6862000;5000;2019;N;8\n"
+).encode()
 
 
 def _sha(contenu: bytes) -> str:
@@ -117,10 +119,11 @@ def test_base_chargee_avant_le_manifeste(httpx_mock: HTTPXMock, settings: Settin
 
 def _gaspar(commune: str) -> bytes:
     plan = f"PPRN-I;PPRI;Inondation;{commune};11;Inondation;;;;;2001-01-01;2002-01-01;Approuvé;"
-    return test_gaspar.archive(
+    return echantillons.zippe(
         **{
-            "ddrm_risq_gaspar_2026-10-05.csv": f"{test_gaspar.ENTETE}\n{commune};Ain;Séisme;13\n",
-            "pprn_gaspar_2026-10-05.csv": f"{test_gaspar.ENTETE_PLANS}\n{plan}\n",
+            "ddrm_risq_gaspar_2026-10-05.csv": f"{echantillons.ENTETE_RISQUES}\n"
+            f"{commune};Ain;Séisme;13\n",
+            "pprn_gaspar_2026-10-05.csv": f"{echantillons.ENTETE_PLANS}\n{plan}\n",
         }
     )
 
@@ -165,12 +168,10 @@ def test_une_archive_pour_deux_tables(httpx_mock: HTTPXMock, settings: Settings)
 
 # Fichier lu au fil de l'eau : l'empreinte porte sur le .gz reçu, pas sur le CSV décompressé
 def test_fichier_lu_au_fil_de_l_eau(httpx_mock: HTTPXMock, settings: Settings) -> None:
-    reglages = settings.model_copy(update={"dvf_url": test_dvf.URL, "dvf_nb_annees": 1})
+    reglages = settings.model_copy(update={"dvf_url": echantillons.URL_DVF, "dvf_nb_annees": 1})
     annee = datetime.now(UTC).year
-    contenu = test_dvf._csv(
-        f"1,{annee}-02-01,000001,Vente,100000,01053,01,{test_dvf.ACTIVITE},50,5.2,46.2\n"
-    )
-    httpx_mock.add_response(url=test_dvf.URL.format(annee=annee), content=contenu)
+    contenu = echantillons.ventes_dvf(f"1,{annee}-02-01")
+    httpx_mock.add_response(url=echantillons.URL_DVF.format(annee=annee), content=contenu)
     _etape(pipeline.run_locaux_ingestion, reglages)
     [fichier] = _lire(reglages, "ventes_locaux")["fichiers"]
     assert (fichier["sha256"], fichier["octets"]) == (_sha(contenu), len(contenu))
@@ -206,10 +207,8 @@ def test_omi_ne_garde_que_le_fichier(
     httpx_mock: HTTPXMock, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("ingestion.extract_omi.COMMUNES_ATTENDUES", 1)
-    test_omi.demander(httpx_mock)
-    httpx_mock.add_response(json=test_omi.suivi(2))
-    contenu = test_omi.archive()
-    httpx_mock.add_response(url="https://omi.test/api/rf/77", content=contenu)
+    echantillons.repondre(httpx_mock, *echantillons.REPONSES_OMI)
+    contenu = echantillons.REPONSES_OMI[-1]
     reglages = settings.model_copy(
         update={"omi_url": "https://omi.test/api", "omi_pause_seconds": 0.0}
     )

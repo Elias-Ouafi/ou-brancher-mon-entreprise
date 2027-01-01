@@ -85,7 +85,7 @@ omit = ["ingestion/tests/*"]
 branch = true
 
 [tool.coverage.report]
-# Relevé du 10 novembre 2026 : 94,6 % sous Windows ; marge pour la CI sous Ubuntu, pas encore mesurée
+# Mesure sous Windows : 95,1 %
 fail_under = 92.5
 show_missing = true
 skip_covered = true

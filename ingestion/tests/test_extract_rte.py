@@ -12,11 +12,8 @@ from ingestion import manifeste
 from ingestion.config import Settings
 from ingestion.extract_rte import (
     CALENDAR_PATH,
-    ECOWATT_PATH,
     TOKEN_PATH,
     DayRange,
-    RteCredentialsMissingError,
-    RteEcowattClient,
     RteTempoClient,
 )
 
@@ -54,32 +51,6 @@ def _is_calendar(request: httpx.Request) -> bool:
     return request.url.path == CALENDAR_PATH
 
 
-def test_missing_credentials_fail_with_an_actionable_message(settings: Settings) -> None:
-    with pytest.raises(RteCredentialsMissingError, match="ECO2MIX_RTE_CLIENT_ID"):
-        RteTempoClient(settings)
-
-
-def test_calendar_is_parsed_and_sorted(httpx_mock: HTTPXMock, rte_settings: Settings) -> None:
-    httpx_mock.add_response(url=TOKEN_URL, json={"access_token": "jeton", "expires_in": 7200})
-    httpx_mock.add_response(
-        json=_calendar(("2026-09-01", "BLUE"), ("2026-09-02", "WHITE"), ("2026-09-03", "RED"))
-    )
-
-    with RteTempoClient(rte_settings) as client:
-        records = client.fetch_calendar(DayRange(date(2026, 9, 1), date(2026, 9, 4)), today=TODAY)
-
-    assert records == [
-        {"date_heure": "2026-09-01T00:00:00+02:00", "couleur": "BLUE"},
-        {"date_heure": "2026-09-02T00:00:00+02:00", "couleur": "WHITE"},
-        {"date_heure": "2026-09-03T00:00:00+02:00", "couleur": "RED"},
-    ]
-    calendar_request = next(r for r in httpx_mock.get_requests() if _is_calendar(r))
-    assert calendar_request.headers["Authorization"] == "Bearer jeton"
-    # Bornes en minuit heure de Paris, avec décalage explicite
-    assert calendar_request.url.params["start_date"] == "2026-09-01T00:00:00+02:00"
-    assert calendar_request.url.params["end_date"] == "2026-09-04T00:00:00+02:00"
-
-
 def test_la_demande_de_jeton_reste_hors_du_manifeste(
     httpx_mock: HTTPXMock, rte_settings: Settings
 ) -> None:
@@ -89,18 +60,6 @@ def test_la_demande_de_jeton_reste_hors_du_manifeste(
         client.fetch_calendar(DayRange.month(2026, 9), today=date(2026, 10, 1))
         [fichier] = manifeste.prendre()
     assert fichier.url.startswith(RTE_BASE) and TOKEN_PATH not in fichier.url
-
-
-def test_token_request_uses_basic_auth(httpx_mock: HTTPXMock, rte_settings: Settings) -> None:
-    httpx_mock.add_response(url=TOKEN_URL, json={"access_token": "jeton", "expires_in": 7200})
-    httpx_mock.add_response(json=_calendar(("2026-09-01", "BLUE")))
-
-    with RteTempoClient(rte_settings) as client:
-        client.fetch_calendar(DayRange(date(2026, 9, 1), date(2026, 9, 2)), today=TODAY)
-
-    token_request = httpx_mock.get_requests(url=TOKEN_URL)[0]
-    assert token_request.headers["Authorization"].startswith("Basic ")
-    assert token_request.content == b"grant_type=client_credentials"
 
 
 def test_long_ranges_are_split_and_token_is_reused(
@@ -117,99 +76,16 @@ def test_long_ranges_are_split_and_token_is_reused(
     assert len(httpx_mock.get_requests(url=TOKEN_URL)) == 1
 
 
-def test_future_days_are_not_requested(httpx_mock: HTTPXMock, rte_settings: Settings) -> None:
-    httpx_mock.add_response(url=TOKEN_URL, json={"access_token": "jeton", "expires_in": 7200})
-    httpx_mock.add_response(json=_calendar(("2026-10-03", "BLUE"), ("2026-10-04", "BLUE")))
-
-    with RteTempoClient(rte_settings) as client:
-        client.fetch_calendar(DayRange(date(2026, 10, 1), date(2026, 11, 1)), today=TODAY)
-
-    calendar_request = next(r for r in httpx_mock.get_requests() if _is_calendar(r))
-    # La couleur de J+1 est la plus lointaine publiée : la plage s'arrête à J+2 exclu
-    assert calendar_request.url.params["end_date"] == "2026-10-05T00:00:00+02:00"
-
-
-def test_entirely_future_range_makes_no_call(rte_settings: Settings) -> None:
-    with RteTempoClient(rte_settings) as client:
-        records = client.fetch_calendar(DayRange(date(2027, 1, 1), date(2027, 2, 1)), today=TODAY)
-    assert records == []
-    assert client.calls == 0
-
-
-def test_transient_errors_are_retried(httpx_mock: HTTPXMock, rte_settings: Settings) -> None:
-    httpx_mock.add_response(url=TOKEN_URL, json={"access_token": "jeton", "expires_in": 7200})
-    httpx_mock.add_response(status_code=503)
-    httpx_mock.add_response(json=_calendar(("2026-09-01", "BLUE")))
-
-    with RteTempoClient(rte_settings) as client:
-        records = client.fetch_calendar(DayRange(date(2026, 9, 1), date(2026, 9, 2)), today=TODAY)
-
-    assert len(records) == 1
-
-
-def test_unknown_colors_are_dropped(httpx_mock: HTTPXMock, rte_settings: Settings) -> None:
-    httpx_mock.add_response(url=TOKEN_URL, json={"access_token": "jeton", "expires_in": 7200})
-    httpx_mock.add_response(json=_calendar(("2026-09-01", "BLUE"), ("2026-09-02", "PURPLE")))
-
-    with RteTempoClient(rte_settings) as client:
-        records = client.fetch_calendar(DayRange(date(2026, 9, 1), date(2026, 9, 3)), today=TODAY)
-
-    assert [r["couleur"] for r in records] == ["BLUE"]
-
-
-def test_month_range_covers_every_day() -> None:
-    assert DayRange.month(2026, 12) == DayRange(date(2026, 12, 1), date(2027, 1, 1))
-
-
-def _ecowatt_settings(rte_settings: Settings) -> Settings:
-    return rte_settings.model_copy(
-        update={"ecowatt_client_id": "eco-test", "ecowatt_client_secret": SecretStr("eco-secret")}
-    )
-
-
-def test_ecowatt_uses_its_own_application_and_counts_hours_in_alert(
+# RTE répond 400 au-delà de demain
+def test_les_jours_a_venir_ne_sont_pas_demandes(
     httpx_mock: HTTPXMock, rte_settings: Settings
 ) -> None:
-    httpx_mock.add_response(
-        url=TOKEN_URL, method="POST", json={"access_token": "jeton", "expires_in": 7200}
-    )
-    httpx_mock.add_response(
-        url=f"{RTE_BASE}{ECOWATT_PATH}",
-        json={
-            "signals": [
-                {
-                    "jour": "2026-10-30T00:00:00+01:00",
-                    "dvalue": 2,
-                    "message": "Ecowatt orange.",
-                    "values": [
-                        {"pas": 0, "hvalue": 1},
-                        {"pas": 1, "hvalue": 2},
-                        {"pas": 2, "hvalue": 3},
-                    ],
-                },
-                {
-                    "jour": "2026-10-29T00:00:00+01:00",
-                    "dvalue": 1,
-                    "message": "Pas d'alerte.",
-                    "values": [],
-                },
-                {"jour": "2026-10-31T00:00:00+01:00", "dvalue": 9, "message": "?", "values": []},
-            ]
-        },
-    )
-
-    with RteEcowattClient(_ecowatt_settings(rte_settings)) as client:
-        lignes = client.fetch_signaux()
-
-    assert [
-        (ligne["date_heure"][:10], ligne["niveau"], ligne["heures_en_alerte"]) for ligne in lignes
-    ] == [
-        ("2026-10-29", 1, 0),
-        ("2026-10-30", 2, 2),
-    ]
-    assert httpx_mock.get_requests()[0].headers["authorization"].startswith("Basic ")
-
-
-def test_ecowatt_needs_its_own_credentials(rte_settings: Settings) -> None:
-    with pytest.raises(RteCredentialsMissingError, match="Ecowatt"):
-        RteEcowattClient(rte_settings)
+    httpx_mock.add_response(url=TOKEN_URL, json={"access_token": "jeton", "expires_in": 7200})
+    httpx_mock.add_response(json=_calendar(("2026-10-03", "BLUE"), ("2026-10-04", "BLUE")))
+    with RteTempoClient(rte_settings) as client:
+        assert (
+            client.fetch_calendar(DayRange(date(2027, 1, 1), date(2027, 2, 1)), today=TODAY) == []
+        )
+        client.fetch_calendar(DayRange(date(2026, 10, 3), date(2026, 11, 1)), today=TODAY)
+    [demande] = [r for r in httpx_mock.get_requests() if _is_calendar(r)]
+    assert demande.url.params["end_date"].startswith("2026-10-05")

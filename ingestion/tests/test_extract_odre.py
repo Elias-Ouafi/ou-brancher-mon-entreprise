@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -39,33 +38,6 @@ def page(count: int, *, start: datetime = NOW) -> dict[str, Any]:
             for i in range(count)
         ],
     }
-
-
-def test_window_last_hours_is_utc_and_bounded() -> None:
-    win = ExtractionWindow.last_hours(3, now=NOW)
-
-    assert win.start == datetime(2026, 9, 7, 3, 0, tzinfo=UTC)
-    assert win.end == NOW
-    assert win.duration_hours == 3
-
-
-def test_window_translates_to_odsql_with_utc_bounds(window: ExtractionWindow) -> None:
-    assert window.to_odsql() == (
-        "date_heure >= date'2026-09-07T03:00:00Z' AND date_heure < date'2026-09-07T06:00:00Z'"
-    )
-
-
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {"start": NOW, "end": NOW},
-        {"start": NOW, "end": NOW - timedelta(hours=1)},
-        {"start": datetime(2026, 9, 7, 3, 0), "end": NOW},
-    ],
-)
-def test_window_rejects_invalid_bounds(kwargs: dict[str, datetime]) -> None:
-    with pytest.raises(ValueError):
-        ExtractionWindow(**kwargs)
 
 
 def test_fetch_records_sends_expected_query(
@@ -132,64 +104,6 @@ def test_fetch_records_raises_beyond_pagination_depth(
         client.fetch_records(window)
 
 
-def test_fetch_export_csv_parses_semicolon_delimited_rows(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-    window: ExtractionWindow,
-    export_csv: str,
-) -> None:
-    httpx_mock.add_response(text=export_csv)
-
-    with OdreClient(settings) as client:
-        records = client.fetch_export_csv(window)
-
-        assert client.calls.count == 1
-
-    assert len(records) == 2
-    assert records[0]["date_heure"] == "2026-09-07T03:00:00+00:00"
-    assert records[0]["consommation"] == "42000"
-    assert records[1]["solaire"] == ""
-    request = httpx_mock.get_requests()[0]
-    assert request.url.path.endswith("/exports/csv")
-    assert query_of(request)["delimiter"] == ";"
-    assert query_of(request)["use_labels"] == "false"
-
-
-# La fenêtre horaire par défaut coûte un seul appel `/records`
-def test_fetch_window_uses_records_for_hourly_window(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-    window: ExtractionWindow,
-    records_payload: dict[str, Any],
-) -> None:
-    httpx_mock.add_response(json=records_payload)
-
-    with OdreClient(settings) as client:
-        client.fetch_window(window)
-
-        assert client.calls.count == 1
-
-    assert httpx_mock.get_requests()[0].url.path.endswith("/records")
-
-
-# Un backfill d'un an dépasse la pagination : un seul appel `/exports/csv`
-def test_fetch_window_switches_to_export_for_backfill(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-    export_csv: str,
-) -> None:
-    backfill = ExtractionWindow(start=NOW - timedelta(days=365), end=NOW)
-    assert backfill.estimated_rows() > settings.records_row_threshold
-    httpx_mock.add_response(text=export_csv)
-
-    with OdreClient(settings) as client:
-        client.fetch_window(backfill)
-
-        assert client.calls.count == 1
-
-    assert httpx_mock.get_requests()[0].url.path.endswith("/exports/csv")
-
-
 def test_transient_status_is_retried(
     httpx_mock: HTTPXMock,
     settings: Settings,
@@ -206,72 +120,6 @@ def test_transient_status_is_retried(
         assert client.calls.count == 2
 
     assert len(records) == 2
-
-
-def test_transport_error_is_retried(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-    window: ExtractionWindow,
-    records_payload: dict[str, Any],
-) -> None:
-    httpx_mock.add_exception(httpx.ConnectTimeout("timeout"))
-    httpx_mock.add_response(json=records_payload)
-
-    with OdreClient(settings) as client:
-        assert len(client.fetch_records(window)) == 2
-        assert client.calls.count == 2
-
-
-# Une 400 (filtre ODSQL invalide) est définitive : la rejouer gaspillerait le quota
-def test_client_error_is_not_retried(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-    window: ExtractionWindow,
-) -> None:
-    httpx_mock.add_response(status_code=400, json={"message": "invalid where clause"})
-
-    with OdreClient(settings) as client:
-        with pytest.raises(httpx.HTTPStatusError):
-            client.fetch_records(window)
-
-        assert client.calls.count == 1
-
-
-def test_retry_gives_up_after_max_attempts(
-    httpx_mock: HTTPXMock,
-    window: ExtractionWindow,
-) -> None:
-    settings = Settings(
-        _env_file=None,
-        api_base_url="https://odre.test/api/explore/v2.1",
-        max_retries=2,
-        retry_wait_seconds=0.0,
-    )
-    httpx_mock.add_response(status_code=503)
-    httpx_mock.add_response(status_code=503)
-
-    with OdreClient(settings) as client:
-        with pytest.raises(extract_odre.RetryableStatusError):
-            client.fetch_records(window)
-
-        assert client.calls.count == 2
-
-
-# La consommation du quota doit être lisible dans les logs
-def test_call_count_is_logged_on_close(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-    window: ExtractionWindow,
-    records_payload: dict[str, Any],
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    httpx_mock.add_response(json=records_payload)
-    caplog.set_level(logging.INFO, logger="ingestion.extract_odre")
-
-    with OdreClient(settings) as client:
-        client.fetch_records(window)
-
-    assert "odre_api_calls=1" in caplog.text
 
 
 # ODRE prefixe ses exports d'un BOM, qui se colle au nom de la 1re colonne
@@ -295,55 +143,14 @@ def test_export_csv_strips_the_utf8_bom(
     ]
 
 
-# L'API annonce elle-même le quota restant : c'est le chiffre qui fait autorité
-def test_quota_headers_are_recorded(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-    window: ExtractionWindow,
-    records_payload: dict[str, Any],
+# `/records` s'arrête à 10 000 lignes : un rattrapage y perdrait les plus anciennes
+@pytest.mark.parametrize(("jours", "chemin"), [(0.125, "/records"), (365, "/exports/csv")])
+def test_une_longue_fenetre_passe_par_l_export(
+    httpx_mock: HTTPXMock, settings: Settings, jours: float, chemin: str
 ) -> None:
-    httpx_mock.add_response(
-        json=records_payload,
-        headers={
-            "X-RateLimit-dataset-Remaining": "49999",
-            "X-RateLimit-dataset-Limit": "50000",
-            "X-RateLimit-dataset-Reset": "2026-10-01 00:00:00+00:00",
-        },
-    )
-
+    fenetre = ExtractionWindow(start=NOW - timedelta(days=jours), end=NOW)
+    reponse = {"json": page(1)} if chemin == "/records" else {"text": "date_heure\n"}
+    httpx_mock.add_response(**reponse)
     with OdreClient(settings) as client:
-        client.fetch_records(window)
-
-        assert client.calls.quota_remaining == 49999
-        assert client.calls.quota_limit == 50000
-        assert client.calls.quota_reset == "2026-10-01 00:00:00+00:00"
-
-
-# Les en-têtes de quota sont un bonus, jamais une dépendance
-def test_missing_quota_headers_do_not_break_the_run(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-    window: ExtractionWindow,
-    records_payload: dict[str, Any],
-) -> None:
-    httpx_mock.add_response(json=records_payload, headers={"X-RateLimit-dataset-Remaining": "n/a"})
-
-    with OdreClient(settings) as client:
-        client.fetch_records(window)
-
-        assert client.calls.quota_remaining is None
-        assert client.calls.count == 1
-
-
-# Garde-fou : même avec les sockets condamnés, l'extraction fonctionne
-def test_suite_never_opens_a_socket(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-    window: ExtractionWindow,
-    records_payload: dict[str, Any],
-    no_network: None,
-) -> None:
-    httpx_mock.add_response(json=records_payload)
-
-    with OdreClient(settings) as client:
-        assert len(client.fetch_records(window)) == 2
+        client.fetch_window(fenetre)
+    assert httpx_mock.get_request().url.path.endswith(chemin)

@@ -21,6 +21,7 @@ from ingestion.georisques import (
     lire_risques,
     lire_zonage,
     niveau,
+    risques_gaspar,
 )
 from ingestion.tests.conftest import FIXTURES_DIR
 from ingestion.tests.medallion import DBT_BIN
@@ -307,3 +308,8 @@ def test_local_gaspar_export_replaces_the_silent_api(
         " Inondation par une crue à débordement lent de cours d'eau" in bloc
     )
     assert "Technologiques, recensés dans la commune : Transport de marchandises" in bloc
+
+
+# Commune absente de GASPAR : « non évalué », jamais « aucun risque »
+def test_sans_ligne_gaspar_rien_n_est_conclu() -> None:
+    assert risques_gaspar([]) is None

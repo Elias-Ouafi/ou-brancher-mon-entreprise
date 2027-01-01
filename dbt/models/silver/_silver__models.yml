@@ -111,6 +111,9 @@ models:
       - unique_combination:
           arguments:
             columns: [maille, code_zone, code_secteur]
+    columns:
+      - name: nb_etablissements
+        data_tests: [not_null]
   - name: ouvertures_sirene
     description: >
       Ouvertures d'établissements employeurs et survie à trois ans, communes au code en vigueur,
