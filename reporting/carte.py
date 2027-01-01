@@ -34,6 +34,7 @@ from ingestion.diagnostic import (
     verdict,
 )
 from ingestion.eau import LIBELLES_NIVEAU, NIVEAUX
+from ingestion.europe import PRODUCTEURS_DIPLOMES, REPERES_LOCAUX
 from ingestion.extract_geo import (
     CONTOURS_JEU,
     PAYS_JEU,
@@ -179,6 +180,55 @@ select code_tranche as t, conso_min_mwh as mn, conso_max_mwh as mx,
 from gold.fct_prix_entreprise_tranche order by conso_min_mwh
 """
 
+# Une ligne par pays hors de France, au code d'Eurostat
+_MONDE_SQL = {
+    "pays": """
+select code_eurostat as pays, any_value(iso3) as iso3, any_value(intensite_g_co2e_kwh) as co2,
+    any_value(annee_carbone) as annee_carbone, min(prix_reference_eur_kwh) as prix_bas,
+    max(prix_reference_eur_kwh) as prix_haut
+from gold.fct_pays_ue where code_eurostat <> 'FR' group by code_eurostat
+""",
+    "survie": """
+select code_pays as pays, count(*) as nb, max(annee_creation) as creation,
+    max(annee_constat) as constat, min(part_active) as bas, max(part_active) as haut,
+    min_by(libelle_region, part_active) as region_bas,
+    max_by(libelle_region, part_active) as region_haut
+from gold.fct_survie_region_ue where activite = 'ensemble' and part_active is not null
+group by code_pays
+""",
+    "arrets": """
+select pays, count(*) as nb, max(periode) as periode, min(valeur) as bas, max(valeur) as haut
+from gold.fct_reperes_ue where critere = 'arrets' group by pays
+""",
+    # L'Irlande du Nord a son propre recensement, plus ancien : la référence récente est gardée
+    "diplomes": """
+select pays, count(*) as nb, max(annee) as annee,
+    max_by(population_reference, annee) as population, max_by(part_diplomes_pays, annee) as part
+from gold.fct_diplomes_commune_ue group by pays
+""",
+    "italie": """
+select 'IT' as pays, count(*) as nb, max(semestre) as periode,
+    any_value(vente_mediane_pays_eur_m2) as valeur
+from gold.fct_prix_locaux_italie where type_local = 'bureaux' having count(*) > 0
+""",
+    "loyers": """
+select pays, count(*) as nb, year(min(date_valeur)) as debut, year(max(date_valeur)) as fin
+from gold.fct_valeurs_locatives where type_local = 'bureaux' group by pays
+""",
+    "reperes": """
+select pays, count(*) as nb, max(periode) as periode, any_value(valeur_reference) as valeur,
+    any_value(reference_nationale) as nationale
+from gold.fct_reperes_ue where critere <> 'arrets' group by pays
+""",
+    "postes": """
+select pays, count(*) as nb, string_agg(distinct gestionnaire, ' et ' order by gestionnaire)
+    as gestionnaires
+from gold.fct_puissance_postes_ue group by pays
+""",
+}
+# Pays où l'outil cherche aussi des chiffres locaux
+PAYS_CHIFFRES = frozenset({"AT", "BE", "CH", "DE", "ES", "IE", "IT", "LU", "NL", "PT", "UK"})
+
 
 def _lignes(connection: duckdb.DuckDBPyConnection, sql: str) -> list[dict[str, Any]]:
     relation = connection.execute(sql)
@@ -231,6 +281,12 @@ def lire_donnees_gold(database: Path) -> dict[str, Any]:
             gold["horaire"] = _lignes(connection, _HORAIRE_SQL)
         except duckdb.CatalogException:
             gold["horaire"] = []
+        # Absents d'un warehouse antérieur aux pays voisins : le monde n'a alors que ses noms
+        for jeu, sql in _MONDE_SQL.items():
+            try:
+                gold[f"monde_{jeu}"] = _lignes(connection, sql)
+            except duckdb.CatalogException:
+                gold[f"monde_{jeu}"] = []
         gold["donnees"] = ligne_chargements(lire_chargements(connection))
         return gold
 
@@ -305,13 +361,18 @@ def construire_donnees(
     survie = gold.get("survie", [])
     rangs_zones = {z["code"]: k for k, z in enumerate(survie)}
     communes = _zones_emploi(gold.get("communes", []))
+    rangs_pays = {code: i for i, code in enumerate(sorted(monde.pays))} if monde else {}
+    voisins = {cle: rangs_pays[code] for cle, code in monde.voisins.items()} if monde else {}
     cases: list[list[Any]] = []
     for indice, grille in enumerate(grilles):
         for case in grille.cases:
-            # Mer : 3 valeurs ; terre voisine : 4 ; case française : 9, la dernière étant le rang de
-            # sa zone d'emploi, nul si la survie n'y est pas évaluée
+            # Mer : 3 valeurs ; terre voisine : 4, dont le rang de son pays ou -1 ; case française :
+            # 9, la dernière étant le rang de sa zone d'emploi, nul si la survie n'y est pas évaluée
             if not case.departement:
-                cases.append([indice, case.c, case.r, *([1] if case.etranger else [])])
+                cle = (indice, case.c, case.r)
+                cases.append(
+                    [indice, case.c, case.r, *([voisins.get(cle, -1)] if case.etranger else [])]
+                )
                 continue
             mesures = [altitudes.get(arrondir(*p)) for p in case.echantillons]
             mesures = [m for m in mesures if m is not None]
@@ -345,7 +406,7 @@ def construire_donnees(
         ],
         "cases": cases,
         "survie": survie,
-        "monde": _monde_en_donnees(monde),
+        "monde": _monde_en_donnees(monde, _chiffres_pays(gold)),
         "departements": gold["departements"],
         "sites": [
             {
@@ -406,15 +467,136 @@ def _horaire_par_region(lignes: list[dict[str, Any]]) -> dict[str, list[int]]:
     }
 
 
-# Tuile du monde : [x, z, indice du pays] ; un pays non étudié n'a que son nom
-def _monde_en_donnees(monde: Monde | None) -> dict[str, Any] | None:
+def _etendue(bas: float, haut: float) -> str:
+    bas, haut = round(bas * 100), round(haut * 100)
+    return f"{bas} %" if bas == haut else f"{bas} à {haut} %"
+
+
+def _mesure(nom: str, valeur: str | None, detail: str) -> dict[str, str]:
+    return {"k": nom, "v": valeur or "n.d.", "d": detail}
+
+
+# Une survie se lit entre les régions d'un pays : unités et mesures changent d'un pays à l'autre
+def _survie_pays(survie: dict[str, Any] | None, arrets: dict[str, Any] | None) -> dict[str, str]:
+    if survie:
+        annees = f"Établissements ouverts en {survie['creation']}, constat en {survie['constat']}"
+        if survie["nb"] == 1:
+            detail = f"{annees}. Une seule région : ne départage aucune adresse."
+        else:
+            detail = (
+                f"{annees}, sur {survie['nb']} régions : de {survie['region_bas']} à"
+                f" {survie['region_haut']}. Se lit dans le pays, pas d'un pays à l'autre."
+            )
+        return _mesure("Survie à 3 ans", _etendue(survie["bas"], survie["haut"]), detail)
+    if arrets:
+        return _mesure(
+            "Arrêts sur un an",
+            _etendue(arrets["bas"], arrets["haut"]),
+            f"Survie à 3 ans non disponible ; à défaut, radiations de la TVA en {arrets['periode']}"
+            f" dans {arrets['nb']} régions. Ne se compare pas à une survie.",
+        )
+    return _mesure("Survie à 3 ans", None, "Aucune source ouverte trouvée.")
+
+
+def _diplomes_pays(code: str, diplomes: dict[str, Any] | None) -> dict[str, str]:
+    if not diplomes:
+        return _mesure("Diplômés du supérieur", None, "Aucune source ouverte réutilisable.")
+    return _mesure(
+        "Diplômés du supérieur",
+        _etendue(diplomes["part"], diplomes["part"]),
+        f"Part des {diplomes['population']}, {PRODUCTEURS_DIPLOMES[code]}, {diplomes['annee']}."
+        f" Connue pour {_nombre(diplomes['nb'])} communes ou territoires.",
+    )
+
+
+def _locaux_pays(code: str, lus: dict[str, dict[str, Any]]) -> dict[str, str]:
+    if italie := lus["italie"].get(code):
+        return _mesure(
+            "Prix des bureaux",
+            f"{_nombre(italie['valeur'])} €/m²",
+            f"Vente, commune médiane, {italie['periode']} (Agenzia delle Entrate)."
+            f" Connu pour {_nombre(italie['nb'])} communes.",
+        )
+    if loyers := lus["loyers"].get(code):
+        debut, fin = loyers["debut"], loyers["fin"]
+        annees = f"en {fin}" if debut == fin else f"entre {debut} et {fin}"
+        return _mesure(
+            "Loyers fiscaux",
+            f"{_nombre(loyers['nb'])} zones",
+            f"Valeur locative fiscale des bureaux, estimée {annees} : un loyer administratif"
+            " ancien, pas celui du marché.",
+        )
+    repere, chiffre = REPERES_LOCAUX.get(code), lus["reperes"].get(code)
+    if not repere or not chiffre:
+        return _mesure("Prix des locaux", None, "Aucune source ouverte trouvée.")
+    return _mesure(
+        "Terrains" if repere.critere == "terrain" else "Logements",
+        f"{_nombre(chiffre['valeur'], repere.decimales)} {repere.unite}",
+        f"Prix des locaux non disponible ; à défaut, {repere.nature},"
+        f" {'moyenne du pays' if chiffre['nationale'] else 'commune médiane'}"
+        f" ({repere.producteur}, {chiffre['periode']}). Connu pour {_nombre(chiffre['nb'])}"
+        " territoires.",
+    )
+
+
+def _puissance_pays(postes: dict[str, Any] | None) -> dict[str, str]:
+    if not postes:
+        return _mesure("Puissance disponible", None, "Aucune source ouverte réutilisable.")
+    return _mesure(
+        "Puissance disponible",
+        f"{_nombre(postes['nb'])} postes",
+        f"Publiée par {postes['gestionnaires']} ; le reste du pays n'en publie pas librement."
+        " Indicative : seule l'étude du gestionnaire fait foi.",
+    )
+
+
+# Les chiffres hors de France, par code ISO 3 : ce que `europe` affiche, résumé au pays
+def _chiffres_pays(gold: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    lus = {
+        jeu: {ligne["pays"]: ligne for ligne in gold.get(f"monde_{jeu}", [])} for jeu in _MONDE_SQL
+    }
+    chiffres = {}
+    for code, pays in lus["pays"].items():
+        locaux = []
+        if code in PAYS_CHIFFRES:
+            locaux = [
+                _survie_pays(lus["survie"].get(code), lus["arrets"].get(code)),
+                _diplomes_pays(code, lus["diplomes"].get(code)),
+                _locaux_pays(code, lus),
+                _puissance_pays(lus["postes"].get(code)),
+            ]
+        prix = [pays["prix_bas"], pays["prix_haut"]] if pays["prix_bas"] is not None else None
+        chiffres[pays["iso3"]] = {
+            "co2": pays["co2"],
+            "an": pays["annee_carbone"],
+            "prix": prix,
+            "locaux": locaux,
+        }
+    return chiffres
+
+
+# Tuile du monde : [x, z, indice du pays]. Étendue `e` : 3 grille fine, 2 chiffres locaux, 1 prix et
+# carbone seulement, 0 rien
+def _monde_en_donnees(
+    monde: Monde | None, chiffres: dict[str, dict[str, Any]] | None = None
+) -> dict[str, Any] | None:
     if monde is None:
         return None
+    chiffres = chiffres or {}
     codes = sorted(monde.pays)
     indices = {code: i for i, code in enumerate(codes)}
+
+    def decrire(code: str) -> dict[str, Any]:
+        if code in PAYS_ETUDIES:
+            return {"n": monde.pays[code], "e": 3}
+        if code not in chiffres:
+            return {"n": monde.pays[code], "e": 0}
+        etendue = 2 if chiffres[code]["locaux"] else 1
+        return {"n": monde.pays[code], "e": etendue, **chiffres[code]}
+
     return {
         "rayon": monde.rayon_scene,
-        "pays": [{"n": monde.pays[c], "e": c in PAYS_ETUDIES} for c in codes],
+        "pays": [decrire(c) for c in codes],
         "cases": [[round(t.x, 1), round(t.z, 1), indices[t.pays]] for t in monde.tuiles],
     }
 

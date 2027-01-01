@@ -7,6 +7,7 @@ import pytest
 from ingestion import cli, refresh
 from ingestion.config import Settings
 from ingestion.datasets import TERRITORIAL_SPECS
+from ingestion.extract_voisins import SOURCES
 
 
 @pytest.fixture
@@ -57,6 +58,7 @@ def appels(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(
         refresh, "run_diplomes_ue_ingestion", lambda **_: journal.append("diplomes-ue")
     )
+    monkeypatch.setattr(refresh, "run_voisin_ingestion", lambda nom, **_: journal.append(nom))
     monkeypatch.setattr(refresh, "run_omi_ingestion", lambda **_: journal.append("omi"))
     monkeypatch.setattr(
         refresh, "run_enedis_entreprises_ingestion", lambda **_: journal.append("entreprises")
@@ -80,14 +82,15 @@ def test_toutes_les_sources_puis_dbt_malgre_une_panne(
 ) -> None:
     bilan = refresh.run_refresh(settings=settings, months=180)
 
-    attendus = len(TERRITORIAL_SPECS) + 29
+    attendus = len(TERRITORIAL_SPECS) + 29 + len(SOURCES)
     assert len(bilan) == attendus
     assert appels[0] == "eco2mix-national-cons-def:180"
     assert appels[1] == "eco2mix-national-tr"
-    assert appels[-25:] == [
+    assert appels[-25 - len(SOURCES) :] == [
         "gaspar", "sismique", "zre", "edf-sei", "production", "fret", "locaux", "permis",
         "friches", "bornes", "trafic", "chaleur", "main-oeuvre", "salaries", "tissu",
-        "survie", "europe", "diplomes-ue", "omi", "entreprises", "secteurs", "profils-charge",
+        "survie", "europe", "diplomes-ue", *SOURCES, "omi", "entreprises", "secteurs",
+        "profils-charge",
         "continuite", "dbt", "compactage",
     ]  # fmt: skip
     assert [e.nom for e in bilan if not e.reussie] == ["postes-electriques-rte"]

@@ -8,14 +8,15 @@ with source as (
             when code_commune between '13201' and '13216' then '13055'
             else code_commune
         end as commune
-    from {{ source('bronze', 'ouvertures_sirene') }}
+    from {{ source('bronze', 'ouvertures_sirene_naf') }}
     -- Dernier chargement seulement : Sirene révise les années passées
     qualify ingested_at_utc = max(ingested_at_utc) over ()
 )
 
 select
     coalesce(passage.code_insee_commune, source.commune) as code_insee_commune,
-    source.code_naf2,
+    source.code_naf,
+    left(source.code_naf, 2) as code_naf2,
     source.type_ouverture,
     source.annee::integer as annee,
     sum(source.nb_ouvertures)::integer as nb_ouvertures,

@@ -626,7 +626,54 @@ DIPLOMES_COMMUNE_UE = DatasetSpec(
     keys=(code("pays"), code("code_commune")),
     attributes=(period("annee"), label("population_reference")),
     measures=measures("nb_diplomes", "nb_habitants"),
-    description="Diplômés du supérieur par commune, Espagne, Italie et Pays-Bas (INE, Istat, CBS)",
+    description="Diplômés du supérieur par commune hors de France (offices statistiques nationaux)",
+)
+
+# Pays absents d'Eurostat : `nb_creations` vide quand l'office ne publie que des taux (Suisse)
+SURVIE_NATIONALE = DatasetSpec(
+    dataset_id="survie-nationale",
+    keys=(code("pays"), code("region")),
+    attributes=(period("annee_creation"), period("annee_constat"), label("libelle_region")),
+    measures=measures("nb_creations", "part_active"),
+    description="Survie à 3 ans des entreprises, Royaume-Uni (ONS) et Suisse (OFS)",
+)
+
+PRIX_HORS_UE = DatasetSpec(
+    dataset_id="prix-hors-ue",
+    keys=(code("pays"), period("periode"), code("tranche")),
+    attributes=(),
+    measures=measures("prix_monnaie_kwh", "monnaie_par_eur"),
+    description="Prix de l'électricité des entreprises, Royaume-Uni (DESNZ) et Suisse (ElCom)",
+)
+
+VALEURS_LOCATIVES = DatasetSpec(
+    dataset_id="valeurs-locatives",
+    keys=(code("pays"), code("code_zone"), code("type_local")),
+    attributes=(period("date_valeur"),),
+    measures=measures("nb_locaux", "valeur_m2_an"),
+    description="Valeurs locatives fiscales des locaux, Royaume-Uni (VOA) et Irlande (Tailte)",
+)
+
+REPERES_UE = DatasetSpec(
+    dataset_id="reperes-ue",
+    keys=(code("pays"), code("critere"), code("code_zone")),
+    attributes=(label("zone"), period("periode")),
+    measures=measures("valeur", "nb_observations"),
+    description="Chiffres voisins quand un critère n'est pas publié : terrains, logements, arrêts",
+)
+
+PUISSANCE_POSTES_UE = DatasetSpec(
+    dataset_id="puissance-postes-ue",
+    keys=(code("pays"), code("gestionnaire"), code("poste_id")),
+    attributes=(
+        period("periode"),
+        label("poste"),
+        label("tension"),
+        label("code_commune"),
+        label("contrainte"),
+    ),
+    measures=measures("latitude", "longitude", "puissance_mva"),
+    description="Puissance disponible par poste source, Portugal (E-REDES) et Royaume-Uni",
 )
 
 OMI_PRIX_LOCAUX = DatasetSpec(
@@ -656,7 +703,7 @@ EMBER_INTENSITE_CARBONE = DatasetSpec(
     keys=(code("iso3"), period("annee")),
     attributes=(label("pays_ember"),),
     measures=measures("production_twh", "intensite_g_co2e_kwh"),
-    description="Intensité carbone annuelle de la production électrique, pays de l'UE (Ember)",
+    description="Intensité carbone annuelle de la production électrique, pays d'Europe (Ember)",
 )
 
 EUROSTAT_PRIX_ENTREPRISES = DatasetSpec(
@@ -732,8 +779,8 @@ ZONES_EMPLOI = DatasetSpec(
 
 # Des comptes, jamais un établissement : ni nom, ni SIREN, ni adresse
 OUVERTURES_SIRENE = DatasetSpec(
-    dataset_id="ouvertures-sirene",
-    keys=(code("code_commune"), code("code_naf2"), code("type_ouverture"), period("annee")),
+    dataset_id="ouvertures-sirene-naf",
+    keys=(code("code_commune"), code("code_naf"), code("type_ouverture"), period("annee")),
     attributes=(),
     measures=measures("nb_ouvertures", "nb_actives_3_ans"),
     description="Établissements employeurs ouverts par des sociétés, et actifs 3 ans après (Insee)",
@@ -799,6 +846,11 @@ BRONZE_SPECS: tuple[DatasetSpec, ...] = (
     EUROSTAT_PRIX_UE,
     EUROSTAT_SURVIE_REGION,
     DIPLOMES_COMMUNE_UE,
+    SURVIE_NATIONALE,
+    PRIX_HORS_UE,
+    VALEURS_LOCATIVES,
+    REPERES_UE,
+    PUISSANCE_POSTES_UE,
     OMI_PRIX_LOCAUX,
     EMBER_INTENSITE_CARBONE,
     ENEDIS_CONSO_ENTREPRISES,

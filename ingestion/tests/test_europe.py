@@ -10,8 +10,8 @@ from pytest_httpx import HTTPXMock
 from ingestion import cli
 from ingestion.config import Settings
 from ingestion.europe import (
-    HorsUnionEuropeenneError,
     Localisation,
+    PaysNonCouvertError,
     SurvieRegion,
     lire_pays,
     lire_survie_region,
@@ -169,6 +169,18 @@ def test_natural_area_is_too_wide(httpx_mock: HTTPXMock, settings: Settings) -> 
         assert not localiser("un lieu", settings=settings).precise
 
 
+# La Grand-Place de Bruxelles est un site classé : un périmètre de 150 mètres
+def test_listed_square_is_not_too_wide(httpx_mock: HTTPXMock, settings: Settings) -> None:
+    place = reponse_nominatim("be", "protected_area", 25)
+    place[0] |= {
+        "category": "boundary",
+        "type": "protected_area",
+        "boundingbox": ["50.8460", "50.8474", "4.3512", "4.3537"],
+    }
+    httpx_mock.add_response(json=place)
+    assert localiser("Grand-Place, Bruxelles", settings=settings).precise
+
+
 # La ville d'un même nom ailleurs dans le monde ne remplace pas la province
 def test_city_comes_before_the_province_of_the_same_name(
     httpx_mock: HTTPXMock, settings: Settings
@@ -232,8 +244,8 @@ def test_country_without_figures_stays_listed(medallion_db: Path) -> None:
 
 
 def test_country_outside_the_union_is_refused(medallion_db: Path) -> None:
-    with pytest.raises(HorsUnionEuropeenneError, match="GB"):
-        lire_pays("GB", database=medallion_db)
+    with pytest.raises(PaysNonCouvertError, match="US"):
+        lire_pays("US", database=medallion_db)
 
 
 def test_missing_warehouse_asks_for_a_refresh(tmp_path: Path) -> None:
@@ -294,19 +306,19 @@ def test_europe_command_refuses_a_country_outside_the_union(
     medallion_db: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    httpx_mock.add_response(json=reponse_nominatim("gb"))
+    httpx_mock.add_response(json=reponse_nominatim("us"))
     reglages = settings.model_copy(
         update={"nominatim_url": NOMINATIM_URL, "duckdb_path": medallion_db}
     )
     monkeypatch.setattr(cli, "get_settings", lambda: reglages)
 
-    assert cli.main(["europe", "--adresse", "London"]) == 1
+    assert cli.main(["europe", "--adresse", "Boston"]) == 1
 
 
 def test_survival_cube_keeps_the_regions_of_the_covered_countries(
     httpx_mock: HTTPXMock, settings: Settings
 ) -> None:
-    regions = ["ES511", "ESZZZ", "DE300"]
+    regions = ["ES511", "ESZZZ", "PL911"]
     cube = {
         "id": ["indic_sbs", "nace_r2", "geo", "time"],
         "size": [1, 1, 3, 1],
@@ -521,7 +533,7 @@ def test_dutch_address_end_to_end(
     assert "Pays : Pays-Bas (NL)" in sortie
     assert attendu in sortie
     assert "50 à Amsterdam, 50,0 %" in sortie
-    assert "Prix des locaux : non disponible, aucune source ouverte trouvée" in sortie
+    assert "ni valeur fiscale moyenne d'un logement à Amsterdam (CBS)" in sortie
     assert "Puissance disponible : non disponible" in sortie
 
 
@@ -570,12 +582,12 @@ def test_other_country_asks_for_no_region(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    httpx_mock.add_response(json=reponse_nominatim("de"))
+    httpx_mock.add_response(json=reponse_nominatim("pl"))
     reglages = settings.model_copy(
         update={"nominatim_url": NOMINATIM_URL, "duckdb_path": medallion_db}
     )
     monkeypatch.setattr(cli, "get_settings", lambda: reglages)
 
-    assert cli.main(["europe", "--adresse", "Berlin"]) == 0
+    assert cli.main(["europe", "--adresse", "Varsovie"]) == 0
     assert "Survie" not in capsys.readouterr().out
     assert len(httpx_mock.get_requests()) == 1

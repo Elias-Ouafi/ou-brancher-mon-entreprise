@@ -27,10 +27,32 @@ LICENCE OUVERTE (Etalab), https://www.etalab.gouv.fr/licence-ouverte-open-licenc
 CREATIVE COMMONS ATTRIBUTION 4.0, https://creativecommons.org/licenses/by/4.0/
 - Eurostat : prix de l'électricité (nrg_pc_205), créations et survie des entreprises par région (bd_hgnace_r)
 - Istat : liste des communes italiennes et de leurs régions, diplômés par commune
-- CBS : régions des Pays-Bas, diplômés par commune (86232NED)
+- CBS : régions des Pays-Bas, diplômés (86232NED) et valeur fiscale des logements (85036NED) par commune
 - INE (Espagne) : diplômés par commune, recensement de 2021
 - Agenzia delle Entrate – OMI : prix et loyers des locaux en Italie
 - Ember : intensité carbone par pays
+- CSO (Irlande), INE (Portugal), Statistik Austria : diplômés par conseil ou commune
+- Statbel (Belgique) : diplômés et prix des maisons par commune, radiations de la TVA par région
+- Ministère espagnol du Logement : prix du terrain urbain par province
+- E-REDES (Portugal), SSEN (Royaume-Uni) : puissance disponible par poste source
+- Tailte Éireann : valeurs locatives des locaux en Irlande ; limites des conseils, lues à la demande
+
+OPEN GOVERNMENT LICENCE v3.0, https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+Contient des informations du secteur public sous licence Open Government Licence v3.0.
+- ONS : survie des entreprises, diplômés (Nomis) ; limites des districts, lues à la demande
+- NISRA : diplômés en Irlande du Nord
+- DESNZ : prix de l'électricité des entreprises ; Valuation Office Agency : valeurs locatives
+
+UTILISATION LIBRE, SOURCE CITÉE
+- OFS (Suisse) : survie des entreprises, diplômés, loyers des logements par canton ; ElCom : tarifs de l'électricité
+- Destatis, Zensus 2022 (Allemagne) : diplômés par commune et arrondissement
+- STATISTIK AUSTRIA : prix des terrains à bâtir ; contenu modifié (médiane pour Vienne)
+
+LICENCE NORTHERN POWERGRID OPEN DATA, https://northernpowergrid.opendatasoft.com/p/opendatalicence/
+- Supported by Northern Powergrid Open Data : puissance disponible par poste source
+
+DATENLIZENZ DEUTSCHLAND, NAMENSNENNUNG 2.0, https://www.govdata.de/dl-de/by-2-0
+- Statistische Ämter des Bundes und der Länder : prix des terrains à bâtir (61511-01-03-4)
 
 ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/
 - SNCF Réseau : chantiers de transport combiné, repris dans la table gold.fct_poles_fret

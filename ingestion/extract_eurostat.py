@@ -45,8 +45,8 @@ PREMIER_SEMESTRE_UE = "2024-S1"
 
 SURVIE_DATASET = "bd_hgnace_r"
 SURVIE_PATH = f"/statistics/1.0/data/{SURVIE_DATASET}"
-# Pays dont la survie par région a été vérifiée, un pays à la fois (« Ordre des pays » de PLAN)
-PAYS_SURVIE: tuple[str, ...] = ("ES", "IT", "NL")
+# Pays dont la survie par région a été vérifiée (« Pays couverts » de PLAN)
+PAYS_SURVIE: tuple[str, ...] = ("AT", "DE", "ES", "IE", "IT", "LU", "NL", "PT")
 # Les effectifs, pas le taux publié : il manque là où le code de la région a changé entre la
 # création et le constat (Amsterdam, Rotterdam, La Haye, Utrecht)
 INDICATEURS_SURVIE: tuple[str, ...] = ("ENT_BRTH_NR", "ENT_SRVL_Y3_NR")

@@ -43,7 +43,7 @@ ligne d'Enedis la plus proche (barème approuvé par la CRE en juillet 2026) ; e
 sept zones mutualisées. Poste de livraison, renforcements et poste source restent sur devis et peuvent dominer.
 
 La **survie à 3 ans** est un constat sur d'autres entreprises (Insee, base Sirene), pas la probabilité que le projet vive. Un modèle
-prédictif a été entraîné sur les ouvertures passées : à activité égale, le lieu améliore la prévision de 1,2 % seulement, rien n'est établi
+prédictif a été entraîné sur les ouvertures passées : l'activité précise y compte plus que le lieu, qui n'améliore la prévision que de 0,5 % environ à activité égale, rien n'est établi
 pour une antenne et ses probabilités ne sont pas assez fiables, donc l'outil ne les affiche pas ([résultats](PLAN.md#kpi-et-métriques)).
 
 `sites` fait la recherche inverse : les friches et sites clés en main d'un département compatibles
@@ -152,7 +152,7 @@ Toutes s'écrivent `.\.venv\Scripts\python.exe -m ingestion.cli <commande>` ; `-
 | `demo` | `essentiel` et la carte sur une base synthétique |
 | `refresh` | Met à jour toutes les sources, puis `dbt build` et compactage du warehouse |
 | `compacter` | Réécrit le warehouse sans ses lignes mortes ; `refresh` le fait déjà |
-| `europe` | `--adresse "Via Torino 20, Milano, Italia" [--conso MWh] [--activite industrie]` : prix et carbone du pays, dans l'UE ; survie à 3 ans de la région et diplômés de la commune en Espagne, en Italie et aux Pays-Bas ; prix des locaux en Italie |
+| `europe` | `--adresse "Via Torino 20, Milano, Italia" [--conso MWh] [--activite industrie]` : prix et carbone du pays (UE, Royaume-Uni, Suisse) ; selon les données ouvertes de chacun des onze pays couverts à l'adresse, survie à 3 ans de la région, diplômés de la commune ou du canton, prix des locaux en Italie et loyers fiscaux en Irlande, en Angleterre et au pays de Galles ; à défaut, terrain à bâtir ou logement ; puissance disponible des postes au Portugal et dans une partie du Royaume-Uni |
 | `tempo`, `ecowatt`, `report` | Rapport mensuel carbone et créneaux Tempo (comptes RTE requis) |
 
 Les autres commandes de `--help` (`extract`, `ingest`, `load`, `consolidate`, `prix`, `freshness`, `coverage`,
@@ -189,7 +189,9 @@ La couleur est un constat sur la zone, ni l'effet du lieu ni les chances du proj
 diplômés et les habitants de 15 ans ou plus qu'elle compte, et place l'entrée d'autoroute la plus rapide à rejoindre. Un clic sur une case ouvre sa fiche et joue un son bref, celui de son attrait principal
 (centrale, port, gare, montagne…) ; le bouton « Son » le coupe. Les seuls noms écrits sur la carte sont ceux des villes des adresses et des 18 chefs-lieux de
 région ; ceux des autres lieux apparaissent au survol et dans la fiche. Un curseur horaire suit le carbone des îles.
-Touche 0 : le monde en tuiles.
+Touche 0 : le monde en tuiles ; le bouton « Europe » cadre les pays renseignés. La teinte d'un pays dit ce que l'outil en connaît : étude complète (France), chiffres
+locaux et électricité (les onze pays de la commande `europe`), prix et carbone de l'électricité seulement (le reste de l'Union européenne), rien. Un clic ouvre ses chiffres : survie à 3 ans
+de la région la plus basse à la plus haute, diplômés, prix des locaux ou son remplaçant, puissance disponible, avec la source et l'année sous chaque case, « n.d. » quand rien n'est publié.
 
 Chaque type de tuile (filières de production, ports, aéroports, chantiers rail-route, autoroute, formation, sites clés
 en main, friches, zones d'activité, Seveso et critères de l'adresse) a trois niveaux d'importance : le socle gagne un
@@ -312,11 +314,14 @@ $env:ECO2MIX_DUCKDB_PATH = "$PWD\data\warehouse\eco2mix.duckdb"; $env:PYTHONUTF8
 ..\.venv\Scripts\mf.exe query --metrics intensite_carbone_g_kwh --group-by metric_time__year
 ```
 
-### Juger le modèle de survie
+### Essayer le modèle de survie
 
 ```powershell
-.\.venv\Scripts\python.exe -m ingestion.modele_survie --jugement
+.\.venv\Scripts\python.exe -m ingestion.modele_survie
 ```
+
+Quatre années d'ouvertures, en une vingtaine de secondes. `--jugement` lira les ouvertures de 2023, quand leurs trois ans
+seront publiés (fichier Sirene de décembre 2027).
 
 ### Où lire le code
 
@@ -338,7 +343,7 @@ modèles silver et gold, limite dans le seed `limites_methodologiques`.
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (1 045 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+`ruff`, puis `pytest` (1 105 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
 figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et

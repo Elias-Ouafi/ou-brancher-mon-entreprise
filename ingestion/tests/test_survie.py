@@ -243,7 +243,7 @@ def test_chargement_une_fois_par_cohorte_et_fichiers_effaces(
     with duckdb.connect(str(reglages.duckdb_path), read_only=True) as connection:
         assert connection.execute(
             "select code_commune, annee, nb_ouvertures, ingested_at_utc"
-            " from bronze.ouvertures_sirene"
+            " from bronze.ouvertures_sirene_naf"
         ).fetchall() == [("01001", "2022", 1.0, second)]
     # Aucun en-tête ne nomme le projet
     assert all("brancher" not in str(r.headers).lower() for r in httpx_mock.get_requests())

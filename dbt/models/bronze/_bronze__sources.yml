@@ -163,7 +163,8 @@ sources:
       - name: eurostat_bd_hgnace_r
         description: >
           Entreprises créées et entreprises survivantes à 3 ans, par région NUTS 3, pays et
-          groupe d'activités (Eurostat `bd_hgnace_r`), depuis 2021 : Espagne, Italie, Pays-Bas.
+          groupe d'activités (Eurostat `bd_hgnace_r`), depuis 2021 : Allemagne, Autriche, Espagne,
+          Irlande, Italie, Luxembourg, Pays-Bas, Portugal.
           Avec ou sans salarié. Une région garde l'ancien code sur les années d'avant la NUTS 2024.
         data_tests:
           - unique_combination:
@@ -177,13 +178,59 @@ sources:
                     values: [ENT_BRTH_NR, ENT_SRVL_Y3_NR]
       - name: diplomes_commune_ue
         description: >
-          Diplômés du supérieur par commune en Espagne (INE, recensement 2021), en Italie (Istat,
-          recensement permanent) et aux Pays-Bas (CBS), CC BY 4.0. La ligne dont la commune porte
+          Diplômés du supérieur par commune (Allemagne, Autriche, Belgique, Espagne, Italie,
+          Pays-Bas, Portugal), conseil (Irlande, Royaume-Uni) ou canton (Suisse), d'après les
+          offices nationaux. Portugal : une part, pour 100 habitants. La ligne dont la commune porte
           le code du pays est le pays entier. Les âges comptés diffèrent : `population_reference`.
         data_tests:
           - unique_combination:
               arguments:
                 columns: [pays, code_commune]
+      - name: survie_nationale
+        description: >
+          Part des entreprises encore actives trois ans après leur création, par district au
+          Royaume-Uni (ONS, OGL) et par canton en Suisse (OFS) ; la région au code du pays est le
+          pays entier. `nb_creations` vide en Suisse, où seuls les taux sont publiés.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [pays, region]
+      - name: prix_hors_ue
+        description: >
+          Prix de l'électricité des entreprises hors TVA, en monnaie nationale, et change moyen
+          (Eurostat) : Royaume-Uni par trimestre (DESNZ, taxe climatique comprise), Suisse par an
+          (ElCom, médiane des tarifs communaux du profil le plus proche de la tranche).
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [pays, periode, tranche]
+      - name: valeurs_locatives
+        description: >
+          Valeur locative fiscale annuelle au m² par conseil et type de local : Angleterre et pays
+          de Galles (VOA, OGL, en livres, moyenne) et Irlande hors Cork (Tailte Éireann, CC BY 4.0,
+          en euros, médiane des surfaces). Un loyer estimé à `date_valeur`, pas un loyer actuel.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [pays, code_zone, type_local]
+      - name: reperes_ue
+        description: >
+          Chiffres voisins d'un critère non publié : terrains à bâtir (ministère espagnol du
+          logement, Statistik Austria, offices statistiques allemands), logements (Statbel, CBS,
+          OFS), radiations de la TVA par région belge (Statbel). `code_zone` égal à `pays` : moyenne
+          du pays.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [pays, critere, code_zone]
+      - name: puissance_postes_ue
+        description: >
+          Puissance disponible par poste source : E-REDES et SSEN (CC BY 4.0), Northern Powergrid
+          (licence ouverte propre). `code_commune` au Portugal, coordonnées au Royaume-Uni.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [pays, gestionnaire, poste_id]
       - name: omi_prix_locaux
         description: >
           Fourchettes de prix (€/m²) et de loyer (€/m² par mois) des locaux professionnels par zone
@@ -196,7 +243,7 @@ sources:
                 columns: [code_cadastral, section, zone, code_type, etat]
       - name: ember_intensite_carbone
         description: >
-          Intensité carbone annuelle de la production électrique des pays de l'UE, en cycle de
+          Intensité carbone annuelle de la production électrique (UE, Royaume-Uni, Suisse), en cycle de
           vie (gCO₂e/kWh), ligne « Total generation » du fichier européen d'Ember (CC BY 4.0).
           Production du pays seulement : les échanges aux frontières n'y sont pas.
         data_tests:
@@ -366,17 +413,17 @@ sources:
         columns:
           - name: code_commune
             data_tests: [unique, not_null]
-      - name: ouvertures_sirene
+      - name: ouvertures_sirene_naf
         description: >
           Établissements employeurs ouverts par des sociétés commerciales depuis 2008, et nombre
-          encore actifs trois ans après, par commune, division NAF, type (`entreprise` : premier
+          encore actifs trois ans après, par commune, code NAF complet, type (`entreprise` : premier
           établissement d'une société nouvelle, `antenne` : établissement de plus) et année
           d'ouverture (Insee, base Sirene, Licence Ouverte 2.0). Agrégé à la lecture : ni nom, ni
           SIREN, ni ligne individuelle. Une activité reprise ou déménagée compte comme active.
         data_tests:
           - unique_combination:
               arguments:
-                columns: [code_commune, code_naf2, type_ouverture, annee]
+                columns: [code_commune, code_naf, type_ouverture, annee]
       - name: enedis_conso_secteurs_commune
         description: >
           Consommation annuelle des entreprises raccordées à Enedis, par commune et secteur, depuis

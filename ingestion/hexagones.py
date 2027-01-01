@@ -24,7 +24,7 @@ DEPARTEMENTS_OUTRE_MER = ("971", "972", "973", "974", "976")
 CASES_PAR_ENCART = 70
 MARGE_METROPOLE, MARGE_ENCART = 3, 2
 
-# Pays dont l'outil a les données : pour en ajouter un, son code ADM0_A3 ici et sa grille fine
+# Pays à grille fine, avec relief et maquettes ; les autres n'ont que leur tuile et leurs chiffres
 PAYS_ETUDIES = frozenset({"FRA"})
 # Une tuile du monde couvre environ 70 cases de la métropole : assez fin pour reconnaître un pays,
 # assez léger pour la page. L'Antarctique n'est pas un pays et étirerait la carte vers le sud.
@@ -437,6 +437,8 @@ class Monde:
     rayon_scene: float
     pays: dict[str, str]
     tuiles: list[TuileMonde]
+    # Pays de chaque terre voisine d'une grille fine, par grille, colonne et ligne
+    voisins: dict[tuple[int, int, int], str]
 
 
 # Tuiles grossières du monde entier ; celles que couvre une grille fine lui cèdent la place
@@ -451,10 +453,18 @@ def construire_monde(pays: list[Departement], grilles: list[Grille]) -> Monde:
         x, z = _scene_monde(metropole, *monde.centre_km(case.c, case.r))
         if not any(x0 <= x <= x1 and z0 <= z <= z1 for x0, z0, x1, z1 in emprises):
             tuiles.append(TuileMonde(x, z, case.departement))
+    terres = [(i, case) for i, g in enumerate(grilles) for case in g.cases if case.etranger]
+    codes = _localiser(
+        [(case.lon, case.lat) for _, case in terres],
+        {p.code: [list(anneau) for anneau in p.anneaux] for p in pays},
+    )
     return Monde(
         rayon_scene=RAYON_MONDE_KM * metropole.echelle,
         pays={p.code: p.nom for p in pays},
         tuiles=tuiles,
+        voisins={
+            (i, case.c, case.r): code for (i, case), code in zip(terres, codes, strict=True) if code
+        },
     )
 
 

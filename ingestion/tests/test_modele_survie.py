@@ -14,50 +14,51 @@ from ingestion import modele_survie as modele  # noqa: E402
 # Zones favorables et défavorables, avec du bruit : `effet` règle ce que le lieu change vraiment
 def _base(chemin: Path, effet: float) -> Path:
     alea = np.random.default_rng(3)
-    cohortes = (*modele.APPRENTISSAGE_JUGEMENT, modele.CHOIX, modele.JUGEMENT)
+    cohortes = range(modele.PREMIERE_COHORTE, modele.JUGEMENT + 1)
     lignes = []
     for cohorte in cohortes:
         for zone in range(120):
             ecart = float(alea.normal(0, 0.05))
-            for naf2, taux in (("56", 0.7), ("62", 0.85)):
+            for naf, taux in (("56.10A", 0.7), ("62.01Z", 0.85)):
                 ouvertures = int(alea.integers(5, 40))
                 actives = int(alea.binomial(ouvertures, np.clip(taux + effet * ecart, 0, 1)))
                 autres = [0.0] * (len(modele.VARIABLES_LIEU) - 2) + [None]
                 lignes.append(
-                    (cohorte, f"{zone:05d}", f"{zone % 24:02d}", naf2,
+                    (cohorte, f"{zone:05d}", f"{zone % 24:02d}", naf,
                      "antenne" if zone % 3 == 0 else "entreprise", ouvertures, actives, taux,
-                     ecart, *autres)
+                     0.0, ecart, *autres)
                 )  # fmt: skip
     colonnes = ", ".join(f"{v} double" for v in modele.VARIABLES_LIEU)
     with duckdb.connect(str(chemin)) as connection:
         connection.execute("create schema intermediaire")
         connection.execute(
             "create table intermediaire.fct_apprentissage_survie (cohorte integer,"
-            " code_insee_commune varchar, code_departement varchar, code_naf2 varchar,"
+            " code_insee_commune varchar, code_departement varchar, code_naf varchar,"
             " type_ouverture varchar,"
-            f" nb_ouvertures integer, nb_actives_3_ans integer, taux_secteur double, {colonnes})"
+            f" nb_ouvertures integer, nb_actives_3_ans integer, taux_secteur double,"
+            f" ecart_activite double, {colonnes})"
         )
         connection.executemany(
             "insert into intermediaire.fct_apprentissage_survie values"
-            f" ({', '.join(['?'] * (8 + len(modele.VARIABLES_LIEU)))})",
+            f" ({', '.join(['?'] * (9 + len(modele.VARIABLES_LIEU)))})",
             lignes,
         )
     return chemin
 
 
 def test_une_cohorte_n_apprend_que_d_issues_deja_connues() -> None:
-    for apprentissage, jugee in (
-        (modele.APPRENTISSAGE_CHOIX, modele.CHOIX),
-        (modele.APPRENTISSAGE_JUGEMENT, modele.JUGEMENT),
-    ):
-        assert max(apprentissage) + 3 < jugee
+    for jugee in (*modele.ESSAIS, modele.JUGEMENT):
+        assert max(modele.cohortes_connues(jugee)) == jugee - 4
+    # Déjà lue pour juger le modèle précédent
+    assert 2022 not in (*modele.ESSAIS, modele.JUGEMENT)
 
 
 def test_un_effet_du_lieu_est_retrouve(tmp_path: Path) -> None:
     base = _base(tmp_path / "effet.duckdb", effet=1.5)
-    choisi, mesures = modele.choisir(base)
+    choisi, essais = modele.choisir(base)
     assert choisi in modele.MODELES
-    assert mesures[modele.SECTEUR].gain == 0
+    assert set(essais) == set(modele.ESSAIS)
+    assert all(mesures[modele.SECTEUR].gain == 0 for mesures in essais.values())
 
     jugement = modele.juger(base, "logistique")
     m = jugement.methodes["logistique"]
@@ -88,6 +89,7 @@ def test_rang_a_activite_et_type_egaux() -> None:
         secteur=np.array(["56a", "56a", "62a", "62a"]),
         antenne=np.zeros(4),
         taux_secteur=np.full(4, 0.5),
+        ecart_activite=np.zeros(4),
         lieu=np.zeros((4, len(modele.VARIABLES_LIEU))),
     )
     # Le secteur 62 est mieux noté partout : seul l'ordre à l'intérieur du secteur compte
@@ -110,3 +112,14 @@ def test_commande(
     monkeypatch.setattr("sys.argv", ["modele_survie", "--jugement"])
     modele.main()
     assert "Gain du lieu, sociétés nouvelles" in capsys.readouterr().out
+
+
+def test_jugement_refuse_tant_que_la_cohorte_manque(tmp_path: Path) -> None:
+    base = _base(tmp_path / "base.duckdb", effet=1.5)
+    with duckdb.connect(str(base)) as connection:
+        connection.execute(
+            "delete from intermediaire.fct_apprentissage_survie where cohorte = ?",
+            [modele.JUGEMENT],
+        )
+    with pytest.raises(SystemExit, match="décembre 2027"):
+        modele.juger(base, "logistique")

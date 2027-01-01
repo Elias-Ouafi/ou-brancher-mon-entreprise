@@ -129,10 +129,11 @@ models:
 
   - name: fct_apprentissage_survie
     description: >
-      Grain : une commune, une division NAF, un type et une année d'ouverture (`cohorte`).
-      Table d'apprentissage du modèle de survie : une ligne par commune, division NAF, type et année
+      Grain : une commune, un code NAF complet, un type et une année d'ouverture (`cohorte`).
+      Table d'apprentissage du modèle de survie : une ligne par commune, code NAF, type et année
       d'ouverture (`cohorte`, depuis 2014). Cible : établissements encore actifs trois ans après,
-      sur le nombre d'ouvertures. Variables du lieu arrêtées au 1er janvier de la cohorte : écarts de survie passés
+      sur le nombre d'ouvertures. `ecart_activite` : fermetures passées du code NAF complet face à
+      sa division, en France entière. Variables du lieu arrêtées au 1er janvier de la cohorte : écarts de survie passés
       de la zone d'emploi et de la commune, sur trois cohortes aux trois ans finis avant cette date ;
       ouvertures des trois années précédentes ; salariés, surfaces d'activité et consommation des
       années précédentes. Limite : zones d'emploi dans leur tracé de 2020.
@@ -141,8 +142,10 @@ models:
     data_tests:
       - unique_combination:
           arguments:
-            columns: [cohorte, code_insee_commune, code_naf2, type_ouverture]
+            columns: [cohorte, code_insee_commune, code_naf, type_ouverture]
     columns:
+      - name: ecart_activite
+        data_tests: [not_null]
       - name: taux_secteur
         data_tests: [not_null]
       - name: code_departement

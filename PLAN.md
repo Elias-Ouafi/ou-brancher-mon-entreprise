@@ -1,7 +1,7 @@
 # Plan du projet
 
 Objectif : Aider les décideurs d'une entreprise à juger s'il est judicieux de s'implanter à une adresse donnée.
-Périmètre : la France (métropole, Corse, outre-mer), à la demande, en local. Ce fichier porte
+Périmètre : la France (métropole, Corse, outre-mer), et quelques critères dans l'UE, au Royaume-Uni et en Suisse, à la demande, en local. Ce fichier porte
 l'état, la suite et les décisions en vigueur ; le [README](README.md) dit comment s'en servir.
 
 ## Persona
@@ -104,27 +104,27 @@ conditions de travail ([Code du travail, L2312-8](https://code.travail.gouv.fr/c
 | Pôles de formation | Étudiants inscrits par commune (universités, écoles, lycées) à la dernière rentrée, d'au moins 3 000 sur le continent et 1 000 en Corse et outre-mer ; carte seulement | `ingestion/extract_main_oeuvre.py`, `fct_poles_formation` |
 | Coût du site | Postes chiffrés (énergie avec `--conso`, achat des locaux avec `--surface`) et postes manquants, sans total (`diagnose`, `compare`) | `couts_site` dans `ingestion/diagnostic/modeles.py` |
 | Tissu économique | Établissements et salariés (Insee, Flores 2024) de la commune et de sa zone d'emploi, premiers secteurs, et secteur du projet avec `--activite`, face à la France (`diagnose`, `compare`) | `ingestion/extract_tissu.py`, `fct_tissu_economique`, `zone_emploi_commune`, seed `dim_secteur_a17` |
-| Hors de France | Commande `europe` : prix et carbone moyens du pays dans l'UE-27, face à la France ; en Espagne, en Italie et aux Pays-Bas, survie à 3 ans de la région de l'adresse, face à son pays à activités égales, selon `--activite`, et diplômés du supérieur de la commune ; en Italie, prix et loyers des locaux de la commune par type | `ingestion/europe.py`, `regions_ue.py`, `extract_diplomes_ue.py`, `extract_omi.py`, `fct_pays_ue`, `fct_survie_region_ue`, `fct_diplomes_commune_ue`, `fct_prix_locaux_italie`, seeds `regions_italie`, `regions_pays_bas` |
+| Hors de France | Commande `europe` : prix et carbone moyens du pays (UE-27, Royaume-Uni, Suisse), face à la France ; dans onze pays, les critères de l'adresse que « Ordre des pays » dit affichés : survie à 3 ans de la région face à son pays, diplômés du supérieur, prix ou loyers des locaux (à défaut, terrain ou logement), puissance des postes au Portugal et dans une partie du Royaume-Uni | `ingestion/europe.py`, `regions_ue.py`, `extract_diplomes_ue.py`, `extract_voisins.py`, `extract_omi.py`, `fct_pays_ue`, `fct_survie_region_ue`, `fct_diplomes_commune_ue`, `fct_prix_locaux_italie`, `fct_valeurs_locatives`, `fct_reperes_ue`, `fct_puissance_postes_ue`, vues silver du même domaine, seeds `regions_italie`, `regions_pays_bas`, `regions_communes_ue`, `communes_belgique` |
 | Consommation par commune | Industrie et tertiaire raccordés à Enedis, par commune, secteur et année depuis 2011 ; sert au modèle d'implantation, aucune sortie ne l'affiche | `fct_conso_activite_commune` |
 | Entreprises voisines | Consommation Enedis par commune et à l'adresse, profils de charge réels (> 250 kVA) | `fct_conso_entreprises_*`, `profils_charge_reels` |
 | Permis d'activité | Permis d'industrie et d'entrepôt depuis 2013 (Sitadel), par commune en vigueur et par année ; surfaces par commune et année depuis 2002, pour le modèle d'implantation seulement ; `diagnose` compte ceux de 5 000 m² ou plus des cinq dernières années complètes, dans la commune et à 15 km | `ingestion/extract_sitadel.py`, `fct_permis_activite_commune`, `surfaces_activite_commune` |
 | Salariés par commune | Salariés du privé de l'industrie et de la logistique, par commune en vigueur et par année depuis 2006 (Urssaf) ; sert au modèle d'implantation, aucune sortie ne l'affiche | `ingestion/extract_main_oeuvre.py`, `salaries_activite_commune` |
 | Modèle d'implantation | Table d'apprentissage (commune × fenêtre de 3 ans, 2017, 2020 et 2023) avec test dbt contre les fuites du futur ; référence et moyenne de trois modèles (logistique, arbres boostés, forêt) évaluées ; conditions d'arrêt non tenues, donc rien d'affiché ; lien avec la consommation électrique mesuré | `fct_apprentissage_implantation`, `ingestion/modele_implantation.py`, `lien_electricite.py` |
 | Survie à 3 ans | Part des établissements employeurs de sociétés commerciales ouverts dans la zone d'emploi de 2018 à 2022 et encore actifs trois ans après, face à la France à activités égales, selon `--activite` (Insee, Sirene ; `essentiel`, `diagnose`, `compare`, fiche) ; pour information | `ingestion/extract_sirene.py`, `ouvertures_sirene`, `fct_survie_zone_emploi` |
-| Modèle de survie | 784 533 ouvertures de 2008 à 2022, par commune, activité, type et année, avec test dbt contre les fuites du futur ; régression logistique, arbres boostés et leur moyenne face au secteur, puis au secteur et à la zone ; gain du lieu établi mais faible, fiabilité non tenue, donc aucune probabilité affichée | `fct_apprentissage_survie`, `python -m ingestion.modele_survie --jugement` |
+| Modèle de survie | Ouvertures de 2008 à 2022 par commune, code NAF complet, type et année, avec test dbt contre les fuites du futur ; régression logistique, arbres boostés et leur moyenne, retenue, face à l'activité seule, puis à l'activité et à la zone ; essais sur quatre années d'ouvertures ; gain du lieu faible, fiabilité non tenue, donc aucune probabilité affichée | `fct_apprentissage_survie`, `python -m ingestion.modele_survie` |
 | Données | Médaillon bronze Parquet + `MERGE`, silver en vues, étoile écrite une fois en silver (dimensions `dim_*`, 10 faits `fct_*` au grain le plus fin), couche intermédiaire, gold ; grain écrit pour l'étoile et l'intermédiaire, unicité testée sur chaque modèle et chaque source ; `refresh` charge tout | `ingestion/`, `dbt/` |
 | Règles de calcul | Sept tests unitaires dbt (prix, locaux, coût horaire, carbone, ordres de grandeur) ; le TURPE, calculé en Python, a les siens dans `test_turpe.py` | `dbt/models/gold/_tests_unitaires.yml` |
 | Barèmes | Versions du TURPE et de l'accise gardées par snapshot ; aucune sortie ne les lit | `dbt/snapshots/`, schéma `historique` |
 | Métriques | Sept métriques MetricFlow sur l'étoile et le bilan journalier de gold, pour la démonstration | `dbt/models/semantique/` |
 | Stockage | Warehouse sans index, compacté à la fin de `refresh` ; Parquet réutilisé quand la source n'a pas changé | `ingestion/compactage.py`, `transform.py` |
-| Carte 3D | Deux vues aux mêmes tuiles (Décider, colorée par la survie à 3 ans de la zone d'emploi ; Territoire), monde en tuiles, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, pôles de formation, zone à 45 min et entrée d'autoroute de l'adresse, curseur horaire des îles, comparaison épinglée, soleil et ciel réglés par vue, reflets du ciel sur les maquettes et le verre, ombres à pénombre constante et ombre de contact sous les maquettes (les pièces animées n'en portent pas), textures PBR sur les maquettes et la roche, étalonnage de « Territoire », grain calculé sur le sol et la mer (discret dans « Décider »), arbres réduits à une silhouette vus de loin, bâtiment de l'adresse dont le cercle et l'antenne prennent la couleur de la décision, musique d'ambiance selon la conclusion, brume animée hors de la case choisie et de celles qui lui sont liées, liseré vert sur une voisine mieux notée, montrée dans la fiche à côté de la case choisie, liste de la case triée par importance, seules les villes des adresses et les chefs-lieux de région nommés sur la carte, fiche d'analyse repliable à critères dépliables, image calculée en 20 ms environ pendant un déplacement à 1 024 × 768 points et 27 ms à 1 920 × 1 080 sur une région, davantage à l'arrêt et sur la France entière (puce graphique intégrée, attente du GPU comprise), son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
+| Carte 3D | Deux vues aux mêmes tuiles (Décider, colorée par la survie à 3 ans de la zone d'emploi ; Territoire), monde en tuiles avec les chiffres de 28 pays au clic, cases en plateaux à talus, massifs, forêts et parcelles, maquettes détaillées par filière, pôle de fret et site, pôles de formation, zone à 45 min et entrée d'autoroute de l'adresse, curseur horaire des îles, comparaison épinglée, soleil et ciel réglés par vue, reflets du ciel sur les maquettes et le verre, ombres à pénombre constante et ombre de contact sous les maquettes (les pièces animées n'en portent pas), textures PBR sur les maquettes et la roche, étalonnage de « Territoire », grain calculé sur le sol et la mer (discret dans « Décider »), arbres réduits à une silhouette vus de loin, bâtiment de l'adresse dont le cercle et l'antenne prennent la couleur de la décision, musique d'ambiance selon la conclusion, brume animée hors de la case choisie et de celles qui lui sont liées, liseré vert sur une voisine mieux notée, montrée dans la fiche à côté de la case choisie, liste de la case triée par importance, seules les villes des adresses et les chefs-lieux de région nommés sur la carte, fiche d'analyse repliable à critères dépliables, image calculée en 20 ms environ pendant un déplacement à 1 024 × 768 points et 27 ms à 1 920 × 1 080 sur une région, davantage à l'arrêt et sur la France entière (puce graphique intégrée, attente du GPU comprise), son bref au clic sur une case, bouton « Image » | `reporting/carte.py`, `carte.html`, `ingestion/hexagones.py` |
 | Modèles Blender de la carte | 24 types de tuiles hexagonales à trois niveaux (socle à gradins vert, rouge ou noir selon l'avis, balises, contenu), pour la production, les accès, le territoire et les critères de l'adresse ; pièces communes (coques blanches, tours plantées, immeubles de bureaux, écolodges, véhicules, ouvrages), université à dôme et portique, tuile de l'adresse, bâtiment de l'entreprise et son halo, massifs, arbres ; versions détaillée et lointaine, plus les détails de 41 pièces, visibles de près seulement ; sept matières PBR, pièces répétées en instances | `infra/modeliser_carte.py`, `infra/tuiles_carte.py`, `infra/matieres_carte.py`, `reporting/modeles/carte.glb` |
 | Application | Fenêtre d'accueil (type de projet, jauge de puissance, ordres de grandeur proposés selon l'activité), une ou deux adresses, courbe de charge, parcours des critères en deux temps, rapport PDF, comparaison en CSV | `reporting/app.py`, `fct_ordres_grandeur_activite` |
 | Application Windows | `.zip` autonome, sans Python ni Java : base réduite aux tables lues, fonds de carte, licences | `infra/construire_windows.py`, `ingestion/export_app.py`, `reporting/lanceur.py` |
 | PDF et charte | PDF court (3 ou 4 pages selon les réponses des sources) et visuel : tuile 3D de l'application (dessin vectoriel en ligne de commande), vue aérienne à 20 cm par pixel, graphiques vectoriels ; charte commune (papier clair, vert, Spectral et Inter) | `reporting/implantation_pdf.py`, `charte.py` |
 | Démonstration | `demo` construit une base synthétique sans réseau, refaite quand les modèles dbt changent | `ingestion/demo.py` |
 | Épreuve | 20 adresses et leur conclusion attendue (zones d'activité, zones naturelles, plans de prévention, Corse, outre-mer) | `.claude/scripts/epreuve.py` |
-| Qualité | 1 045 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
+| Qualité | 1 105 tests sans réseau, couverture 95 % (plancher 92,5 %), sorties de référence figées, pannes des sources jouées, CI Ubuntu et Windows | `ingestion/tests/`, `.claude/scripts/verifier.py` |
 
 ## Prochaines étapes
 
@@ -134,29 +134,29 @@ existe en open data officiel (skill `nouvelle-source`).
 
 | N° | Étape | Statut | Ce qu'elle apporterait | Condition |
 |---|---|---|---|---|
-| 1 | Modèle de survie : suivre le niveau national récent | Piste | Corriger sa fiabilité, seule condition non tenue : la survie nationale bouge d'une année à l'autre et le modèle, appris sur des années closes, la suit en retard. Avec le niveau exact, le gain sur le secteur passe de 0,30 à 0,73 % en 2018 et de 0,75 à 1,08 % en 2020, sans changement en 2019 et 2021 : c'est un plafond, ce niveau n'étant pas connu d'avance | Remplacer ce niveau par la survie à 1 et 2 ans des ouvertures récentes, lisible dans les mêmes fichiers Sirene ; activité plus fine en second. Effet du lieu séparé pour les antennes : essayé, sans gain établi. Jugement unique sur les ouvertures de 2023, en décembre 2027 ; aucun affichage avant |
+| 1 | Modèle de survie : jugement sur les ouvertures de 2023 | En attente | Dire si une probabilité peut s'afficher. Le niveau national de l'année reste la cause du défaut de fiabilité : le remplacer par la survie à 1 et 2 ans des ouvertures récentes a été essayé et dégrade 2019 et 2020, quand les fermetures ont baissé ; la forme juridique et un modèle de risque par année d'âge n'apportent rien de net | Fichier Sirene de décembre 2027 ; un seul passage de `modele_survie --jugement`, aucun affichage avant |
 | 2 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
-| 3 | Extension internationale | À faire | Les critères de l'adresse hors de France, un pays à la fois (« Ordre des pays »). Espagne, Italie et Pays-Bas affichent la survie et les diplômés, l'Italie aussi les prix des locaux ; le suivant est l'Irlande. Pays nordiques et États-Unis non classés | Puissance disponible (Espagne, Pays-Bas) : accord écrit de la CNMC et de Netbeheer Nederland sur la réutilisation. Diplômés à 45 min : un calcul de zone hors de France, celui de l'IGN s'y arrêtant. Prix par zone (Italie, pays nordiques) : jeton ENTSO-E, contours des zones et droit de réutiliser les prix, non confirmé |
+| 3 | Extension internationale | En attente | Les critères qui manquent encore à l'adresse dans les onze pays (« Ordre des pays »), la puissance disponible d'abord, affichée au Portugal et dans une partie du Royaume-Uni seulement. Pays nordiques et États-Unis non classés | Puissance disponible : accord écrit de la CNMC (Espagne) et de Netbeheer Nederland (Pays-Bas) sur la réutilisation ; compte à créer chez UK Power Networks, SP Energy Networks et Electricity North West (Royaume-Uni). Diplômés à 45 min : un calcul de zone hors de France, celui de l'IGN s'y arrêtant. Prix par zone (Italie, pays nordiques) : jeton ENTSO-E, contours des zones et droit de réutiliser les prix, non confirmé |
 
 ### Ordre des pays
 
 Le rang suit les données ouvertes qui portent la décision : survie à 3 ans, diplômés par commune, puissance disponible pour
-consommer, prix des locaux. Le prix de l'électricité et le carbone, nationaux, existent déjà pour l'UE-27. À données égales, la survie
-complète passe devant ; les pays hors UE viennent après, car il leur faut aussi un prix et un facteur carbone. C'est un jugement de synthèse.
+consommer, prix des locaux. Le prix de l'électricité et le carbone, nationaux, sont affichés pour les onze pays. À données égales, la survie
+complète passe devant ; les pays hors UE viennent après. C'est un jugement de synthèse.
 
-| Rang | Pays | Survie à 3 ans (régions NUTS 3) | Diplômés par commune | Puissance disponible | Prix des locaux |
+| Rang | Pays | Survie à 3 ans | Diplômés | Puissance disponible | Prix des locaux |
 |---|---|---|---|---|---|
-| 1 | Espagne | Affichée, 58 sur 59 (El Hierro : moins de 100 créations) | Affichés, 8 131 communes, recensement 2021 ([INE](https://www.ine.es/jaxi/files/tpx/es/csv_bdsc/55249.csv?nocab=1), CC BY 4.0) | Publiée, licence non établie : [CNMC](https://www.cnmc.es/prensa/mapas-capacidad-redes-electricas-20260415), 6 237 couples poste et tension du réseau de distribution ; e-distribución et REE écartés, usage commercial interdit | Non trouvé ; à défaut, prix du sol urbain par province ([ministère du Logement](https://datos.gob.es/es/catalogo/e05233601-precio-medio-del-suelo), CC BY 4.0) |
+| 1 | Espagne | Affichée, 58 sur 59 (El Hierro : moins de 100 créations) | Affichés, 8 131 communes, recensement 2021 ([INE](https://www.ine.es/jaxi/files/tpx/es/csv_bdsc/55249.csv?nocab=1), CC BY 4.0) | Publiée, licence non établie : [CNMC](https://www.cnmc.es/prensa/mapas-capacidad-redes-electricas-20260415), 6 237 couples poste et tension du réseau de distribution ; e-distribución et REE écartés, usage commercial interdit | Non trouvé ; à défaut, terrain urbain affiché, 50 provinces, 2026-T3 ([ministère du Logement](https://datos.gob.es/es/catalogo/e05233601-precio-medio-del-suelo), CC BY 4.0) |
 | 2 | Italie | Affichée, 107 sur 107 | Affichés, 7 896 communes, 2025 ([Istat](https://esploradati.istat.it), [CC BY 4.0](https://www.istat.it/note-legali/)) | Non trouvé ; Terna ne publie que des demandes de raccordement, usage commercial interdit | Affichés, ventes et loyers de 2026-S1, fourchette par commune ([OMI](https://www.agenziaentrate.gov.it/portale/catalogo-dati-omi), CC BY) ; API non documentée, contours des zones refusés à l'échelle du pays |
-| 3 | Pays-Bas | Affichée, 40 sur 40, dont 15 recalculées | Affichés, 341 communes, 2024 provisoire (CBS, [86232NED](https://datasets.cbs.nl/odata/v1/CBS/86232NED/Properties), CC BY 4.0) | Publiée par code postal, licence non établie : [carte nationale](https://capaciteitskaart.netbeheernederland.nl) | Non trouvé : valeur fiscale totale par commune seulement |
-| 4 | Irlande | Oui, 8 sur 8 | À confirmer (CSO, petites zones) | Oui, [carte d'ESB Networks](https://esbnetworks.ie/network-capacity-map), demande comprise | Non trouvé |
-| 5 | Portugal | Oui, 26 sur 26 | À confirmer (INE) | Partielle : [charge horaire des postes](https://e-redes.opendatasoft.com/explore/dataset/diagrama-de-carga-de-subestacao) (E-REDES, CC BY 4.0), pas la capacité | Non trouvé |
-| 6 | Autriche | Oui, 35 sur 35 | Oui, avec les établissements ([Statistik Austria](https://data.statistik.gv.at/web/catalog.jsp)) | Non trouvé | Non trouvé |
-| 7 | Allemagne | Oui, presque tous les arrondissements | Oui, sur échantillon ([Zensus 2022](https://www.destatis.de/zensus2022)) | Non : publication prévue par un projet de loi | Non vérifié |
-| 8 | Belgique | Non : absente d'Eurostat, [trois régions chez Statbel](https://statbel.fgov.be/en/themes/enterprises/vat-registered-businesses/survivals-vat-registered-enterprises) | Oui ([Statbel](https://statbel.fgov.be/en/themes/census/education/level-education)) | Approximative ([Elia](https://www.elia.be/customers/connection/grid-hosting-capacity)) | À confirmer (Statbel, par type de bien) |
-| 9 | Luxembourg | Une seule région : ne départage rien | Oui ([Statec](https://statistiques.public.lu/en/recensement/niveaux-education-population-luxembourg.html)) | Non vérifié | Appartements seulement |
-| 10 | Royaume-Uni | Oui, par autorité locale ([ONS](https://www.ons.gov.uk/explore-local-statistics/indicators/business-survival-three-year), OGL) | Non vérifié | Oui, par gestionnaire ([UK Power Networks](https://ukpowernetworks.opendatasoft.com/explore/dataset/ukpn-capacity-heatmap/), CC BY 4.0) | Non vérifié |
-| 11 | Suisse | Non : absente d'Eurostat | Non vérifié | Indicative (Swissgrid) | Non vérifié |
+| 3 | Pays-Bas | Affichée, 40 sur 40, dont 15 recalculées | Affichés, 341 communes, 2024 provisoire (CBS, [86232NED](https://datasets.cbs.nl/odata/v1/CBS/86232NED/Properties), CC BY 4.0) | Publiée par code postal, licence non établie : [carte nationale](https://capaciteitskaart.netbeheernederland.nl) | Non trouvé ; à défaut, valeur fiscale moyenne des logements affichée, 342 communes, 2026 (CBS, [85036NED](https://opendata.cbs.nl/statline/#/CBS/nl/dataset/85036NED/table), CC BY 4.0) |
+| 4 | Irlande | Affichée, 8 sur 8 | Affichés, 31 conseils, recensement 2022 ([CSO](https://data.cso.ie/table/SAP2022T10T4CTY), CC BY 4.0) | Publiée, licence non établie : [carte d'ESB Networks](https://esbnetworks.ie/network-capacity-map), demande comprise | Loyers fiscaux affichés, 29 conseils sur 31, sans Cork (ville et comté), non réévaluée ([Tailte Éireann](https://data.gov.ie/dataset/tailte_eireann_valuation_api), CC BY 4.0) |
+| 5 | Portugal | Affichée, 26 sur 26 | Affichés en part seulement, 308 communes, recensement 2021 ([INE](https://dados.gov.pt), CC BY) | Affichée, 397 postes dans 198 communes du continent, 2025 ([E-REDES](https://e-redes.opendatasoft.com/explore/dataset/carga-na-subestacao), CC BY 4.0) | Non trouvé |
+| 6 | Autriche | Affichée, 34 sur 35 (Lungau : moins de 100 créations) | Affichés, 2 093 communes, 2024 ([Statistik Austria](https://data.statistik.gv.at/web/meta.jsp?dataset=OGDEXT_AEST_GEMTAB_1), CC BY 4.0) | Non trouvé | Non trouvé ; à défaut, terrain à bâtir affiché par commune ou district, 2025 ([Statistik Austria](https://www.statistik.at/impressum), réutilisation permise avec la source) |
+| 7 | Allemagne | Affichée, 386 arrondissements sur 400 | Affichés, 845 communes et 400 arrondissements, sur échantillon ([Zensus 2022](https://www.destatis.de/zensus2022), reproduction permise avec la source) | Non : publication prévue par un projet de loi | Non trouvé ; à défaut, terrain prêt à bâtir affiché, 396 arrondissements, 2025 ([offices statistiques](https://www.regionalstatistik.de/genesis/online?operation=table&code=61511-01-03-4), dl-de/by-2-0) |
+| 8 | Belgique | Non disponible : absente d'Eurostat, et Statbel ne publie par région que des taux sans fichier libre ; à défaut, radiations de la TVA affichées, 3 régions, 2025 ([Statbel](https://bestat.statbel.fgov.be), CC BY 4.0) | Affichés, 583 communes, 2023 ([Statbel](https://statbel.fgov.be/en/themes/census/education/level-education), CC BY 4.0) | Approximative ([Elia](https://www.elia.be/customers/connection/grid-hosting-capacity)), sans donnée à télécharger | Non trouvé ; à défaut, prix médian des maisons affiché, 466 communes, dernier trimestre publié ([Statbel](https://statbel.fgov.be/en/themes/housing/real-estate), CC BY 4.0) |
+| 9 | Luxembourg | Une seule région : ne départage rien, la sortie le dit | Non disponibles : carte et PDF seulement ([Statec](https://statistiques.public.lu/en/recensement/niveaux-education-population-luxembourg.html)) | Non trouvé | Appartements seulement |
+| 10 | Royaume-Uni | Affichée, 357 districts sur 361 ([ONS](https://www.ons.gov.uk/businessindustryandtrade/business/activitysizeandlocation/datasets/businessdemographyreferencetable), OGL) | Affichés, 346 districts, sur échantillon ([ONS, Nomis](https://www.nomisweb.co.uk), OGL), et 11 districts d'Irlande du Nord, recensement 2021 ([NISRA](https://data.nisra.gov.uk), OGL) | Affichée pour deux gestionnaires, 1 368 postes : [Northern Powergrid](https://northernpowergrid.opendatasoft.com/explore/dataset/heatmapdatatable/) (licence ouverte propre) et [SSEN](https://data.ssen.co.uk) (CC BY 4.0). Ailleurs, derrière un compte ([UK Power Networks](https://ukpowernetworks.opendatasoft.com/explore/dataset/ukpn-capacity-heatmap/)) ou un contrôle anti-robot (National Grid) | Loyers fiscaux affichés en Angleterre et au pays de Galles ([VOA](https://www.gov.uk/government/statistics/non-domestic-rating-business-floorspace-march-2026), OGL) |
+| 11 | Suisse | Affichée, 26 cantons ([OFS](https://opendata.swiss/fr/dataset/uberlebensrate-neu-gegrundeter-unternehmen-nach-kantonen3), libre avec la source) | Affichés, 26 cantons, sur échantillon (OFS, libre avec la source) | Indicative (Swissgrid) | Non trouvé ; à défaut, loyer des logements par canton affiché, 2024 ([OFS](https://opendata.swiss/fr/dataset/durchschnittlicher-mietpreis-pro-m2-in-franken-nach-zimmerzahl-und-kanton2), libre avec la source) |
 
 - Survie : Eurostat, [`bd_hgnace_r`](https://ec.europa.eu/eurostat/databrowser/view/bd_hgnace_r/default/table), 11 groupes d'activités, entreprises
   créées en 2021 et actives en 2024. Une seule génération, avec ou sans salarié : ce n'est pas la mesure affichée en France. Dans le commerce, elle va de
@@ -167,22 +167,32 @@ complète passe devant ; les pays hors UE viennent après, car il leur faut auss
 
 ## KPI et métriques
 
-**Modèle de survie** : l'emplacement change-t-il les chances d'être encore ouvert trois ans après ? Appris sur les ouvertures de
-2014 à 2018, jugé une seule fois sur celles de 2022. Une probabilité ne s'affiche que si toutes les conditions sont tenues.
+**Modèle de survie** : l'emplacement change-t-il les chances d'être encore ouvert trois ans après ? Une cohorte d'ouvertures n'apprend que de
+celles dont les trois ans étaient finis avant elle. Quatre essais, sur les ouvertures de 2018, 2019, 2020 et 2021, choisissent le modèle ; celles de
+2023 le jugeront une seule fois. Une probabilité ne s'affiche que si toutes les conditions sont tenues au jugement.
 
-| KPI | Définition | Seuil | Résultat (intervalle à 95 %) |
+L'activité se lit au code NAF complet : ses fermetures passées face à sa division, en France entière, avec le même lissage que les autres écarts.
+
+| Gain sur la division d'activité seule (baisse de la log-perte) | 2018 | 2019 | 2020 | 2021 | Moyenne |
+|---|---|---|---|---|---|
+| Modèle sans le code complet | +0,31 % | +0,68 % | +0,76 % | +0,88 % | +0,66 % |
+| Code complet seul, sans le lieu | +0,88 % | +0,62 % | +0,85 % | +1,19 % | +0,89 % |
+| Modèle retenu | +0,91 % | +1,27 % | +1,51 % | +1,95 % | +1,41 % |
+
+Face au modèle sans code complet, le gain est établi chaque année (intervalles à 95 % de +0,36 à +1,25 %).
+
+| KPI | Définition | Seuil | Essais du modèle retenu |
 |---|---|---|---|
-| Apport du lieu | Baisse de la log-perte face au secteur seul | > 0 | +1,19 % (0,35 à 2,35) : tenu |
-| Apport dans un département jamais vu | Même mesure, départements entiers mis de côté | > 0 | +0,97 % (0,28 à 1,84) : tenu |
-| Mieux qu'une simple moyenne | Même mesure, face au taux passé du secteur dans la zone d'emploi | > 0 | +0,54 % (0,08 à 1,23) : tenu |
-| Écart utile | Survie observée du cinquième de lieux le mieux noté moins celle du moins bien noté, à activité et type égaux | ≥ 5 points | 5,7 (3,4 à 10,3) : tenu |
-| Fiabilité du chiffre | Fermetures observées ÷ annoncées, par dixième | 0,8 à 1,25 partout | 0,79 à 1,27 : **non tenu** |
+| Apport du lieu | Baisse de la log-perte face à l'activité seule, au code complet | > 0 | +0,53 % en moyenne ; établi en 2019, 2020 et 2021, pas en 2018 (+0,03 %) |
+| Apport dans un département jamais vu | Même mesure, départements entiers mis de côté | > 0 | +0,59 à +0,65 % de 2019 à 2021, −0,05 % en 2018 |
+| Mieux qu'une simple moyenne | Même mesure, face au taux passé de l'activité dans la zone d'emploi | > 0 | +0,53 % contre +0,37 % en moyenne ; en dessous en 2018 |
+| Écart utile | Survie observée du cinquième de lieux le mieux noté moins celle du moins bien noté, à activité et type égaux | ≥ 5 points | 3,8 à 5,1 : tenu en 2021 seulement |
+| Fiabilité du chiffre | Fermetures observées ÷ annoncées, par dixième | 0,8 à 1,25 partout | 0,63 à 1,28 : **non tenu**, sauf en 2021 |
 
-Les seuils de 5 points et de 0,8 à 1,25 sont des objectifs de projet. Lecture hors protocole, faite après le jugement : le gain vient des
-sociétés nouvelles (+1,84 %) et n'est pas établi pour une antenne (−0,07 %, de −0,37 à +0,21) ; la Seine-Saint-Denis en porte plus de la
-moitié. L'activité et le type d'ouverture apportent environ trois fois plus que le lieu. Répondre « actif » partout donne 90,2 % d'exactitude
-sur 2022 : cette mesure est exclue. Les ouvertures de 2022 ont servi : le prochain jugement porte sur celles de 2023, lisibles dans le
-fichier Sirene de décembre 2027.
+Les seuils de 5 points et de 0,8 à 1,25 sont des objectifs de projet. 2018 n'apprend que d'une cohorte, celle de 2014. Le gain du lieu vient des
+sociétés nouvelles (+0,9 à +1,1 % de 2019 à 2021) et n'est établi pour une antenne aucune année. Choisir le modèle sur ces quatre années rend leurs
+résultats un peu flatteurs : seul le jugement de 2023 tranchera. Les ouvertures de 2022 ont jugé le modèle sans code complet (fiabilité de 0,79 à 1,27,
+non tenue) : elles ne servent plus. Répondre « actif » partout donne environ 90 % d'exactitude : cette mesure est exclue.
 
 **Fait affiché à la place** : la survie observée dans la zone d'emploi, pour 99,4 % des communes (34 664 sur 34 875), sinon
 « non évalué » ; moins de 0,01 s ajouté à `essentiel`.
@@ -234,6 +244,8 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 - Warehouse : pas de clé primaire, dont l'index pèse près d'un tiers de la base ; l'unicité tient à la fusion et à un test dbt.
 - Silver en vues, sauf l'étoile (`silver/etoile`), écrite une fois en tables, et `prix_entreprises`. Un fait n'entre dans l'étoile que si gold ou une
   sortie le lit. L'application Windows ne copie pas les vues : toute table silver qu'elle lit figure dans `SILVER_INCLUS`.
+- Hors de France, silver type et met au même format les sources de chaque pays et écarte les parutions passées, que le `MERGE` garde en bronze ; gold compare au
+  pays. Un code de région ne vaut qu'avec son pays : LU est le Luxembourg et le canton de Lucerne.
 - Gold : les tables de décision seulement, bâties sur les faits, jamais une copie d'un fait.
 - Intermédiaire : étapes d'un modèle illisible d'une traite, calculs horaires et tables d'apprentissage ; aucune sortie ne la lit.
 - Chaque sortie donne la date de chargement de ses sources ; au-delà de 45 jours, elle demande un `refresh`.
@@ -282,15 +294,29 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
 - Ordres de grandeur proposés au formulaire : un site courant du pays, à deux chiffres significatifs, avec sa source ; champ vide sans source officielle sous licence ouverte (data center). Une valeur
   saisie n'est jamais remplacée ; puissance ou consommation saisie, l'autre n'est plus proposée. Le rapport dit ce qui n'a pas été saisi.
 - Corse et outre-mer : gestionnaire insulaire à toute puissance ; seuils de 20 et 40 MW dits indicatifs.
-- UE-27 : prix et carbone en moyennes nationales seulement ; hors UE refusé.
+- Prix et carbone hors de France : moyennes nationales seulement ; un pays hors de l'UE, du Royaume-Uni et de la Suisse est refusé. Royaume-Uni : DESNZ, mêmes
+  tranches qu'Eurostat, taxe climatique comprise, moyenne des quatre derniers trimestres. Suisse : ElCom, médiane des tarifs communaux du profil
+  le plus proche de la tranche, rien au-delà de 20 000 MWh. Les deux sont convertis au change moyen d'Eurostat.
 - Survie hors de France : effectifs d'Eurostat (survivantes ÷ créations), jamais le taux publié, absent des 15 régions néerlandaises dont le
   code change entre 2021 et 2024 ; le quotient redonne les taux publiés. Pour ces régions, la sortie dit que le périmètre a pu bouger. Face au pays,
   jamais à la France ni à un autre pays. Mêmes seuils qu'en France : 100 créations, deux erreurs types.
-- Région d'une adresse hors de France : services nationaux sous CC BY 4.0 (IGN espagnol, CBS sur PDOK), lus à la demande ; en Italie, codes de la
-  commune dans OpenStreetMap, puis liste de l'Istat. Contours européens GISCO exclus : usage commercial interdit. Une province, une île,
+  Royaume-Uni (ONS) et Suisse (OFS) : toutes activités seulement, donc un écart peut venir des activités créées ; la Suisse ne publie que des taux, aucun
+  écart n'y est jugé. Les districts anglais fondus en 2023 sont additionnés.
+- Région d'une adresse hors de France : services nationaux sous CC BY 4.0 (IGN espagnol, CBS sur PDOK), lus à la demande, comme les conseils irlandais (Tailte Éireann) et les districts
+  britanniques (ONS, OGL) ; ailleurs, codes de la commune dans OpenStreetMap, puis liste de l'Istat (Italie) ou correspondance d'Eurostat entre communes et régions ; en Belgique, le nom néerlandais. Contours européens GISCO exclus : usage commercial interdit. Une province, une île,
   une vallée ou un lac ne reçoit aucun chiffre local : son centre tombe dans une commune quelconque. La ville du même nom passe devant.
 - Diplômés hors de France : habitants de la commune, face à leur pays seulement, car les âges comptés changent (15 ans et plus en Espagne, 9 ans et
-  plus en Italie, 15 à 74 ans aux Pays-Bas, estimation provisoire sur échantillon).
+  plus en Italie, 15 à 74 ans aux Pays-Bas, estimation provisoire sur échantillon ; 16 à 64 ans au Royaume-Uni, 25 ans et plus en Suisse, 15 ans et plus en
+  Irlande, en Autriche, en Allemagne et en Belgique). Le Portugal ne publie qu'une part. Le territoire est le canton en Suisse, le conseil en Irlande, le district au
+  Royaume-Uni, et l'arrondissement pour une commune allemande que le recensement ne détaille pas. Irlande du Nord : recensement de 2021,
+  16 ans et plus, comparé à l'Irlande du Nord seule, l'enquête britannique ne comptant ni les mêmes âges ni la même année.
+- Repères de remplacement hors de France : quand aucun prix de locaux n'est publié, le terrain à bâtir (Espagne, Autriche, Allemagne), sinon le logement
+  (Belgique, Pays-Bas, Suisse), face à la moyenne du pays ou, faute de moyenne publiée, à sa commune médiane. Toujours annoncé « à défaut » : il dit si le lieu est
+  cher pour son pays, pas le prix d'un bureau. Vienne : médiane de ses arrondissements. Belgique : radiations de la TVA d'une année rapportées aux assujettis, pas une survie.
+- Puissance hors de France : celle que le gestionnaire publie par poste source, indicative. Portugal : la plus faible de l'hiver et de l'été, postes de la
+  commune. Royaume-Uni : les trois postes les plus proches, à 5 km au plus (choix de l'outil), l'adresse pouvant dépendre d'un autre poste ou gestionnaire.
+- Loyers au Royaume-Uni et en Irlande : valeurs locatives fiscales, affichées avec leur date d'évaluation (avril 2021 en Angleterre et au pays de Galles ; de 2011 à 2022
+  selon le conseil irlandais), jamais données pour le loyer du jour. Irlande : médiane des surfaces de l'usage principal, sans réserves ni parkings.
 - Locaux en Italie : estimations de l'OMI dans l'état courant de chaque zone (pour un commerce, sa position) ; 0 vaut « non coté » ; fourchette et médiane des zones de la commune, face à la médiane des
   zones du pays. La zone de l'adresse n'est pas située. Bureaux, commerces, hangars et ateliers, locaux industriels.
 - Écrêtage : capacité minimale, sans pertes ni dimensionnement de batterie ; aucun rendement ni coût, faute de source.
@@ -334,6 +360,8 @@ départager deux modèles. Tout nouveau modèle se juge sur une période qu'aucu
   établi, grise si non évalué. Une case prend la zone de la commune la plus proche de son centre, celle de l'adresse la zone de l'adresse. Un constat, ni l'effet du
   lieu ni les chances du projet. La note électrique d'une case se lit dans la fiche, indicative.
 - Les deux vues portent les mêmes tuiles ; seuls le sol et le paysage changent.
+- Hors de France : une teinte mauve par étendue des données, jamais par résultat, et une fiche de pays au clic. La survie s'y lit entre les régions du pays, pas d'un pays
+  à l'autre ; les chiffres d'une adresse viennent de la commande `europe`. Vus de près, les voisins restent gris.
 - Pôles de formation : pour information, hors verdict ; ils disent où l'on forme, pas qui est disponible. Les communes d'une
   même case s'additionnent ; campus à l'étranger écartés.
 - Zone à 45 min : contour de l'IGN, enclaves non tracées, arrêté à la frontière ; il ne sort que sur la carte, pas en JSON.

@@ -1,9 +1,11 @@
 {#- Lissage : un taux calculé sur peu d'ouvertures est ramené vers la moyenne. 150 ouvertures valent
     un écart-type de 3 points entre lieux ; fixé avant tout essai, jamais réglé -#}
 {%- set lissage = 150 %}
+{#- Le même lissage compté en fermetures : 150 ouvertures en donnent une vingtaine -#}
+{%- set lissage_fermetures = 20 %}
 {%- set premiere_cohorte = 2014 %}
 
--- Une ligne par commune, division d'activité, type et année d'ouverture : combien ont survécu, et ce
+-- Une ligne par commune, code d'activité, type et année d'ouverture : combien ont survécu, et ce
 -- qu'on savait du lieu au 1er janvier de cette année
 with ouvertures as (
     select o.*, zone.code_zone_emploi
@@ -42,9 +44,25 @@ taux_secteur as (
 
 -- Écart entre la survie observée et celle qu'aurait eue la France avec les mêmes activités
 ecarts as (
-    select p.*, p.nb_actives_3_ans - p.nb_ouvertures * t.taux as ecart
+    select
+        p.*,
+        p.nb_actives_3_ans - p.nb_ouvertures * t.taux as ecart,
+        p.nb_ouvertures * (1 - t.taux) as fermetures_attendues
     from passe as p
     inner join taux_secteur as t using (cohorte, type_ouverture, code_naf2)
+),
+
+-- Une division réunit des métiers très inégaux (restaurant et traiteur) : le code complet dit
+-- lesquels ferment plus que leur division. En rapport de fermetures, positif quand on ferme moins
+ecart_activite as (
+    select
+        cohorte,
+        type_ouverture,
+        code_naf,
+        -ln((sum(nb_ouvertures - nb_actives_3_ans) + {{ lissage_fermetures }})
+            / (sum(fermetures_attendues) + {{ lissage_fermetures }})) as ecart
+    from ecarts
+    group by all
 ),
 
 ecart_zone as (
@@ -120,12 +138,14 @@ select
     o.code_insee_commune,
     {{ code_departement('o.code_insee_commune') }} as code_departement,
     o.code_zone_emploi,
+    o.code_naf,
     o.code_naf2,
     o.type_ouverture,
     o.nb_ouvertures,
     o.nb_actives_3_ans,
     o.annee - 4 as derniere_cohorte_connue,
     coalesce(ts.taux, tt.taux) as taux_secteur,
+    coalesce(ea.ecart, 0) as ecart_activite,
     coalesce(ez.ecart, 0) as ecart_zone,
     coalesce(ezs.ecart, 0) as ecart_zone_secteur,
     coalesce(ec.ecart, 0) as ecart_commune,
@@ -151,6 +171,10 @@ left join taux_secteur as ts
     on ts.cohorte = o.annee
     and ts.type_ouverture = o.type_ouverture
     and ts.code_naf2 = o.code_naf2
+left join ecart_activite as ea
+    on ea.cohorte = o.annee
+    and ea.type_ouverture = o.type_ouverture
+    and ea.code_naf = o.code_naf
 left join ecart_zone as ez
     on ez.cohorte = o.annee and ez.code_zone_emploi = o.code_zone_emploi
 left join ecart_zone_secteur as ezs

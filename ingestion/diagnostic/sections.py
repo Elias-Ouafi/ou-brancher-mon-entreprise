@@ -574,7 +574,7 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
     if d.survie is not None:
         texte(s, f"Survie à 3 ans : {ligne_survie(d.survie, d.activite)}")
         limite(s, "survie_3_ans")
-    elif "ouvertures_sirene" in d.chargements:
+    elif "ouvertures_sirene_naf" in d.chargements:
         texte(s, "Survie à 3 ans : non évaluée, trop peu d'ouvertures dans la zone d'emploi.")
     if d.nb_zones_activite is not None:
         texte(

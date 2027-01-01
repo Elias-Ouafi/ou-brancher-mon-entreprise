@@ -25,6 +25,10 @@ _COLONNES = {
 }
 
 
+# Hors de l'Union, mais couverts par la commande `europe`
+VOISINS = {"CHE", "GBR"}
+
+
 class EmberError(ExtractionError):
     pass
 
@@ -44,7 +48,7 @@ def lire_csv(contenu: bytes) -> list[dict[str, Any]]:
         for ligne in lecteur
         if ligne["Electricity source"] == "Total generation"
         and ligne["Area type"] == "Country or economy"
-        and ligne["EU member"] == "True"
+        and (ligne["EU member"] == "True" or ligne["ISO 3 code"] in VOISINS)
         and ligne["Emissions intensity (gCO2e/kWh)"]
     ]
 
