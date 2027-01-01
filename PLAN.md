@@ -153,9 +153,10 @@ existe en open data officiel (skill `nouvelle-source`).
 | 16 | Écart de survie avec marge d'incertitude | Piste | Dire si la zone fait mieux ou moins bien que la France à activité égale, et avec quelle certitude : modèle spatial bayésien (BYM2) par zone d'emploi, comparé au lissage actuel. Aujourd'hui, la sortie dit « plus », « comme » ou « moins qu'en France » à deux erreurs types, sans marge affichée ni emprunt aux zones voisines | Meilleur que le lissage actuel sur les essais 2018 à 2021 et marges justes (un intervalle à 90 % contient environ 90 % des cas) ; règles fixées avant l'essai |
 | 17 | TabICLv2 face au modèle de survie | Piste | Savoir si un modèle pré-entraîné tire plus du lieu | Mêmes variables, mêmes quatre essais et mêmes départements mis de côté ; prise en charge des effectifs pondérés et du volume (près de 200 000 ouvertures apprises pour l'essai 2021) vérifiée d'abord ; un seul essai |
 | 18 | Description du projet en langage courant | Piste | Remplir le formulaire sans jargon : un LLM propose les champs, l'utilisateur les valide | Facultatif, aucun texte envoyé à un service tiers sans accord, aucune conclusion produite par le LLM |
-| 19 | Modèle de survie : jugement sur les ouvertures de 2023 | En attente | Dire si une probabilité peut s'afficher. Le niveau national de l'année reste la cause du défaut de fiabilité : le remplacer par la survie à 1 et 2 ans des ouvertures récentes a été essayé et dégrade 2019 et 2020, quand les fermetures ont baissé ; la forme juridique et un modèle de risque par année d'âge n'apportent rien de net | Fichier Sirene de décembre 2027 ; un seul passage de `modele_survie --jugement`, aucun affichage avant |
-| 20 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
-| 21 | Extension internationale | En attente | Les critères qui manquent encore à l'adresse dans les onze pays (« Ordre des pays »), la puissance disponible d'abord, affichée au Portugal et dans une partie du Royaume-Uni seulement. Pays nordiques et États-Unis non classés | Puissance disponible : accord écrit de la CNMC (Espagne) et de Netbeheer Nederland (Pays-Bas) sur la réutilisation ; compte à créer chez UK Power Networks, SP Energy Networks et Electricity North West (Royaume-Uni). Diplômés à 45 min : un calcul de zone hors de France, celui de l'IGN s'y arrêtant. Prix par zone (Italie, pays nordiques) : jeton ENTSO-E, contours des zones et droit de réutiliser les prix, non confirmé |
+| 19 | Maghreb et Moyen-Orient | Piste | Étudier une adresse hors d'Europe avec les critères de la commande `europe` (« Maghreb et Moyen-Orient », plus bas) : prix et carbone de l'électricité d'abord, puis survie, diplômés et prix des locaux là où ils sont publiés | Pays par pays : source officielle, licence ouverte et fichier lisible par un programme vérifiés avant de coder ; « non disponible » sinon. Un chiffre se lit face à son pays, jamais d'un pays à l'autre |
+| 20 | Modèle de survie : jugement sur les ouvertures de 2023 | En attente | Dire si une probabilité peut s'afficher. Le niveau national de l'année reste la cause du défaut de fiabilité : le remplacer par la survie à 1 et 2 ans des ouvertures récentes a été essayé et dégrade 2019 et 2020, quand les fermetures ont baissé ; la forme juridique et un modèle de risque par année d'âge n'apportent rien de net | Fichier Sirene de décembre 2027 ; un seul passage de `modele_survie --jugement`, aucun affichage avant |
+| 21 | Modèle d'implantation | En attente | Rien d'établi : il dit où les projets vont, pas si l'adresse convient | Aucun essai de plus : son gain n'est pas établi |
+| 22 | Extension internationale | En attente | Les critères qui manquent encore à l'adresse dans les onze pays (« Ordre des pays »), la puissance disponible d'abord, affichée au Portugal et dans une partie du Royaume-Uni seulement. Pays nordiques et États-Unis non classés | Puissance disponible : accord écrit de la CNMC (Espagne) et de Netbeheer Nederland (Pays-Bas) sur la réutilisation ; compte à créer chez UK Power Networks, SP Energy Networks et Electricity North West (Royaume-Uni). Diplômés à 45 min : un calcul de zone hors de France, celui de l'IGN s'y arrêtant. Prix par zone (Italie, pays nordiques) : jeton ENTSO-E, contours des zones et droit de réutiliser les prix, non confirmé |
 
 ### Lieux de publication
 
@@ -200,6 +201,25 @@ complète passe devant ; les pays hors UE viennent après. C'est un jugement de 
 - La version limitée aux employeurs, plus proche de celle du projet (`bd_salge1_nace_r`), n'a encore aucun taux de survie par région.
 - « Non trouvé » vaut pour les recherches faites, pas pour une absence prouvée. Licence et format de chaque source se vérifient avant de coder
   (skill `nouvelle-source`).
+
+### Maghreb et Moyen-Orient
+
+Pays non classés : trop peu de sources sont vérifiées. La Turquie est la plus accessible, ses prix et son carbone étant dans des sources déjà chargées.
+
+| Pays | Ce qui est trouvé | Ce qui manque |
+|---|---|---|
+| Turquie | Prix de l'électricité pour les entreprises jusqu'à 2026-S1 (Eurostat, [`nrg_pc_205`](https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table)) ; carbone 2025 dans le fichier Ember déjà lu | Survie par région : absente d'Eurostat (`bd_hgnace_r`) ; conditions de réutilisation de TurkStat non lues |
+| Tunisie | Répertoire des entreprises par gouvernorat ([INS](https://www.ins.tn/sites/default/files-ftp3/files/publication/pdf/RNE%202025.pdf), PDF) ; survie par grande région [selon la presse](https://www.tunisienumerique.com/mortalite-et-survie-du-tissu-entrepreneurial-un-tiers-des-entreprises-de-la-generation-2015-ont-disparu-en-2023/) | Tableau d'origine de la survie ; [licence de l'INS](https://ins.tn/en/conditions-utilisation), qui semble permettre l'usage commercial, à relire |
+| Maroc | Part de diplômés du supérieur par province et par commune, recensement 2024 ([HCP](https://www.hcp.ma/region-drta/Indicateurs-RGPH-2024-Province-Khenifra_a118.html), pages et PDF) | Fichier unique et licence, le portail data.gov.ma ne répondant pas ; survie non trouvée |
+| Arabie saoudite | Réutilisation commerciale permise avec la source, d'après les [conditions de GASTAT](https://stats.gov.sa/en/use-policy), à relire | Jeux par région à recenser |
+| Qatar | Portail [data.gov.qa](https://www.data.gov.qa), CC BY sur les 100 jeux lus sur 2 472 | Critères de l'adresse à recenser |
+| Bahreïn | Portail [data.gov.bh](https://www.data.gov.bh), 515 jeux | Licence non indiquée sur les 100 jeux lus |
+| Israël | Portail [data.gov.il](https://data.gov.il), licence « autre (ouverte) » sur la plupart des jeux lus | Texte de la licence ; survie par district non trouvée |
+| Algérie | Rien de réutilisable trouvé | Portail et licence officiels |
+| Libye, Mauritanie, Égypte, Jordanie, Liban, Palestine, Syrie, Irak, Iran, Émirats arabes unis, Koweït, Oman, Yémen | Non étudiés | Tout |
+
+- Hors Turquie, ni prix ni carbone : Eurostat ne couvre pas ces pays et le fichier Ember déjà lu non plus. Une autre source est à trouver.
+- Selon le pays, les sanctions et la sécurité pèsent plus que ces critères ; l'outil ne les évalue pas et devra le dire.
 
 ## KPI et métriques
 
