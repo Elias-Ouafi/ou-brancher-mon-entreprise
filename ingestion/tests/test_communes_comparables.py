@@ -192,6 +192,6 @@ def test_corse_non_disponible(base: Path) -> None:
     )
     diagnostic = lire_diagnostic(ajaccio, database=base)
     assert diagnostic.communes_comparables.adresse is None
-    assert "Communes comparables : non disponible, aucune donnée en base ne mesure l'accès" in (
+    assert "Communes comparables : non disponible, calcul limité à la France continentale" in (
         formater_diagnostic(diagnostic)
     )
