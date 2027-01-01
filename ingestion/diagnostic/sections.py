@@ -78,6 +78,7 @@ from ingestion.diagnostic.modeles import (
 from ingestion.diagnostic.verdict import (
     ETATS_CRITERE,
     GROUPES,
+    PREUVES,
     facteurs,
     lignes_reponse,
     phrase_verdict,
@@ -624,7 +625,8 @@ def sections(diagnostic: Diagnostic) -> list[Section]:
         texte(s, f"{titre}{ordre} :")
         for c in criteres:
             if c.groupe == groupe:
-                texte(s, f"- {c.nom} ({ETATS_CRITERE[c.etat]}) : {c.valeur}. {c.detail}")
+                preuve = "" if c.preuve == "inconnu" else f", {PREUVES[c.preuve]}"
+                texte(s, f"- {c.nom} ({ETATS_CRITERE[c.etat]}{preuve}) : {c.valeur}. {c.detail}")
     return resultat
 
 

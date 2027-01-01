@@ -627,7 +627,7 @@ def test_full_diagnosis_ends_with_the_criteria(medallion_db: Path) -> None:
 
     texte = formater_diagnostic(diagnostic)
     _, criteres = texte.split("8. Brancher ici ?\n")
-    attendus = ("Raccordement (à vérifier)", "Risques", "Carbone (favorable)", "Facture", "Terrain")
+    attendus = ("Raccordement (à vérifier", "Risques", "Carbone (favorable", "Facture", "Terrain")
     for nom in attendus:
         assert nom in criteres
     assert "À lever d'abord : raccordement" in criteres

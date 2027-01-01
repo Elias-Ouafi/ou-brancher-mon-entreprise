@@ -886,7 +886,8 @@
         "detail": "Raccordement courant au réseau de distribution ; délai et coût fixés par l'étude du gestionnaire. Ligne HTA souterraine d'Enedis à 87 m à vol d'oiseau : au moins 13 600 € à 17 400 € HT pour la rejoindre ; si elle doit partir du poste source, environ 64 200 € par kilomètre hors grande agglomération.",
         "groupe": "condition",
         "demarche": "demander une étude de raccordement à Enedis (ou ELD), seule à dire la puissance disponible et le délai",
-        "avis": ""
+        "avis": "",
+        "preuve": "national"
       },
       {
         "nom": "Terrain",
@@ -895,7 +896,8 @@
         "detail": "Constructible en principe ; le règlement de la zone dit si l'activité y est admise. Site clé en main le plus proche : Salaise-sur-Sanne, à 46 km, annoncé prêt en 2026 - 2027. 2 friche(s) de 1 ha ou plus à moins de 10 km.",
         "groupe": "condition",
         "demarche": "demander à la mairie de Lyon un certificat d'urbanisme opérationnel pour le projet",
-        "avis": ""
+        "avis": "",
+        "preuve": "adresse"
       },
       {
         "nom": "Risques",
@@ -904,7 +906,8 @@
         "detail": "Vallée de la chimie (risque industriel, approuvé en 2016), PPRI du Grand Lyon (inondation, approuvé en 2009). Le règlement du plan peut interdire ou conditionner la construction selon la zone : le consulter en mairie avant de s'engager.",
         "groupe": "condition",
         "demarche": "lire le règlement et la carte du plan de prévention, en mairie ou sur georisques.gouv.fr",
-        "avis": ""
+        "avis": "",
+        "preuve": "zone"
       },
       {
         "nom": "Prix des locaux",
@@ -913,7 +916,8 @@
         "detail": "3 250 €/m² à la vente à Lyon (médiane de 6 ventes, quartiles 2 625 à 3 875 ; dernière vente en 07/2025 ; DVF), dans la moyenne face à la médiane nationale de 2 750 €/m².",
         "groupe": "departage",
         "demarche": "",
-        "avis": "dans la moyenne"
+        "avis": "dans la moyenne",
+        "preuve": "zone"
       },
       {
         "nom": "Compétences",
@@ -922,7 +926,8 @@
         "detail": "Lu par le diagnostic complet (diagnose).",
         "groupe": "departage",
         "demarche": "",
-        "avis": ""
+        "avis": "",
+        "preuve": "inconnu"
       },
       {
         "nom": "Tissu économique",
@@ -931,7 +936,8 @@
         "detail": "Zone d'emploi Lyon, 400 établissements et 4 000 salariés fin 2024, dont 90 établissements et 1 000 salariés dans la commune ; premiers secteurs de la zone : commerce (40,0 %), information et communication (30,0 %), industrie agroalimentaire (20,0 %). Même secteur que le projet : information et communication, 60 établissements et 1 200 salariés dans la zone d'emploi, soit 30,0 % de ses salariés (5,0 % en France), dont 30 établissements et 400 salariés dans la commune.",
         "groupe": "departage",
         "demarche": "",
-        "avis": ""
+        "avis": "",
+        "preuve": "zone"
       },
       {
         "nom": "Accès",
@@ -940,7 +946,8 @@
         "detail": "Lu par le diagnostic complet (diagnose).",
         "groupe": "departage",
         "demarche": "",
-        "avis": ""
+        "avis": "",
+        "preuve": "inconnu"
       },
       {
         "nom": "Survie à 3 ans",
@@ -949,7 +956,8 @@
         "detail": "90,0 % des 150 établissements ouverts de 2018 à 2022 dans la zone d'emploi Lyon (information et communication) étaient encore actifs 3 ans après, comme en France à activités égales (90,0 %). Un constat sur le passé, pas la probabilité que le projet vive : l'activité pèse davantage que le lieu, dont l'effet n'est pas établi pour une antenne.",
         "groupe": "departage",
         "demarche": "",
-        "avis": ""
+        "avis": "",
+        "preuve": "zone"
       },
       {
         "nom": "Délai",
@@ -958,7 +966,8 @@
         "detail": "Repère national, jamais une prévision pour l'adresse : le délai dépend de la file d'attente et de la saturation du poste.",
         "groupe": "commun",
         "demarche": "",
-        "avis": ""
+        "avis": "",
+        "preuve": "national"
       },
       {
         "nom": "Carbone",
@@ -967,7 +976,8 @@
         "detail": "France continentale : sous le seuil de 100 gCO₂e/kWh de la taxonomie européenne.",
         "groupe": "commun",
         "demarche": "",
-        "avis": ""
+        "avis": "",
+        "preuve": "national"
       },
       {
         "nom": "Facture",
@@ -976,7 +986,8 @@
         "detail": "non publié par Eurostat pour 70 000 MWh/an",
         "groupe": "commun",
         "demarche": "",
-        "avis": ""
+        "avis": "",
+        "preuve": "inconnu"
       }
     ]
   }

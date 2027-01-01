@@ -29,6 +29,7 @@ from ingestion.diagnostic import (
     ETATS_CRITERE,
     GROUPES,
     LIBELLES_ACCISE,
+    PREUVES,
     Critere,
     Diagnostic,
     distance_fr,
@@ -69,6 +70,7 @@ TEINTES_ETAT = {
     "info": colors.HexColor(charte.SOLEIL),
     "inconnu": DISCRET,
 }
+GRIS = DISCRET.hexval().replace("0x", "#")
 LARGEUR_TUILE = 58 * mm
 LARGEUR_VISUEL = LARGEUR - 24
 HAUTEUR_VUE = 50 * mm
@@ -146,6 +148,12 @@ def _pastille(etat: str) -> Drawing:
     dessin = Drawing(7, 7)
     dessin.add(Circle(3.5, 3.5, 2.8, fillColor=TEINTES_ETAT.get(etat, DISCRET), strokeColor=None))
     return dessin
+
+
+# Un critère non évalué le dit déjà par son état
+def _preuve(critere: Critere) -> str:
+    texte = "" if critere.preuve == "inconnu" else PREUVES[critere.preuve]
+    return texte[:1].upper() + texte[1:]
 
 
 # Les premières phrases du détail, puis la limite et son conseil : trois phrases au plus
@@ -428,7 +436,12 @@ def _fiche(d: Diagnostic, critere: Critere, comparaisons: Comparaisons) -> Table
     )
     visuel = VISUELS[critere.nom](d, comparaisons) if critere.nom in VISUELS else []
     contenu = [tete, Spacer(1, 3), *visuel, Spacer(1, 8) if visuel else Spacer(1, 2)]
-    contenu.append(Paragraph(_pdf(_trois_phrases(d, critere)), STYLE_COURT))
+    # En gris, sur la ligne des phrases : le niveau de preuve ne prend pas de hauteur
+    phrases, preuve = _pdf(_trois_phrases(d, critere)), _preuve(critere)
+    # Le délai commence déjà par « Repère national »
+    if preuve and not phrases.startswith(preuve):
+        phrases = f'<font color="{GRIS}">{preuve}.</font> {phrases}'
+    contenu.append(Paragraph(phrases, STYLE_COURT))
     fiche = Table([[contenu]], colWidths=[LARGEUR], hAlign="LEFT")
     fiche.setStyle(
         TableStyle(
@@ -449,13 +462,16 @@ def _departage(criteres: list[Critere]) -> Table:
     tableau = Table(
         [
             [
-                Paragraph(f"<b>{_pdf(c.nom)}</b>", STYLES["cellule"]),
+                [
+                    Paragraph(f"<b>{_pdf(c.nom)}</b>", STYLES["cellule"]),
+                    Paragraph(_preuve(c), STYLES["cellule_note"]),
+                ],
                 Paragraph(f"<b>{_pdf(c.valeur)}</b>", STYLES["cellule"]),
                 Paragraph(_pdf(c.detail), STYLES["cellule_note"]),
             ]
             for c in criteres
         ],
-        colWidths=[LARGEUR * 0.16, LARGEUR * 0.2, LARGEUR * 0.64],
+        colWidths=[LARGEUR * 0.18, LARGEUR * 0.2, LARGEUR * 0.62],
         hAlign="LEFT",
     )
     tableau.setStyle(
