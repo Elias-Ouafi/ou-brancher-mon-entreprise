@@ -437,11 +437,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     europe = subparsers.add_parser(
         "europe",
-        help="prix et carbone moyens d'un pays de l'UE ; survie à 3 ans, diplômés et locaux en"
-        " Espagne, en Italie et aux Pays-Bas",
+        help="prix et carbone moyens d'un pays (UE, Royaume-Uni, Suisse) ; survie à 3 ans,"
+        " diplômés et locaux à l'adresse dans onze pays",
     )
     europe.add_argument(
-        "--adresse", required=True, help="adresse dans l'UE, entre guillemets (ex. Milano)"
+        "--adresse", required=True, help="adresse hors de France, entre guillemets (ex. Milano)"
     )
     europe.add_argument(
         "--conso",

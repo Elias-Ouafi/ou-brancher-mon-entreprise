@@ -320,7 +320,7 @@ def lire_diagnostic(
             tissu = _tissu(connection, commune) if "tissu_economique" in chargements else None
             survie = (
                 _une_ligne(connection, SURVIE_SQL, {"commune": commune, "activite": activite or ""})
-                if "ouvertures_sirene" in chargements
+                if "ouvertures_sirene_naf" in chargements
                 else None
             )
             poles_proches = connection.execute(

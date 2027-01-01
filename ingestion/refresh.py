@@ -13,6 +13,7 @@ from ingestion.compactage import compacter
 from ingestion.config import Settings, get_settings
 from ingestion.datasets import NATIONAL_CONS_DEF, NATIONAL_TR, TERRITORIAL_SPECS
 from ingestion.extract_geo import run_geo_ingestion
+from ingestion.extract_voisins import SOURCES
 from ingestion.pipeline import (
     run_bornes_ingestion,
     run_consolidation,
@@ -38,6 +39,7 @@ from ingestion.pipeline import (
     run_survie_ingestion,
     run_tissu_ingestion,
     run_trafic_ingestion,
+    run_voisin_ingestion,
     run_zonage_sismique_ingestion,
     run_zones_repartition_ingestion,
 )
@@ -136,6 +138,10 @@ def run_refresh(
         ("survie-sirene", lambda: run_survie_ingestion(settings=settings, run_id=run_id)),
         ("europe", lambda: run_europe_ingestion(settings=settings, run_id=run_id)),
         ("diplomes-ue", lambda: run_diplomes_ue_ingestion(settings=settings, run_id=run_id)),
+        *[
+            (nom, lambda nom=nom: run_voisin_ingestion(nom, settings=settings, run_id=run_id))
+            for nom in SOURCES
+        ],
         ("locaux-italie", lambda: run_omi_ingestion(settings=settings, run_id=run_id)),
         (
             "entreprises-enedis",

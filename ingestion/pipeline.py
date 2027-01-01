@@ -86,6 +86,7 @@ from ingestion.extract_sitadel import (
     telecharger_surfaces,
 )
 from ingestion.extract_tissu import telecharger_tissu, telecharger_zones_emploi
+from ingestion.extract_voisins import SOURCES, telecharger_voisin
 from ingestion.extract_zre import telecharger_zones
 from ingestion.transform import PARIS_TZ, records_to_table, write_parquet
 from ingestion.warehouse import LoadResult, build_loader
@@ -548,6 +549,17 @@ def run_diplomes_ue_ingestion(
     settings = settings or get_settings()
     lignes = telecharger_diplomes_ue(settings=settings)
     return _charger_fichier(lignes, DIPLOMES_COMMUNE_UE, settings, run_id)
+
+
+def run_voisin_ingestion(
+    nom: str,
+    *,
+    settings: Settings | None = None,
+    run_id: str = "manual",
+) -> tuple[ExtractionOutcome, LoadResult]:
+    settings = settings or get_settings()
+    lignes = telecharger_voisin(nom, settings=settings)
+    return _charger_fichier(lignes, SOURCES[nom][0], settings, run_id)
 
 
 def run_omi_ingestion(

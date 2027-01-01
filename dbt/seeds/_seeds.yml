@@ -464,7 +464,7 @@ seeds:
 
   - name: dim_pays_ue
     description: >
-      Les 27 pays de l'UE : code Eurostat (Grèce : EL), ISO 3166 alpha-2 (renvoyé par
+      Les 27 pays de l'UE, le Royaume-Uni et la Suisse : code Eurostat (Grèce : EL), ISO 3166 alpha-2 (renvoyé par
       Nominatim), alpha-3 (Ember) et nom français. Relie les trois sources d'un même pays.
     columns:
       - name: code_eurostat
@@ -485,6 +485,28 @@ seeds:
         data_tests: [unique, not_null]
       - name: code_2021
         data_tests: [unique, not_null]
+  - name: regions_communes_ue
+    description: >
+      Région NUTS 3 de 2024 de chaque commune d'Autriche et du Portugal, arrondissement
+      d'Allemagne (cinq premiers chiffres du code communal) et conseil d'Irlande, d'après la table
+      des unités locales 2024 d'Eurostat. `commune` : Portugal seulement (INE).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [pays, code_commune]
+    config:
+      column_types:
+        code_commune: varchar
+  - name: communes_belgique
+    description: >
+      Code NIS des communes belges par leur nom néerlandais (Statbel, 2023) : OpenStreetMap ne
+      porte pas toujours ce code. Les communes fusionnées depuis n'y sont pas.
+    columns:
+      - name: commune
+        data_tests: [unique, not_null]
+    config:
+      column_types:
+        code_commune: varchar
   - name: regions_italie
     description: >
       Province (trois premiers chiffres du code Istat d'une commune, découpage de 2017 à 2025) vers

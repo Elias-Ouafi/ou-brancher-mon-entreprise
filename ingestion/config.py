@@ -75,6 +75,91 @@ class Settings(BaseSettings):
     omi_url: str = "https://fornituredatiomi.agenziaentrate.gov.it/dati-omi-be-rest/api/domi"
     omi_pause_seconds: float = 15.0
 
+    # Irlande, Portugal, Autriche, Allemagne, Belgique, Royaume-Uni et Suisse : une adresse par
+    # source ; celles qui portent une année ou un numéro changent à la parution suivante
+    cso_diplomes_url: str = (
+        "https://ws.cso.ie/public/api.restful/PxStat.Data.Cube_API.ReadDataset/"
+        "SAP2022T10T4CTY/CSV/1.0/en"
+    )
+    ine_pt_diplomes_url: str = (
+        "https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0011649&Dim1=S7A2021&lang=PT"
+    )
+    statistik_at_url: str = "https://data.statistik.gv.at/data/OGDEXT_AEST_GEMTAB_1.csv"
+    zensus_url: str = (
+        "https://www.destatis.de/static/DE/zensus/gitterdaten/"
+        "Regionaltabelle_Bildung_Erwerbstaetigkeit.xlsx"
+    )
+    statbel_diplomes_url: str = (
+        "https://statbel.fgov.be/sites/default/files/files/documents/Census2021/T01_EDU_BE_NL.XLSX"
+    )
+    nomis_diplomes_url: str = (
+        "https://www.nomisweb.co.uk/api/v01/dataset/NM_17_5.data.csv"
+        "?geography=TYPE424,2092957697&time=latestMINUS4-latest&variable=1902"
+        "&measures=21001,21002"
+        "&select=date_name,date_code,geography_code,geography_name,measures_name,obs_value"
+    )
+    ofs_diplomes_url: str = "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36348345/master"
+    ofs_survie_url: str = "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36870193/master"
+    ons_survie_url: str = (
+        "https://www.ons.gov.uk/file?uri=/businessindustryandtrade/business/activitysizeandlocation"
+        "/datasets/businessdemographyreferencetable/current/businessdemographyexceltables2025.xlsx"
+    )
+    desnz_prix_url: str = (
+        "https://www.gov.uk/api/content/government/statistical-data-sets/"
+        "gas-and-electricity-prices-in-the-non-domestic-sector"
+    )
+    voa_loyers_url: str = (
+        "https://www.gov.uk/api/content/government/statistics/"
+        "non-domestic-rating-business-floorspace-march-2026"
+    )
+    nisra_diplomes_url: str = (
+        "https://ws-data.nisra.gov.uk/public/api.restful/"
+        "PxStat.Data.Cube_API.ReadDataset/TS021/CSV/1.0/en"
+    )
+    e_redes_url: str = (
+        "https://e-redes.opendatasoft.com/api/explore/v2.1/catalog/datasets/"
+        "carga-na-subestacao/exports/json"
+    )
+    northern_powergrid_url: str = (
+        "https://northernpowergrid.opendatasoft.com/api/explore/v2.1/catalog/datasets/"
+        "heatmapdatatable"
+    )
+    ssen_url: str = (
+        "https://data-api.ssen.co.uk/api/3/action/package_show"
+        "?id=generation-availability-and-network-capacity"
+    )
+    mivau_terrains_url: str = (
+        "https://cdn.mivau.gob.es/portal-web-mivau/Datos_MIVAU/CSV/VDP004_01.csv"
+    )
+    statistik_at_terrains_url: str = (
+        "https://www.statistik.at/fileadmin/pages/222/Baugrundstueckspreise2025.ods"
+    )
+    regionalstatistik_url: str = (
+        "https://www.regionalstatistik.de/genesis/online"
+        "?sequenz=tabelleDownload&selectionname=61511-01-03-4&format=csv"
+    )
+    statbel_logements_url: str = (
+        "https://statbel.fgov.be/sites/default/files/files/documents/Bouwen%20%26%20wonen/"
+        "2.1%20Vastgoedprijzen/NM/FR_immo_statbel_trimestre_par_commune.xlsx"
+    )
+    bestat_url: str = "https://bestat.statbel.fgov.be/bestat/api/views"
+    cbs_logements_url: str = (
+        "https://opendata.cbs.nl/ODataApi/odata/85036NED/TypedDataSet"
+        "?$format=json&$filter=Eigendom%20eq%20%27T001132%27%20and%20Perioden%20ge%20%272025JJ00%27"
+    )
+    ofs_logements_url: str = "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36398447/master"
+    lindas_url: str = "https://lindas.admin.ch/query"
+    tailte_url: str = "https://opendata.tailte.ie/api/Property/GetProperties"
+    # Conseil d'un point : Tailte Éireann (CC BY 4.0) et ONS (OGL)
+    conseils_irlande_url: str = (
+        "https://services-eu1.arcgis.com/FH5XCsx8rYXqnjF5/arcgis/rest/services/"
+        "National_Statutory_Boundaries_-_Local_Authorities__Ungeneralised_-_2026/FeatureServer/3/query"
+    )
+    districts_ons_url: str = (
+        "https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/"
+        "Local_Authority_Districts_DEC_2025_Boundaries_UK_BGC/FeatureServer/0/query"
+    )
+
     edf_sei_url: str = (
         "https://opendata.edf.fr/data-fair/api/v1/datasets/"
         "courbe-de-charge-de-la-production-delectricite-par-filiere/raw"

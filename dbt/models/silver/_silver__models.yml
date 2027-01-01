@@ -118,7 +118,7 @@ models:
     data_tests:
       - unique_combination:
           arguments:
-            columns: [code_insee_commune, code_naf2, type_ouverture, annee]
+            columns: [code_insee_commune, code_naf, type_ouverture, annee]
     columns:
       - name: nb_actives_3_ans
         data_tests: [not_null]
@@ -412,4 +412,90 @@ models:
               arguments:
                 values: [naturel, technologique]
       - name: millesime
+        data_tests: [not_null]
+  - name: prix_electricite_pays
+    description: >
+      Prix de l'électricité des entreprises en euros, hors TVA, par pays, tranche et période : Eurostat,
+      et Royaume-Uni et Suisse au change moyen.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_eurostat, tranche, periode]
+    columns:
+      - name: rang
+        data_tests: [not_null]
+      - name: prix_eur_kwh
+        data_tests: [not_null]
+  - name: carbone_pays
+    description: >
+      Intensité carbone annuelle de la production électrique par pays, en cycle de vie (Ember).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [iso3, annee]
+  - name: survie_region_ue
+    description: >
+      Créations et survivantes à trois ans par région et groupe d'activités, dernière génération de
+      chaque pays : Eurostat (régions néerlandaises au code de 2024, `recodee`), ONS et OFS (toutes
+      activités, `par_activite` faux). Un canton suisse peut porter le code d'un pays : LU, BE.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [pays, region, activite_nace]
+    columns:
+      - name: part_active
+        data_tests: [not_null]
+  - name: diplomes_commune_ue
+    description: >
+      Part des diplômés du supérieur par commune, conseil, district ou canton, dernier millésime ; une
+      ligne par pays porte sa moyenne.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [pays, code_commune]
+    columns:
+      - name: part_diplomes
+        data_tests: [not_null]
+  - name: valeurs_locatives
+    description: >
+      Valeur locative fiscale annuelle au m², en livres au Royaume-Uni et en euros en Irlande, à
+      `date_valeur` ; `code_zone` égal à `pays` : moyenne d'Angleterre et du pays de Galles.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [pays, code_zone, type_local]
+    columns:
+      - name: date_valeur
+        data_tests: [not_null]
+  - name: reperes_ue
+    description: >
+      Terrains, logements et radiations de la TVA par zone, au plus un an derrière la dernière
+      parution ; `code_zone` égal à `pays` : moyenne du pays.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [pays, critere, code_zone]
+    columns:
+      - name: valeur
+        data_tests: [not_null]
+  - name: puissance_postes_ue
+    description: >
+      Puissance disponible par poste source, dernière parution de chaque gestionnaire.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [pays, gestionnaire, poste_id]
+    columns:
+      - name: puissance_mva
+        data_tests: [not_null]
+  - name: prix_locaux_italie_zones
+    description: >
+      Fourchettes de prix et de loyer par zone OMI cotée et type de local professionnel, état
+      courant, dernier semestre. Loyers au m² brut seulement.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_cadastral, section, zone, type_local]
+    columns:
+      - name: type_local
         data_tests: [not_null]

@@ -51,6 +51,24 @@ attendu as (
     group by all
 ),
 
+-- L'écart du code complet, recompté sur les mêmes cohortes closes
+activites as (
+    select
+        t.cohorte,
+        t.type_ouverture,
+        o.code_naf,
+        -ln((sum(o.nb_ouvertures - o.nb_actives_3_ans) + 20)
+            / (sum(o.nb_ouvertures * (1 - (t.actives + 150 * t.taux_type) / (t.nb + 150))) + 20))
+            as attendu
+    from taux as t
+    inner join ouvertures as o
+        on o.type_ouverture = t.type_ouverture
+        and o.code_naf2 = t.code_naf2
+        and make_date(o.annee + 3, 12, 31) < make_date(t.cohorte, 1, 1)
+        and o.annee >= t.cohorte - 6
+    group by all
+),
+
 recentes as (
     select
         z.cohorte,
@@ -68,6 +86,11 @@ recentes as (
 select cohorte, code_zone_emploi, 'survie passée' as fuite
 from attendu
 where abs(ecart_zone - attendu) > 1e-9
+union all
+select f.cohorte, f.code_zone_emploi, 'activité'
+from {{ ref('fct_apprentissage_survie') }} as f
+left join activites as a using (cohorte, type_ouverture, code_naf)
+where abs(f.ecart_activite - coalesce(a.attendu, 0)) > 1e-9
 union all
 select cohorte, code_zone_emploi, 'ouvertures récentes'
 from recentes

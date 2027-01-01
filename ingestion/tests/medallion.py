@@ -43,16 +43,21 @@ from ingestion.datasets import (
     POPULATION_COMMUNE,
     PORTS_FRET,
     POSTES_RTE,
+    PRIX_HORS_UE,
     PROFILS_CHARGE_SUP36,
+    PUISSANCE_POSTES_UE,
     RECRUTEMENTS_BMO,
+    REPERES_UE,
     RESEAUX_CHALEUR,
     RTE_ECOWATT,
     RTE_TEMPO,
     SALARIES_ACTIVITE_COMMUNE,
     SITES_PRODUCTION,
     SURFACES_ACTIVITE_COMMUNE,
+    SURVIE_NATIONALE,
     TISSU_ECONOMIQUE,
     TRAFIC_ROUTIER,
+    VALEURS_LOCATIVES,
     VENTES_LOCAUX,
     ZONAGE_SISMIQUE,
     ZONES_EMPLOI,
@@ -628,6 +633,23 @@ def diplomes_ue() -> list[dict[str, Any]]:
         ("IT", "015146", "2025", 40.0, 100.0),
         ("NL", "NL", "2024", 300.0, 1_000.0),
         ("NL", "GM0363", "2024", 50.0, 100.0),
+        # Une part seulement au Portugal ; un canton en Suisse ; en Allemagne, la petite commune
+        # se lit à son arrondissement
+        ("PT", "PT", "2021", 20.0, 100.0),
+        ("PT", "1106", "2021", 40.0, 100.0),
+        ("CH", "CH", "2024", 400.0, 1_000.0),
+        ("CH", "ZH", "2024", 50.0, 100.0),
+        ("DE", "DE", "2022", 200.0, 1_000.0),
+        ("DE", "09162", "2022", 41.0, 100.0),
+        ("DE", "09162000", "2022", 42.0, 100.0),
+        ("DE", "09184", "2022", 30.0, 100.0),
+        ("DE", "01001", "2011", 30.0, 100.0),
+        ("UK", "UK", "2025", 400.0, 1_000.0),
+        ("UK", "E09000033", "2025", 70.0, 100.0),
+        ("UK", "N92000002", "2021", 320.0, 1_000.0),
+        ("UK", "N09000003", "2021", 34.0, 100.0),
+        ("IE", "IE", "2022", 400.0, 1_000.0),
+        ("IE", "DUBLIN CITY COUNCIL", "2022", 45.0, 100.0),
     ]
     return [
         {
@@ -640,6 +662,86 @@ def diplomes_ue() -> list[dict[str, Any]]:
         }
         for pays, code, annee, diplomes, habitants in lignes
     ]
+
+
+# Westminster garde nettement plus que le pays ; la Suisse ne publie que des taux
+def survie_nationale() -> list[dict[str, Any]]:
+    lignes = [
+        ("UK", "UK", "2022", "2025", "United Kingdom", 300_000.0, 0.5),
+        ("UK", "E09000033", "2022", "2025", "Westminster", 6_000.0, 0.6),
+        ("UK", "E06000053", "2022", "2025", "Isles of Scilly", 10.0, 0.9),
+        ("CH", "CH", "2021", "2024", "Total", None, 0.63),
+        ("CH", "ZH", "2021", "2024", "Zurich", None, 0.65),
+    ]
+    noms = (
+        "pays", "region", "annee_creation", "annee_constat", "libelle_region",
+        "nb_creations", "part_active",
+    )  # fmt: skip
+    return [dict(zip(noms, ligne, strict=True)) for ligne in lignes]
+
+
+# Le premier trimestre de 2025 sort de la moyenne britannique, le tarif de 2026 de la suisse
+def prix_hors_ue() -> list[dict[str, Any]]:
+    lignes = [
+        ("UK", "2025-T1", "MWH20-499", 9.0, 0.8),
+        ("UK", "2025-T2", "MWH20-499", 0.16, 0.8),
+        ("UK", "2025-T3", "MWH20-499", 0.16, 0.8),
+        ("UK", "2025-T4", "MWH20-499", 0.24, 0.8),
+        ("UK", "2026-T1", "MWH20-499", 0.24, 0.8),
+        ("CH", "2026", "MWH20-499", 9.0, 0.9),
+        ("CH", "2027", "MWH20-499", 0.27, 0.9),
+    ]
+    noms = ("pays", "periode", "tranche", "prix_monnaie_kwh", "monnaie_par_eur")
+    return [dict(zip(noms, ligne, strict=True)) for ligne in lignes]
+
+
+def valeurs_locatives() -> list[dict[str, Any]]:
+    lignes = [
+        ("UK", "UK", "bureaux", "2021-04-01", None, 200.0),
+        ("UK", "E09000033", "bureaux", "2021-04-01", None, 600.0),
+        ("IE", "DUBLIN CITY COUNCIL", "bureaux", "2011-04-07", 1_200.0, 150.0),
+    ]
+    noms = ("pays", "code_zone", "type_local", "date_valeur", "nb_locaux", "valeur_m2_an")
+    return [dict(zip(noms, ligne, strict=True)) for ligne in lignes]
+
+
+# Autriche sans moyenne nationale : la commune médiane, sans le district 102
+def reperes_ue() -> list[dict[str, Any]]:
+    lignes = [
+        ("ES", "terrain", "ES", "España", "2026-T3", 200.0, None),
+        ("ES", "terrain", "28", "Madrid", "2026-T3", 450.0, None),
+        ("AT", "terrain", "10101", "Eisenstadt", "2025", 300.0, None),
+        ("AT", "terrain", "10201", "Rust", "2025", 100.0, None),
+        ("AT", "terrain", "102", "Rust(Stadt)", "2025", 900.0, None),
+        ("DE", "terrain", "DE", "Deutschland", "2025", 200.0, 1_000.0),
+        ("DE", "terrain", "01001", "Flensburg", "2023", 300.0, 5.0),
+        ("DE", "terrain", "09184", "München, Landkreis", "2025", 1_000.0, 40.0),
+        ("CH", "logement", "CH", "Schweiz", "2024", 16.0, None),
+        ("CH", "logement", "ZH", "Zürich", "2024", 20.0, None),
+        ("BE", "arrets", "BE", "Belgique", "2025", 0.09, 1_200.0),
+        ("BE", "arrets", "BE2", "Région flamande", "2025", 0.08, 700.0),
+    ]
+    noms = ("pays", "critere", "code_zone", "zone", "periode", "valeur", "nb_observations")
+    return [dict(zip(noms, ligne, strict=True)) for ligne in lignes]
+
+
+# « Ancien » n'est plus dans la dernière parution ; « Loin » est à une centaine de kilomètres
+def puissance_postes_ue() -> list[dict[str, Any]]:
+    lignes = [
+        ("PT", "E-REDES", "1106S1", "2025", "Alameda", "60/10", "1106", None, None, None, 3.5),
+        ("UK", "SSEN", "1", "2026-03", "Proche", "33 / 11", None, "forte", 50.01, 4.0, 2.0),
+        ("UK", "SSEN", "2", "2026-03", "Loin", "33 / 11", None, "aucune", 51.0, 4.0, 90.0),
+        ("UK", "SSEN", "3", "2025-03", "Ancien", "33 / 11", None, "aucune", 50.0, 4.0, 50.0),
+        (
+            "UK", "Northern Powergrid", "A", "2026-12", "Voisin", "11", None, "aucune",
+            50.02, 4.0, 12.0,
+        ),
+    ]  # fmt: skip
+    noms = (
+        "pays", "gestionnaire", "poste_id", "periode", "poste", "tension", "code_commune",
+        "contrainte", "latitude", "longitude", "puissance_mva",
+    )  # fmt: skip
+    return [dict(zip(noms, ligne, strict=True)) for ligne in lignes]
 
 
 # Milan : deux zones de bureaux (milieux 2 000 et 4 000), dont l'une a aussi un état rare et cher,
@@ -1207,20 +1309,20 @@ def ouvertures_sirene() -> list[dict[str, Any]]:
     return [
         {
             "code_commune": commune,
-            "code_naf2": naf2,
+            "code_naf": naf,
             "type_ouverture": type_ouverture,
             "annee": str(annee),
             "nb_ouvertures": ouvertures,
             "nb_actives_3_ans": actives,
         }
         for annee in range(2008, 2023)
-        for commune, naf2, type_ouverture, ouvertures, actives in [
-            ("69381", "62", "entreprise", 20.0, 18.0),
-            ("69382", "62", "entreprise", 10.0, 9.0),
-            ("69123", "10", "entreprise", 10.0, 9.0),
-            ("69290", "56", "antenne", 40.0, 36.0),
-            ("2A004", "56", "antenne", 10.0, 5.0),
-            ("01990", "56", "antenne", 2.0, 1.0),
+        for commune, naf, type_ouverture, ouvertures, actives in [
+            ("69381", "62.01Z", "entreprise", 20.0, 18.0),
+            ("69382", "62.01Z", "entreprise", 10.0, 9.0),
+            ("69123", "10.71C", "entreprise", 10.0, 9.0),
+            ("69290", "56.10A", "antenne", 40.0, 36.0),
+            ("2A004", "56.10A", "antenne", 10.0, 5.0),
+            ("01990", "56.10A", "antenne", 2.0, 1.0),
         ]
     ]
 
@@ -1289,6 +1391,11 @@ def build_warehouse(tmp_path: Path, *, with_tempo: bool = True) -> Path:
     load_bronze(database, tmp_path, EUROSTAT_PRIX_UE, prix_ue())
     load_bronze(database, tmp_path, EUROSTAT_SURVIE_REGION, survie_regions())
     load_bronze(database, tmp_path, DIPLOMES_COMMUNE_UE, diplomes_ue())
+    load_bronze(database, tmp_path, SURVIE_NATIONALE, survie_nationale())
+    load_bronze(database, tmp_path, PRIX_HORS_UE, prix_hors_ue())
+    load_bronze(database, tmp_path, VALEURS_LOCATIVES, valeurs_locatives())
+    load_bronze(database, tmp_path, REPERES_UE, reperes_ue())
+    load_bronze(database, tmp_path, PUISSANCE_POSTES_UE, puissance_postes_ue())
     load_bronze(database, tmp_path, OMI_PRIX_LOCAUX, prix_locaux_italie())
     load_bronze(database, tmp_path, EMBER_INTENSITE_CARBONE, ember_intensites())
     load_bronze(database, tmp_path, SITES_PRODUCTION, sites_production())

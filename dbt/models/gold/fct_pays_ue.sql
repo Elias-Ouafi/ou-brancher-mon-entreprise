@@ -1,32 +1,18 @@
-with prix as (
-    select
-        pays as code_eurostat,
-        tranche,
-        semestre,
-        cast(left(semestre, 4) as integer) * 2 + cast(right(semestre, 1) as integer) - 1 as rang,
-        prix_eur_kwh
-    from {{ source('bronze', 'eurostat_nrg_pc_205_ue') }}
-    where fiscalite = 'X_VAT' and prix_eur_kwh is not null
+-- Moyenne de la dernière année publiée, comme pour la France
+with derniere_annee as (
+    select *
+    from {{ ref('prix_electricite_pays') }}
+    qualify rang > max(rang) over (partition by code_eurostat, tranche) - nb_periodes
 ),
 
-dernier as (
-    select code_eurostat, tranche, max(rang) as rang
-    from prix
-    group by all
-),
-
--- Moyenne des deux derniers semestres publiés, comme pour la France
 reference as (
     select
-        prix.code_eurostat,
-        prix.tranche,
-        avg(prix.prix_eur_kwh) as prix_reference_eur_kwh,
-        min(prix.semestre) as premier_semestre_reference,
-        max(prix.semestre) as dernier_semestre
-    from prix
-    inner join dernier
-        on dernier.code_eurostat = prix.code_eurostat and dernier.tranche = prix.tranche
-    where prix.rang >= dernier.rang - 1
+        code_eurostat,
+        tranche,
+        avg(prix_eur_kwh) as prix_reference_eur_kwh,
+        min(periode) as premier_semestre_reference,
+        max(periode) as dernier_semestre
+    from derniere_annee
     group by all
 ),
 
@@ -34,8 +20,8 @@ carbone as (
     select
         iso3,
         arg_max(intensite_g_co2e_kwh, annee) as intensite_g_co2e_kwh,
-        cast(max(annee) as integer) as annee_carbone
-    from {{ source('bronze', 'ember_intensite_carbone') }}
+        max(annee) as annee_carbone
+    from {{ ref('carbone_pays') }}
     group by all
 )
 

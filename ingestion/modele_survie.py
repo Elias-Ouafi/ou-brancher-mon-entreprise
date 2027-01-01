@@ -15,13 +15,13 @@ from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
 from ingestion.config import get_settings
 
-# Protocole fixé avant le premier essai, à ne pas retoucher après lecture d'un résultat.
-#
 # Une cohorte n'apprend que de celles dont les trois ans étaient finis à son 1er janvier. Le choix
-# du modèle se fait sur 2019 ; 2022, dernière cohorte aux trois ans complets, juge une seule fois le
-# modèle choisi. 2020 et 2021 ne servent à rien : leur issue n'était pas connue début 2022
-APPRENTISSAGE_CHOIX, CHOIX = (2014, 2015), 2019
-APPRENTISSAGE_JUGEMENT, JUGEMENT = (2014, 2015, 2016, 2017, 2018), 2022
+# du modèle se fait sur la moyenne de quatre cohortes : la survie nationale change d'une année à
+# l'autre, une seule cohorte départagerait au hasard. 2022 a déjà servi à juger : elle n'entre ni
+# dans un choix ni dans un nouveau jugement. 2023 juge une seule fois le modèle choisi
+PREMIERE_COHORTE = 2014
+ESSAIS = (2018, 2019, 2020, 2021)
+JUGEMENT = 2023
 GRAINE = 0
 TIRAGES = 2000
 PLIS = 5
@@ -51,6 +51,10 @@ _EN_LOG = tuple(
 )
 
 
+def cohortes_connues(jugee: int) -> tuple[int, ...]:
+    return tuple(range(PREMIERE_COHORTE, jugee - 3))
+
+
 # Une ligne par commune, activité et type : `ouvertures` établissements, dont `actives` à 3 ans
 @dataclass(frozen=True)
 class Cohorte:
@@ -61,11 +65,14 @@ class Cohorte:
     secteur: np.ndarray
     antenne: np.ndarray
     taux_secteur: np.ndarray
+    ecart_activite: np.ndarray
     lieu: np.ndarray
 
     @property
     def variables(self) -> np.ndarray:
-        return np.column_stack([_logit(self.taux_secteur), self.antenne, self.lieu])
+        return np.column_stack(
+            [_logit(self.taux_secteur), self.antenne, self.ecart_activite, self.lieu]
+        )
 
 
 @dataclass(frozen=True)
@@ -88,10 +95,10 @@ class Mesures:
 def lire_cohortes(base: Path, annees: tuple[int, ...]) -> Cohorte:
     with duckdb.connect(str(base), read_only=True) as connection:
         lignes = connection.execute(
-            "select nb_ouvertures, nb_actives_3_ans, code_departement, code_naf2, type_ouverture,"
-            f" taux_secteur, {', '.join(VARIABLES_LIEU)}"
+            "select nb_ouvertures, nb_actives_3_ans, code_departement, code_naf, type_ouverture,"
+            f" taux_secteur, ecart_activite, {', '.join(VARIABLES_LIEU)}"
             " from intermediaire.fct_apprentissage_survie where cohorte in (select unnest(?))"
-            " order by cohorte, code_insee_commune, code_naf2, type_ouverture",
+            " order by cohorte, code_insee_commune, code_naf, type_ouverture",
             [list(annees)],
         ).fetchnumpy()
 
@@ -103,9 +110,10 @@ def lire_cohortes(base: Path, annees: tuple[int, ...]) -> Cohorte:
         ouvertures=nombres("nb_ouvertures"),
         actives=nombres("nb_actives_3_ans"),
         departement=np.asarray(lignes["code_departement"], dtype=str),
-        secteur=np.char.add(np.asarray(lignes["code_naf2"], dtype=str), types),
+        secteur=np.char.add(np.asarray(lignes["code_naf"], dtype=str), types),
         antenne=(types == "antenne").astype(float),
         taux_secteur=nombres("taux_secteur"),
+        ecart_activite=nombres("ecart_activite"),
         lieu=np.column_stack([nombres(c) for c in VARIABLES_LIEU]),
     )
 
@@ -119,14 +127,21 @@ def _logit(p: np.ndarray) -> np.ndarray:
     return np.log(p / (1 - p))
 
 
-# Références : la survie passée de l'activité et du type, sans le lieu ; puis la même avec l'écart
-# passé de la zone d'emploi, déjà ramené vers zéro quand elle compte peu d'ouvertures. Elles
-# apprennent sur les mêmes cohortes que le modèle : la survie monte d'année en année, et un taux
-# passé laissé brut prêterait au lieu un gain qui ne vient que de ce rattrapage national
+# Références : la survie passée de l'activité, au code complet, et du type, sans le lieu ;
+# puis la même avec l'écart passé de la zone d'emploi, déjà ramené vers zéro quand elle compte peu
+# d'ouvertures. Elles apprennent sur les mêmes cohortes que le modèle : la survie monte d'année en
+# année, et un taux passé laissé brut prêterait au lieu un gain qui ne vient que de ce rattrapage
 SECTEUR, ZONE = "secteur", "secteur et zone"
+# Rang de la première variable du lieu
+_LIEU = 3
 _COLONNES_REFERENCE = {
-    SECTEUR: [0, 1],
-    ZONE: [0, 1, *(2 + VARIABLES_LIEU.index(v) for v in ("ecart_zone", "ecart_zone_secteur"))],
+    SECTEUR: [0, 1, 2],
+    ZONE: [
+        0,
+        1,
+        2,
+        *(_LIEU + VARIABLES_LIEU.index(v) for v in ("ecart_zone", "ecart_zone_secteur")),
+    ],
 }
 
 
@@ -139,7 +154,7 @@ def reference(nom: str, apprentissage: Cohorte, jugee: Cohorte) -> np.ndarray:
 
 def _en_log(x: np.ndarray) -> np.ndarray:
     x = np.nan_to_num(x)
-    colonnes = [2 + k for k in _EN_LOG]
+    colonnes = [_LIEU + k for k in _EN_LOG]
     x[:, colonnes] = np.log1p(x[:, colonnes])
     return x
 
@@ -295,18 +310,32 @@ def _notes_references(apprentissage: Cohorte, jugee: Cohorte) -> dict[str, np.nd
     }
 
 
-def choisir(base: Path) -> tuple[str, dict[str, Mesures]]:
-    apprentissage, jugee = lire_cohortes(base, APPRENTISSAGE_CHOIX), lire_cohortes(base, (CHOIX,))
+def essayer(base: Path, annee: int) -> dict[str, Mesures]:
+    apprentissage = lire_cohortes(base, cohortes_connues(annee))
+    jugee = lire_cohortes(base, (annee,))
     notes = _notes_references(apprentissage, jugee) | {
         nom: f(apprentissage, jugee) for nom, f in MODELES.items()
     }
-    mesures = {nom: mesurer(jugee, p, notes[SECTEUR]) for nom, p in notes.items()}
-    return min(MODELES, key=lambda nom: mesures[nom].log_perte), mesures
+    return {nom: mesurer(jugee, p, notes[SECTEUR]) for nom, p in notes.items()}
+
+
+def choisir(base: Path) -> tuple[str, dict[int, dict[str, Mesures]]]:
+    essais = {annee: essayer(base, annee) for annee in ESSAIS}
+    return max(MODELES, key=lambda nom: gain_moyen(essais, nom)), essais
+
+
+def gain_moyen(essais: dict[int, dict[str, Mesures]], nom: str) -> float:
+    return float(np.mean([mesures[nom].gain for mesures in essais.values()]))
 
 
 def juger(base: Path, modele: str) -> Jugement:
-    apprentissage = lire_cohortes(base, APPRENTISSAGE_JUGEMENT)
+    apprentissage = lire_cohortes(base, cohortes_connues(JUGEMENT))
     jugee = lire_cohortes(base, (JUGEMENT,))
+    if not len(jugee.ouvertures):
+        raise SystemExit(
+            f"Jugement impossible : les trois ans des ouvertures de {JUGEMENT} ne sont complets que"
+            f" dans le fichier Sirene de décembre {JUGEMENT + 4}"
+        )
     notes = _notes_references(apprentissage, jugee) | {
         modele: MODELES[modele](apprentissage, jugee),
         f"{modele}, dép. non vus": departements_non_vus(modele, apprentissage, jugee),
@@ -381,8 +410,11 @@ def main() -> None:
     )
     arguments = parser.parse_args()
     base = Path(get_settings().duckdb_path)
-    choisi, methodes = choisir(base)
-    print(formater(f"Choix sur les ouvertures de {CHOIX}", methodes))
+    choisi, essais = choisir(base)
+    for annee, methodes in essais.items():
+        print(formater(f"Essai sur les ouvertures de {annee}", methodes), end="\n\n")
+    for nom in (ZONE, *MODELES):
+        print(f"Gain moyen sur le secteur, {nom} : {100 * gain_moyen(essais, nom):+.2f} %")
     print(f"Modèle retenu : {choisi}")
     if not arguments.jugement:
         return

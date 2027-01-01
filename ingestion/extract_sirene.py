@@ -47,7 +47,7 @@ def derniere_cohorte(publication: date) -> int:
 
 
 # Les fichiers portent des noms de personnes : ils ne quittent pas ce calcul, dont il ne sort que
-# des comptes par commune, division d'activité, type et année
+# des comptes par commune, activité, type et année
 def compter_ouvertures(fichiers: dict[str, Path], cohorte_max: int) -> list[dict[str, Any]]:
     with duckdb.connect() as c:
         c.execute("set memory_limit = '6GB'")
@@ -107,7 +107,7 @@ fermees as (
 candidates as (
     select
         s.*,
-        left(p.activite, 2) as code_naf2,
+        p.activite as code_naf,
         if(s.ouverture <= s.creation_societe + {ECART_DEMENAGEMENT_JOURS}, 'entreprise', 'antenne')
             as type_ouverture
     from societes as s
@@ -205,7 +205,7 @@ left join choisis as c using (siret)
 _COMPTES_SQL = """
 select
     commune as code_commune,
-    code_naf2,
+    code_naf,
     type_ouverture,
     year(ouverture)::varchar as annee,
     count(*)::double as nb_ouvertures,

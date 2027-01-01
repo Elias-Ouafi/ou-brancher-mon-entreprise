@@ -1064,7 +1064,7 @@ def test_data_dates_come_from_the_last_load_of_each_source(medallion_db: Path) -
             {
                 "eurostat_nrg_pc_205": date(2026, 10, 10),
                 "gaspar_risques": date(2026, 10, 10),
-                "ouvertures_sirene": date(2026, 10, 24),
+                "ouvertures_sirene_naf": date(2026, 10, 24),
             },
             "Données chargées du 10/10/2026 au 24/10/2026.",
         ),

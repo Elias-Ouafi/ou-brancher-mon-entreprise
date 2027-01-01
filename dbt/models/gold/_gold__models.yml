@@ -347,7 +347,7 @@ models:
     description: >
       Prix moyen de l'électricité des entreprises (deux derniers semestres Eurostat, hors TVA
       et taxes récupérables) et intensité carbone en cycle de vie (dernière année Ember) de
-      chaque pays de l'UE, par tranche de consommation. Moyennes nationales : repère pour une
+      chaque pays de l'UE, du Royaume-Uni (DESNZ) et de Suisse (ElCom), par tranche de consommation. Moyennes nationales : repère pour une
       implantation hors de France, pas un prix à l'adresse.
     data_tests:
       - unique_combination:
@@ -360,8 +360,8 @@ models:
         data_tests: [not_null]
   - name: fct_diplomes_commune_ue
     description: >
-      Diplômés du supérieur de chaque commune d'Espagne, d'Italie et des Pays-Bas et leur part,
-      face à celle du pays. Les âges comptés changent d'un pays à l'autre : la part ne se compare
+      Diplômés du supérieur de chaque commune (conseil en Irlande et au Royaume-Uni, canton en
+      Suisse) et leur part, face à celle du pays. Les âges comptés changent d'un pays à l'autre : la part ne se compare
       qu'à l'intérieur d'un pays. Habitants de la commune seulement, pas la zone à 45 min.
     data_tests:
       - unique_combination:
@@ -377,6 +377,53 @@ models:
                 max_value: 1
       - name: part_diplomes_pays
         data_tests: [not_null]
+  - name: fct_valeurs_locatives
+    description: >
+      Valeur locative fiscale annuelle au m² des locaux, par conseil d'Angleterre, du pays de
+      Galles (livres) et d'Irlande (euros), à `date_valeur`. Repère de niveau, pas un loyer actuel.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [pays, code_zone, type_local]
+    columns:
+      - name: valeur_m2_an
+        data_tests: [not_null]
+  - name: fct_reperes_ue
+    description: >
+      Chiffre voisin quand un critère n'est pas publié pour le pays : `terrain` (€/m²), `logement`
+      (maison médiane en Belgique, valeur fiscale moyenne aux Pays-Bas, loyer par m² et par mois en
+      Suisse), `arrets` (radiations de la TVA rapportées aux assujettis, Belgique). Ni un prix de
+      locaux professionnels, ni une survie ; l'unité change d'un pays à l'autre.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [pays, critere, code_zone]
+    columns:
+      - name: critere
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [terrain, logement, arrets]
+      - name: valeur
+        data_tests: [not_null]
+      - name: valeur_reference
+        data_tests: [not_null]
+  - name: fct_puissance_postes_ue
+    description: >
+      Puissance encore disponible au soutirage par poste source (MVA), dernière parution de chaque
+      gestionnaire : toute la partie continentale du Portugal, mais deux gestionnaires britanniques
+      seulement. Indicative, sans réservation ; `contrainte` dit l'état du poste ou de son amont.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [pays, gestionnaire, poste_id]
+    columns:
+      - name: puissance_mva
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 0
   - name: fct_prix_locaux_italie
     description: >
       Prix et loyers des bureaux, commerces et locaux d'activité de chaque commune italienne :
@@ -402,7 +449,8 @@ models:
     description: >
       Part des entreprises créées dans une région NUTS 3 encore actives trois ans après (Eurostat
       `bd_hgnace_r`), dernière génération publiée, par activité de projet et toutes activités
-      (`ensemble`), face au pays à activités égales : Espagne, Italie, Pays-Bas. Entreprises avec
+      (`ensemble`), face au pays à activités égales. Royaume-Uni (ONS) et Suisse (OFS) : toutes
+      activités, face au pays tel quel (`a_activites_egales` faux). Entreprises avec
       ou sans salarié : ni comparable à `fct_survie_zone_emploi`, ni d'un pays à l'autre.
       Un groupe d'activités non publié dans la région manque aussi à la moyenne attendue du pays.
       `recodee` : code changé entre la création et le constat, périmètre à prendre avec réserve.

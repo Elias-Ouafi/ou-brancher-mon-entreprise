@@ -135,6 +135,8 @@ def pays(tmp_path: Path) -> Path:
     features = [
         _pays("FRA", "France", _carre(4.0, 45.0, 1.0)),
         _pays("BRA", "Brésil", _carre(-60.0, -20.0, 15.0)),
+        _pays("ESP", "Espagne", _carre(-6.0, 38.0, 5.0)),
+        _pays("CHE", "Suisse", _carre(6.0, 45.0, 1.5)),
         _pays("SGP", "Singapour", _carre(103.8, 1.2, 0.2)),
         _pays("ATA", "Antarctique", _carre(-60.0, -80.0, 20.0)),
     ]
@@ -146,17 +148,69 @@ def test_monde_en_tuiles_ternes_sauf_pays_etudies(pays: Path, grilles: list) -> 
     monde = construire_monde(lire_pays(pays), grilles)
     codes = {t.pays for t in monde.tuiles}
     # Pas d'Antarctique ; un micro-État garde sa tuile ; la France est couverte par sa grille fine
-    assert codes == {"BRA", "SGP"}
+    assert codes >= {"BRA", "SGP", "ESP"} and not codes & {"ATA", "FRA"}
     assert monde.rayon_scene > RAYON_SCENE
     donnees = carte._monde_en_donnees(monde)
     assert "FRA" in PAYS_ETUDIES
     assert {p["n"]: p["e"] for p in donnees["pays"]} == {
-        "Brésil": False,
-        "France": True,
-        "Singapour": False,
+        "Brésil": 0,
+        "Espagne": 0,
+        "France": 3,
+        "Singapour": 0,
+        "Suisse": 0,
     }
     bresil = next(i for i, p in enumerate(donnees["pays"]) if p["n"] == "Brésil")
     assert all(t[0] < grilles[0].scene_x0 for t in donnees["cases"] if t[2] == bresil)
+
+
+# Recouvert par la grille de la métropole, un pays n'a pas de tuile : ses cases portent son rang
+def test_pays_voisins_et_leurs_chiffres(
+    settings_carte: Settings, pays: Path, grilles: list
+) -> None:
+    gold = carte.lire_donnees_gold(settings_carte.duckdb_path)
+    monde = construire_monde(lire_pays(pays), grilles)
+    donnees = carte.construire_donnees(grilles, {}, gold, monde=monde)
+    fiches = {p["n"]: p for p in donnees["monde"]["pays"]}
+    rangs = {c[3] for c in donnees["cases"] if len(c) == 4}
+    assert [p["n"] for p in donnees["monde"]["pays"]].index("Suisse") in rangs
+    assert fiches["Brésil"] == {"n": "Brésil", "e": 0}
+    espagne = fiches["Espagne"]
+    assert espagne["e"] == 2
+    assert len(espagne["locaux"]) == 4
+    assert all(m["k"] and m["v"] and m["d"] for m in espagne["locaux"])
+    # Une puissance que personne ne publie reste non disponible
+    assert espagne["locaux"][3]["v"] == "n.d."
+
+
+# Un warehouse antérieur aux pays voisins donne une carte où ils n'ont que leur nom
+def test_chiffres_pays_absents() -> None:
+    assert carte._chiffres_pays({}) == {}
+
+
+def test_mesures_d_un_pays() -> None:
+    electricite = {
+        "pays": "PL", "iso3": "POL", "co2": 600.0, "annee_carbone": 2025,
+        "prix_bas": 0.1, "prix_haut": 0.3,
+    }  # fmt: skip
+    pologne = carte._chiffres_pays({"monde_pays": [electricite]})["POL"]
+    assert pologne == {"co2": 600.0, "an": 2025, "prix": [0.1, 0.3], "locaux": []}
+    survie = {
+        "nb": 1, "creation": 2021, "constat": 2024, "bas": 0.7, "haut": 0.7,
+        "region_bas": "Luxembourg", "region_haut": "Luxembourg",
+    }  # fmt: skip
+    seule = carte._survie_pays(survie, None)
+    assert seule["v"] == "70 %" and "ne départage aucune adresse" in seule["d"]
+    arrets = carte._survie_pays(None, {"nb": 3, "periode": "2025", "bas": 0.084, "haut": 0.091})
+    assert arrets["k"] == "Arrêts sur un an" and "Ne se compare pas" in arrets["d"]
+    assert carte._survie_pays(None, None)["v"] == "n.d."
+    vide = {"italie": {}, "loyers": {}, "reperes": {}}
+    assert carte._locaux_pays("PT", vide)["v"] == "n.d."
+    italie = {"IT": {"valeur": 950.0, "periode": "2026-S1", "nb": 5391}}
+    assert carte._locaux_pays("IT", vide | {"italie": italie})["v"] == "950 €/m²"
+    loyers = {"UK": {"nb": 354, "debut": 2021, "fin": 2021}}
+    assert "estimée en 2021" in carte._locaux_pays("UK", vide | {"loyers": loyers})["d"]
+    postes = carte._puissance_pays({"nb": 397, "gestionnaires": "E-REDES"})
+    assert postes["v"] == "397 postes"
 
 
 def test_encarts_voisins_sans_chevauchement(tmp_path: Path) -> None:
