@@ -431,7 +431,7 @@ class ExempleVitrine(_Modele):
 
 class Vitrine(_Modele):
     poids: PositiveInt  # octets à télécharger, modèle et sons
-    credit: Texte  # ligne de l'image exportée
+    credit: list[Texte]  # lignes de l'image exportée
     exemples: Annotated[list[ExempleVitrine], Field(min_length=1)]
 
 

@@ -29,6 +29,8 @@ from ingestion.urbanisme import CATEGORIES
 from reporting import carte, charte, contrat_carte
 
 DEPOT = "https://github.com/Elias-Ouafi/ou-brancher-mon-entreprise"
+# Adresse de publication : les aperçus de partage exigent une URL absolue
+URL = "https://elias-ouafi.github.io/ou-brancher-mon-entreprise/"
 PAGE = Path(__file__).with_name("page_vitrine")
 # Sa page d'origine a disparu : la licence CC0 ne se vérifie plus
 SONS_EXCLUS = frozenset({"grave"})
@@ -214,7 +216,7 @@ def _page(
     vitrine = carte._json(
         {
             "poids": poids,
-            "credit": CREDIT_IMAGE,
+            "credit": [CREDIT_IMAGE, f"Carte interactive : {URL}"],
             "exemples": [
                 {
                     "id": a.exemple.id,
@@ -231,6 +233,7 @@ def _page(
     noms = SOURCES_CHARGEES | AUTRES_CHARGEMENTS | FONDS
     valeurs = {
         "depot": DEPOT,
+        "url": URL,
         "consulte": f"{date.fromisoformat(donnees['genereLe']):%d/%m/%Y}",
         "periode": _periode(dates.values()) if dates else "à une date inconnue",
         "eurostat": _periode(j for cle, j in dates.items() if cle.startswith("eurostat"))
@@ -262,9 +265,8 @@ def _page(
         f'<script type="text/plain" id="finVitrine">\n{lire("fin.js")}</script>\n'
         f'<script type="module">\n{lire("chargement.js")}</script>\n'
     )
-    ajouts = dict(
-        zip(carte.MARQUEURS_VITRINE, (lire("tete.html"), corps, remplir("barre.html")), strict=True)
-    )
+    morceaux = (remplir("partage.html"), lire("tete.html"), corps, remplir("barre.html"))
+    ajouts = dict(zip(carte.MARQUEURS_VITRINE, morceaux, strict=True))
     return carte.rendre_html(donnees, ajouts=ajouts, embarquer=False)
 
 
@@ -290,6 +292,7 @@ def construire(
         )
     fichiers = {
         "carte.glb.gz": carte.modele_compresse(),
+        "partage.jpg": (PAGE / "partage.jpg").read_bytes(),
         "sons.json": carte.sons_en_json(SONS_EXCLUS).encode(),
         "donnees-odbl.json": json.dumps(donnees_odbl(donnees), ensure_ascii=False).encode(),
     }
