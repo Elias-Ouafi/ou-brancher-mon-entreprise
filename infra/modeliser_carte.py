@@ -17,7 +17,7 @@ from tuiles_carte import DALLE, PAVE, QUAI, SOL, TERRASSES, composer, cote_rive
 
 SORTIE = Path(__file__).resolve().parents[1] / "reporting" / "modeles" / "carte.glb"
 
-# Le nom d'une matière est la teinte que lit `peint` dans carte.html : « * » lueur, « % » verre.
+# Le nom d'une matière est la teinte que lit `peint` dans `tuiles.js` : « * » lueur, « % » verre.
 # `accent` y prend la couleur demandée à la pose. « @roche » à la fin nomme la texture
 COQUE, OMBRE, GRIS, SOMBRE = "#f3f4f0", "#8b989e", "#d4dbdc", "#2b3338"
 VERRE, LUEUR, AMBRE, ACCENT = "%#1f6484", "*#35d3ee", "*#ff9d3a", "accent"

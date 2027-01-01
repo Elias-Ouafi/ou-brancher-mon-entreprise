@@ -1,4 +1,4 @@
-"""Les modèles Blender de la carte : ce que carte.html attend de reporting/modeles/carte.glb."""
+"""Les modèles Blender de la carte : ce que la page attend de reporting/modeles/carte.glb."""
 
 import base64
 import gzip
@@ -11,7 +11,7 @@ import pytest
 
 from reporting import carte
 
-GABARIT = carte.GABARIT.read_text(encoding="utf-8")
+GABARIT = carte.gabarit()
 
 
 @pytest.fixture(scope="module")
@@ -203,7 +203,7 @@ def test_rien_ne_deborde_de_l_hexagone(glb: dict) -> None:
     assert {c: round(v, 3) for c, v in debords.items() if v > limite} == {}
 
 
-# Le lecteur de carte.html ne lit que ces attributs, sans entrelacement
+# Le lecteur de la page ne lit que ces attributs, sans entrelacement
 def test_format_lu_par_la_carte(glb: dict, modeles: dict) -> None:
     assert not any("byteStride" in vue for vue in glb["bufferViews"])
     matieres = {m["name"][8:] for m in glb["materials"] if m["name"].startswith("matiere_")}
@@ -340,7 +340,8 @@ def test_modules_a_l_unite(glb: dict, modeles: dict) -> None:
         assert bas[1] == pytest.approx(y, abs=0.001), nom
 
 
-def test_modeles_embarques_dans_la_page() -> None:
+def test_modeles_embarques_dans_la_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(carte.contrat_carte, "verifier_donnees", lambda texte: None)
     html = carte.rendre_html({"cases": []})
     [texte] = re.findall(r'<script type="text/plain" id="glb">([^<]+)</script>', html)
     assert gzip.decompress(base64.b64decode(texte)) == carte.MODELES.read_bytes()
