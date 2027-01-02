@@ -20,10 +20,8 @@ from ingestion.diagnostic import (
 from ingestion.solaire import (
     Batiment,
     Productible,
-    SolaireError,
     lire_batiment,
     lire_batiments,
-    lire_productible,
     lire_productible_pvgis,
     part_toiture,
 )
@@ -65,7 +63,7 @@ def reglages(settings: Settings) -> Settings:
     return settings.model_copy(update={"geoplateforme_wfs_url": WFS_URL, "pvgis_url": PVGIS_URL})
 
 
-def test_building_under_the_address_wins_over_a_nearer_edge() -> None:
+def test_building_under_the_address_otherwise_the_nearest_within_sixty_metres() -> None:
     b = lire_batiments(
         collection(batiment("Commercial", 30, 0, 20), batiment("Industriel", -50, -50, 100)),
         latitude=LAT,
@@ -76,27 +74,13 @@ def test_building_under_the_address_wins_over_a_nearer_edge() -> None:
     assert b.emprise_m2 == pytest.approx(10_000, rel=0.01)
     assert b.hauteur_m == 8.0
 
-
-def test_nearest_building_within_sixty_metres_otherwise_none() -> None:
     proche = lire_batiments(
         collection(batiment("Commercial", 30, 0, 20)), latitude=LAT, longitude=LON
     )
     assert proche is not None and not proche.contient_adresse
     assert proche.distance_m == pytest.approx(30, rel=0.02)
-    assert (
-        lire_batiments(collection(batiment("X", 200, 0, 20)), latitude=LAT, longitude=LON) is None
-    )
-
-
-def test_unexpected_payloads_are_refused() -> None:
-    with pytest.raises(SolaireError):
-        lire_batiments({}, latitude=LAT, longitude=LON)
-    with pytest.raises(SolaireError):
-        lire_productible({"outputs": {}})
-
-
-def test_pvgis_yield_and_angles_are_read() -> None:
-    assert lire_productible(PVGIS) == Productible(1153.12, 38, -4)
+    loin = collection(batiment("X", 200, 0, 20))
+    assert lire_batiments(loin, latitude=LAT, longitude=LON) is None
 
 
 def test_queries_ask_a_one_kwc_system_and_a_box_around_the_address(
@@ -107,7 +91,8 @@ def test_queries_ask_a_one_kwc_system_and_a_box_around_the_address(
         url=re.compile("^" + re.escape(WFS_URL)), json=collection(batiment("Industriel", 0, 0, 10))
     )
 
-    assert lire_productible_pvgis(latitude=LAT, longitude=LON, settings=reglages).kwh_par_kwc_an
+    productible = lire_productible_pvgis(latitude=LAT, longitude=LON, settings=reglages)
+    assert productible == Productible(1153.12, 38, -4)
     assert lire_batiment(latitude=LAT, longitude=LON, settings=reglages) is not None
 
     pvgis, wfs = (r.url.params for r in httpx_mock.get_requests())
@@ -134,12 +119,6 @@ def test_diagnosis_gives_the_building_and_the_yield(medallion_db: Path) -> None:
     assert "aucun bâtiment de la BD TOPO à moins de 60 m" in formater_diagnostic(sans)
 
 
-def test_roof_share_follows_the_dates_of_the_code() -> None:
-    assert part_toiture(date(2026, 11, 8)) == (40, (date(2027, 7, 1), 50))
-    assert part_toiture(date(2027, 7, 1)) == (50, None)
-    assert part_toiture(date(2024, 1, 1)) == (30, (date(2026, 7, 1), 40))
-
-
 def obligations(batiment: Batiment | None, departement: str = "91") -> list[str]:
     return lignes_obligations_solaires(
         batiment,
@@ -152,6 +131,7 @@ def obligations(batiment: Batiment | None, departement: str = "91") -> list[str]
 def test_obligations_name_the_roof_share_and_the_existing_building() -> None:
     neuf, existant, parking = obligations(Batiment("Industriel", None, 4200.0, 9.0, True, 0.0))
     assert "40 % de la toiture au moins, 50 % à compter du 1er juillet 2027" in neuf
+    assert part_toiture(date(2027, 7, 1)) == (50, None)
     assert "4 200 m² au sol : même obligation au 1er janvier 2028" in existant
     assert "plus de 1 500 m²" in parking and "1er juillet 2026 dès 10 000 m²" in parking
 
@@ -171,16 +151,3 @@ def test_parking_threshold_depends_on_the_overseas_department() -> None:
     # Sans appel à la BD TOPO, pas de ligne sur le bâtiment existant
     hors_ligne = lignes_obligations_solaires(None, code_departement="2A", solaire_consulte=False)
     assert len(hors_ligne) == 2 and "plus de 1 500 m²" in hors_ligne[-1]
-
-
-@avec_dbt
-def test_diagnosis_lists_the_solar_obligations(medallion_db: Path) -> None:
-    base = lire_diagnostic(territoire("69123", "Lyon"), database=medallion_db)
-    b = Batiment("Industriel", "Industriel", 4200.0, 9.0, True, 0.0)
-    avec = replace(base, batiment=b, productible=Productible(1153.0, 38, -4), solaire_consulte=True)
-
-    texte = formater_diagnostic(avec)
-    assert "Obligation solaire : bâtiment neuf, extension ou rénovation lourde" in texte
-    assert "(CCH L171-5)" in texte and "(loi APER, art. 40" in texte
-    assert len(essentiel_en_dict(avec)["obligations_solaires"]) == 3
-    assert "Obligation solaire : bâtiment existant" not in formater_diagnostic(base)

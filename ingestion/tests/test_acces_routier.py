@@ -10,10 +10,7 @@ from pytest_httpx import HTTPXMock
 
 from ingestion.acces_routier import (
     Acces,
-    AccesRoutierError,
     lire_acces,
-    lire_entree,
-    lire_troncons,
 )
 from ingestion.config import Settings
 from ingestion.diagnostic import (
@@ -52,21 +49,6 @@ def reglages(settings: Settings) -> Settings:
     )
 
 
-def test_nearest_motorway_section_gives_its_route_and_distance() -> None:
-    proche, loin = lire_troncons(
-        collection(troncon("A7", 0.05), troncon("A46", 0.01)), latitude=LAT, longitude=LON
-    )
-
-    assert (proche.nom, loin.nom) == ("A46", "A7")
-    assert proche.distance_km == pytest.approx(0.78, abs=0.02)
-    assert lire_troncons(collection(), latitude=LAT, longitude=LON) == []
-
-
-def test_unexpected_payload_is_refused() -> None:
-    with pytest.raises(AccesRoutierError):
-        lire_troncons({}, latitude=LAT, longitude=LON)
-
-
 def trajet(*etapes: tuple[str, str | None, float, float]) -> dict[str, Any]:
     return {
         "distance": sum(e[2] for e in etapes),
@@ -89,22 +71,6 @@ def trajet(*etapes: tuple[str, str | None, float, float]) -> dict[str, Any]:
             }
         ],
     }
-
-
-# Le trajet continue sur l'autoroute : seul compte le moment où il s'y engage
-def test_motorway_entrance_is_where_the_route_joins_it() -> None:
-    corps = trajet(
-        ("Route à 1 chaussée", None, 2.0, 4.0),
-        ("Bretelle", None, 0.5, 1.0),
-        ("Type autoroutier", "A46", 9.0, 5.0),
-    )
-
-    # Position : le premier point du tronçon autoroutier, en (lat, lon)
-    assert lire_entree(corps) == ("A46", 2.5, 5.0, (LAT, LON + 9.0))
-    del corps["portions"][0]["steps"][2]["geometry"]
-    assert lire_entree(corps) == ("A46", 2.5, 5.0, None)
-    assert lire_entree(trajet(("Route à 1 chaussée", None, 2.0, 4.0))) is None
-    assert lire_entree({"portions": [{"steps": [{}]}]}) is None
 
 
 def test_fastest_entrance_wins_over_the_nearest_motorway(

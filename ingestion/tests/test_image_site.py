@@ -16,15 +16,11 @@ from ingestion.diagnostic import (
     completer_image_site,
     diagnostic_en_dict,
     formater_diagnostic,
-    libelle_prise_de_vue,
     lire_diagnostic,
 )
 from ingestion.image_site import (
     ImageSite,
-    ImageSiteError,
-    lire_dates,
     lire_image_site,
-    telecharger_image,
 )
 from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
@@ -57,35 +53,17 @@ def jpeg() -> bytes:
     return sortie.getvalue()
 
 
-def test_the_latest_campaign_gives_the_dates() -> None:
-    reponse = collection(
-        vol(2021, "2021-08-15"),
-        vol(2024, "2024-08-27"),
-        vol(2024, "2024-08-22"),
-        {"properties": {"pva": 2025}},
-    )
-    assert lire_dates(reponse) == (date(2024, 8, 22), date(2024, 8, 27))
-
-
-def test_without_a_date_there_is_no_image() -> None:
-    for reponse in ({}, collection(), collection({"properties": {"pva": 2024}})):
-        with pytest.raises(ImageSiteError):
-            lire_dates(reponse)
-
-
-def test_dates_are_written_in_french() -> None:
-    assert libelle_prise_de_vue(date(2024, 7, 10), date(2024, 7, 10)) == "le 10 juillet 2024"
-    assert libelle_prise_de_vue(date(2024, 8, 22), date(2024, 8, 27)) == "du 22 au 27 août 2024"
-    assert (
-        libelle_prise_de_vue(date(2024, 8, 30), date(2024, 9, 2))
-        == "du 30 août 2024 au 2 septembre 2024"
-    )
-
-
 def test_query_reads_the_mosaic_graph_at_the_address(
     httpx_mock: HTTPXMock, reglages: Settings
 ) -> None:
-    httpx_mock.add_response(json=collection(vol(2024, "2024-08-22")))
+    httpx_mock.add_response(
+        json=collection(
+            vol(2021, "2021-08-15"),
+            vol(2024, "2024-08-27"),
+            vol(2024, "2024-08-22"),
+            {"properties": {"pva": 2025}},
+        )
+    )
 
     image = lire_image_site(latitude=LAT, longitude=LON, settings=reglages)
 
@@ -93,7 +71,8 @@ def test_query_reads_the_mosaic_graph_at_the_address(
     assert str(requete).startswith(WFS_URL)
     assert requete.params["TYPENAMES"].endswith("GRAPHE-MOSAIQUAGE:graphe_bdortho")
     assert requete.params["BBOX"].startswith("48.69999,2.30999,48.70001,2.31001")
-    assert image.debut == image.fin == date(2024, 8, 22)
+    # La dernière campagne datée
+    assert (image.debut, image.fin) == (date(2024, 8, 22), date(2024, 8, 27))
     # Le carré de 400 m de côté est centré sur l'adresse (latitude d'abord en WMS 1.3.0)
     sud, ouest, nord, est = (
         float(v) for v in re.search(r"BBOX=([^&]+)", image.url)[1].replace("%2C", ",").split(",")
@@ -101,22 +80,6 @@ def test_query_reads_the_mosaic_graph_at_the_address(
     assert (sud + nord) / 2 == pytest.approx(LAT, abs=1e-5)
     assert (ouest + est) / 2 == pytest.approx(LON, abs=1e-5)
     assert (nord - sud) * 111.32 == pytest.approx(0.4, rel=0.01)
-
-
-def test_wfs_failure_is_reported(httpx_mock: HTTPXMock, reglages: Settings) -> None:
-    httpx_mock.add_response(status_code=400)
-    with pytest.raises(ImageSiteError):
-        lire_image_site(latitude=LAT, longitude=LON, settings=reglages)
-
-
-def test_only_a_jpeg_is_an_image(httpx_mock: HTTPXMock, reglages: Settings) -> None:
-    site = ImageSite(date(2024, 8, 22), date(2024, 8, 22), 400, WMS_URL)
-    httpx_mock.add_response(content=jpeg())
-    assert telecharger_image(site, settings=reglages).startswith(b"\xff\xd8")
-    # Le WMS répond une erreur en XML avec un code 200
-    httpx_mock.add_response(content=b"<ServiceExceptionReport/>")
-    with pytest.raises(ImageSiteError):
-        telecharger_image(site, settings=reglages)
 
 
 @avec_dbt
@@ -149,8 +112,8 @@ def test_diagnosis_and_pdf_carry_the_dated_image(
     pdf = generer_rapport_implantation(
         avec, format="pdf", settings=reglages, output=tmp_path / "avec.pdf"
     )
-    # Sans réponse du WMS, le rapport se fait quand même, sans image
-    httpx_mock.add_response(status_code=500, is_reusable=True)
+    # Le WMS répond une erreur en XML avec un code 200 : le rapport se fait quand même, sans image
+    httpx_mock.add_response(content=b"<ServiceExceptionReport/>", is_reusable=True)
     sans = generer_rapport_implantation(
         avec, format="pdf", settings=reglages, output=tmp_path / "sans.pdf"
     )

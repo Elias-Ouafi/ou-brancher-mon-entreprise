@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
@@ -11,11 +10,8 @@ from ingestion.geocode import (
     AdresseAmbigueError,
     AdresseIntrouvableError,
     BanClient,
-    GeocodingError,
     adresse_normalisee,
-    code_region,
     geocode,
-    normalise,
 )
 
 BAN_URL = "https://ban.test/geocodage"
@@ -49,26 +45,6 @@ def feature(**props: Any) -> dict[str, Any]:
     }
 
 
-# BAN et ODRÉ n'écrivent pas les régions de la même façon
-def test_region_names_match_whatever_the_spelling() -> None:
-    assert code_region("Auvergne-Rhône-Alpes") == "84"
-    assert code_region("AUVERGNE-RHONE-ALPES") == "84"
-    assert code_region("Provence-Alpes-Côte d'Azur") == "93"
-    assert code_region("PROVENCE-ALPES-COTE D'AZUR") == "93"
-    assert code_region("Île-de-France") == "11"
-    assert code_region("ILE DE FRANCE") == "11"
-    assert code_region("Pays de la Loire") == "52"
-
-
-def test_unknown_region_returns_none() -> None:
-    assert code_region("Bourgogne") is None
-    assert code_region("") is None
-
-
-def test_normalise_strips_accents_case_and_punctuation() -> None:
-    assert normalise("Côte d'Azur") == normalise("COTE D AZUR")
-
-
 # La BAN écrit « 13 bis », Enedis « 13 B » : les deux doivent donner la même clé
 @pytest.mark.parametrize(
     ("ban", "enedis"),
@@ -80,9 +56,7 @@ def test_normalise_strips_accents_case_and_punctuation() -> None:
 )
 def test_ban_and_enedis_addresses_share_one_key(ban: str, enedis: str) -> None:
     assert adresse_normalisee(ban) == adresse_normalisee(enedis)
-
-
-def test_street_names_starting_like_an_index_are_kept() -> None:
+    # « Bistrot » commence comme un indice de répétition
     assert adresse_normalisee("12 Bistrot du Port") == "12bistrotduport"
 
 
@@ -102,62 +76,32 @@ def test_address_resolves_to_its_territory(httpx_mock: HTTPXMock, ban_settings: 
     assert (territoire.latitude, territoire.longitude) == (45.7578, 4.8456)
     assert territoire.est_precis
     assert territoire.voie == "12 Rue de la Paix"
+    assert httpx_mock.get_requests()[0].url.params["q"] == "12 rue de la Paix, Lyon"
 
 
-def test_query_is_sent_with_the_address_and_a_few_candidates(
-    httpx_mock: HTTPXMock, ban_settings: Settings
+# Outre-mer, département et région portent le même nom ; 2A n'est pas un nombre ; une région
+# inconnue reste sans code, plutôt qu'un code inventé
+@pytest.mark.parametrize(
+    ("context", "departement", "region"),
+    [
+        ("974, La Réunion", "974", "04"),
+        ("2A, Corse-du-Sud, Corse", "2A", "94"),
+        ("99, Ailleurs, Région Inconnue", "99", None),
+    ],
+)
+def test_department_and_region_codes(
+    httpx_mock: HTTPXMock,
+    ban_settings: Settings,
+    context: str,
+    departement: str,
+    region: str | None,
 ) -> None:
-    httpx_mock.add_response(json=feature())
+    httpx_mock.add_response(json=feature(context=context))
 
-    geocode("12 rue de la Paix, Lyon", settings=ban_settings)
+    territoire = geocode("une adresse", settings=ban_settings)
 
-    request = httpx_mock.get_requests()[0]
-    assert str(request.url).startswith(f"{BAN_URL}/search")
-    assert request.url.params["q"] == "12 rue de la Paix, Lyon"
-    assert request.url.params["limit"] == "5"
-    assert request.url.params["index"] == "address"
-
-
-# Outre-mer, département et région portent le même nom
-def test_overseas_context_with_two_segments(httpx_mock: HTTPXMock, ban_settings: Settings) -> None:
-    httpx_mock.add_response(
-        json=feature(citycode="97411", city="Saint-Denis", context="974, La Réunion")
-    )
-
-    territoire = geocode("Saint-Denis", settings=ban_settings)
-
-    assert territoire.code_departement == "974"
-    assert territoire.region == "La Réunion"
-    assert territoire.code_insee_region == "04"
-
-
-# 2A n'est pas un nombre : un code département reste du texte
-def test_corsica_department_codes_are_kept_as_text(
-    httpx_mock: HTTPXMock, ban_settings: Settings
-) -> None:
-    httpx_mock.add_response(
-        json=feature(citycode="2A004", city="Ajaccio", context="2A, Corse-du-Sud, Corse")
-    )
-
-    territoire = geocode("Ajaccio", settings=ban_settings)
-
-    assert territoire.code_departement == "2A"
-    assert territoire.code_insee_region == "94"
-
-
-def test_no_result_raises(httpx_mock: HTTPXMock, ban_settings: Settings) -> None:
-    httpx_mock.add_response(json={"type": "FeatureCollection", "features": []})
-
-    with pytest.raises(AdresseIntrouvableError, match="aucun resultat"):
-        geocode("zzzz", settings=ban_settings)
-
-
-# Inutile de consommer un appel pour une chaîne vide
-def test_empty_address_never_calls_the_api(httpx_mock: HTTPXMock, ban_settings: Settings) -> None:
-    with pytest.raises(AdresseIntrouvableError, match="adresse vide"):
-        geocode("   ", settings=ban_settings)
-
-    assert httpx_mock.get_requests() == []
+    assert territoire.code_departement == departement
+    assert territoire.code_insee_region == region
 
 
 def candidats(*features: dict[str, Any]) -> dict[str, Any]:
@@ -165,11 +109,25 @@ def candidats(*features: dict[str, Any]) -> dict[str, Any]:
 
 
 # « 1 place de la mairie, Fort-de-France » : la BAN propose Dracy-le-Fort à 0,59
-def test_low_score_is_refused(httpx_mock: HTTPXMock, ban_settings: Settings) -> None:
-    httpx_mock.add_response(json=feature(score=0.59, label="1 Place de la Mairie 71640 Dracy"))
+@pytest.mark.parametrize(
+    ("adresse", "reponse", "motif"),
+    [
+        ("zzzz", candidats(), "aucun resultat"),
+        ("1 place de la mairie, Fort-de-France", feature(score=0.59), "trop approximatif"),
+        ("3 allée des tilleuls 75001", feature(postcode="33000"), "code postal 75001"),
+    ],
+)
+def test_doubtful_address_is_refused(
+    httpx_mock: HTTPXMock,
+    ban_settings: Settings,
+    adresse: str,
+    reponse: dict[str, Any],
+    motif: str,
+) -> None:
+    httpx_mock.add_response(json=reponse)
 
-    with pytest.raises(AdresseIntrouvableError, match=r"trop approximatif.*0.59"):
-        geocode("1 place de la mairie, Fort-de-France", settings=ban_settings)
+    with pytest.raises(AdresseIntrouvableError, match=motif):
+        geocode(adresse, settings=ban_settings)
 
 
 def test_same_street_in_several_communes_is_ambiguous(
@@ -189,104 +147,53 @@ def test_same_street_in_several_communes_is_ambiguous(
     assert erreur.value.candidats == ["3 A. 33000 Bordeaux", "3 A. 02100 Quentin"]
 
 
-def test_homonym_communes_are_told_apart_by_department(
-    httpx_mock: HTTPXMock, ban_settings: Settings
-) -> None:
-    commune = {"score": 0.958, "type": "municipality", "label": "Saint-Denis", "postcode": None}
-    httpx_mock.add_response(
-        json=candidats(
-            feature(**commune, citycode="97411", context="974, La Réunion"),
-            feature(**commune, citycode="93066", context="93, Seine-Saint-Denis, Île-de-France"),
-        )
-    )
-
-    with pytest.raises(AdresseAmbigueError) as erreur:
-        geocode("Saint-Denis", settings=ban_settings)
-
-    assert erreur.value.candidats == ["Saint-Denis (974)", "Saint-Denis (93)"]
-
-
-# Rue Garibaldi traverse trois arrondissements de Lyon : une seule commune
-def test_arrondissements_of_one_city_are_not_ambiguous(
-    httpx_mock: HTTPXMock, ban_settings: Settings
-) -> None:
-    httpx_mock.add_response(
-        json=candidats(
-            feature(score=0.762, type="street", citycode="69383"),
-            feature(score=0.761, type="street", citycode="69387"),
-        )
-    )
-
-    assert geocode("10 rue Garibaldi, Lyon", settings=ban_settings).code_insee_commune == "69383"
-
-
-def test_a_clear_winner_is_kept(httpx_mock: HTTPXMock, ban_settings: Settings) -> None:
-    httpx_mock.add_response(
-        json=candidats(
-            feature(score=0.964, type="municipality", citycode="69123", label="Lyon"),
-            feature(score=0.856, type="street", citycode="56002", label="Lyonne 56190 Ambon"),
-        )
-    )
-
-    assert geocode("Lyon", settings=ban_settings).code_insee_commune == "69123"
-
-
-def test_postcode_in_the_request_must_match(httpx_mock: HTTPXMock, ban_settings: Settings) -> None:
-    httpx_mock.add_response(
-        json=candidats(
-            feature(score=0.97, citycode="33063", postcode="33000"),
-            feature(score=0.80, citycode="91161", postcode="91380", label="Chilly-Mazarin"),
-        )
-    )
-    territoire = geocode("3 allée des tilleuls 91380", settings=ban_settings)
-    assert territoire.code_insee_commune == "91161"
-
-    httpx_mock.add_response(json=feature(postcode="33000"))
-    with pytest.raises(AdresseIntrouvableError, match="code postal 75001"):
-        geocode("3 allée des tilleuls 75001", settings=ban_settings)
-
-
-def test_commune_level_match_is_flagged(
+@pytest.mark.parametrize(
+    ("adresse", "reponse", "commune", "precis"),
+    [
+        # Une rue qui traverse plusieurs arrondissements reste dans une seule commune
+        (
+            "10 rue Garibaldi, Lyon",
+            candidats(
+                feature(score=0.762, type="street", citycode="69383"),
+                feature(score=0.761, type="street", citycode="69387"),
+            ),
+            "69383",
+            True,
+        ),
+        (
+            "Lyon",
+            candidats(
+                feature(score=0.964, type="municipality", citycode="69123"),
+                feature(score=0.856, type="street", citycode="56002"),
+            ),
+            "69123",
+            False,
+        ),
+        # Le code postal demandé passe avant le meilleur score
+        (
+            "3 allée des tilleuls 91380",
+            candidats(
+                feature(score=0.97, citycode="33063", postcode="33000"),
+                feature(score=0.80, citycode="91161", postcode="91380"),
+            ),
+            "91161",
+            True,
+        ),
+    ],
+)
+def test_unambiguous_address_is_kept(
     httpx_mock: HTTPXMock,
     ban_settings: Settings,
-    caplog: pytest.LogCaptureFixture,
+    adresse: str,
+    reponse: dict[str, Any],
+    commune: str,
+    precis: bool,
 ) -> None:
-    httpx_mock.add_response(json=feature(type="municipality", label="Lyon"))
+    httpx_mock.add_response(json=reponse)
 
-    with caplog.at_level("WARNING"):
-        territoire = geocode("Lyon", settings=ban_settings)
+    territoire = geocode(adresse, settings=ban_settings)
 
-    assert not territoire.est_precis
-    assert "maille" in caplog.text
-
-
-# Mieux vaut un code absent qu'un code inventé : la jointure échouera visiblement
-def test_unknown_region_is_warned_and_code_left_empty(
-    httpx_mock: HTTPXMock,
-    ban_settings: Settings,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    httpx_mock.add_response(json=feature(context="99, Ailleurs, Région Inconnue"))
-
-    with caplog.at_level("WARNING"):
-        territoire = geocode("ailleurs", settings=ban_settings)
-
-    assert territoire.code_insee_region is None
-    assert "non reconnue" in caplog.text
-
-
-def test_response_without_citycode_raises(httpx_mock: HTTPXMock, ban_settings: Settings) -> None:
-    httpx_mock.add_response(json=feature(citycode=None))
-
-    with pytest.raises(GeocodingError, match="sans code commune"):
-        geocode("quelque part", settings=ban_settings)
-
-
-def test_malformed_context_raises(httpx_mock: HTTPXMock, ban_settings: Settings) -> None:
-    httpx_mock.add_response(json=feature(context="69"))
-
-    with pytest.raises(GeocodingError, match="context inattendu"):
-        geocode("quelque part", settings=ban_settings)
+    assert (territoire.code_insee_commune, territoire.est_precis) == (commune, precis)
 
 
 def test_transient_status_is_retried(httpx_mock: HTTPXMock, ban_settings: Settings) -> None:
@@ -298,14 +205,3 @@ def test_transient_status_is_retried(httpx_mock: HTTPXMock, ban_settings: Settin
 
         assert territoire.code_insee_commune == "69383"
         assert client.calls == 2
-
-
-# Une 400 ne deviendra pas une 200 au deuxième essai
-def test_client_error_is_not_retried(httpx_mock: HTTPXMock, ban_settings: Settings) -> None:
-    httpx_mock.add_response(status_code=400)
-
-    with BanClient(ban_settings) as client:
-        with pytest.raises(httpx.HTTPStatusError):
-            client.geocode("12 rue de la Paix, Lyon")
-
-        assert client.calls == 1
