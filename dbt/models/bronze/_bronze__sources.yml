@@ -442,6 +442,9 @@ sources:
           - unique_combination:
               arguments:
                 columns: [code_commune, millesime]
+        columns:
+          - name: nb_15_ans_plus
+            data_tests: [not_null]
       - name: recrutements_bmo
         description: >
           Enquête Besoins en main-d'œuvre (France Travail, Licence Ouverte) : projets de

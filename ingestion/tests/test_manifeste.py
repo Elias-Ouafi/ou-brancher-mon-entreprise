@@ -128,14 +128,18 @@ def _gaspar(commune: str) -> bytes:
     )
 
 
-# Une ligne chargée sans empreinte et absente du fichier suivant reste dans le bronze
+# Une ligne chargée sans empreinte et absente du fichier suivant reste dans le bronze ; l'archive
+# remplit deux tables, qui portent chacune son empreinte
 def test_lignes_anciennes_sans_empreinte(httpx_mock: HTTPXMock, settings: Settings) -> None:
     httpx_mock.add_response(content=_gaspar("01001"))
-    httpx_mock.add_response(content=_gaspar("01002"))
+    suivante = _gaspar("01002")
+    httpx_mock.add_response(content=suivante)
     pipeline.run_gaspar_ingestion(settings=settings)
     _etape(pipeline.run_gaspar_ingestion, settings)
-    lu = _lire(settings, "gaspar_risques")
-    assert (lu["statut"], len(lu["fichiers"])) == ("partiel", 1)
+    for jeu in ("gaspar_plans", "gaspar_risques"):
+        lu = _lire(settings, jeu)
+        assert lu["statut"] == "partiel"
+        assert [f["sha256"] for f in lu["fichiers"]] == [_sha(suivante)]
 
 
 def test_silver_qui_ne_lit_que_le_dernier_chargement(
@@ -156,14 +160,6 @@ def test_silver_qui_ne_lit_que_le_dernier_chargement(
     _etape(pipeline.run_bornes_ingestion, settings)
     lu = _lire(settings, "bornes_recharge")
     assert (lu["statut"], len(lu["fichiers"])) == ("disponible", 1)
-
-
-def test_une_archive_pour_deux_tables(httpx_mock: HTTPXMock, settings: Settings) -> None:
-    contenu = _gaspar("01001")
-    httpx_mock.add_response(url=settings.gaspar_url, content=contenu)
-    _etape(pipeline.run_gaspar_ingestion, settings)
-    for jeu in ("gaspar_plans", "gaspar_risques"):
-        assert [f["sha256"] for f in _lire(settings, jeu)["fichiers"]] == [_sha(contenu)]
 
 
 # Fichier lu au fil de l'eau : l'empreinte porte sur le .gz reçu, pas sur le CSV décompressé

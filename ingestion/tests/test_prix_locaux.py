@@ -66,20 +66,28 @@ def test_la_table_redonne_les_reponses_de_scikit_learn(base: Path, tmp_path: Pat
             assert lire_arbres(connection, ligne) == pytest.approx(attendu)
 
 
+# Une vente n'est décrite que par celles des années d'avant : changer les prix de son année ou des
+# suivantes ne change rien à sa description
+def test_aucun_prix_du_futur_dans_les_variables(base: Path) -> None:
+    with duckdb.connect(str(base), read_only=True) as connection:
+        ventes = modele.lire_ventes(connection)
+    futur = ventes["annee"] >= 2024
+    changees = {**ventes, "log_prix": np.where(futur, 99.0, ventes["log_prix"])}
+    attendu = modele.variables_annee(ventes, 2024)
+    np.testing.assert_array_equal(modele.variables_annee(changees, 2024), attendu)
+
+
 def test_l_estimation_suit_le_quartier(base_entrainee: Path) -> None:
     with duckdb.connect(str(base_entrainee), read_only=True) as connection:
         centre = estimer(connection, *CENTRE, 300)
         peripherie = estimer(connection, *PERIPHERIE, 300)
+        # Hors des surfaces apprises : aucune estimation
+        assert estimer(connection, *CENTRE, 10) is None
+        assert estimer(connection, *CENTRE, 5001) is None
     assert centre is not None and peripherie is not None
     assert centre.prix_m2 == pytest.approx(3000, rel=0.1)
     assert peripherie.prix_m2 == pytest.approx(1000, rel=0.1)
     assert centre.prix_m2_bas <= centre.prix_m2 <= centre.prix_m2_haut
-
-
-@pytest.mark.parametrize("surface", [10, 5001])
-def test_aucune_estimation_hors_des_surfaces_apprises(base_entrainee: Path, surface: float) -> None:
-    with duckdb.connect(str(base_entrainee), read_only=True) as connection:
-        assert estimer(connection, *CENTRE, surface) is None
 
 
 def test_sans_modele_ou_sans_assez_de_ventes_aucune_estimation(medallion_db: Path) -> None:

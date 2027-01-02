@@ -53,15 +53,6 @@ def a_la_precision(d: Diagnostic, precision: str) -> Diagnostic:
     return replace(d, territoire=replace(d.territoire, precision=precision))
 
 
-def test_reperes_nationaux_et_mesures_de_zone(lyon: Diagnostic, medallion_db: Path) -> None:
-    lus = preuves(lyon)
-    assert {lus[nom] for nom in ("Raccordement", "Délai", "Carbone", "Facture")} == {"national"}
-    assert {lus[nom] for nom in ("Tissu économique", "Trafic")} == {"zone"}
-    # Une île a son propre réseau, donc son propre facteur d'émission
-    ajaccio = lire_diagnostic(territoire("2A004", "Ajaccio"), database=medallion_db)
-    assert preuves(ajaccio)["Carbone"] == "zone"
-
-
 def test_le_terrain_ne_se_lit_a_l_adresse_qu_avec_un_numero(lyon: Diagnostic) -> None:
     lu = replace(lyon, urbanisme=Urbanisme([ZoneUrbanisme("U", "U")], [], ()))
     assert preuves(lu)["Terrain"] == "adresse"

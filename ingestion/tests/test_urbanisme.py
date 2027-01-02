@@ -92,14 +92,6 @@ def test_lecture_partielle(httpx_mock: HTTPXMock) -> None:
     assert u.familles_lues == ("technologique",)
 
 
-@pytest.mark.parametrize(
-    ("type_zone", "fermee"),
-    [("U", False), ("AUc", False), ("AUs", True), ("A", True), ("N", True), ("Nh", True)],
-)
-def test_zones_fermees_a_la_construction(type_zone: str, fermee: bool) -> None:
-    assert ZoneUrbanisme("x", type_zone).est_fermee is fermee
-
-
 LUES = ("naturel", "technologique")
 
 
@@ -157,6 +149,8 @@ def test_le_terrain_agricole_est_un_obstacle(medallion_db: Path) -> None:
         return _critere(replace(lyon, urbanisme=Urbanisme(zones, [], ())), "Terrain")
 
     assert terrain("A").etat == "obstacle"
+    assert {terrain(t).etat for t in ("AUs", "N", "Nh")} == {"obstacle"}
+    assert terrain("AUc").etat == "info"
     assert terrain("A", "U").etat == "attention"
     # Une zone urbaine n'est jamais « favorable » : le règlement peut exclure l'activité
     assert terrain("U").etat == "info"
@@ -182,17 +176,30 @@ def test_les_risques_se_lisent_a_l_adresse(medallion_db: Path) -> None:
         return _critere(replace(d, urbanisme=Urbanisme([], [perimetre], LUES)), "Risques")
 
     assert risques(lyon, 0).valeur == "dans le périmètre d'un plan"
-    assert risques(lyon, 120).valeur == "au bord du périmètre d'un plan"
-    assert risques(lyon, 0).etat == risques(lyon, 120).etat == "attention"
-    loin = risques(lyon, 900)
+    assert risques(lyon, 250).valeur == "au bord du périmètre d'un plan"
+    dedans = replace(
+        lyon, urbanisme=Urbanisme([], [PerimetrePlan("PPRI Loir", "naturel", 0)], LUES)
+    )
+    assert "PPRI Loir (adresse dedans)" in formater_essentiel(dedans)
+    assert risques(lyon, 0).etat == risques(lyon, 250).etat == "attention"
+    loin = risques(lyon, 251)
     assert (loin.etat, loin.valeur) == ("info", "hors du périmètre publié des plans")
     rue = replace(lyon, territoire=replace(lyon.territoire, precision="street"))
-    assert risques(rue, 900).etat == "attention"
+    assert risques(rue, 251).etat == "attention"
     # Un plan seulement prescrit n'a pas encore de périmètre opposable : l'alerte reste
     prescrit = replace(lyon, plans_prevention=[replace(plan, etat="prescrit")])
-    assert risques(prescrit, 900).etat == "attention"
+    assert risques(prescrit, 251).etat == "attention"
     # Le périmètre d'un plan voisin compte, même si la commune n'en a aucun
     assert risques(replace(lyon, plans_prevention=[]), 0).etat == "attention"
+
+
+# Une adresse connue à la commune pointe la mairie : son zonage ne se lit pas
+@avec_dbt
+def test_pas_de_zonage_pour_une_adresse_a_la_commune(medallion_db: Path) -> None:
+    mairie = replace(territoire("69123", "Lyon"), precision="municipality")
+    d = completer_essentiel(lire_diagnostic(mairie, database=medallion_db))
+    assert d.urbanisme is None and "commune seulement" in (d.urbanisme_erreur or "")
+    assert _critere(d, "Terrain").etat == "inconnu"
 
 
 # La réponse courte lit aussi le zonage : elle conclut comme le diagnostic complet
@@ -215,12 +222,3 @@ def test_essentiel_lit_le_zonage(httpx_mock: HTTPXMock, medallion_db: Path) -> N
     assert json["urbanisme"]["zones"][0]["type_zone"] == "A"
     assert "urbanisme" in json["limites"]
     assert "changer de terrain" in json["verdict"]["demarche"]
-
-
-# Une adresse connue à la commune pointe la mairie : son zonage ne se lit pas
-@avec_dbt
-def test_pas_de_zonage_pour_une_adresse_a_la_commune(medallion_db: Path) -> None:
-    mairie = replace(territoire("69123", "Lyon"), precision="municipality")
-    d = completer_essentiel(lire_diagnostic(mairie, database=medallion_db))
-    assert d.urbanisme is None and "commune seulement" in (d.urbanisme_erreur or "")
-    assert _critere(d, "Terrain").etat == "inconnu"

@@ -44,17 +44,17 @@ def test_extract_writes_a_partitioned_parquet(
     assert outcome.window_start == "2026-09-07T03:00:00+00:00"
 
 
-# Une fenêtre vide ne doit pas faire échouer l'extraction : c'est le rôle du contrôle
-def test_extract_writes_an_empty_file_when_nothing_is_published(
+# Une fenêtre vide ne fait échouer ni l'extraction ni la fusion : c'est le rôle du contrôle
+def test_empty_window_is_ingested_without_error(
     httpx_mock: HTTPXMock,
     settings: Settings,
     empty_payload: dict[str, Any],
 ) -> None:
     httpx_mock.add_response(json=empty_payload)
 
-    outcome = extract_to_parquet(settings=settings, now=NOW)
+    outcome, result = run_ingestion(settings=settings, now=NOW)
 
-    assert outcome.rows == 0
+    assert (outcome.rows, result.rows_merged) == (0, 0)
     assert Path(outcome.parquet_path).exists()
 
 
@@ -99,21 +99,6 @@ def test_loading_one_dataset_creates_every_bronze_table(
         assert loader._table_exists()
     finally:
         loader.close()
-
-
-def test_freshness_passes_within_the_threshold(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-    records_payload: dict[str, Any],
-) -> None:
-    httpx_mock.add_response(json=records_payload)
-    run_ingestion(settings=settings, now=NOW)
-
-    report = check_freshness(settings=settings, now=NOW - timedelta(hours=1))
-
-    assert report.is_fresh
-    assert report.row_count == 2
-    assert report.lag_hours == pytest.approx(1.75)
 
 
 # Au-delà de 2 h de retard, le contrôle de fraîcheur doit échouer
@@ -166,12 +151,4 @@ def test_freshness_fails_when_rows_have_no_measure(
     run_ingestion(settings=settings, now=NOW)
 
     with pytest.raises(StaleDataError, match="aucune valeur de consommation"):
-        check_freshness(settings=settings, now=NOW)
-
-
-# Avant le premier chargement, la base n'existe même pas : échec explicite
-def test_freshness_fails_on_an_empty_warehouse(settings: Settings) -> None:
-    assert not settings.duckdb_path.exists()
-
-    with pytest.raises(StaleDataError, match="aucune donnee"):
         check_freshness(settings=settings, now=NOW)

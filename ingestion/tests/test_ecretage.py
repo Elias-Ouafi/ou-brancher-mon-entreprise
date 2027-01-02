@@ -7,7 +7,6 @@ import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
-from ingestion import cli
 from ingestion.config import Settings
 from ingestion.courbe import Courbe
 from ingestion.diagnostic import (
@@ -30,22 +29,23 @@ def _jour(pointe_kw: float, heures: int) -> list[tuple[datetime, float]]:
     return [(MIDI + timedelta(hours=h), pointe_kw if h < heures else 100.0) for h in range(0, 48)]
 
 
-def test_battery_holds_the_energy_above_the_target() -> None:
-    dix, vingt = ecreter(_jour(1000, 2), 1.0)
+# 900 kW puis 800 kW visés ; la batterie se recharge entre deux pointes, et une pointe qui dure
+# deux jours n'est pas écrêtable
+@pytest.mark.parametrize(
+    ("points", "capacites"),
+    [
+        (_jour(1000, 2), [200, 400]),
+        (_jour(1000, 2) + [(i + timedelta(days=2), kw) for i, kw in _jour(1000, 2)], [200, 400]),
+        (_jour(1000, 48), [None, None]),
+    ],
+)
+def test_battery_holds_the_energy_above_the_target(
+    points: list[tuple[datetime, float]], capacites: list[float | None]
+) -> None:
+    dix, vingt = ecreter(points, 1.0)
 
     assert (dix.pointe_visee_kw, dix.puissance_batterie_kw) == (900, 100)
-    assert dix.capacite_kwh == pytest.approx(200)
-    assert vingt.capacite_kwh == pytest.approx(400)
-
-
-def test_battery_recharges_between_two_peaks() -> None:
-    points = _jour(1000, 2) + [(i + timedelta(days=2), kw) for i, kw in _jour(1000, 2)]
-
-    assert ecreter(points, 1.0)[0].capacite_kwh == pytest.approx(200)
-
-
-def test_flat_load_cannot_be_shaved() -> None:
-    assert [e.capacite_kwh for e in ecreter(_jour(1000, 48), 1.0)] == [None, None]
+    assert [dix.capacite_kwh, vingt.capacite_kwh] == pytest.approx(capacites)
 
 
 def test_solar_lowers_a_midday_peak_only() -> None:
@@ -59,13 +59,6 @@ def test_solar_lowers_a_midday_peak_only() -> None:
     # La seconde heure n'a pas de soleil : la pointe ne bouge pas
     assert avec.pointe_nette_kw == 500
     assert avec_solaire(courbe, {midi: 100.0, (6, 1, 13): 100.0}, 200).pointe_nette_kw == 400
-
-
-def test_solar_needs_the_load_curve(capsys: pytest.CaptureFixture[str]) -> None:
-    with pytest.raises(SystemExit):
-        cli.main(["essentiel", "--adresse", "Lyon", "--solaire-kwc", "100"])
-
-    assert "--solaire-kwc demande --courbe" in capsys.readouterr().err
 
 
 @avec_dbt

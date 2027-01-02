@@ -107,26 +107,6 @@ def test_commande_equivalente() -> None:
     assert app.commande(complet, "md").endswith('--adresse "1 rue A" --format md')
 
 
-@pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé")
-def test_analyse_epingle_le_verdict(
-    settings_app: Settings,
-    sans_carte: list[dict],
-    monkeypatch: pytest.MonkeyPatch,
-    no_network: None,
-) -> None:
-    monkeypatch.setattr(app, "geocode", lambda *args, **kwargs: LYON)
-    corps = json.dumps({"adresse": "Lyon", "puissance_mw": 2, "conso_mwh": 15000}).encode()
-    reponse = app.traiter("POST", "/api/analyse", corps, settings_app)
-
-    assert reponse.statut == HTTPStatus.OK
-    (donnees,) = _json(reponse)["adresses"]
-    assert donnees["texte"].startswith("1 rue de test, Lyon")
-    assert donnees["saisie"] == "Lyon"
-    assert sans_carte[0]["territoire"] == LYON
-    assert sans_carte[0]["verdict_adresse"]["phrase"]
-    assert sans_carte[0]["autres"] == []
-
-
 AJACCIO = territoire("2A004", "Ajaccio", latitude=41.92, longitude=8.74)
 
 
@@ -179,26 +159,6 @@ def test_seconde_adresse_ambigue_ou_introuvable(
     assert not sans_carte
 
 
-def test_adresse_ambigue_renvoie_les_candidats(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def ambigue(*args: object, **kwargs: object) -> None:
-        raise AdresseAmbigueError("rue de Paris", ["Rue de Paris 93380", "Rue de Paris 97400"])
-
-    monkeypatch.setattr(app, "geocode", ambigue)
-    reponse = app.traiter("POST", "/api/analyse", b'{"adresse": "rue de Paris"}', settings)
-    assert reponse.statut == HTTPStatus.CONFLICT
-    assert _json(reponse)["candidats"] == ["Rue de Paris 93380", "Rue de Paris 97400"]
-
-
-@pytest.mark.parametrize(
-    ("corps", "statut"),
-    [(b"pas du json", HTTPStatus.BAD_REQUEST), (b"[1]", HTTPStatus.BAD_REQUEST)],
-)
-def test_corps_illisible(settings: Settings, corps: bytes, statut: HTTPStatus) -> None:
-    assert app.traiter("POST", "/api/analyse", corps, settings).statut == statut
-
-
 @pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé")
 def test_rapport_pdf_ouvert_par_un_lien(
     settings_app: Settings, monkeypatch: pytest.MonkeyPatch, no_network: None
@@ -215,47 +175,6 @@ def test_rapport_pdf_ouvert_par_un_lien(
     pdf = app.traiter("GET", lien["url"], b"", settings_app)
     assert pdf.type == "application/pdf" and pdf.corps.startswith(b"%PDF-")
     assert pdf.fichier == lien["fichier"]
-
-
-def _tuile_png(mode: str = "RGBA") -> str:
-    image = Image.new(mode, (40, 40))
-    if mode == "RGBA":
-        image.paste((47, 95, 143, 255), (10, 5, 30, 35))
-    sortie = BytesIO()
-    image.save(sortie, "PNG")
-    return "data:image/png;base64," + base64.b64encode(sortie.getvalue()).decode()
-
-
-def test_la_tuile_3d_est_recadree() -> None:
-    png = app.lire_tuile_3d({"tuile_png": _tuile_png()})
-    assert png is not None and Image.open(BytesIO(png)).size == (20, 30)
-
-
-@pytest.mark.parametrize(
-    "recu",
-    [
-        None,
-        "",
-        "data:image/jpeg;base64,AAAA",
-        "data:image/png;base64,pas du base64",
-        "data:image/png;base64,AAAA",
-        _tuile_png()[:60],
-    ],
-)
-def test_une_tuile_illisible_laisse_le_dessin(recu: str | None) -> None:
-    assert app.lire_tuile_3d({"tuile_png": recu}) is None
-
-
-def test_une_tuile_trop_lourde_est_ignoree(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(app, "TAILLE_MAX_TUILE", 10)
-    assert app.lire_tuile_3d({"tuile_png": _tuile_png()}) is None
-
-
-def test_une_tuile_vide_ne_bloque_pas_le_rapport() -> None:
-    vide = BytesIO()
-    Image.new("RGBA", (8, 8)).save(vide, "PNG")
-    recu = "data:image/png;base64," + base64.b64encode(vide.getvalue()).decode()
-    assert app.lire_tuile_3d({"tuile_png": recu}) is None
 
 
 # Une seule lecture des sources par analyse : le PDF dit la même chose que l'écran, sans attente
@@ -345,17 +264,6 @@ def test_serveur_local(settings: Settings) -> None:
         serveur.server_close()
 
 
-def test_gabarit_porte_les_marqueurs_de_l_application() -> None:
-    gabarit = carte.gabarit()
-    assert app.MARQUEUR_APP in gabarit
-    assert "connect-src 'self'" in gabarit
-    # Fenêtre d'accueil : une adresse, une seconde à la demande, jamais une troisième
-    assert all(f'id="{champ}"' in gabarit for champ in ("accueil", "q", "q2", "ajouter2"))
-    assert 'id="q3"' not in gabarit
-    # Le PDF, le détail à l'écran et le tableau CSV suffisent : ni Markdown ni JSON à télécharger
-    assert 'data-format="md"' not in gabarit and 'data-format="json"' not in gabarit
-
-
 def test_adresses_suivantes_dans_la_ligne_de_la_premiere(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(carte, "reperer", lambda *args: [0, 1, 2])
     suivantes = [(AJACCIO, {"phrase": "b"}), (LYON, {"phrase": "c"})]
@@ -382,13 +290,6 @@ def test_courbe_lue_depuis_le_formulaire() -> None:
         app.lire_projet({"adresse": "a", "courbe_csv": "Horodate;Valeur\nhier;beaucoup\n"})
 
 
-@pytest.mark.parametrize("autres", [[], [" "], ["b", "c"], "b"])
-def test_comparaison_refusee_hors_de_deux_adresses(settings: Settings, autres: object) -> None:
-    corps = json.dumps({"adresse": "a", "autres": autres}).encode()
-    reponse = app.traiter("POST", "/api/compare", corps, settings)
-    assert reponse.statut == HTTPStatus.BAD_REQUEST
-
-
 @pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé")
 def test_comparaison_rend_le_tableau_et_ses_fichiers(
     settings_app: Settings, monkeypatch: pytest.MonkeyPatch, no_network: None
@@ -413,3 +314,15 @@ def test_comparaison_rend_le_tableau_et_ses_fichiers(
     reponse = app.traiter("POST", "/api/compare", json.dumps(corps).encode(), settings_app)
     assert reponse.statut == HTTPStatus.BAD_REQUEST
     assert "« nulle part » est ambiguë" in _json(reponse)["erreur"]
+
+
+# Le PDF reprend la tuile que dessine la page ; illisible, il garde son propre dessin
+def test_la_tuile_3d_est_recadree() -> None:
+    image = Image.new("RGBA", (40, 40))
+    image.paste((47, 95, 143, 255), (10, 5, 30, 35))
+    sortie = BytesIO()
+    image.save(sortie, "PNG")
+    recu = "data:image/png;base64," + base64.b64encode(sortie.getvalue()).decode()
+    png = app.lire_tuile_3d({"tuile_png": recu})
+    assert png is not None and Image.open(BytesIO(png)).size == (20, 30)
+    assert app.lire_tuile_3d({"tuile_png": recu[:60]}) is None

@@ -9,7 +9,6 @@ from ingestion.diagnostic import (
     essentiel_en_dict,
     formater_diagnostic,
     formater_essentiel,
-    ligne_activite,
     lire_diagnostic,
     verdict,
 )
@@ -17,8 +16,6 @@ from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
 from ingestion.turpe import (
     PARIS_TZ,
-    PROFIL_ACTIVITE,
-    PROFIL_COURBE,
     PROFIL_PLAT,
     Acheminement,
     classe_temporelle,
@@ -92,34 +89,6 @@ def test_transmission_time_class_follows_its_own_calendar(
     assert classe_temporelle_htb(instant.replace(tzinfo=PARIS_TZ), region) == classe
 
 
-# Les deux régimes de 2027 ont autant d'heures de chaque classe : à puissance constante le coût
-# est le même partout, seul un profil variable fait apparaître la région
-@avec_dbt
-def test_transmission_cost_depends_on_the_region_only_with_a_varying_load(
-    medallion_db: Path,
-) -> None:
-    def energie(region: str, activite: str | None) -> float:
-        a = lire_diagnostic(
-            territoire("69123", code_insee_region=region),
-            puissance_mw=45,
-            conso_mwh=300_000,
-            activite=activite,
-            database=medallion_db,
-        ).acheminement
-        assert a is not None
-        return a.energie_eur
-
-    assert energie("84", None) == pytest.approx(energie("76", None))
-    assert energie("84", "industrie") != pytest.approx(energie("76", "industrie"))
-
-
-# Une année de grille, du 1er août 2026 au 31 juillet 2027 : 8 760 heures
-def test_flat_profile_counts_every_hour_of_the_tariff_year() -> None:
-    parts = parts_profil_annee(date(2026, 8, 1))
-    heures = {classe: round(part * 8760) for classe, part in parts.items()}
-    assert heures == {"pointe": 308, "hph": 2108, "hch": 1207, "hpb": 3424, "hcb": 1713}
-
-
 # Une journée type qui n'appelle de la puissance que les jours ouvrés à midi : jamais d'heures
 # creuses ni de pointe, et un kWh par jour ouvré de l'année de grille
 def test_typical_day_weights_only_its_own_hours() -> None:
@@ -179,109 +148,29 @@ def test_hta_routing_cost_picks_the_cheapest_version(medallion_db: Path) -> None
     assert "acheminement_turpe" in reponse["limites"]
 
 
-# En BT > 36 kVA, peu d'heures d'utilisation : la courte utilisation l'emporte
+# En BT > 36 kVA, peu d'heures d'utilisation : la courte utilisation l'emporte. À 30 kVA, le tarif
+# bleu comprend déjà l'acheminement : rien à chiffrer
 @avec_dbt
 @pytest.mark.parametrize(
-    ("conso", "utilisation", "total"), [(50, "courte", 4191.8), (300, "longue", 13281.5)]
+    ("puissance", "conso", "utilisation", "total"),
+    [(0.1, 50, "courte", 4191.8), (0.1, 300, "longue", 13281.5), (0.03, 100, None, None)],
 )
 def test_low_voltage_version_follows_hours_of_use(
-    medallion_db: Path, conso: float, utilisation: str, total: float
+    medallion_db: Path,
+    puissance: float,
+    conso: float,
+    utilisation: str | None,
+    total: float | None,
 ) -> None:
     a = lire_diagnostic(
-        territoire("69123"), puissance_mw=0.1, conso_mwh=conso, database=medallion_db
+        territoire("69123"), puissance_mw=puissance, conso_mwh=conso, database=medallion_db
     ).acheminement
+    if utilisation is None:
+        assert a is None
+        return
     assert a is not None
     assert (a.domaine_turpe, a.utilisation) == ("bt_sup36", utilisation)
     assert a.total_eur == pytest.approx(total, abs=0.5)
-
-
-# Tarif bleu (acheminement inclus), réseau de transport ou consommation inconnue : rien à chiffrer
-@avec_dbt
-@pytest.mark.parametrize(
-    ("puissance", "conso", "message"),
-    [
-        (0.03, 100, None),
-        (1, None, "préciser la consommation (en MWh par an) pour le chiffrer"),
-    ],
-)
-def test_routing_cost_is_only_computed_on_the_distribution_grid(
-    medallion_db: Path, puissance: float, conso: float | None, message: str | None
-) -> None:
-    diagnostic = lire_diagnostic(
-        territoire("69123"), puissance_mw=puissance, conso_mwh=conso, database=medallion_db
-    )
-    assert diagnostic.acheminement is None
-    texte = formater_diagnostic(diagnostic)
-    if message is None:
-        assert "Acheminement" not in texte
-    else:
-        assert f"Acheminement : {message}" in texte
-
-
-# Une courbe de charge répartit l'énergie réelle entre les classes, à la place du profil plat
-@avec_dbt
-def test_load_curve_replaces_the_flat_profile(medallion_db: Path) -> None:
-    from ingestion.courbe import Courbe
-
-    debut = datetime(2027, 1, 11, tzinfo=UTC)
-    # Une semaine d'hiver à 200 kW, la nuit seulement (22 h – 6 h à Paris)
-    points = tuple(
-        (instant, 200.0 if not 6 <= instant.astimezone(PARIS_TZ).hour < 22 else 0.0)
-        for instant in (debut + timedelta(hours=h) for h in range(7 * 24))
-    )
-    diagnostic = lire_diagnostic(
-        territoire("69123"),
-        conso_mwh=500,
-        courbe=Courbe(pas_minutes=60, points=points),
-        database=medallion_db,
-    )
-    a = diagnostic.acheminement
-    assert a is not None
-    assert a.profil == PROFIL_COURBE
-    assert a.domaine_turpe == "bt_sup36"
-    assert "votre courbe de charge" in formater_essentiel(diagnostic)
-
-
-# L'industrie mesurée appelle 300 kW de 6 h à 15 h UTC et 100 kW sinon (données synthétiques) :
-# plus d'énergie en heures pleines que la puissance constante, donc un acheminement plus cher
-@avec_dbt
-def test_industry_activity_follows_the_measured_typical_day(medallion_db: Path) -> None:
-    ville = territoire("69123", "Lyon")
-    plat = lire_diagnostic(ville, puissance_mw=1, conso_mwh=4000, database=medallion_db)
-    industrie = lire_diagnostic(
-        ville, puissance_mw=1, conso_mwh=4000, activite="industrie", database=medallion_db
-    )
-    assert plat.acheminement is not None and industrie.acheminement is not None
-    assert industrie.acheminement.profil == PROFIL_ACTIVITE
-    assert industrie.acheminement.energie_eur > plat.acheminement.energie_eur
-    texte = formater_essentiel(industrie)
-    assert "journée type mesurée par Enedis pour l'industrie" in texte
-    assert "CIBS L312-65 et L312-71" in texte
-    assert essentiel_en_dict(industrie)["activite"]["code"] == "industrie"
-    assert "accise_activite" in essentiel_en_dict(industrie)["limites"]
-
-
-# Sans courbe publiée, un data center reste à puissance constante, dite telle
-@avec_dbt
-def test_data_center_activity_stays_flat_and_names_its_excise_regime(
-    medallion_db: Path,
-) -> None:
-    diagnostic = lire_diagnostic(
-        territoire("69123", "Lyon"),
-        puissance_mw=12,
-        conso_mwh=70_000,
-        activite="data-center",
-        database=medallion_db,
-    )
-    assert diagnostic.acheminement is not None
-    assert diagnostic.acheminement.profil == PROFIL_PLAT
-    texte = formater_diagnostic(diagnostic)
-    assert "E16, CIBS L312-64 et L312-70" in texte
-    assert "huit conditions cumulatives" in texte
-    assert "puissance constante, faute de courbe publiée" in texte
-    # Une courbe fournie prime sur le profil de l'activité
-    avec_courbe = ligne_activite("data-center", courbe_fournie=True)
-    assert "profil de charge : votre courbe de charge" in avec_courbe
 
 
 # Au-delà de 40 MW : grille HTB 1 de RTE, gestion et comptage du contrat d'accès au réseau
@@ -297,3 +186,19 @@ def test_transmission_grid_is_priced_from_40_mw(medallion_db: Path) -> None:
     assert a.puissance_eur == pytest.approx(1_938_600)
     assert a.total_eur == pytest.approx(3_794_201, abs=5)
     assert "TURPE 7 HTB 1, longue utilisation" in formater_diagnostic(diagnostic)
+
+    # Les régimes de 2027 ont autant d'heures de chaque classe : la région ne change le coût
+    # qu'avec une puissance variable
+    def energie(region: str, activite: str | None) -> float:
+        a = lire_diagnostic(
+            territoire("69123", code_insee_region=region),
+            puissance_mw=45,
+            conso_mwh=300_000,
+            activite=activite,
+            database=medallion_db,
+        ).acheminement
+        assert a is not None
+        return a.energie_eur
+
+    assert energie("76", None) == pytest.approx(a.energie_eur)
+    assert energie("84", "industrie") != pytest.approx(energie("76", "industrie"))

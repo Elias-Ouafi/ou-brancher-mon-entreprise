@@ -38,13 +38,6 @@ def test_base_refaite_seulement_quand_les_modeles_changent(
     assert len(constructions) == 2
 
 
-# Base d'avant l'empreinte : rien ne dit qu'elle suit les modèles, elle est refaite
-def test_base_sans_empreinte_refaite(tmp_path: Path, constructions: list[Path]) -> None:
-    (tmp_path / "eco2mix.duckdb").write_text("ancienne", encoding="utf-8")
-    demo.preparer_base(tmp_path)
-    assert len(constructions) == 1
-
-
 def test_construction_en_echec_refaite_au_lancement_suivant(
     tmp_path: Path, constructions: list[Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -48,31 +48,19 @@ def test_compacter_allege_sans_perdre_une_ligne(base: Path) -> None:
         assert contraintes == [("NOT NULL",)]
 
 
-def test_compactage_rate_laisse_la_base_intacte(
-    base: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def panne(*_: object) -> None:
-        raise RuntimeError("disque plein")
-
-    monkeypatch.setattr(compactage, "_recreer_vues", panne)
+# Une vue qui ne se recrée pas interrompt le compactage au lieu de disparaître de la base
+def test_compactage_rate_laisse_la_base_intacte(base: Path) -> None:
+    with duckdb.connect(str(base)) as connection:
+        connection.execute("create table bronze.retiree (cle bigint)")
+        connection.execute("create view silver.orpheline as select * from bronze.retiree")
+        connection.execute("drop table bronze.retiree")
     contenu = base.read_bytes()
 
-    with pytest.raises(RuntimeError, match="disque plein"):
+    with pytest.raises(RuntimeError, match="impossibles"):
         compacter(base)
 
     assert base.read_bytes() == contenu
     assert [f.name for f in base.parent.iterdir()] == ["eco2mix.duckdb"]
-
-
-@pytest.mark.parametrize("chemin", ["eco2mix.duckdb", ""])
-def test_compacter_refuse_une_base_absente(tmp_path: Path, chemin: str) -> None:
-    with pytest.raises(FileNotFoundError, match="warehouse absent"):
-        compacter(tmp_path / chemin)
-
-
-def test_vue_impossible_a_recreer_signalee() -> None:
-    with duckdb.connect() as connection, pytest.raises(RuntimeError, match="impossibles"):
-        compactage._recreer_vues(connection, ["create view v as select * from absente"])
 
 
 def test_commande_compacter(base: Path, monkeypatch: pytest.MonkeyPatch, settings: object) -> None:

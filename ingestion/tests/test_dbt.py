@@ -39,25 +39,6 @@ def _rows(connection: duckdb.DuckDBPyConnection, query: str) -> list[tuple[Any, 
     return connection.execute(query).fetchall()
 
 
-def test_schemas_follow_medallion_layers(warehouse: duckdb.DuckDBPyConnection) -> None:
-    tables = set(_rows(warehouse, "SELECT table_schema, table_name FROM information_schema.tables"))
-    assert {
-        ("bronze", "national_tr"),
-        ("bronze", "national_cons_def"),
-        ("silver", "national_tr"),
-        ("silver", "national_cons_def"),
-        ("silver", "mix_unifie"),
-        ("silver", "dim_filiere"),
-        ("silver", "fct_production_filiere"),
-        ("silver", "fct_mix"),
-        ("gold", "fct_mix_journalier"),
-        ("bronze", "rte_tempo"),
-        ("silver", "tempo_jours"),
-        ("gold", "tarifs_tempo"),
-        ("gold", "fct_creneau_horaire"),
-    } <= tables
-
-
 def test_silver_drops_rows_without_measures(warehouse: duckdb.DuckDBPyConnection) -> None:
     # Consolidé : 100 + 96 quarts d'heure en bronze, mais seules les demi-heures sont mesurées
     bronze, silver = _rows(
@@ -110,15 +91,6 @@ def test_partial_day_is_flagged(warehouse: duckdb.DuckDBPyConnection) -> None:
     ) == [("temps_reel", False)]
 
 
-def test_production_by_sector_covers_every_sector(warehouse: duckdb.DuckDBPyConnection) -> None:
-    rows = _rows(
-        warehouse,
-        "SELECT famille, sum(production_mw) FROM silver.fct_production_filiere"
-        " WHERE date_heure = '2025-10-26 12:00:00+00' GROUP BY famille ORDER BY famille",
-    )
-    assert rows == [("fossile", 1_000.0), ("nucleaire", 40_000.0), ("renouvelable", 9_500.0)]
-
-
 # Avant tout run mensuel, le consolidé est vide : le temps réel couvre seul la série
 def test_first_hourly_run_builds_without_consolidated_data(tmp_path: Path) -> None:
     database = tmp_path / "eco2mix.duckdb"
@@ -156,27 +128,6 @@ def test_red_day_peak_hours_use_red_peak_price(warehouse: duckdb.DuckDBPyConnect
     assert _creneau(warehouse, "2026-06-30 10:00:00+00")[3] == pytest.approx(0.7060)
     # 30 juin, 23 h à Paris : toujours le jour rouge, mais en heures creuses
     assert _creneau(warehouse, "2026-06-30 21:00:00+00")[1:3] == ("rouge", "hc")
-
-
-def test_hours_outside_tariff_grid_have_no_price(warehouse: duckdb.DuckDBPyConnection) -> None:
-    rows = _rows(
-        warehouse,
-        "SELECT count(*), count(couleur_tempo), count(prix_ttc_eur_kwh)"
-        f" FROM gold.fct_creneau_horaire WHERE jour = '{JOUR_25H}'",
-    )
-    # 25 heures le jour du changement d'heure, couleur connue, aucune grille avant 2026
-    assert rows == [(25, 25, 0)]
-
-
-def test_hourly_carbon_intensity_is_weighted_by_production(
-    warehouse: duckdb.DuckDBPyConnection,
-) -> None:
-    # 30 juin, 19 h à Paris : les deux demi-heures sont en pic
-    assert _rows(
-        warehouse,
-        "SELECT taux_co2_g_kwh, nb_mesures, est_complete FROM gold.fct_creneau_horaire"
-        " WHERE heure_utc = '2026-06-30 17:00:00+00'",
-    ) == [(80.0, 2, True)]
 
 
 def test_etoile_facts_join_their_dimensions(warehouse: duckdb.DuckDBPyConnection) -> None:

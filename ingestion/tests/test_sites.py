@@ -7,7 +7,6 @@ import pytest
 
 from ingestion import cli, sites
 from ingestion.config import Settings
-from ingestion.diagnostic import DiagnosticIndisponibleError
 from ingestion.tests.medallion import DBT_BIN
 
 avec_dbt = pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé (uv sync --group dbt)")
@@ -25,17 +24,6 @@ def test_sites_are_filtered_by_surface_and_listed_by_commune(medallion_db: Path)
     assert "Friches compatibles (Cartofriches) : 2" in texte
     assert "ne prouve ni la capacité électrique" in texte.replace("Cela ", "")
     assert sites.sites_en_csv(recherche).startswith("type_site;commune;")
-
-
-@avec_dbt
-def test_unknown_department_is_refused(medallion_db: Path) -> None:
-    with pytest.raises(ValueError, match="département inconnu"):
-        sites.chercher_sites(medallion_db, "99")
-
-
-def test_missing_warehouse_is_reported(tmp_path: Path) -> None:
-    with pytest.raises(DiagnosticIndisponibleError, match="introuvable"):
-        sites.chercher_sites(tmp_path / "absent.duckdb", "59")
 
 
 @avec_dbt

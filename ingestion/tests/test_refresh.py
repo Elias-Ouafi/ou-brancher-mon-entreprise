@@ -104,9 +104,3 @@ def test_la_commande_signale_l_echec(
     monkeypatch.setattr(cli, "get_settings", lambda: settings)
     assert cli.main(["refresh"]) == 1
     assert "eco2mix-national-cons-def:None" in appels
-
-
-def test_dbt_introuvable(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> None:
-    monkeypatch.setattr(refresh.shutil, "which", lambda *a, **k: None)
-    with pytest.raises(RuntimeError, match="dbt introuvable"):
-        refresh.dbt_build(settings)

@@ -81,22 +81,6 @@ def test_sans_effet_du_lieu_le_gain_n_est_pas_etabli(tmp_path: Path) -> None:
     assert not all(modele.conditions(jugement).values())
 
 
-def test_rang_a_activite_et_type_egaux() -> None:
-    cohorte = modele.Cohorte(
-        ouvertures=np.array([1.0, 1.0, 2.0, 2.0]),
-        actives=np.array([1.0, 0.0, 2.0, 0.0]),
-        departement=np.array(["01", "02", "01", "02"]),
-        secteur=np.array(["56a", "56a", "62a", "62a"]),
-        antenne=np.zeros(4),
-        taux_secteur=np.full(4, 0.5),
-        ecart_activite=np.zeros(4),
-        lieu=np.zeros((4, len(modele.VARIABLES_LIEU))),
-    )
-    # Le secteur 62 est mieux noté partout : seul l'ordre à l'intérieur du secteur compte
-    rangs = modele._rang_dans_secteur(cohorte, np.array([0.3, 0.2, 0.9, 0.8]))
-    assert rangs.tolist() == [0.75, 0.25, 0.75, 0.25]
-
-
 def test_commande(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

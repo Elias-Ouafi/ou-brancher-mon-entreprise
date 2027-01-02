@@ -50,18 +50,7 @@ def repondre(httpx_mock: HTTPXMock, chemin: str, payload: dict[str, Any]) -> Non
     httpx_mock.add_response(url=re.compile(rf"{GEORISQUES_URL}{chemin}\?.*"), json=payload)
 
 
-def test_only_operating_classified_sites_are_kept_closest_first() -> None:
-    installations = lire_installations(fixture("icpe")["data"], **CHILLY)
-
-    assert all(i.regime in {"Autorisation", "Enregistrement"} for i in installations)
-    distances = [i.distance_km for i in installations]
-    assert distances == sorted(distances)
-    seveso = [i for i in installations if i.seveso]
-    assert [(s.nom, s.seveso) for s in seveso] == [("SMCA", "seuil bas")]
-    assert seveso[0].distance_km == pytest.approx(4.83, abs=0.01)
-
-
-def test_site_whose_postcode_and_commune_disagree_is_dropped() -> None:
+def test_closed_or_inconsistent_sites_are_dropped() -> None:
     commun = {
         "regime": "Autorisation",
         "etatActivite": "En exploitation avec titre",
@@ -79,6 +68,8 @@ def test_site_whose_postcode_and_commune_disagree_is_dropped() -> None:
         {**commun, "raisonSociale": "AJACCIO", "codePostal": "20000", "codeInsee": "2A004"},
         {**commun, "raisonSociale": "SAINT-DENIS", "codePostal": "97400", "codeInsee": "97411"},
         {**commun, "raisonSociale": "SANS CODE POSTAL", "codeInsee": "75056"},
+        {**commun, "raisonSociale": "FERMÉ", "etatActivite": "En fin d'exploitation"},
+        {**commun, "raisonSociale": "NON CLASSÉ", "regime": "Non ICPE"},
     ]
 
     installations = lire_installations(entrees, latitude=48.8471, longitude=2.2862)
@@ -108,29 +99,6 @@ def test_neighbourhood_counts_each_family() -> None:
     assert v.sis == ["SITE REI"] and v.nb_instructions_en_cours == 1 and v.nb_casias == 9
 
 
-def test_neighbourhood_is_asked_around_the_point(httpx_mock: HTTPXMock, reglages: Settings) -> None:
-    repondre(httpx_mock, "installations_classees", fixture("icpe"))
-    repondre(httpx_mock, "rga", fixture("rga"))
-    repondre(httpx_mock, "cavites", fixture("cavites"))
-    repondre(httpx_mock, "ssp/conclusions_sis", fixture("sis"))
-    repondre(httpx_mock, "ssp/conclusions_sup", VIDE)
-    repondre(httpx_mock, "ssp/instructions", fixture("instructions"))
-    repondre(httpx_mock, "ssp/casias", fixture("casias"))
-
-    v = lire_voisinage_site(**CHILLY, settings=reglages)
-
-    assert v.seveso[0].nom == "SMCA" and v.nb_casias == 9
-    icpe = httpx_mock.get_requests(url=re.compile(r".*installations_classees.*"))[0]
-    assert dict(icpe.url.params) == {
-        "latlon": "2.3127,48.7008",
-        "rayon": "5000",
-        "page_size": "1000",
-        "page": "1",
-    }
-    casias = httpx_mock.get_requests(url=re.compile(r".*ssp/casias.*"))[0]
-    assert casias.url.params["rayon"] == "500"
-
-
 def test_every_page_of_classified_sites_is_read(httpx_mock: HTTPXMock, reglages: Settings) -> None:
     premiere, seconde = fixture("icpe"), fixture("icpe")
     premiere["total_pages"] = seconde["total_pages"] = 2
@@ -141,25 +109,22 @@ def test_every_page_of_classified_sites_is_read(httpx_mock: HTTPXMock, reglages:
     httpx_mock.add_response(
         url=re.compile(r".*installations_classees\?.*page=2(&|$).*"), json=seconde
     )
-    for chemin in ("rga", "cavites", "ssp/conclusions_sis", "ssp/conclusions_sup"):
+    # Outre-mer, la carte des argiles répond 200 sans corps : une absence, pas une panne
+    httpx_mock.add_response(url=re.compile(r".*/rga\?.*"), content=b"")
+    for chemin in ("cavites", "ssp/conclusions_sis", "ssp/conclusions_sup", "ssp/instructions"):
         repondre(httpx_mock, chemin, VIDE)
-    repondre(httpx_mock, "ssp/instructions", VIDE)
-    repondre(httpx_mock, "ssp/casias", VIDE)
+    repondre(httpx_mock, "ssp/casias", fixture("casias"))
 
     v = lire_voisinage_site(**CHILLY, settings=reglages)
 
     assert [s.nom for s in v.seveso] == ["SMCA", "SMCA bis"]
-
-
-def test_clay_map_absent_outside_mainland(httpx_mock: HTTPXMock, reglages: Settings) -> None:
-    repondre(httpx_mock, "installations_classees", VIDE)
-    httpx_mock.add_response(url=re.compile(r".*/rga\?.*"), content=b"")
-    for chemin in ("cavites", "ssp/conclusions_sis", "ssp/conclusions_sup"):
-        repondre(httpx_mock, chemin, VIDE)
-    repondre(httpx_mock, "ssp/instructions", VIDE)
-    repondre(httpx_mock, "ssp/casias", VIDE)
-
-    assert lire_voisinage_site(latitude=-20.88, longitude=55.45, settings=reglages).argiles is None
+    assert v.seveso[0].distance_km == pytest.approx(4.83, abs=0.01)
+    assert v.argiles is None and v.nb_casias == 9
+    icpe, casias = (
+        httpx_mock.get_requests(url=re.compile(rf".*{chemin}.*"))[0].url.params
+        for chemin in ("installations_classees", "ssp/casias")
+    )
+    assert (icpe["latlon"], icpe["rayon"], casias["rayon"]) == ("2.3127,48.7008", "5000", "500")
 
 
 def voisinage(**champs: Any) -> Voisinage:
