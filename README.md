@@ -395,8 +395,8 @@ silver et gold, avec sa limite dans `limites_methodologiques`. La commande `euro
 .\.venv\Scripts\python.exe .claude/scripts/verifier.py
 ```
 
-`ruff`, puis `pytest` (1 101 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
-figées, couverture plancher de 92,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
+`ruff`, puis `pytest` (824 tests sans réseau, `dbt build` sur base synthétique, sorties de référence
+figées, couverture plancher de 93,5 %), puis un essai réel sur cinq cas (warehouse et réseau requis). `--rapide` saute `pytest`,
 `--sans-essai` saute l'essai réel. Après un changement voulu de libellé :
 `pytest ingestion/tests/test_references.py --maj-references`. La CI GitHub Actions joue `ruff` et
 `pytest` sous Windows.

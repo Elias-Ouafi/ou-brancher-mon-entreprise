@@ -85,7 +85,7 @@ omit = ["ingestion/tests/*"]
 branch = true
 
 [tool.coverage.report]
-# Mesure sous Windows : 95,1 %
-fail_under = 92.5
+# Mesure sous Windows : 94,0 %
+fail_under = 93.5
 show_missing = true
 skip_covered = true
