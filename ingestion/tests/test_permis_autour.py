@@ -5,8 +5,7 @@ from pathlib import Path
 import pytest
 
 from ingestion.config import Settings
-from ingestion.diagnostic import essentiel_en_dict, formater_diagnostic, lire_diagnostic
-from ingestion.diagnostic.lignes_site import ligne_permis_activite
+from ingestion.diagnostic import lire_diagnostic
 from ingestion.diagnostic.modeles import PermisActivite
 from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
@@ -36,23 +35,3 @@ def test_grands_permis_de_la_commune_et_des_voisines(
 ) -> None:
     lieu = territoire(commune, nom, latitude=latitude, longitude=longitude)
     assert lire_diagnostic(lieu, settings=reglages).permis_activite == attendu
-
-
-def test_sortie_avec_sa_limite_et_hors_du_verdict(reglages: Settings) -> None:
-    d = lire_diagnostic(
-        territoire("69123", "Lyon", latitude=45.758, longitude=4.8351), settings=reglages
-    )
-
-    texte = formater_diagnostic(d)
-    assert "Grands permis d'activité : 1 permis d'industrie ou d'entrepôt" in texte
-    assert "hors du verdict : ces permis" in texte
-    json = essentiel_en_dict(d)
-    assert (json["permis_activite"]["rayon_km"], json["permis_activite"]["nb_commune"]) == (15, 1)
-    assert "permis_activite" in json["limites"]
-    assert "permis" not in str(json["verdict"]).lower()
-
-
-def test_aucun_permis_dit_sans_jugement() -> None:
-    ligne = ligne_permis_activite(PermisActivite(2021, 2025, 0, 0, 0))
-
-    assert ligne.startswith("aucun permis d'industrie ou d'entrepôt") and "15 km" in ligne

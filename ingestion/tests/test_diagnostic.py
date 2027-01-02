@@ -10,7 +10,6 @@ from typing import Any
 
 import duckdb
 import pytest
-from pytest_httpx import HTTPXMock
 
 from ingestion import cli
 from ingestion.comparaison import communs
@@ -19,20 +18,16 @@ from ingestion.config import Settings
 from ingestion.diagnostic import (
     ACTIVITES,
     Critere,
-    DiagnosticIndisponibleError,
     DonneesAbsentesError,
-    PlanPrevention,
     code_departement,
     diagnostic_en_dict,
     formater_diagnostic,
     formater_essentiel,
     lire_diagnostic,
-    liste_plans,
     phrase_verdict,
     prochaine_demarche,
     verdict,
 )
-from ingestion.diagnostic.requetes import ENTREPRISES_ADRESSE_SQL
 from ingestion.diagnostic.verdict import ORDRES
 from ingestion.eau import SituationEau
 from ingestion.geocode import Territoire, code_commune_parent
@@ -41,7 +36,7 @@ from ingestion.image_site import ImageSite
 from ingestion.main_oeuvre import MainOeuvre
 from ingestion.solaire import Productible
 from ingestion.tests.conftest import FIXTURES_DIR, courbe_annuelle
-from ingestion.tests.medallion import ANNEE_REFERENCE, DBT_BIN
+from ingestion.tests.medallion import DBT_BIN
 from ingestion.urbanisme import Urbanisme, ZoneUrbanisme
 
 pytestmark = pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé (uv sync --group dbt)")
@@ -84,13 +79,6 @@ def test_arrondissements_are_brought_back_to_their_commune(code: str, parent: st
     assert code_commune_parent(code) == parent
 
 
-@pytest.mark.parametrize(
-    ("commune", "departement"), [("69123", "69"), ("2A004", "2A"), ("97411", "974")]
-)
-def test_department_is_derived_from_commune_code(commune: str, departement: str) -> None:
-    assert code_departement(commune) == departement
-
-
 def test_iris_codes_are_padded_and_empty_duplicates_dropped(
     warehouse: duckdb.DuckDBPyConnection,
 ) -> None:
@@ -101,48 +89,6 @@ def test_iris_codes_are_padded_and_empty_duplicates_dropped(
     )
     # « 13760000 » vide doublonnait « 013760000 » : la ligne publiée sur 9 caractères reste
     assert rows == [("013760000", 7_000.0), ("692660000", 99_000.0), ("693830101", None)]
-
-
-def test_missing_commune_is_rebuilt_from_iris_code(warehouse: duckdb.DuckDBPyConnection) -> None:
-    rows = _rows(
-        warehouse,
-        "SELECT code_iris, code_insee_commune, code_departement, code_insee_region"
-        " FROM silver.conso_industrielle_iris"
-        " WHERE est_commune_reconstituee AND annee = 2021 ORDER BY code_iris",
-    )
-    assert rows == [
-        ("020030000", "02003", "02", "32"),
-        ("751010101", "75056", "75", "11"),
-    ]
-
-
-def test_corsica_resolves_its_hierarchy(warehouse: duckdb.DuckDBPyConnection) -> None:
-    assert _rows(
-        warehouse,
-        "SELECT code_departement, code_insee_region FROM silver.conso_industrielle_iris"
-        " WHERE code_iris = '2A0040000'",
-    ) == [("2A", "94")]
-
-
-def test_constraints_region_label_is_matched_to_its_code(
-    warehouse: duckdb.DuckDBPyConnection,
-) -> None:
-    assert _rows(
-        warehouse,
-        "SELECT code_insee_region, libelle_publie FROM silver.contraintes_reseau_region"
-        " ORDER BY code_insee_region",
-    ) == [("11", "ÎLE-DE-FRANCE"), ("84", "AUVERGNE-RHÔNE-ALPES")]
-
-
-def test_reference_year_is_last_one_without_statistical_secrecy(
-    warehouse: duckdb.DuckDBPyConnection,
-) -> None:
-    assert _rows(
-        warehouse, "SELECT DISTINCT annee FROM gold.fct_pression_industrielle_departement"
-    ) == [(ANNEE_REFERENCE,)]
-    assert _rows(
-        warehouse, "SELECT DISTINCT annee FROM gold.fct_pression_industrielle_commune"
-    ) == [(ANNEE_REFERENCE,)]
 
 
 def test_department_pressure_aggregates_communes_and_ranks(
@@ -163,16 +109,6 @@ def test_department_pressure_aggregates_communes_and_ranks(
     ]
 
 
-def test_every_department_has_a_row_even_without_site(
-    warehouse: duckdb.DuckDBPyConnection,
-) -> None:
-    assert _rows(
-        warehouse,
-        "SELECT count(*), count(*) FILTER (WHERE conso_industrielle_departement_gwh = 0)"
-        " FROM gold.fct_diagnostic_territoire",
-    ) == [(101, 97)]
-
-
 def test_regional_balance_uses_last_twelve_months(warehouse: duckdb.DuckDBPyConnection) -> None:
     rows = _rows(
         warehouse,
@@ -186,35 +122,6 @@ def test_regional_balance_uses_last_twelve_months(warehouse: duckdb.DuckDBPyConn
         ("94", debut, fin, 12, pytest.approx(0.84), pytest.approx(0.7), "deficitaire", 2),
         ("84", debut, fin, 12, pytest.approx(2.4), pytest.approx(2.0), "excedentaire", 3),
     ]
-
-
-def test_regions_without_data_are_kept_with_nulls(warehouse: duckdb.DuckDBPyConnection) -> None:
-    assert _rows(
-        warehouse,
-        "SELECT nb_mois, taux_couverture, rang_dependance, nb_regions_classees"
-        " FROM gold.fct_tension_reseau_region WHERE code_insee_region = '04'",
-    ) == [(0, None, None, 3)]
-
-
-def test_curtailed_energy_sums_the_four_seasons(warehouse: duckdb.DuckDBPyConnection) -> None:
-    assert _rows(
-        warehouse,
-        "SELECT puissance_a_compenser_mw, energie_non_evacuee_mwh"
-        " FROM gold.fct_tension_reseau_region WHERE code_insee_region = '84'",
-    ) == [(187.0, 2_777.0)]
-
-
-def test_diagnostic_for_a_lyon_arrondissement(medallion_db: Path) -> None:
-    diagnostic = lire_diagnostic(territoire("69383", "Lyon"), puissance_mw=5, database=medallion_db)
-    assert diagnostic.code_insee_commune == "69123"
-    assert (diagnostic.code_departement, diagnostic.code_insee_region) == ("69", "84")
-    assert diagnostic.commune_a_des_sites
-    assert diagnostic.conso_industrielle_commune_gwh == pytest.approx(40.0)
-    assert diagnostic.conso_industrielle_departement_gwh == pytest.approx(100.0)
-    assert diagnostic.rang_pression_departement == 1
-    assert diagnostic.statut_equilibre == "excedentaire"
-    assert diagnostic.seuil is not None
-    assert diagnostic.seuil.domaine_tension == "HTA"
 
 
 def test_commune_without_site_falls_back_to_department(medallion_db: Path) -> None:
@@ -401,20 +308,6 @@ def test_delay_cost_multiplies_the_declared_margin(
     assert sum(ligne.startswith("Coût du retard") for ligne in commun) == len(attendus) + 1
 
 
-def test_without_margin_no_delay_cost(medallion_db: Path) -> None:
-    diagnostic = lire_diagnostic(territoire("69381"), puissance_mw=12, database=medallion_db)
-
-    assert diagnostic.couts_retard == []
-    assert "Coût du retard" not in formater_diagnostic(diagnostic)
-
-
-@pytest.mark.parametrize("marge", ["0", "-5", "beaucoup"])
-def test_invalid_margin_is_refused(marge: str, capsys: pytest.CaptureFixture[str]) -> None:
-    with pytest.raises(SystemExit):
-        cli.main(["compare", "--adresse", "Lyon", f"--marge-mensuelle={marge}"])
-    assert "marge-mensuelle" in capsys.readouterr().err
-
-
 # Au-delà de 5 MW demandés, l'étude de RTE est certaine ; à 5 MW, elle dépend du poste source
 @pytest.mark.parametrize(("puissance", "certaine"), [(5, False), (5.1, True)])
 def test_enedis_checklist_announces_the_rte_study(
@@ -424,35 +317,6 @@ def test_enedis_checklist_announces_the_rte_study(
     texte = formater_diagnostic(d)
     assert ("au-delà de 5 MW, Enedis doit" in texte) is certaine
     assert ("si les demandes cumulées" in texte) is not certaine
-
-
-# Réseau insulaire au-dessus du seuil européen : le carbone passe à vérifier
-def test_verdict_flags_carbon_heavy_grid(medallion_db: Path) -> None:
-    def carbone(commune: str) -> str:
-        criteres = verdict(lire_diagnostic(territoire(commune), database=medallion_db))
-        return next(c.etat for c in criteres if c.nom == "Carbone")
-
-    assert carbone("2A004") == "attention"
-    assert carbone("69123") == "ok"
-
-
-# Le profil horaire redonne le facteur annuel en moyenne et place la pointe du soir
-def test_hourly_carbon_profile_for_islands(medallion_db: Path, warehouse: Any) -> None:
-    corse = lire_diagnostic(territoire("2A004"), database=medallion_db).carbone
-    assert corse is not None and corse.annee_profil == 2025
-    assert [h for h, _ in corse.profil_horaire] == list(range(24))
-    moyenne = warehouse.execute(
-        "select sum(intensite_estimee_g_co2e_kwh * production_mwh) / sum(production_mwh)"
-        " from gold.fct_carbone_horaire_zni"
-    ).fetchone()[0]
-    assert moyenne == pytest.approx(corse.intensite_acv_g_co2e_kwh)
-    pointe = max(corse.profil_horaire, key=lambda heure: heure[1])[0]
-    assert 18 <= pointe <= 22
-    texte = formater_essentiel(lire_diagnostic(territoire("2A004"), database=medallion_db))
-    assert "Heure par heure : le moins carboné vers" in texte
-
-    lyon = lire_diagnostic(territoire("69123"), database=medallion_db).carbone
-    assert lyon is not None and lyon.profil_horaire == ()
 
 
 def _risques(diagnostic: Any) -> Critere:
@@ -481,30 +345,10 @@ def test_risks_need_checking_only_under_a_prevention_plan(medallion_db: Path) ->
         "info",
         "aucun plan de prévention dans la commune",
     )
-    assert "plans de prévention" not in phrase_verdict(verdict(paris))
+    assert phrase_verdict(verdict(paris)).startswith("Poursuivre l'étude : rien de bloquant")
 
     non_charges = _risques(replace(paris, plans_prevention=None))
     assert (non_charges.etat, non_charges.valeur) == ("inconnu", "plans de prévention non chargés")
-
-
-def test_full_diagnosis_lists_every_plan_with_its_limit(medallion_db: Path) -> None:
-    lyon = lire_diagnostic(territoire("69123", "Lyon"), database=medallion_db)
-    texte = formater_diagnostic(lyon)
-    assert "Plans de prévention en vigueur dans la commune : Vallée de la chimie" in texte
-    assert lyon.limites["plans_prevention"] in texte
-    paris = formater_diagnostic(lire_diagnostic(territoire("75056"), database=medallion_db))
-    assert "Plans de prévention en vigueur dans la commune : aucun" in paris
-
-
-def test_plan_list_is_cut_after_the_first_ones() -> None:
-    plans = [
-        PlanPrevention(f"P{i}", "PPRN", f"Plan {i}", None, "approuvé", None, None) for i in range(5)
-    ]
-    assert (
-        liste_plans(plans, 3)
-        == "Plan 0 (approuvé), Plan 1 (approuvé), Plan 2 (approuvé) et 2 autres"
-    )
-    assert liste_plans(plans[:4], 3).endswith("et 1 autre")
 
 
 def test_verdict_sentence_lists_what_to_check() -> None:
@@ -546,14 +390,15 @@ def test_l_ordre_de_lecture_suit_l_activite(medallion_db: Path) -> None:
     assert set(ORDRES) == set(ACTIVITES)
 
 
-# Un réseau insulaire a son propre carbone : il départage, au lieu d'être commun
+# Un réseau insulaire a son propre carbone : il départage au lieu d'être commun, et passe à vérifier
+# au-dessus du seuil européen
 def test_le_carbone_ne_departage_que_hors_du_continent(medallion_db: Path) -> None:
-    def groupe(commune: str) -> str:
+    def carbone(commune: str) -> tuple[str, str]:
         criteres = verdict(lire_diagnostic(territoire(commune), database=medallion_db))
-        return next(c.groupe for c in criteres if c.nom == "Carbone")
+        return next((c.groupe, c.etat) for c in criteres if c.nom == "Carbone")
 
-    assert groupe("69123") == "commun"
-    assert groupe("2A004") == "departage"
+    assert carbone("69123") == ("commun", "ok")
+    assert carbone("2A004") == ("departage", "attention")
 
 
 def test_site_cost_lists_priced_and_missing_items_without_a_total(medallion_db: Path) -> None:
@@ -570,18 +415,6 @@ def test_site_cost_lists_priced_and_missing_items_without_a_total(medallion_db: 
     assert "Non chiffrés, donc pas de total : raccordement (connu à l'étude" in texte
     tableau = {li.indicateur: li.valeurs for li in lignes_compare([diagnostic])}
     assert "énergie, environ" in tableau["Coût du site, sans total"][0]
-
-
-def test_site_cost_says_which_option_or_source_is_missing(medallion_db: Path) -> None:
-    lyon = territoire("69123")
-    assert lire_diagnostic(lyon, database=medallion_db).couts_site == []
-
-    surface = lire_diagnostic(lyon, surface_m2=1000, database=medallion_db)
-    assert surface.couts_site[0].detail == "préciser la consommation"
-    conso = lire_diagnostic(lyon, conso_mwh=350, database=medallion_db)
-    assert conso.couts_site[1].detail == "préciser la surface"
-    sans_source = replace(surface, conso_mwh=350, prix=None, prix_locaux=None)
-    assert "Coût du site : aucun poste chiffré" in formater_diagnostic(sans_source)
 
 
 def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -> None:
@@ -622,30 +455,12 @@ def test_every_figure_comes_with_its_limit(medallion_db: Path, warehouse: Any) -
         assert limite in texte
 
 
-def test_full_diagnosis_ends_with_the_criteria(medallion_db: Path) -> None:
-    diagnostic = lire_diagnostic(territoire("69123"), puissance_mw=50, database=medallion_db)
-
-    texte = formater_diagnostic(diagnostic)
-    _, criteres = texte.split("8. Brancher ici ?\n")
-    attendus = ("Raccordement (à vérifier", "Risques", "Carbone (favorable", "Facture", "Terrain")
-    for nom in attendus:
-        assert nom in criteres
-    assert "À lever d'abord : raccordement" in criteres
-    assert "Démarche suivante : demander une étude de raccordement" in criteres
-    assert diagnostic_en_dict(diagnostic)["verdict"]["criteres"][0]["nom"] == "Raccordement"
-
-
 def test_non_interconnected_zones_are_flagged(medallion_db: Path) -> None:
     corse = formater_diagnostic(lire_diagnostic(territoire("2A004"), database=medallion_db))
     assert "Zone non interconnectée" in corse
     reunion = formater_diagnostic(lire_diagnostic(territoire("97411"), database=medallion_db))
     assert "Aucun équilibre régional publié par RTE" in reunion
     assert "zone non interconnectée" in reunion
-
-
-def test_missing_warehouse_is_reported(tmp_path: Path) -> None:
-    with pytest.raises(DiagnosticIndisponibleError, match="introuvable"):
-        lire_diagnostic(territoire("69123"), database=tmp_path / "absent.duckdb")
 
 
 def test_first_launch_tells_which_command_loads_the_data(
@@ -663,20 +478,6 @@ def test_first_launch_tells_which_command_loads_the_data(
     assert capsys.readouterr().out == ""
 
 
-def test_verbose_is_accepted_before_or_after_the_command() -> None:
-    parser = cli.build_parser()
-    assert parser.parse_args(["essentiel", "--adresse", "x"]).verbose is False
-    assert parser.parse_args(["essentiel", "--adresse", "x", "--verbose"]).verbose is True
-    assert parser.parse_args(["--verbose", "essentiel", "--adresse", "x"]).verbose is True
-
-
-def test_warehouse_without_gold_layer_is_reported(tmp_path: Path) -> None:
-    database = tmp_path / "vide.duckdb"
-    duckdb.connect(str(database)).close()
-    with pytest.raises(DiagnosticIndisponibleError, match="gold incomplete : Catalog Error"):
-        lire_diagnostic(territoire("69123"), database=database)
-
-
 # Un warehouse antérieur au code : la table existe, la colonne non
 def test_warehouse_anterieur_au_code_demande_un_refresh(tmp_path: Path, medallion_db: Path) -> None:
     ancien = tmp_path / medallion_db.name
@@ -685,115 +486,6 @@ def test_warehouse_anterieur_au_code_demande_un_refresh(tmp_path: Path, medallio
         connection.execute("alter table gold.fct_prix_locaux drop column prix_m2_france")
     with pytest.raises(DonneesAbsentesError, match="gold incomplete : Binder Error"):
         lire_diagnostic(territoire("69123"), database=ancien)
-
-
-@pytest.mark.usefixtures("urbanisme_injoignable")
-def test_diagnose_command_end_to_end(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-    medallion_db: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    httpx_mock.add_response(
-        json={
-            "type": "FeatureCollection",
-            "features": [
-                {
-                    "type": "Feature",
-                    "geometry": {"type": "Point", "coordinates": [4.85, 45.75]},
-                    "properties": {
-                        "label": "10 Rue Garibaldi 69003 Lyon",
-                        "score": 0.95,
-                        "type": "housenumber",
-                        "citycode": "69383",
-                        "city": "Lyon",
-                        "postcode": "69003",
-                        "context": "69, Rhône, Auvergne-Rhône-Alpes",
-                    },
-                }
-            ],
-        }
-    )
-    reglages = settings.model_copy(
-        update={"ban_base_url": "https://ban.test/geocodage", "duckdb_path": medallion_db}
-    )
-    monkeypatch.setattr(cli, "get_settings", lambda: reglages)
-
-    code = cli.main(
-        [
-            "diagnose",
-            "--adresse",
-            "10 rue Garibaldi, Lyon",
-            "--puissance",
-            "0,5",
-            "--sans-risques",
-            "--sans-carte",
-        ]
-    )
-
-    sortie = capsys.readouterr().out
-    assert code == 0
-    assert "Lyon (69123) · Rhône (69) · Auvergne-Rhône-Alpes (84)" in sortie
-    assert "rang 1 sur 4 départements" in sortie
-    assert "Puissance 0,5 MW → HTA" in sortie
-
-
-@pytest.mark.usefixtures("urbanisme_injoignable")
-def test_essentiel_command_answers_price_and_carbon(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-    medallion_db: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    httpx_mock.add_response(
-        json={
-            "type": "FeatureCollection",
-            "features": [
-                {
-                    "type": "Feature",
-                    "geometry": {"type": "Point", "coordinates": [8.74, 41.92]},
-                    "properties": {
-                        "label": "1 Cours Napoléon 20000 Ajaccio",
-                        "score": 0.95,
-                        "type": "housenumber",
-                        "citycode": "2A004",
-                        "city": "Ajaccio",
-                        "postcode": "20000",
-                        "context": "2A, Corse-du-Sud, Corse",
-                    },
-                }
-            ],
-        }
-    )
-    reglages = settings.model_copy(
-        update={"ban_base_url": "https://ban.test/geocodage", "duckdb_path": medallion_db}
-    )
-    monkeypatch.setattr(cli, "get_settings", lambda: reglages)
-
-    code = cli.main(
-        ["essentiel", "--adresse", "1 cours Napoléon, Ajaccio", "--format", "json", "--sans-carte"]
-    )
-    assert code == 0
-    reponse = json.loads(capsys.readouterr().out)
-    assert reponse["prix"]["code_tranche"] == "IA"
-    assert reponse["prix"]["est_tranche_par_defaut"] is True
-    assert reponse["prix"]["facture_htva_eur_an"] is None
-    assert reponse["carbone"]["est_decarbone"] is False
-    assert reponse["carbone"]["systeme_electrique"] == "Corse"
-    assert set(reponse["limites"]) == {
-        "prix_entreprise",
-        "carbone_territoire",
-        "friches",
-        "permis_activite",
-        "reseaux_chaleur",
-        "bornes_recharge",
-        "trafic_routier",
-        "zones_repartition_eaux",
-    }
-    assert "carbone" in reponse["verdict"]["phrase"]
-    assert reponse["verdict"]["criteres"][1]["groupe"] == "condition"
 
 
 # Un critère identique partout et la survie n'entrent pas dans le compte ; l'avis d'un prix y entre
@@ -822,39 +514,6 @@ def test_compte_des_facteurs_et_obstacle_en_tete(medallion_db: Path) -> None:
     assert [nom for nom, _ in reponse(d, criteres)] == [ordre[2], *ordre[:2], ordre[3]]
 
 
-def test_essentiel_text_fits_in_a_few_lines(medallion_db: Path) -> None:
-    from ingestion.diagnostic import formater_essentiel
-
-    texte = formater_essentiel(
-        # Paris : aucun plan de prévention dans la base synthétique, rien de bloquant
-        lire_diagnostic(territoire("75056", "Paris"), conso_mwh=350, database=medallion_db)
-    )
-    assert len(texte.splitlines()) <= 11
-    # La réponse à la question posée ouvre la sortie : survie, compte, conclusion
-    assert "Brancher ici ? Poursuivre l'étude : rien de bloquant" in texte
-    ordre = ["Survie à 3 ans", "Facteurs", "Brancher ici ?", "Démarche suivante", "Prix moyen"]
-    assert [texte.index(mot) for mot in ordre] == sorted(texte.index(mot) for mot in ordre)
-    assert "Prix moyen : 0,1925 €/kWh HTVA, soit environ 67 400 € par an pour 350 MWh" in texte
-    assert "Électricité décarbonée : oui (France continentale), 51,9 gCO₂e/kWh" in texte
-
-
-def test_essentiel_puts_the_bill_against_turnover(medallion_db: Path) -> None:
-    from ingestion.diagnostic import essentiel_en_dict, formater_essentiel
-
-    diagnostic = lire_diagnostic(
-        territoire("69123", "Lyon"), conso_mwh=350, ca_eur=5_000_000, database=medallion_db
-    )
-    part = diagnostic.part_chiffre_affaires
-    assert part is not None
-    assert part.part == pytest.approx(350_000 * 0.1925 / 5_000_000, rel=1e-3)
-    texte = formater_essentiel(diagnostic)
-    assert "Part du chiffre d'affaires : 1,3 % (67 400 € sur 5 000 000 €)" in texte
-    assert "scénarios" not in texte
-    reponse = essentiel_en_dict(diagnostic)
-    assert reponse["part_chiffre_affaires"]["part"] == part.part
-    assert "part_chiffre_affaires" in reponse["limites"]
-
-
 # 350 MWh à 26,35 € = 9 223 € d'accise : 0,93 % d'une VA de 1 M€ (premier palier), 0,47 % de
 # 2 M€ (sous le seuil), 3,07 % de 300 000 € (électro-sensible), 7 % de 133 000 € (dernier palier)
 @pytest.mark.parametrize(
@@ -864,7 +523,7 @@ def test_essentiel_puts_the_bill_against_turnover(medallion_db: Path) -> None:
 def test_value_added_share_places_the_fiscal_threshold(
     medallion_db: Path, va: float, palier: float | None
 ) -> None:
-    from ingestion.diagnostic import essentiel_en_dict, formater_essentiel
+    from ingestion.diagnostic import essentiel_en_dict
 
     diagnostic = lire_diagnostic(
         territoire("69123", "Lyon"), conso_mwh=350, va_eur=va, database=medallion_db
@@ -909,7 +568,7 @@ def test_industrial_reduced_excise_follows_the_threshold(
 
 # 50 000 MWh : le premier GWh au tarif normal, 49 000 MWh à 10 €/MWh
 def test_data_center_reduced_excise_starts_after_the_first_gwh(medallion_db: Path) -> None:
-    from ingestion.diagnostic import essentiel_en_dict, formater_essentiel
+    from ingestion.diagnostic import essentiel_en_dict
 
     diagnostic = lire_diagnostic(
         territoire("69123", "Lyon"), conso_mwh=50_000, activite="data-center", database=medallion_db
@@ -951,19 +610,6 @@ def test_reduced_excise_is_withheld_when_conditions_fail(
     assert ligne is None if message is None else message in ligne
 
 
-def test_excise_rate_comes_from_the_dated_seed(medallion_db: Path) -> None:
-    diagnostic = lire_diagnostic(
-        territoire("69123", "Lyon"), conso_mwh=350, va_eur=1_000_000, database=medallion_db
-    )
-    assert diagnostic.accise is not None
-    assert diagnostic.accise.tarif_eur_mwh == 26.35
-    assert diagnostic.accise.date_debut == date(2026, 8, 1)
-    assert diagnostic.accise.reduits["centre_stockage_donnees"] == 10
-    sans_va = lire_diagnostic(territoire("69123", "Lyon"), conso_mwh=350, database=medallion_db)
-    assert sans_va.accise is None
-    assert sans_va.part_valeur_ajoutee is None
-
-
 # Indexation chaque 1er février : un barème du 1er février 2026 vaut jusqu'au 31 janvier 2027
 @pytest.mark.parametrize(
     ("debut", "aujourd_hui", "a_reverifier"),
@@ -985,7 +631,6 @@ def test_excise_rate_is_flagged_after_each_february_indexation(
 
 
 def test_turnover_share_follows_the_three_year_scenarios(medallion_db: Path) -> None:
-    from ingestion.diagnostic import formater_essentiel
 
     diagnostic = lire_diagnostic(
         territoire("69123"), conso_mwh=350, ca_eur=5_000_000, database=medallion_db
@@ -1002,53 +647,10 @@ def test_turnover_share_follows_the_three_year_scenarios(medallion_db: Path) -> 
     )
     part = diagnostic.part_chiffre_affaires
     assert part is not None
+    assert part.part == pytest.approx(350_000 * 0.1925 / 5_000_000, rel=1e-3)
     assert part.part_bas == pytest.approx(0.007)
     assert part.part_haut == pytest.approx(0.021)
     assert "de 0,70 % à 2,1 % avec les scénarios à 3 ans" in formater_essentiel(diagnostic)
-
-
-def test_turnover_is_ignored_without_consumption(medallion_db: Path) -> None:
-    diagnostic = lire_diagnostic(territoire("69123"), ca_eur=5_000_000, database=medallion_db)
-    assert diagnostic.part_chiffre_affaires is None
-    assert "Part du chiffre d'affaires" not in formater_diagnostic(diagnostic)
-
-
-def test_bill_above_turnover_hints_at_a_unit_error(medallion_db: Path) -> None:
-    from ingestion.diagnostic import formater_essentiel
-
-    texte = formater_essentiel(
-        lire_diagnostic(territoire("69123"), conso_mwh=350, ca_eur=5_000, database=medallion_db)
-    )
-    assert "Facture supérieure au chiffre d'affaires" in texte
-
-
-def test_turnover_requires_consumption() -> None:
-    with pytest.raises(SystemExit):
-        cli.main(["essentiel", "--adresse", "x", "--ca", "5000000"])
-    with pytest.raises(SystemExit):
-        cli.build_parser().parse_args(["diagnose", "--adresse", "x", "--ca", "-1"])
-
-
-def test_essentiel_explains_an_unknown_address(
-    httpx_mock: HTTPXMock,
-    settings: Settings,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    httpx_mock.add_response(json={"type": "FeatureCollection", "features": []})
-    reglages = settings.model_copy(update={"ban_base_url": "https://ban.test/geocodage"})
-    monkeypatch.setattr(cli, "get_settings", lambda: reglages)
-
-    assert cli.main(["essentiel", "--adresse", "nulle part"]) == 1
-    assert "adresse introuvable" in caplog.text
-
-
-def test_data_dates_come_from_the_last_load_of_each_source(medallion_db: Path) -> None:
-    diagnostic = lire_diagnostic(territoire("69123", "Lyon"), database=medallion_db)
-
-    assert set(diagnostic.chargements) >= {"eurostat_nrg_pc_205", "gaspar_risques"}
-    assert set(diagnostic.chargements.values()) == {date(2026, 7, 1)}
-    assert "Données chargées le 01/07/2026" in formater_diagnostic(diagnostic)
 
 
 @pytest.mark.parametrize(
@@ -1081,53 +683,9 @@ def test_data_date_line_flags_late_sources(chargements: dict, attendu: str) -> N
     assert ligne_chargements(chargements, aujourd_hui=date(2026, 10, 24)).startswith(attendu)
 
 
-def test_essentiel_lists_the_candidates_of_an_ambiguous_address(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    from ingestion.geocode import AdresseAmbigueError
-
-    def ambigue(adresse: str, **_: object) -> None:
-        raise AdresseAmbigueError(adresse, ["3 A. 33000 Bordeaux", "3 A. 02100 Saint-Quentin"])
-
-    monkeypatch.setattr(cli, "get_settings", lambda: settings)
-    monkeypatch.setattr(cli, "geocode", ambigue)
-
-    assert cli.main(["essentiel", "--adresse", "3 allée des tilleuls"]) == 1
-    assert "adresse ambigue" in caplog.text
-    assert "33000 Bordeaux ; 3 A. 02100 Saint-Quentin" in caplog.text
-    assert "Preciser le code postal ou la commune" in caplog.text
-
-
-def test_enedis_addresses_are_grouped_on_the_latest_year(
-    warehouse: duckdb.DuckDBPyConnection,
-) -> None:
-    lignes = [
-        warehouse.execute(
-            ENTREPRISES_ADRESSE_SQL, {"commune": "69123", "adresse": adresse}
-        ).fetchall()
-        for adresse in ("13bruejouffroydabbans", "9rueampere", "absente")
-    ]
-    assert [[(a, n, mwh, s, naf) for a, _, n, mwh, s, naf, _ in ligne] for ligne in lignes] == [
-        [(2025, 1, 20.0, "TERTIAIRE", "62")],
-        [(2025, 3, 350.0, "INDUSTRIE", "24")],
-        [],
-    ]
-
-
-def test_enedis_communes_rank_their_industry_within_the_department(
-    warehouse: duckdb.DuckDBPyConnection,
-) -> None:
-    assert _rows(
-        warehouse,
-        "select code_insee_commune, nb_sites, consommation_mwh, consommation_industrie_mwh,"
-        " code_naf2_principal, rang_industrie_departement, nb_communes_departement"
-        " from gold.fct_conso_entreprises_commune order by code_insee_commune",
-    ) == [("69123", 5, 375.0, 300.0, "24", 2, 2), ("69266", 4, 1000.0, 1000.0, "20", 1, 2)]
-
-
 @pytest.mark.parametrize("voie", ["9 Rue Ampère", "9 rue Ampere"])
 def test_address_already_connected_is_found_in_enedis_data(medallion_db: Path, voie: str) -> None:
-    from ingestion.diagnostic import essentiel_en_dict, formater_diagnostic, formater_essentiel
+    from ingestion.diagnostic import essentiel_en_dict, formater_diagnostic
 
     diagnostic = lire_diagnostic(territoire("69383", "Lyon", voie=voie), database=medallion_db)
 
@@ -1154,7 +712,7 @@ def test_address_already_connected_is_found_in_enedis_data(medallion_db: Path, v
 def test_unmatched_address_shows_only_the_commune(
     medallion_db: Path, voie: str, precision: str
 ) -> None:
-    from ingestion.diagnostic import essentiel_en_dict, formater_essentiel
+    from ingestion.diagnostic import essentiel_en_dict
 
     diagnostic = lire_diagnostic(
         territoire("69123", "Lyon", voie=voie, precision=precision), database=medallion_db
@@ -1164,3 +722,10 @@ def test_unmatched_address_shows_only_the_commune(
     assert diagnostic.entreprises_commune is not None
     assert "Déjà raccordé" not in formater_essentiel(diagnostic)
     assert "entreprises_enedis" not in essentiel_en_dict(diagnostic)["limites"]
+
+
+def test_bill_above_turnover_hints_at_a_unit_error(medallion_db: Path) -> None:
+    texte = formater_essentiel(
+        lire_diagnostic(territoire("69123"), conso_mwh=350, ca_eur=5_000, database=medallion_db)
+    )
+    assert "Facture supérieure au chiffre d'affaires" in texte

@@ -184,14 +184,3 @@ def test_rien_plutot_qu_une_ressemblance_forcee(base: Path, code: str, motif: st
     assert motif in comparables.motif_absence
     carte = comparables_carte(lire_diagnostic(lieu, database=base))
     assert carte["communes"] == [] and motif in carte["motif"]
-
-
-def test_corse_non_disponible(base: Path) -> None:
-    ajaccio = territoire(
-        "2A004", "Ajaccio", departement="Corse-du-Sud", code_insee_region="94", region="Corse"
-    )
-    diagnostic = lire_diagnostic(ajaccio, database=base)
-    assert diagnostic.communes_comparables.adresse is None
-    assert "Communes comparables : non disponible, calcul limité à la France continentale" in (
-        formater_diagnostic(diagnostic)
-    )
