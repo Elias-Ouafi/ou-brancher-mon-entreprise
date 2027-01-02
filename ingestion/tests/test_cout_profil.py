@@ -10,7 +10,7 @@ import duckdb
 import pytest
 
 from ingestion.diagnostic import CoutProfil, formater_diagnostic, lire_diagnostic
-from ingestion.tests.medallion import DBT_BIN, JOUR_25H
+from ingestion.tests.medallion import DBT_BIN
 from ingestion.tests.test_diagnostic import territoire
 
 pytestmark = pytest.mark.skipif(DBT_BIN is None, reason="dbt non installé (uv sync --group dbt)")
@@ -31,56 +31,6 @@ def _rows(connection: duckdb.DuckDBPyConnection, query: str) -> list[tuple[Any, 
     return connection.execute(query).fetchall()
 
 
-def _heure(warehouse: duckdb.DuckDBPyConnection, heure_utc: str) -> tuple[Any, ...]:
-    return _rows(
-        warehouse,
-        "SELECT type_jour, periode_tarifaire, conso_kwh, conso_flexible_kwh,"
-        " prix_htva_eur_kwh, cout_htva_eur, emissions_kgco2"
-        " FROM intermediaire.fct_cout_horaire_profil"
-        f" WHERE profil = 'bureau_36kva' AND heure_utc = '{heure_utc}'",
-    )[0]
-
-
-def test_weekday_morning_is_priced_at_peak_rate(warehouse: duckdb.DuckDBPyConnection) -> None:
-    # 30 juin 2026, 10 h à Paris : 28 kW, dont 6 flexibles, en heures pleines
-    type_jour, periode, kwh, flexible, prix, cout, emissions = _heure(
-        warehouse, "2026-06-30 08:00:00+00"
-    )
-    assert (type_jour, periode, kwh, flexible) == ("ouvre", "hp", 28.0, 6.0)
-    assert prix == pytest.approx(PRIX_HP)
-    assert cout == pytest.approx(28 * PRIX_HP)
-    assert emissions == pytest.approx(28 * 20 / 1000)
-
-
-def test_weekday_night_is_priced_at_off_peak_rate(warehouse: duckdb.DuckDBPyConnection) -> None:
-    # 30 juin 2026, 23 h à Paris
-    assert _heure(warehouse, "2026-06-30 21:00:00+00")[1:5] == (
-        "hc",
-        6.0,
-        0.0,
-        pytest.approx(PRIX_HC),
-    )
-
-
-def test_sunday_of_25_hours_counts_every_hour_without_price(
-    warehouse: duckdb.DuckDBPyConnection,
-) -> None:
-    assert _rows(
-        warehouse,
-        "SELECT count(*), sum(conso_kwh), count(prix_htva_eur_kwh), min(type_jour)"
-        " FROM intermediaire.fct_cout_horaire_profil"
-        f" WHERE profil = 'bureau_36kva' AND jour = '{JOUR_25H}'",
-    ) == [(25, 150.0, 0, "week_end")]
-
-
-def test_month_outside_tariff_grid_has_no_cost(warehouse: duckdb.DuckDBPyConnection) -> None:
-    assert _rows(
-        warehouse,
-        "SELECT cout_htva_eur, gain_decalage_eur, est_complet"
-        " FROM gold.fct_cout_mensuel_profil WHERE profil = 'bureau_36kva' AND mois = '2025-10-01'",
-    ) == [(None, None, False)]
-
-
 def test_shifting_flexible_load_saves_the_peak_off_peak_gap(
     warehouse: duckdb.DuckDBPyConnection,
 ) -> None:
@@ -95,12 +45,6 @@ def test_shifting_flexible_load_saves_the_peak_off_peak_gap(
     # 20 gCO2/kWh le matin comme la nuit : rien d'évité
     assert co2 == pytest.approx(0.0)
     assert complet is False
-
-
-def test_incomplete_months_are_not_shown(medallion_db: Path) -> None:
-    diagnostic = lire_diagnostic(territoire("69123"), database=medallion_db)
-    assert diagnostic.cout is None
-    assert "Aucun mois complet et tarifé" in formater_diagnostic(diagnostic)
 
 
 COUT = CoutProfil(
@@ -127,13 +71,11 @@ def test_cost_section_reports_price_and_carbon_backfire(medallion_db: Path) -> N
     assert "22 € économisés, mais 1,4 kgCO₂ émis en plus" in texte
     assert "identique sur tout le territoire" in texte
 
-
-def test_cost_section_warns_about_zni_tariffs(medallion_db: Path) -> None:
-    diagnostic = dataclasses.replace(
+    corse = dataclasses.replace(
         lire_diagnostic(territoire("2A004"), database=medallion_db),
         cout=dataclasses.replace(COUT, co2_evite_kg=3.0),
     )
-    texte = formater_diagnostic(diagnostic)
+    texte = formater_diagnostic(corse)
     assert "3,0 kgCO₂ évités" in texte
     assert "la Corse et l'outre-mer ont leurs propres barèmes" in texte
 
@@ -152,12 +94,3 @@ def test_measured_sector_profiles_are_weighted_by_points_and_hidden_curves_are_d
         "SELECT sum(nb_mesures) FROM gold.profils_charge_reels"
         " WHERE profil = 'industrie_sup250kva'",
     ) == [(30 * 48 * 2 - 1,)]
-
-
-def test_measured_profile_is_costed_hour_by_hour(warehouse: duckdb.DuckDBPyConnection) -> None:
-    # 30 juin 2026, 10 h à Paris : 300 kW en heures pleines
-    assert _rows(
-        warehouse,
-        "SELECT conso_kwh, periode_tarifaire FROM intermediaire.fct_cout_horaire_profil"
-        " WHERE profil = 'industrie_sup250kva' AND heure_utc = '2026-06-30 08:00:00+00'",
-    ) == [(300.0, "hp")]

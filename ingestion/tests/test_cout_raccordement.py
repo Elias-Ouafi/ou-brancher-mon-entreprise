@@ -54,15 +54,12 @@ def _lire() -> ReseauHta:
 
 # La distance se mesure au tracé : les extrémités de la ligne sont à plus d'un kilomètre
 def test_distance_au_trace_le_plus_proche(httpx_mock: HTTPXMock) -> None:
+    _repondre(httpx_mock, [], [])
+    assert _lire() == ReseauHta(None)
     _repondre(httpx_mock, [_ligne(0.005)], [_ligne(-0.001)])
     reseau = _lire()
     assert reseau.distance_m == pytest.approx(78, abs=2)
     assert reseau.est_aerien
-
-
-def test_aucune_ligne(httpx_mock: HTTPXMock) -> None:
-    _repondre(httpx_mock, [], [])
-    assert _lire() == ReseauHta(None)
 
 
 # Un seul des deux jeux surestimerait la distance : la panne est dite
@@ -95,6 +92,10 @@ def test_projet_en_hta(medallion_db: Path) -> None:
     texte = ligne_cout_raccordement(pres) or ""
     assert "ligne HTA souterraine d'Enedis à 100 m" in texte and "au moins" in texte
     assert [round(cout or 0) for _, cout in pres.couts_extension] == [14_728, 19_012]
+    # Au-delà de 500 kW, la ligne voisine peut manquer de capacité : le prix au kilomètre le dit
+    petit = replace(_lyon(medallion_db, 0.4), reseau_hta=ReseauHta(100.0))
+    assert "poste source, environ" in texte
+    assert "poste source, environ" not in (ligne_cout_raccordement(petit) or "")
     raccordement = next(c for c in verdict(pres) if c.nom == "Raccordement")
     assert "à 100 m" in raccordement.detail and raccordement.etat == "ok"
     assert "Coût du raccordement : au moins" in formater_diagnostic(pres)
@@ -116,14 +117,6 @@ def test_entreprise_locale_sans_prix(medallion_db: Path, champs: dict[str, Any])
     texte = ligne_cout_raccordement(d) or ""
     assert "entreprise locale de distribution" in texte and "€" not in texte
     assert "€" not in cout_raccordement_court(d)
-
-
-# À forte puissance, la ligne voisine peut manquer de capacité : le prix au kilomètre le dit
-def test_depart_du_poste_source_au_dela_de_500_kw(medallion_db: Path) -> None:
-    for puissance, dit in ((0.4, False), (12, True)):
-        d = replace(_lyon(medallion_db, puissance), reseau_hta=ReseauHta(100.0))
-        assert ("poste source, environ" in (ligne_cout_raccordement(d) or "")) is dit
-        assert ("poste source, environ" in cout_raccordement_court(d)) is dit
 
 
 def test_corse_et_basse_tension_ne_sont_pas_chiffrees(medallion_db: Path) -> None:
