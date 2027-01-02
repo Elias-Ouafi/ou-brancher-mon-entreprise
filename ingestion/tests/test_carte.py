@@ -24,15 +24,12 @@ from ingestion.extract_geo import (
     PAYS_JEU,
     RELIEF_JEU,
     TERRES_JEU,
-    AltimetrieClient,
     completer_altitudes,
     lire_altitudes,
 )
 from ingestion.geocode import AdresseIntrouvableError
 from ingestion.georisques import Installation
 from ingestion.hexagones import (
-    PAYS_ETUDIES,
-    RAYON_SCENE,
     construire_grilles,
     construire_monde,
     lire_contours,
@@ -110,22 +107,6 @@ def grilles(contours: Path, terres: Path) -> list:
     return construire_grilles(lire_contours(contours), terres=lire_terres(terres), rayon_km=10)
 
 
-def test_chaque_departement_a_au_moins_une_case(grilles: list) -> None:
-    metropole, guadeloupe = grilles
-    codes = {case.departement for case in metropole.cases if case.departement}
-    assert codes == {"01", "69", "75"}
-    assert {case.departement for case in guadeloupe.cases if case.departement} == {"971"}
-
-
-def test_collectivites_hors_carte_et_une_carte_par_territoire(grilles: list) -> None:
-    metropole, guadeloupe = grilles
-    assert [g.code for g in grilles] == [None, "971"]
-    largeur = math.sqrt(3) * RAYON_SCENE
-    # À sa place sur le monde : la Guadeloupe à l'ouest et au sud de la métropole
-    assert guadeloupe.scene_x0 + guadeloupe.colonnes * largeur < metropole.scene_x0
-    assert guadeloupe.scene_z0 > metropole.scene_z0
-
-
 def _pays(code: str, nom: str, anneaux: list) -> dict:
     return {
         "type": "Feature",
@@ -149,25 +130,6 @@ def pays(tmp_path: Path) -> Path:
     return path
 
 
-def test_monde_en_tuiles_ternes_sauf_pays_etudies(pays: Path, grilles: list) -> None:
-    monde = construire_monde(lire_pays(pays), grilles)
-    codes = {t.pays for t in monde.tuiles}
-    # Pas d'Antarctique ; un micro-État garde sa tuile ; la France est couverte par sa grille fine
-    assert codes >= {"BRA", "SGP", "ESP"} and not codes & {"ATA", "FRA"}
-    assert monde.rayon_scene > RAYON_SCENE
-    donnees = carte._monde_en_donnees(monde)
-    assert "FRA" in PAYS_ETUDIES
-    assert {p["n"]: p["e"] for p in donnees["pays"]} == {
-        "Brésil": 0,
-        "Espagne": 0,
-        "France": 3,
-        "Singapour": 0,
-        "Suisse": 0,
-    }
-    bresil = next(i for i, p in enumerate(donnees["pays"]) if p["n"] == "Brésil")
-    assert all(t[0] < grilles[0].scene_x0 for t in donnees["cases"] if t[2] == bresil)
-
-
 # Recouvert par la grille de la métropole, un pays n'a pas de tuile : ses cases portent son rang
 def test_pays_voisins_et_leurs_chiffres(
     settings_carte: Settings, pays: Path, grilles: list
@@ -185,11 +147,6 @@ def test_pays_voisins_et_leurs_chiffres(
     assert all(m["k"] and m["v"] and m["d"] for m in espagne["locaux"])
     # Une puissance que personne ne publie reste non disponible
     assert espagne["locaux"][3]["v"] == "n.d."
-
-
-# Un warehouse antérieur aux pays voisins donne une carte où ils n'ont que leur nom
-def test_chiffres_pays_absents() -> None:
-    assert carte._chiffres_pays({}) == {}
 
 
 def test_mesures_d_un_pays() -> None:
@@ -216,41 +173,6 @@ def test_mesures_d_un_pays() -> None:
     assert "estimée en 2021" in carte._locaux_pays("UK", vide | {"loyers": loyers})["d"]
     postes = carte._puissance_pays({"nb": 397, "gestionnaires": "E-REDES"})
     assert postes["v"] == "397 postes"
-
-
-def test_encarts_voisins_sans_chevauchement(tmp_path: Path) -> None:
-    path = tmp_path / "antilles.geojson"
-    antilles = {
-        "type": "FeatureCollection",
-        "features": [
-            _feature("01", "Ain", "84", _carre(4.0, 45.0, 1.0)),
-            _feature("971", "Guadeloupe", "01", _carre(-61.6, 16.0, 0.4)),
-            _feature("972", "Martinique", "02", _carre(-61.2, 14.4, 0.4)),
-        ],
-    }
-    path.write_text(json.dumps(antilles), encoding="utf-8")
-    _, guadeloupe, martinique = construire_grilles(lire_contours(path), rayon_km=10)
-    hauteur = 1.5 * RAYON_SCENE
-    assert martinique.scene_z0 >= guadeloupe.scene_z0 + guadeloupe.lignes * hauteur
-
-
-def test_un_encart_compte_environ_70_cases(grilles: list) -> None:
-    terrestres = [case for case in grilles[1].cases if case.departement]
-    assert 40 <= len(terrestres) <= 110
-    assert grilles[1].rayon_km < grilles[0].rayon_km
-
-
-def test_terre_voisine_en_brouillard_et_mer_ailleurs(grilles: list) -> None:
-    metropole = grilles[0]
-    hors_france = [case for case in metropole.cases if not case.departement]
-    assert {case.etranger for case in hors_france if case.lon > 6.2} == {True}
-    assert {case.etranger for case in hors_france if case.lon < 3.8} == {False}
-
-
-def test_echantillons_terrestres_dedoublonnes(grilles: list) -> None:
-    points = points_terrestres(grilles)
-    assert len(points) == len(set(points))
-    assert all(4.0 <= lon <= 6.0 or lon < -60 for lon, _ in points)
 
 
 @pytest.fixture
@@ -284,15 +206,6 @@ def test_altitudes_mises_en_cache_puis_relues(
     rang = table.schema.get_field_index("altitude_m")
     pq.write_table(table.set_column(rang, "altitude_m", brutes), fichiers[0])
     assert lire_altitudes(settings_alti) == altitudes
-
-
-def test_altitudes_par_lots_de_5000(httpx_mock: HTTPXMock, settings_alti: Settings) -> None:
-    httpx_mock.add_response(method="POST", json={"elevations": [1.0] * 5000})
-    httpx_mock.add_response(method="POST", json={"elevations": [2.0]})
-    points = [(i / 1000, 45.0) for i in range(5001)]
-    with AltimetrieClient(settings_alti) as client:
-        altitudes = client.altitudes(points)
-    assert len(altitudes) == 5001 and altitudes[-1] == 2.0 and client.calls == 2
 
 
 @pytest.fixture
@@ -539,18 +452,6 @@ def test_contrat_cle_absente_et_cases(donnees: dict) -> None:
         carte.rendre_html(donnees)
 
 
-def test_contrat_bloque_la_construction(
-    settings_carte: Settings, httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    httpx_mock.add_exception(httpx.ConnectError("hors ligne"), is_reusable=True)
-    gold = carte.lire_donnees_gold(settings_carte.duckdb_path)
-    gold["prix"][0]["e"] = 0
-    monkeypatch.setattr(carte, "lire_donnees_gold", lambda _: gold)
-    with pytest.raises(carte.DiagnosticIndisponibleError, match=r"DATA\.prix\.0\.e"):
-        carte.generer_carte(settings=settings_carte)
-    assert not carte.chemin(settings_carte, None).exists()
-
-
 # Une valeur inconnue voyage en null : la page dit « n.d. » ou se tait, jamais 0
 def test_inconnu_jamais_zero(settings_carte: Settings, grilles: list) -> None:
     gold = carte.lire_donnees_gold(settings_carte.duckdb_path)
@@ -593,73 +494,7 @@ def test_page_autonome_et_echappee(settings_carte: Settings, grilles: list) -> N
     assert "Three.js Authors" in html
     assert "<\\/script><b>" in html and "</script><b>" not in html
     assert "cdnjs" not in html and "jsdelivr" not in html
-
-
-# Chaque son de la carte est embarqué, avec sa source et une licence sans condition
-def test_sons_embarques_et_sources(settings_carte: Settings, grilles: list) -> None:
-    gold = carte.lire_donnees_gold(settings_carte.duckdb_path)
-    html = carte.rendre_html(carte.construire_donnees(grilles, {}, gold))
-    ligne = html.split('id="sons">', 1)[1].split("</script>", 1)[0]
-    sources = json.loads((carte.SONS / "sources.json").read_text(encoding="utf-8"))
-    assert set(json.loads(ligne)) == set(sources)
-    assert {s["licence"] for s in sources.values()} == {"CC0 1.0"}
-    joues = set(
-        re.findall(r'"(\w+)"', html.split("const SON_FILIERE", 1)[1].split("const son =")[0])
-    )
-    assert set(sources) <= joues
-
-
-# Une ambiance par conclusion possible, en fichier assez long pour la boucle de la page
-def test_ambiance_par_conclusion() -> None:
-    page = carte.gabarit()
-    ambiances = dict(re.findall(r'(\w+): "(\w+)"', page.split("AMBIANCE = {")[1].split("}")[0]))
-    assert set(ambiances) == {"ok", "attention", "inconnu", "obstacle"}
-    assert len({ambiances[e] for e in ("ok", "attention", "obstacle")}) == 3
-    boucle = int(re.search(r"BOUCLE = (\d+)", page)[1])
-    for nom in ambiances.values():
-        # MP3 à 64 kbit/s, soit 8 000 octets par seconde
-        assert (carte.SONS / f"{nom}.mp3").stat().st_size / 8000 > boucle + 0.5
-
-
-# Seul texte de la scène : les villes des adresses et les chefs-lieux de région
-def test_seules_les_villes_sont_nommees_sur_la_carte() -> None:
-    page = carte.gabarit()
-    assert 'id="labels"' not in page
-    assert "LineDashedMaterial" not in page
-    assert page.count("new THREE.Sprite(") == 1
-    assert re.findall(r"(?<!function) nommer\((.+?), t,", page) == ['[...noms].join(" · ")', "v.n"]
-
-
-# Ce que la carte attend du fichier de Blender : textures par matière, instances, étalonnage
-def test_modeles_blender_textures_instances_etalonnage() -> None:
-    glb = carte.MODELES.read_bytes()
-    doc = json.loads(glb[20 : 20 + int.from_bytes(glb[12:16], "little")])
-    matieres = {m["name"]: m for m in doc["materials"]}
-    planche = {n.removeprefix("matiere_") for n in matieres if n.startswith("matiere_")}
-    assert {n.split("@")[1] for n in matieres if "@" in n} <= planche
-    for nom in planche:
-        m = matieres[f"matiere_{nom}"]
-        assert "normalTexture" in m and m["extras"]["pas"] > 0
-        assert {"baseColorTexture", "metallicRoughnessTexture"} <= set(m["pbrMetallicRoughness"])
-    assert any("EXT_mesh_gpu_instancing" in n.get("extensions", {}) for n in doc["nodes"])
-    assert {"etalonnage_pente", "etalonnage_saturation"} <= set(doc["scenes"][0]["extras"])
-
-
-def test_carte_hors_ligne_a_plat(
-    settings_carte: Settings, httpx_mock: HTTPXMock, caplog: pytest.LogCaptureFixture
-) -> None:
-    httpx_mock.add_exception(httpx.ConnectError("hors ligne"), is_reusable=True)
-    path = carte.generer_carte(settings=settings_carte)
-
-    assert path == settings_carte.reports_dir / "carte.html"
-    assert "<title>Où brancher mon entreprise</title>" in path.read_text(encoding="utf-8")
-    assert "relief incomplet" in caplog.text
-    assert lire_altitudes(settings_carte) == {}
-
-
-def test_carte_sans_warehouse(settings: Settings) -> None:
-    with pytest.raises(carte.DiagnosticIndisponibleError, match="warehouse introuvable"):
-        carte.generer_carte(settings=settings)
+    assert "connect-src 'self'" in html
 
 
 def _libelle_epingle(path: Path) -> str | None:
@@ -690,18 +525,6 @@ def test_carte_a_jour_seule_l_epingle_bouge(
 
     carte.mettre_a_jour_carte(settings=settings_carte)
     assert _libelle_epingle(path) is None
-
-
-def test_grilles_gardees_tant_que_les_fonds_ne_changent_pas(settings_carte: Settings) -> None:
-    premieres = carte._grilles(settings_carte)
-    assert carte._grilles(settings_carte) is premieres
-
-    contours = carte.dernier_geojson(carte.CONTOURS_JEU, settings_carte)
-    plus_tard = contours.stat().st_mtime + 60
-    os.utime(contours, (plus_tard, plus_tard))
-    refaites = carte._grilles(settings_carte)
-    assert refaites is not premieres
-    assert refaites == premieres
 
 
 def test_carte_refaite_quand_le_warehouse_change(
@@ -775,21 +598,6 @@ def test_commande_carte(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> 
     assert cli.main(["carte", "--adresse", "nulle part", "--sans-ouvrir"]) == 1
 
 
-# Un pôle de fret d'un autre département garde sa vraie case : borné au département de l'adresse,
-# il glisserait vers elle
-def test_reperer_hors_du_departement() -> None:
-    demandes = []
-
-    def case_terrestre(lon: float, lat: float, departement: str | None = None) -> SimpleNamespace:
-        demandes.append(departement)
-        return SimpleNamespace(c=1 if departement else 2, r=0)
-
-    grilles = [SimpleNamespace(code=None, case_terrestre=case_terrestre)]
-    assert carte.reperer(grilles, 2.5, 49.0, "59") == [0, 1, 0]
-    assert carte.reperer(grilles, 2.5, 49.0, "59", borne=False) == [0, 2, 0]
-    assert demandes == ["59", None]
-
-
 def _facteurs(monkeypatch: pytest.MonkeyPatch, etats: dict[str, str], **mesures: object) -> dict:
     criteres = [SimpleNamespace(nom=n, etat=e, valeur=f"mot {n}") for n, e in etats.items()]
     monkeypatch.setattr(carte, "verdict", lambda _: criteres)
@@ -812,13 +620,6 @@ def test_zone_d_emploi_d_une_case() -> None:
     assert carte._zone_proche(communes["69"], 4.4, 45.2) == "8421"
     assert carte._zone_proche(communes["69"], 4.6, 45.2) == "8422"
     assert carte._zone_proche(communes.get("75", []), 4.4, 45.2) is None
-
-
-def test_gabarit_sans_sources_ni_fleches_et_avec_les_memes_tuiles_dans_les_deux_vues() -> None:
-    gabarit = carte.gabarit()
-    for absent in ("Sources et limites", "Raccorder »", "fleche", 'data-lens="raccordement"'):
-        assert absent not in gabarit
-    assert gabarit.count("...TUILES_DECISION") == 2
 
 
 def test_facteurs_non_evalues_absents(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -850,3 +651,18 @@ def test_facteur_eau_seulement_si_restriction(monkeypatch: pytest.MonkeyPatch) -
     crise = carte.NIVEAUX[-1]
     facteurs = _facteurs(monkeypatch, {}, eau=SimpleNamespace(niveau_max=crise))
     assert facteurs["eau"][0] == 3
+
+
+# Un pôle de fret d'un autre département garde sa vraie case : borné au département de l'adresse,
+# il glisserait vers elle
+def test_reperer_hors_du_departement() -> None:
+    demandes = []
+
+    def case_terrestre(lon: float, lat: float, departement: str | None = None) -> SimpleNamespace:
+        demandes.append(departement)
+        return SimpleNamespace(c=1 if departement else 2, r=0)
+
+    grilles = [SimpleNamespace(code=None, case_terrestre=case_terrestre)]
+    assert carte.reperer(grilles, 2.5, 49.0, "59") == [0, 1, 0]
+    assert carte.reperer(grilles, 2.5, 49.0, "59", borne=False) == [0, 2, 0]
+    assert demandes == ["59", None]

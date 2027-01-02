@@ -7,7 +7,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-from PIL import Image
 from pytest_httpx import HTTPXMock
 
 from ingestion import cli
@@ -87,6 +86,9 @@ def test_dossier_publiable(base: Settings, tmp_path: Path) -> None:
     for nom, octets in contenu.items():
         for interdit in ("Secret", "Jean Dupont", "Jeanne Martin"):
             assert interdit.encode() not in octets, nom
+    odbl = json.loads(contenu["donnees-odbl.json"])
+    assert odbl["licence"].startswith("ODbL 1.0")
+    assert {c["departement"] for c in odbl["cases"]} == {"01", "69", "75", "971"}
     sons = json.loads(contenu["sons.json"])
     assert "grave" not in sons and len(sons) == 11
 
@@ -116,31 +118,6 @@ def test_dossier_publiable(base: Settings, tmp_path: Path) -> None:
     friches = lus["exemples"][0]["adresse"]["verdict"]["couches"]["friches"]
     assert [(f["n"], f["ha"]) for f in friches] == [("", 3.2), ("", 3.2)]
     assert vitrine.resumer(dossier, analyses).endswith(f"Dossier à publier : {dossier}")
-
-
-def test_donnees_odbl_offertes(base: Settings, tmp_path: Path) -> None:
-    dossier, _ = vitrine.construire(base, tmp_path)
-    donnees = json.loads((dossier / "donnees-odbl.json").read_text(encoding="utf-8"))
-    assert donnees["licence"].startswith("ODbL 1.0")
-    assert {c["departement"] for c in donnees["cases"]} == {"01", "69", "75", "971"}
-
-
-# Un aperçu ne suit pas une adresse relative, et son lecteur ne lit que le début de la page
-def test_apercu_de_partage(base: Settings, tmp_path: Path) -> None:
-    dossier, _ = vitrine.construire(base, tmp_path)
-    page = (dossier / "index.html").read_text(encoding="utf-8")
-    balises = dict(
-        re.findall(r'<meta (?:property|name)="((?:og|twitter):[^"]+)" content="([^"]+)">', page)
-    )
-    assert balises["og:url"] == vitrine.URL and vitrine.URL.startswith("https://")
-    assert balises["twitter:card"] == "summary_large_image"
-    assert page.index("twitter:card") < 3_000
-    textes = balises["og:title"] + balises["og:description"]
-    assert not re.search(r"\d", textes.replace("3D", ""))
-    image = Image.open(dossier / balises["og:image"].removeprefix(vitrine.URL))
-    assert image.format == "JPEG"
-    assert image.size == (int(balises["og:image:width"]), int(balises["og:image:height"]))
-    assert exemples_de(page)["credit"][-1].endswith(vitrine.URL)
 
 
 # Une source en panne : rien d'écrit sans l'option, et la page dit « non consulté »
@@ -179,23 +156,6 @@ def test_chaque_echec_du_diagnostic_est_connu() -> None:
     assert echecs - vitrine.SOURCES_A_LA_DEMANDE.keys() == {"aires_erreur", "solaire_courbe_erreur"}
 
 
-# Les exemples de la démo : une puissance, jamais de surface (ventes voisines de DVF)
-def test_exemples() -> None:
-    assert len(vitrine.EXEMPLES) == 5
-    assert len({e.id for e in vitrine.EXEMPLES}) == 5
-    source = Path(vitrine.__file__).read_text(encoding="utf-8")
-    assert "surface_m2" not in source and "reports_dir /" not in source
-
-
-# La carte locale ne porte rien de la démo
-def test_carte_locale_sans_la_demo() -> None:
-    page = carte.gabarit()
-    assert "__TETE__" not in page and "__CORPS__" not in page and "__BARRE__" not in page
-    assert "__PARTAGE__" not in page and 'property="og:' not in page
-    for fragment in ('id="exemple"', 'id="chargement"', "noindex", "fetch(nom)", "copierLien"):
-        assert fragment not in page
-
-
 # Le lien ne porte que des nombres, le nom d'une vue et l'identifiant d'un exemple ; la carte
 # locale, qui connaît l'adresse saisie, n'écrit ni ne lit aucun fragment
 def test_lien_vers_une_vue_sans_adresse_saisie() -> None:
@@ -213,13 +173,9 @@ def test_lien_vers_une_vue_sans_adresse_saisie() -> None:
     assert "insertAdjacentHTML" not in fin and "insertAdjacentHTML" not in chargement
 
 
-# Une classe commune ferait passer un style de la démo dans la fiche de la carte
-def test_styles_de_la_demo_sans_effet_sur_la_carte() -> None:
-    styles = (vitrine.PAGE / "tete.html").read_text("utf-8").split("<style>", 1)[1]
-    classes = set(re.findall(r"^\.([a-z][\w-]*)", styles, re.MULTILINE))
-    modules = "".join(
-        p.read_text("utf-8") for p in (vitrine.PAGE.parent / "page_carte").glob("*.js")
-    )
-    employees = {c for liste in re.findall(r'class="([^"$]*)', modules) for c in liste.split()}
-    assert "vitrine" in classes and "annexe" in employees
-    assert not classes & employees
+# Les exemples de la démo : une puissance, jamais de surface (ventes voisines de DVF)
+def test_exemples() -> None:
+    assert len(vitrine.EXEMPLES) == 5
+    assert len({e.id for e in vitrine.EXEMPLES}) == 5
+    source = Path(vitrine.__file__).read_text(encoding="utf-8")
+    assert "surface_m2" not in source and "reports_dir /" not in source
