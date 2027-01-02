@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import socket
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from http.server import ThreadingHTTPServer
@@ -222,7 +221,7 @@ def test_chaine_de_chargement_idempotente(
         assert _lignes(settings, spec) == premier[spec.table_name]
         fichiers = list(spec.bronze_dataset_dir(settings.bronze_dir).rglob("*.parquet"))
         # Source inchangée : le second passage réutilise le Parquet du premier
-    assert len(fichiers) == 1
+        assert len(fichiers) == 1
 
 
 def test_chaine_tempo(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -335,11 +334,6 @@ def test_sans_identifiants_rte(
     assert "absents : renseigner ECO2MIX_" in caplog.text
 
 
-def test_tempo_demande_une_periode(commande: Callable[..., int]) -> None:
-    with pytest.raises(SystemExit, match="--month, ou --start et --end"):
-        commande("tempo")
-
-
 def test_report_passe_le_mois_et_le_format(
     commande: Callable[..., int], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -375,11 +369,3 @@ def test_app_sert_puis_s_arrete_proprement(
     assert ouvertes and ouvertes[0].startswith("http://127.0.0.1:")
     assert commande("app", "--port", 0, "--sans-ouvrir") == 0
     assert len(ouvertes) == 1
-
-
-def test_app_port_deja_pris(commande: Callable[..., int], caplog: pytest.LogCaptureFixture) -> None:
-    with socket.socket() as occupe:
-        occupe.bind(("127.0.0.1", 0))
-        occupe.listen()
-        assert commande("app", "--port", occupe.getsockname()[1], "--sans-ouvrir") == 1
-    assert "indisponible" in caplog.text

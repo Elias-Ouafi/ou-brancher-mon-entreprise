@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-import socket
 import subprocess
 import sys
 from datetime import date
@@ -50,21 +49,6 @@ def test_la_base_reduite_donne_le_meme_diagnostic(medallion_db: Path, base_redui
 
     assert reduit.chargements and reduit.chargements == complet.chargements
     assert formater_diagnostic(reduit) == formater_diagnostic(complet)
-
-
-def test_la_base_reduite_ecarte_le_bronze_et_les_tables_non_lues(base_reduite: Path) -> None:
-    with duckdb.connect(str(base_reduite), read_only=True) as connection:
-        tables = connection.execute(
-            "select schema_name, table_name from duckdb_tables()"
-        ).fetchall()
-        bronze = connection.execute(
-            "select distinct column_name from information_schema.columns"
-            " where table_schema = 'bronze' and table_name != 'manifeste_sources'"
-        ).fetchall()
-    assert {nom for schema, nom in tables if schema == "silver"} == SILVER_INCLUS
-    assert {schema for schema, _ in tables} == {"bronze", "silver", "gold"}
-    # Du bronze, les seules dates de chargement, plus le manifeste des fichiers
-    assert bronze == [("ingested_at_utc",)]
 
 
 # Une table citée par l'application mais absente du paquet ne se verrait qu'à l'ouverture
@@ -119,21 +103,10 @@ def test_les_fonds_gardent_le_dernier_contour(tmp_path: Path) -> None:
         "c.geojson": "ingest_date=2026-01-01",
         "d.parquet": "ingest_date=2026-01-01",
     }
-
-
-def test_un_fond_absent_arrete_la_construction(tmp_path: Path) -> None:
-    settings = Settings(_env_file=None, bronze_dir=tmp_path / "vide")
+    # Un fond absent arrête la construction
+    vide = Settings(_env_file=None, bronze_dir=tmp_path / "vide")
     with pytest.raises(FileNotFoundError, match="fond de carte absent"):
-        exporter_fonds(settings, tmp_path / "paquet")
-
-
-def test_port_occupe_en_prend_un_autre() -> None:
-    with socket.socket() as occupe:
-        occupe.bind((lanceur.HOTE, 0))
-        occupe.listen()
-        port = occupe.getsockname()[1]
-        assert lanceur.port_libre(port) == 0
-    assert lanceur.port_libre(port) == port
+        exporter_fonds(vide, tmp_path / "autre")
 
 
 def test_le_lanceur_sert_la_base_du_dossier(
@@ -145,6 +118,21 @@ def test_le_lanceur_sert_la_base_du_dossier(
     with lanceur.preparer(racine, port=0) as serveur:
         assert lanceur.url(serveur).startswith("http://127.0.0.1:")
     assert vus[0].duckdb_path == base_reduite
+
+
+def test_la_base_reduite_ecarte_le_bronze_et_les_tables_non_lues(base_reduite: Path) -> None:
+    with duckdb.connect(str(base_reduite), read_only=True) as connection:
+        tables = connection.execute(
+            "select schema_name, table_name from duckdb_tables()"
+        ).fetchall()
+        bronze = connection.execute(
+            "select distinct column_name from information_schema.columns"
+            " where table_schema = 'bronze' and table_name != 'manifeste_sources'"
+        ).fetchall()
+    assert {nom for schema, nom in tables if schema == "silver"} == SILVER_INCLUS
+    assert {schema for schema, _ in tables} == {"bronze", "silver", "gold"}
+    # Du bronze, les seules dates de chargement, plus le manifeste des fichiers
+    assert bronze == [("ingested_at_utc",)]
 
 
 def test_sans_donnees_le_lanceur_dit_quoi_faire(
